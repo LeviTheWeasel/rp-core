@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the rp-core authors
+//
+// Types of a MORS Preset v0 file (spec §3–§12, test/fixtures/standards/preset-v0-spec.md) and the run-time
+// types the loader and the option resolver hand to the rest of the module (lead's note D-269, D-271, D-273).
+// The JSON Schema (`preset-v0.schema.json`, checked by `schema.ts`) is normative for shape; these types follow it,
+// so a document that passed the schema can be read through them. Optional members keep the spec's defaults in
+// comments; nothing here applies a default.
+
+// ---------------------------------------------------------------------------------------------------- JSON
+
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+
+// ---------------------------------------------------------------------------------------------------- §3
+
+/** `^[a-z][a-z0-9_]{0,63}$`. */
+export type Id = string;
+/** A MORS Logic expression (§7). */
+export type Expr = string;
+/** A MORS Logic template (§7). */
+export type Template = string;
+export type Role = 'system' | 'user' | 'assistant';
+export type GenerationType = 'normal' | 'continue' | 'regenerate' | 'swipe' | 'impersonate' | 'quiet';
+
+export const ROLES: readonly Role[] = ['system', 'user', 'assistant'];
+export const GENERATION_TYPES: readonly GenerationType[] = ['normal', 'continue', 'regenerate', 'swipe', 'impersonate', 'quiet'];
+
+export type Preset = {
+  format: 'mors.preset';
+  version: '0.1';
+  id: string;
+  name: string;
+  description?: string;
+  authors?: string[];
+  license?: string;
+  homepage?: string;
+  preset_version?: string;
+  requires?: Requirements;
+  groups?: Group[];
+  options?: Option[];
+  variables?: Variable[];
+  blocks: Block[];
+  captures?: Capture[];
+  transforms?: Transform[];
+  sampling?: Sampling;
+  budget?: Budget;
+  /** `"<engine>@<version>"` → round-trip data; informative (§12). */
+  native?: { [engine: string]: unknown };
+  /** `"<vendor>.<name>"` → anything; preserved on re-export (§12). */
+  extensions?: { [key: string]: unknown };
+  /** Unknown top-level members are allowed by the schema, preserved on re-export and otherwise ignored (§3). */
+  [unknown: string]: unknown;
+};
+
+export type Profile = 'core' | 'logic' | 'state' | 'transforms';
+export type StateLevel = 'S0' | 'S1' | 'S2';
+
+export type Requirements = {
+  profiles?: Profile[];
+  state?: StateLevel;
+  transforms?: 'portable' | 'native';
+};
+
+export type Group = { id: Id; label: string; description?: string; parent?: Id; collapsed?: boolean };
+
+// ---------------------------------------------------------------------------------------------------- §4
+
+export type OptionBase = {
+  id: Id;
+  label: string;
+  description?: string;
+  question?: string;
+  group?: Id;
+  /** Reads `opt.*` only; while false the option is inactive (§4.3). */
+  when?: Expr;
+};
+
+export type Choice = {
+  value: Id;
+  label: string;
+  description?: string;
+  /** Data text for `choice_text()` (§7.5). */
+  text?: string;
+};
+
+export type ChoiceDisplay = 'auto' | 'radio' | 'dropdown' | 'checkboxes' | 'buttons' | 'list';
+
+export type ChoiceOption = OptionBase & {
+  type: 'choice';
+  choices: Choice[];
+  /** Fewest selections, default 1. */
+  min?: number;
+  /** Most selections, default 1. */
+  max?: number;
+  /** Must satisfy min/max; absent → the first `min` choices. */
+  default?: Id | Id[];
+  /** Joins `choice_text()` of several selections, default "\n\n". */
+  separator?: string;
+  display?: ChoiceDisplay;
+};
+
+/** Default `false`. */
+export type ToggleOption = OptionBase & { type: 'toggle'; default?: boolean };
+
+export type TextOption = OptionBase & {
+  type: 'text';
+  default?: string;
+  multiline?: boolean;
+  /** In code points (rp-core reading, as JSON Schema `maxLength` and `len()`). */
+  max_length?: number;
+  placeholder?: string;
+};
+
+export type NumberOption = OptionBase & {
+  type: 'number';
+  default?: number;
+  minimum?: number;
+  maximum?: number;
+  step?: number;
+  integer?: boolean;
+};
+
+export type Option = ChoiceOption | ToggleOption | TextOption | NumberOption;
+export type OptionType = Option['type'];
+
+/** Spec defaults of a choice option's cardinality (§4). */
+export const CHOICE_MIN_DEFAULT = 1;
+export const CHOICE_MAX_DEFAULT = 1;
+export const CHOICE_SEPARATOR_DEFAULT = '\n\n';
+
+// ---------------------------------------------------------------------------------------------------- §5
+
+export type Placement = {
+  position: 'sequence' | 'depth';
+  /** Required for "depth": history messages that follow the insertion, 0 = after the last. */
+  depth?: number;
+  /** Tie-break among insertions at the same depth, ascending, default 100. */
+  order?: number;
+  /** Overrides the block role. */
+  role?: Role;
+};
+
+export type PlacementSwitch = {
+  /** A choice option with `max == 1`. */
+  by: Id;
+  cases: { [value: Id]: Placement };
+  /** Used when the value has no case or the option is null. */
+  default?: Placement;
+};
+
+export const PLACEMENT_ORDER_DEFAULT = 100;
+
+export type BlockToggle = { default: boolean; label?: string };
+export type EvaluatePhase = 'early' | 'normal' | 'late';
+export type OverrideTarget = 'card.system_prompt' | 'card.post_history';
+
+export type Block = {
+  id: Id;
+  title?: string;
+  description?: string;
+  group?: Id;
+  /** Default "system"; ignored for history sources. */
+  role?: Role;
+  content?: Template;
+  source?: Source;
+  /** Default `{ position: "sequence" }`. */
+  placement?: Placement | PlacementSwitch;
+  when?: Expr;
+  /** Default: every type. */
+  on?: GenerationType[];
+  toggle?: BlockToggle;
+  /** Default "normal" (§8.1). */
+  evaluate?: EvaluatePhase;
+  override?: OverrideTarget;
+  /** Default false (§5.2). */
+  keep_empty?: boolean;
+};
+
+// ---------------------------------------------------------------------------------------------------- §6
+
+export type Names = 'none' | 'group' | 'always';
+export type LoreAnchor =
+  | 'before_character'
+  | 'after_character'
+  | 'before_examples'
+  | 'after_examples'
+  | 'before_scenario'
+  | 'after_scenario'
+  | 'author_note_top'
+  | 'author_note_bottom'
+  | 'prompt_top'
+  | 'prompt_bottom'
+  | 'before_chat'
+  | 'named';
+
+export const LORE_ANCHORS: readonly LoreAnchor[] = [
+  'before_character',
+  'after_character',
+  'before_examples',
+  'after_examples',
+  'before_scenario',
+  'after_scenario',
+  'author_note_top',
+  'author_note_bottom',
+  'prompt_top',
+  'prompt_bottom',
+  'before_chat',
+  'named',
+];
+
+export type PlainSourceName = 'card.description' | 'card.personality' | 'card.scenario' | 'persona.description' | 'author_note' | 'memory';
+
+export type PlainSource = { from: PlainSourceName };
+export type ExamplesSource = { from: 'examples'; separator?: string; names?: Names };
+export type HistorySource = { from: 'history'; names?: Names };
+/** `outlet` is required for anchor "named" and forbidden otherwise (schema). */
+export type LoreSource = { from: 'lore'; anchor: LoreAnchor; outlet?: string };
+export type ChannelSource = { from: 'channel'; name: string };
+export type Source = PlainSource | ExamplesSource | HistorySource | LoreSource | ChannelSource;
+export type SourceFrom = Source['from'];
+
+// ---------------------------------------------------------------------------------------------------- §9
+
+export type VariableScope = 'turn' | 'chat' | 'global';
+export type VariableType = 'text' | 'number' | 'bool' | 'list' | 'map' | 'any';
+
+export type Variable = {
+  name: Id;
+  scope: VariableScope;
+  /** Default "any". */
+  type?: VariableType;
+  /** JSON value; default null. */
+  default?: JsonValue;
+  description?: string;
+};
+
+export type CaptureConversion = 'text' | 'number' | 'bool' | 'json';
+
+export type CaptureOp =
+  | { op: 'set' | 'push' | 'remove' | 'append'; var: string; value: string; as?: CaptureConversion }
+  | { op: 'add'; var: string; value: string }
+  | { op: 'unset' | 'pop' | 'shift'; var: string }
+  | { op: 'merge'; var: string; value: string; key?: string }
+  | { op: 'patch'; var: string; value: string };
+
+export type CaptureOpName = CaptureOp['op'];
+
+export type Capture = {
+  id: Id;
+  /** ECMAScript regex source, portable profile (§10.4). */
+  pattern: string;
+  /** Subset of "imsu"; matching is always global. */
+  flags?: string;
+  when?: Expr;
+  ops: CaptureOp[];
+  /** Default true. */
+  strip?: boolean;
+};
+
+// ---------------------------------------------------------------------------------------------------- §10
+
+export type TransformInput = 'assistant' | 'user' | 'reasoning' | 'lore';
+export type TransformEffect = 'display' | 'prompt' | 'stored';
+
+export type Transform = {
+  id: Id;
+  name?: string;
+  description?: string;
+  group?: Id;
+  find: string;
+  /** Subset of "gimsu", default "g". */
+  flags?: string;
+  /** Default "". */
+  replace?: string;
+  trim?: string[];
+  inputs: TransformInput[];
+  effects: TransformEffect[];
+  depth?: { min?: number; max?: number };
+  /** Default true. */
+  on_edit?: boolean;
+  /** Default true. */
+  enabled?: boolean;
+  when?: Expr;
+  profile?: 'portable' | 'native';
+};
+
+// ---------------------------------------------------------------------------------------------------- §8.3, §12
+
+export type Budget = {
+  reply_tokens?: number;
+  context_tokens?: number;
+  /** `keep_min_messages` default 2. */
+  history?: { keep_min_messages?: number };
+  /** Default ["history", "examples"]. */
+  trim_order?: Array<'history' | 'examples'>;
+};
+
+export type Sampling = {
+  temperature?: number;
+  top_p?: number;
+  top_k?: number;
+  top_a?: number;
+  min_p?: number;
+  frequency_penalty?: number;
+  presence_penalty?: number;
+  repetition_penalty?: number;
+  reasoning_effort?: 'low' | 'medium' | 'high';
+  stop?: string[];
+};
+
+// ---------------------------------------------------------------------------------------------------- run time
+
+/**
+ * An option declaration as the resolver sees it: the explicit options in declaration order, then one implicit
+ * toggle per block that has `toggle` (§4.4), in block order. A block toggle's option is synthesised
+ * (`type: "toggle"`, the block's id, group and toggle default) and carries `blockToggle: true`.
+ */
+export type OptionDecl = {
+  id: Id;
+  option: Option;
+  /** JSON pointer of the declaration: `/options/3` or `/blocks/7` (the block that carries the toggle). */
+  path: string;
+  blockToggle: boolean;
+};
+
+/**
+ * The value of an option in expressions (§4.1): a choice with `max == 1` → its value or null; a choice with
+ * `max > 1` → the selected values in declaration order; toggle → boolean; text → string; number → number.
+ * Inactive options read `false` (toggle) or `null` (§4.3).
+ */
+export type OptionValue = null | boolean | number | string | readonly string[];
+
+/** Effective option values by id, options first then block toggles. */
+export type OptionValues = Readonly<Record<string, OptionValue>>;
+
+/** Stored selections as the host keeps them, by option id. A missing id means "nothing stored". */
+export type Selections = Readonly<Record<string, unknown>>;
+
+/** Why a stored selection was refused (§4.2, D-273). */
+export type InvalidSelectionReason =
+  | 'type' // wrong JSON type (a list for a single choice, a string for a multi choice, a string for a toggle, …)
+  | 'unknown_value' // a choice value the option doesn't declare
+  | 'duplicate' // the same value twice in a multi choice
+  | 'count' // fewer than min or more than max selections
+  | 'range' // a number below minimum or above maximum
+  | 'integer' // a non-integer for an integer number option
+  | 'max_length'; // text longer than max_length (code points)

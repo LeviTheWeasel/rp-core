@@ -195,7 +195,7 @@ describe('global flags and usage', () => {
       const h = await run(['--help']);
       expect(h.code).toBe(0);
       expect(h.stdout).toContain('Commands:');
-      for (const c of ['init', 'new', 'chat', 'import', 'send', 'probe', 'models', 'sessions', 'show']) expect(h.stdout).toContain(`  ${c}`);
+      for (const c of ['init', 'new', 'chat', 'import', 'send', 'probe', 'models', 'sessions', 'show', 'preset']) expect(h.stdout).toContain(`  ${c}`);
       const hs = await run(['send', '--help']);
       expect(hs.code).toBe(0);
       expect(hs.stdout).toContain('Usage: rp-core send <session>');

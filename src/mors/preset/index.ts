@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the rp-core authors
+//
+// Public entry points of the MORS Preset v0 module (spec §3, §4, §7.8, §14; lead's note D-269, D-271, D-279).
+//
+// - loadPreset(source): JSON text (a string) or a parsed document (anything else) → schema → static checks →
+//   MORS Logic and regex checks (check.ts) → a PresetLoad. The loaded preset carries every compiled unit
+//   (`loaded.compiled`) and the items that must not run (`loaded.invalid`).
+// - checkPreset(source): the same, summarised for a validator: `ok` is false when the source is not a
+//   `mors.preset` document or any diagnostic is an error (§7.8: validators MUST reject such a preset).
+// - resolvePresetOptions(loaded, selections, diags): §4 option resolution with MORS Logic deciding `when`.
+//
+// Assembly, state, transforms and the conformance cases add their entry points here as they land.
+
+import type { MorsDiagnostic, MorsLevel } from './diagnostics.ts';
+import { loadPresetText, loadPresetValue, type LoadedPreset, type LoadHooks, type PresetLoad } from './load.ts';
+
+export { checkPatterns, checkTemplates, isPortableMatchPattern, type CompiledFind, type CompiledPreset, type CompiledReplace } from './check.ts';
+export { CODE_LEVELS, Diagnostics, type MorsDiagnostic, type MorsLevel, type MorsPos } from './diagnostics.ts';
+export { loadPresetText, loadPresetValue, posAt, type LoadedPreset, type LoadHooks, type PresetLoad } from './load.ts';
+export {
+  effectiveDefault,
+  implicitDefault,
+  inactiveValue,
+  logicWhenEvaluator,
+  resolveOptions,
+  resolvePresetOptions,
+  type OptionInfo,
+  type OptionResolution,
+  type WhenEvaluator,
+} from './options.ts';
+export type * from './types.ts';
+
+/**
+ * Loads a preset. A string is JSON text; anything else is taken as the parsed document (to load a document that
+ * is itself a JSON string, use loadPresetValue). `hooks` replace the Logic and regex checks (tests only).
+ */
+export function loadPreset(source: unknown, hooks: LoadHooks = {}): PresetLoad {
+  return typeof source === 'string' ? loadPresetText(source, hooks) : loadPresetValue(source, hooks);
+}
+
+/** A validator's verdict on one preset. */
+export type PresetCheck = {
+  status: PresetLoad['status'];
+  /** True when the document is a schema-valid `mors.preset` with no error-level diagnostic. */
+  ok: boolean;
+  /** Every diagnostic, in the order found. */
+  diagnostics: MorsDiagnostic[];
+  counts: Record<MorsLevel, number>;
+  /** Why the source is not a preset at all (`not_json`, `not_preset`). */
+  message?: string;
+  /** The loaded preset (status `loaded`). */
+  loaded?: LoadedPreset;
+};
+
+/** Loads and validates a preset (see loadPreset for `source`). */
+export function checkPreset(source: unknown): PresetCheck {
+  const r = loadPreset(source);
+  const counts: Record<MorsLevel, number> = { error: 0, warning: 0, info: 0 };
+  for (const d of r.diagnostics) counts[d.level]++;
+  const out: PresetCheck = { status: r.status, ok: r.status === 'loaded' && counts.error === 0, diagnostics: r.diagnostics, counts };
+  if (r.status === 'not_json' || r.status === 'not_preset') out.message = r.message;
+  if (r.status === 'loaded') out.loaded = r.loaded;
+  return out;
+}

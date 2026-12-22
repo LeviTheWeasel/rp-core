@@ -12,7 +12,8 @@
 // library/presets and library/lorebooks; M5a adds `compendium-v1.0.0` (compendium-v1.ts, D-162),
 // a library lorebook named after `lorebook.name`. RoleCall's story export (a .rolecall zip) is routed
 // by `rp-core import` to the story importer before detection (D-185); here a zip, RoleCall's account
-// backup and a bare story.jsonl are refused with a reason.
+// backup and a bare story.jsonl are refused with a reason. A MORS preset (`"format": "mors.preset"`, D-269) is
+// refused too, pointing at `rp-core preset check`: without that its name and description read as a V1 card.
 // CONTRACT FILE: signatures are fixed; the formats agent implements the bodies.
 //
 // Bunraku's registry of 29 scoring adapters is deliberately not ported: one fixed order is enough.
@@ -79,6 +80,9 @@ interface Detection {
 /** RoleCall's account backup: a `.rolecall` JSON file, not the story export (D-185). */
 const RC_BACKUP_REASON =
   "RoleCall's account backup (format rolecall-backup), not a story export: export the story itself from RoleCall (its .rolecall zip) and import that";
+/** A MORS Preset v0 document: a format of its own (src/mors/preset, D-269), never a card or a native preset. */
+const MORS_PRESET_REASON =
+  'a MORS preset ("format": "mors.preset"), which rp-core does not import; check it with `rp-core preset check <file>`';
 /** RoleCall's story.jsonl on its own (the zip holds the same data; D-185). */
 const RC_JSONL_REASON = "RoleCall's story.jsonl on its own is not imported: import the .rolecall export it came from (the zip holds the same story)";
 
@@ -112,6 +116,8 @@ function detectFull(bytes: Uint8Array): Detection {
     return { kind: 'unknown', reason: isStoryJsonl(bytes) ? RC_JSONL_REASON : 'neither a PNG nor JSON' };
   }
   if (typeof parsed === 'object' && parsed !== null && (parsed as { format?: unknown }).format === 'rolecall-backup') return { kind: 'unknown', reason: RC_BACKUP_REASON };
+  // A MORS preset has `name` and `description`, which a V1 card reading would accept: refuse it before any reading.
+  if (typeof parsed === 'object' && parsed !== null && (parsed as { format?: unknown }).format === 'mors.preset') return { kind: 'unknown', reason: MORS_PRESET_REASON };
   // The honest reading wins; repairs are tried only when it is not recognised as anything.
   const readings = readingsOf(parsed);
   for (const [i, reading] of readings.entries()) {

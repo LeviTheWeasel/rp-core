@@ -1,0 +1,216 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.lantern",
+  "name": "Lantern (MORS example)",
+  "description": "A small example for MORS Preset v0. Every feature of the draft appears at least once. Written for the spec; free to copy (CC0).",
+  "authors": ["MORS working group"],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": { "profiles": ["core", "logic", "state", "transforms"], "state": "S2", "transforms": "portable" },
+  "groups": [
+    { "id": "narration", "label": "Narration" },
+    { "id": "company", "label": "Company at the table" },
+    { "id": "trackers", "label": "Trackers", "description": "State the model keeps for you." },
+    { "id": "card_text", "label": "Character and world", "collapsed": true }
+  ],
+  "options": [
+    {
+      "id": "pov",
+      "type": "choice",
+      "label": "Point of view",
+      "question": "Who tells the story?",
+      "group": "narration",
+      "choices": [
+        { "value": "second_present", "label": "Second person, present", "description": "\"You push the door open.\"" },
+        { "value": "third_past", "label": "Third person, past", "description": "\"She pushed the door open.\"" }
+      ],
+      "default": "third_past",
+      "display": "radio"
+    },
+    {
+      "id": "muses",
+      "type": "choice",
+      "label": "Muses",
+      "question": "Pick up to two muses who colour the narration.",
+      "group": "company",
+      "min": 0,
+      "max": 2,
+      "choices": [
+        { "value": "cartographer", "label": "The Cartographer", "text": "The Cartographer cares where things are, how far, and how long the walk takes." },
+        { "value": "cook", "label": "The Cook", "text": "The Cook notices smells, hunger, and who eats first." },
+        { "value": "liar", "label": "The Liar", "text": "The Liar assumes every stranger is hiding something small." }
+      ],
+      "default": ["cook"],
+      "separator": "\n",
+      "display": "checkboxes"
+    },
+    { "id": "mood_tracker", "type": "toggle", "label": "Mood tracker", "group": "trackers", "default": true },
+    {
+      "id": "signboard",
+      "type": "toggle",
+      "label": "Chalk signboard",
+      "description": "The model may write a short <sign> note; it shows as a card and older ones leave the prompt.",
+      "group": "trackers",
+      "default": true,
+      "when": "opt.mood_tracker"
+    },
+    { "id": "language", "type": "text", "label": "Reply language", "placeholder": "English", "default": "", "max_length": 40 },
+    { "id": "length", "type": "number", "label": "Target length (words)", "default": 250, "minimum": 50, "maximum": 1500, "step": 50, "integer": true },
+    {
+      "id": "plan_place",
+      "type": "choice",
+      "label": "Where the planning note goes",
+      "choices": [
+        { "value": "system", "label": "In the system prompt" },
+        { "value": "last_user", "label": "Right before the reply, as the user" }
+      ],
+      "default": "system"
+    }
+  ],
+  "variables": [
+    { "name": "mood", "scope": "chat", "type": "text", "default": "quiet", "description": "Mood of the tavern, captured from [MOOD: …] tags." },
+    { "name": "rumours", "scope": "chat", "type": "list", "default": [], "description": "Rumours overheard, captured from [RUMOUR: …] tags." },
+    { "name": "visits", "scope": "chat", "type": "number", "default": 0, "description": "Counted by the preset itself, once per accepted reply." },
+    { "name": "muse_line", "scope": "turn", "type": "text", "description": "Built early, read by the main block." }
+  ],
+  "blocks": [
+    {
+      "id": "setup",
+      "title": "Setup (evaluated first, outputs nothing)",
+      "evaluate": "early",
+      "content": "{{#set turn.muse_line}}{{#each m in opt.muses}}{{ choice_label('muses', m) }}{{ loop.last ? '' : ' and ' }}{{/each}}{{/set}}\n{{#if gen.type == 'normal' or gen.type == 'regenerate' or gen.type == 'swipe'}}\n{{#set chat.visits = chat.visits + 1}}\n{{/if}}"
+    },
+    {
+      "id": "main",
+      "title": "Main prompt",
+      "override": "card.system_prompt",
+      "content": "You narrate a story set in the Lantern, a tavern at the edge of a harbour town. You write {{ char }}, every other person, and the world. {{ user }} belongs to the user: never decide their words or choices.\n{{#if turn.muse_line}}\nThe narration listens to {{ turn.muse_line }}.\n{{/if}}"
+    },
+    { "id": "pov_second", "group": "narration", "when": "opt.pov == 'second_present'", "content": "Narrate in second person, present tense, addressing {{ user }} as \"you\"." },
+    { "id": "pov_third", "group": "narration", "when": "opt.pov == 'third_past'", "content": "Narrate in third person, past tense, one point of view per scene." },
+    { "id": "muse_notes", "group": "company", "when": "len(opt.muses) > 0", "content": "<muses>\n{{ choice_text('muses') }}\n</muses>" },
+    { "id": "lore_before", "group": "card_text", "source": { "from": "lore", "anchor": "before_character" } },
+    { "id": "char_description", "group": "card_text", "source": { "from": "card.description" }, "content": "<character name=\"{{ char }}\">\n{{ source }}\n</character>" },
+    { "id": "char_personality", "group": "card_text", "source": { "from": "card.personality" }, "content": "{{ char }}'s personality: {{ source }}" },
+    { "id": "lore_after", "group": "card_text", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "persona", "group": "card_text", "source": { "from": "persona.description" }, "content": "About {{ user }}: {{ source }}" },
+    { "id": "scenario", "group": "card_text", "source": { "from": "card.scenario" }, "content": "<scenario>\n{{ source }}\n</scenario>" },
+    { "id": "examples", "group": "card_text", "source": { "from": "examples", "separator": "[Example of the style]" } },
+    { "id": "summary", "source": { "from": "channel", "name": "summary" }, "content": "Story so far:\n{{ source }}" },
+    { "id": "chat_start", "content": "[The evening begins.]", "when": "history.count < 3" },
+    { "id": "history", "source": { "from": "history", "names": "group" } },
+    {
+      "id": "mood_state",
+      "group": "trackers",
+      "when": "opt.mood_tracker",
+      "placement": { "position": "depth", "depth": 0, "order": 10 },
+      "content": "The tavern's mood is {{ chat.mood }}.{{#if len(chat.rumours) > 0}} Rumours going round: {{ join(slice(chat.rumours, -3), '; ') }}.{{/if}}\nEnd every reply with [MOOD: one word]. If someone lets slip a rumour, add [RUMOUR: the rumour]."
+    },
+    {
+      "id": "signboard_rule",
+      "group": "trackers",
+      "when": "opt.signboard",
+      "placement": { "position": "depth", "depth": 0, "order": 20 },
+      "content": "When the barkeep chalks something new on the board, write it as <sign>text</sign> on its own line."
+    },
+    {
+      "id": "planning",
+      "title": "Planning note",
+      "toggle": { "default": false, "label": "Ask for a short plan first" },
+      "placement": {
+        "by": "plan_place",
+        "cases": {
+          "system": { "position": "sequence" },
+          "last_user": { "position": "depth", "depth": 0, "order": 90, "role": "user" }
+        }
+      },
+      "content": "Before writing, decide in one sentence what changes in this scene, then write the scene."
+    },
+    {
+      "id": "greeting_rule",
+      "evaluate": "late",
+      "content": "The barkeep calls {{ user }} \"{{ pick(['friend', 'traveller', 'stranger', 'night owl'], 'barkeep_name_for_user') }}\". {{#if chat.visits > 5}}By now the barkeep knows {{ user }}'s usual order.{{/if}}"
+    },
+    {
+      "id": "style_end",
+      "override": "card.post_history",
+      "content": "Write about {{ opt.length }} words.{{#if trim(opt.language) != ''}} Write the whole reply in {{ trim(opt.language) }}.{{/if}}"
+    },
+    { "id": "continue_nudge", "on": ["continue"], "content": "Continue exactly where the last reply stopped, without repeating it." },
+    {
+      "id": "impersonate",
+      "on": ["impersonate"],
+      "content": "Write only {{ user }}'s next turn, in the user's own voice and tense. Stop before anyone answers."
+    },
+    {
+      "id": "prefill",
+      "role": "assistant",
+      "on": ["normal", "regenerate", "swipe"],
+      "when": "model.prefill and opt.pov == 'third_past'",
+      "content": "{{ random('The', 'Outside,', 'Somewhere near the hearth,') }}"
+    },
+    {
+      "id": "raw_example",
+      "description": "Shows #raw: the braces reach the model literally.",
+      "toggle": { "default": false },
+      "content": "If you quote a template, quote it like this: {{#raw}}{{name}}{{/raw}}."
+    }
+  ],
+  "captures": [
+    {
+      "id": "mood",
+      "pattern": "\\[MOOD:\\s{0,8}([^\\]\\n]{1,40}?)\\s{0,8}\\]",
+      "ops": [{ "op": "set", "var": "chat.mood", "value": "$1" }],
+      "strip": true
+    },
+    {
+      "id": "rumour",
+      "pattern": "\\[RUMOUR:\\s{0,8}(?<text>[^\\]\\n]{1,200}?)\\s{0,8}\\]",
+      "ops": [
+        { "op": "remove", "var": "chat.rumours", "value": "$<text>" },
+        { "op": "push", "var": "chat.rumours", "value": "$<text>" }
+      ],
+      "strip": true
+    }
+  ],
+  "transforms": [
+    {
+      "id": "sign_card",
+      "name": "Signboard card",
+      "when": "opt.signboard",
+      "find": "<sign>([^<]{1,300})</sign>",
+      "flags": "g",
+      "replace": "<div class=\"sign\" title=\"Mood: {{ chat.mood }}\">$1</div>",
+      "inputs": ["assistant"],
+      "effects": ["display"],
+      "profile": "portable"
+    },
+    {
+      "id": "sign_prompt_trim",
+      "name": "Older signs leave the prompt",
+      "find": "\\n?<sign>[^<]{1,300}</sign>",
+      "flags": "g",
+      "replace": "",
+      "inputs": ["assistant"],
+      "effects": ["prompt"],
+      "depth": { "min": 2 },
+      "profile": "portable"
+    },
+    {
+      "id": "ellipsis",
+      "name": "Normalise long ellipses",
+      "find": "\\.{4,12}",
+      "flags": "g",
+      "replace": "...",
+      "inputs": ["assistant", "user"],
+      "effects": ["stored"],
+      "on_edit": true,
+      "profile": "portable"
+    }
+  ],
+  "sampling": { "temperature": 1.0, "top_p": 0.95, "min_p": 0.02, "reasoning_effort": "medium" },
+  "budget": { "reply_tokens": 900, "history": { "keep_min_messages": 4 }, "trim_order": ["history", "examples"] },
+  "native": { "sillytavern@1.13": { "names_behavior": 0 } },
+  "extensions": { "org_mors-rp.note": "Extensions are preserved on re-export." }
+}

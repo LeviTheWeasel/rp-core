@@ -12,7 +12,8 @@
 // chat, tui and new (D-164). The RoleCall story import: `import <file.rolecall>` (D-185, import-story.ts).
 // M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
 // MORS Trace 0.2 and a report a card creator can read, for a session's answers, a replayed chat or
-// a saved trace (explain.ts).
+// a saved trace (explain.ts). `preset check` (D-279): validate a MORS Preset v0 file and print its diagnostics
+// (preset.ts).
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
@@ -359,6 +360,22 @@ NO_COLOR. Secrets are redacted as in preview. Load notes go to stderr as before.
 can be explained: no such session, answer, entry or file, a session and --card together or neither,
 a file that cannot be read or is not a 0.2 trace (the reason in the refusal line). Exit 64 for a
 flag mistake (--turn with --all or --last, a view flag with --json, --timeline on one answer).`,
+  },
+  preset: {
+    flags: { json: 'bool' },
+    usage: 'rp-core preset check <file> [--json]',
+    summary: 'validate a MORS preset file (draft standard) and print its diagnostics',
+    help: `check loads a MORS Preset v0 file ("format": "mors.preset") and validates it: the schema, the rules
+the schema can't express (one id namespace, option defaults, placement switches, one history block,
+declared chat variables), every template, condition and transform tag (MORS Logic load errors) and the
+regex rules (captures must be portable). Nothing in the file is evaluated; "<% %>" stays literal text
+and is reported as foreign_template. Nothing is written.
+One line per diagnostic: level code id path line:col message ("-" where a diagnostic has no id, path
+or position; path is a JSON pointer into the file, line:col a position inside that string). The counts
+go to stderr.
+  --json  print the diagnostics as one JSON array: {code, level, message, id?, path?, pos?, data?}
+Exit 0 with no error, 1 with any error, 5 when the file cannot be read or is not a MORS preset (not
+UTF-8, not JSON, or no "format": "mors.preset"), 64 for a flag mistake.`,
   },
   probe: {
     flags: { write: 'bool', json: 'bool', active: 'bool' },
@@ -812,6 +829,15 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
         ...(draft !== undefined ? { draft } : {}),
         ...(turn !== undefined ? { turn: turn.toLowerCase() } : {}),
       });
+    }
+    case 'preset': {
+      noPositionals(p, name, 2);
+      const [what, file] = p.positionals;
+      if (what === undefined) throw new UsageError('which preset command? rp-core preset check <file>', name);
+      if (what !== 'check') throw new UsageError(`unknown preset command ${JSON.stringify(what)}; there is check`, name);
+      if (file === undefined) throw new UsageError('preset check needs a file', name);
+      const { cmdPresetCheck } = await import('./preset.ts');
+      return cmdPresetCheck({ io, file, json });
     }
     case 'explain': {
       noPositionals(p, name, 1);
