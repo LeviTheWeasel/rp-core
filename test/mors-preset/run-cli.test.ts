@@ -96,7 +96,7 @@ describe('mors.preset.case', () => {
     ]);
   });
 
-  test('runCase: swipes give the active text; a history with commits and no pinned state needs replay', async () => {
+  test('runCase: swipes give the active text; a history with commits and no pinned state needs replay (malformed commits are case errors)', async () => {
     const doc = caseDoc({ history: [{ id: 'm0', role: 'assistant', swipes: [{ content: 'one' }, { content: 'two' }], active: 0 }] }) as unknown as CaseDocument;
     const r = await runCase(doc);
     expect(r.assembly!.messages).toEqual([
@@ -104,9 +104,11 @@ describe('mors.preset.case', () => {
       { role: 'assistant', content: 'one' },
     ]);
     const withCommit = caseDoc({ history: [{ id: 'm0', role: 'assistant', content: 'x', commit: [] }] }) as unknown as CaseDocument;
-    const r2 = await runCase(withCommit);
+    const r2 = await runCase(withCommit, { hooks: {} });
     expect(r2.ran).toBe(false);
     expect(r2.notRun).toEqual(['replay']);
+    const r3 = await runCase(withCommit);
+    expect([r3.ran, r3.errors.map((e) => e.path)]).toEqual([false, ['/history/0/commit']]);
     const pinned = await runCase({ ...withCommit, state: { chat: {} } });
     expect(pinned.ran).toBe(true);
     const replayed = await runCase(withCommit, { hooks: { replay: () => ({ chat: {}, picks: {} }) } });
@@ -124,7 +126,7 @@ describe('mors.preset.case', () => {
       preset: { inline: preset([{ id: 'a', content: "{{ random('x', 'y') }}" }, { id: 'b', source: { from: 'channel', name: 'nope' }, content: '{{ source }}' }]) },
       reply: { text: 'ok' },
     }) as unknown as CaseDocument;
-    const r: CaseRun = await runCase(doc);
+    const r: CaseRun = await runCase(doc, { hooks: {} });
     expect(r.notRun).toEqual(['commit']);
     expect(
       compareCase(
@@ -174,7 +176,8 @@ describe('rp-core preset run', () => {
       expect(r.stdout).toMatch(/\n {2}greeting_rule +ran late -> #20\n/);
       expect(r.stdout).toMatch(/\n {2}style_end +ran override_applied override applied -> #21\n/);
       expect(r.stdout).toMatch(/\n {2}raw_example +skipped toggle_off\n/);
-      expect(r.stderr).toContain('the commit stage is not available in this build');
+      expect(r.stdout).toContain('stored:\n    Mara leans closer. "They say the harbourmaster sold the lighthouse oil."\n');
+      expect(r.stderr).not.toContain('not available in this build');
       expect(r.stderr).toContain('lantern.case.json: 0 errors, 0 warnings, 0 info');
     },
     T,
@@ -189,7 +192,8 @@ describe('rp-core preset run', () => {
       expect(j.case).toBe('lantern-normal-01');
       expect(j.messages.length).toBe(22);
       expect(j.extensions['rp-core'].draws.map((d: { result: string }) => d.result)).toEqual(['Somewhere near the hearth,', 'friend']);
-      expect(j.not_run).toEqual(['commit']);
+      expect(j.not_run).toEqual([]);
+      expect(j.commit.state_after.chat.visits).toBe(3);
     },
     T,
   );

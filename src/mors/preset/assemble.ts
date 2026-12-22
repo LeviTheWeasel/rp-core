@@ -34,7 +34,7 @@
 // Name substitution (§6.4) is applied exactly to card fields, the persona description, examples, lore entry text and
 // card override fields: `{{char}}` / `{{user}}` (no inner whitespace, ASCII case-insensitive) and `<BOT>`, `<CHAR>`,
 // `<USER>` (case-sensitive). Never to the author's note, memory, channel text, option text, separators or history.
-// Prompt transforms (§10.1) run through a hook (`applyPromptTransforms`, identity unless the caller passes one) on
+// Prompt transforms (§10.1) run through a hook (`applyPromptTransforms`, transforms.ts unless the caller passes one) on
 // history messages and lore entry text before they are laid out; the history `names` prefix comes after them.
 //
 // The result is the canonical message list plus everything the run decided, under `extensions["rp-core"]`
@@ -66,6 +66,7 @@ import {
   type VarType,
 } from './logic/index.ts';
 import { resolvePresetOptions } from './options.ts';
+import { applyPromptTransforms } from './transforms.ts';
 import type {
   Block,
   EvaluatePhase,
@@ -171,7 +172,7 @@ export type PromptTransformContext = {
 /** The prompt effect of §10 on history and lore text; returns one text per target, in order. */
 export type ApplyPromptTransforms = (targets: readonly PromptTransformTarget[], ctx: PromptTransformContext) => readonly string[] | Promise<readonly string[]>;
 
-/** Until transforms.ts lands: every text unchanged. */
+/** Every text unchanged (for callers that want assembly without the prompt effect). */
 export const identityPromptTransforms: ApplyPromptTransforms = (targets) => targets.map((t) => t.text);
 
 export type AssemblyHooks = { applyPromptTransforms?: ApplyPromptTransforms };
@@ -566,7 +567,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   for (const e of lore.at_depth ?? []) loreTexts.push({ entry: e, text: names(e.content) });
 
   // Prompt transforms on history and lore (one batch).
-  const transform = input.hooks?.applyPromptTransforms ?? identityPromptTransforms;
+  // Default: transforms.ts with the assembly's snapshot for every message (createPromptTransforms takes per-message states).
+  const transform = input.hooks?.applyPromptTransforms ?? applyPromptTransforms;
   const targets: PromptTransformTarget[] = [];
   history.forEach((m, i) => {
     const t: PromptTransformTarget = {

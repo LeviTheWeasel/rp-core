@@ -14,6 +14,7 @@
 // MORS Trace 0.2 and a report a card creator can read, for a session's answers, a replayed chat or
 // a saved trace (explain.ts). `preset check` (D-279): validate a MORS Preset v0 file and print its diagnostics
 // (preset.ts). `preset run` (D-279): run one MORS preset conformance case and print the assembled messages.
+// `preset test` (D-279): run conformance cases against their `expect` and print pass or fail per case.
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
@@ -363,8 +364,8 @@ flag mistake (--turn with --all or --last, a view flag with --json, --timeline o
   },
   preset: {
     flags: { json: 'bool' },
-    usage: 'rp-core preset check <file> [--json]\n       rp-core preset run <case.json> [--json]',
-    summary: 'validate a MORS preset file (draft standard) or run one of its test cases',
+    usage: 'rp-core preset check <file> [--json]\n       rp-core preset run <case.json> [--json]\n       rp-core preset test <case.json|dir>... [--json]',
+    summary: 'validate a MORS preset file (draft standard), or run its test cases',
     help: `check loads a MORS Preset v0 file ("format": "mors.preset") and validates it: the schema, the rules
 the schema can't express (one id namespace, option defaults, placement switches, one history block,
 declared chat variables), every template, condition and transform tag (MORS Logic load errors) and the
@@ -381,9 +382,18 @@ state, card, persona, lore, history, model, generation type, seed and clock) and
 the message list with where each message came from, then every block's decision (ran or skipped, and
 why), then the diagnostics. Nothing is sent to a model; display text, when a case produces it, is
 shown sanitised.
-  --json  print the whole result as one JSON object (messages, diagnostics, extensions)
+When the case has a reply, the commit stage follows: the captures, the stored text and the display
+text.
+  --json  print the whole result as one JSON object (messages, diagnostics, extensions, commit)
 Exit 0 with no error, 1 with any error, 5 when the case cannot be read, is not a valid case or cannot
-run, 64 for a flag mistake.`,
+run, 64 for a flag mistake.
+test runs every case named and every *.case.json under each directory named (recursively), and
+compares each run with the case's "expect": only the fields expect lists. One line per case: PASS,
+FAIL with the first difference (its JSON pointer, then the expected and actual values) or SKIP for a
+case without expect. A case that cannot be read or run is a FAIL. The counts go to stderr.
+  --json  print one JSON array: {file, case, status, errors?, differences?} per case
+Exit 0 when every compared case passed, 1 when any failed, 5 when a path cannot be read, a directory
+holds no case file or no case has expect, 64 for a flag mistake.`,
   },
   probe: {
     flags: { write: 'bool', json: 'bool', active: 'bool' },
@@ -839,10 +849,16 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
       });
     }
     case 'preset': {
+      const [what, ...rest] = p.positionals;
+      if (what === undefined) throw new UsageError('which preset command? rp-core preset check <file>, preset run <case.json> or preset test <case.json|dir>...', name);
+      if (what !== 'check' && what !== 'run' && what !== 'test') throw new UsageError(`unknown preset command ${JSON.stringify(what)}; there are check, run and test`, name);
+      if (what === 'test') {
+        if (rest.length === 0) throw new UsageError('preset test needs case files or directories', name);
+        const { cmdPresetTest } = await import('./preset.ts');
+        return cmdPresetTest({ io, paths: rest, json });
+      }
       noPositionals(p, name, 2);
-      const [what, file] = p.positionals;
-      if (what === undefined) throw new UsageError('which preset command? rp-core preset check <file> or rp-core preset run <case.json>', name);
-      if (what !== 'check' && what !== 'run') throw new UsageError(`unknown preset command ${JSON.stringify(what)}; there are check and run`, name);
+      const file = rest[0];
       if (file === undefined) throw new UsageError(what === 'check' ? 'preset check needs a file' : 'preset run needs a case file', name);
       if (what === 'run') {
         const { cmdPresetRun } = await import('./preset.ts');

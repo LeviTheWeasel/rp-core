@@ -8,7 +8,7 @@
 // difference (D1): `lore_after` (a source block without content whose text is empty) is `empty` by §5.2; the golden
 // says `source_empty`, which §6.1 defines for wrappers only.
 //
-// The prompt effect of transforms (§10) is not part of assembly.ts (a hook, identity until transforms.ts lands).
+// The prompt effect of transforms (§10) is a hook of assemble.ts (transforms.ts by default).
 // The Lantern history needs it once (`sign_prompt_trim`, depth.min 2, takes the sign off the greeting), so these
 // tests pass a small stand-in hook that runs the preset's prompt transforms with plain ECMAScript regexes; with the
 // identity hook exactly that message differs.
@@ -16,8 +16,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ApplyPromptTransforms } from '../../src/mors/preset/assemble.ts';
-import { compareCase, runCaseFile } from '../../src/mors/preset/case.ts';
+import { identityPromptTransforms, type ApplyPromptTransforms } from '../../src/mors/preset/assemble.ts';
+import { compareCase, defaultCaseHooks, runCaseFile } from '../../src/mors/preset/case.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const CASE = join(ROOT, 'test', 'fixtures', 'mors-preset', 'cases', 'lantern.case.json');
@@ -43,14 +43,15 @@ const standInPrompt: ApplyPromptTransforms = (targets, ctx) =>
     return text;
   });
 
-const runLantern = (prompt?: ApplyPromptTransforms) => runCaseFile(CASE, prompt ? { applyPromptTransforms: prompt } : undefined);
+/** Runs the case with the default hooks (state.ts replay and commit stage), the prompt hook replaced when given. */
+const runLantern = (prompt?: ApplyPromptTransforms) => runCaseFile(CASE, prompt ? { ...defaultCaseHooks(), applyPromptTransforms: prompt } : undefined);
 
 describe('Lantern assembly against the golden', () => {
-  test('the case passes: messages, block decisions, options, writes, picks, draws, staged state, no diagnostics', async () => {
+  test('the case passes: messages, block decisions, options, writes, picks, draws, staged state, commit stage, no diagnostics', async () => {
     const r = await runLantern(standInPrompt);
     expect(r.errors).toEqual([]);
     expect(r.differences).toEqual([]);
-    expect(r.run!.notRun).toEqual(['commit']);
+    expect(r.run!.notRun).toEqual([]);
   });
 
   test('the 22 messages equal the golden (role and content)', async () => {
@@ -59,7 +60,7 @@ describe('Lantern assembly against the golden', () => {
   });
 
   test('with the identity prompt hook only the greeting keeps its sign (prompt transforms land with transforms.ts)', async () => {
-    const r = await runLantern();
+    const r = await runLantern(identityPromptTransforms);
     expect(r.differences!.map((d) => d.path)).toEqual(['/messages/11']);
     expect(r.run!.assembly!.messages[11]!.content).toBe('The door of the Lantern bangs open. Mara looks up from the bar.\n<sign>Stew: 2 coins</sign>');
   });

@@ -14,15 +14,27 @@
 // budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
 //
 // The snapshot comes from `state` when the case pins it, else from the `replay` hook (state.ts, §9.6) over the
-// history up to the baseline (§8.2), else from the declared defaults when no message carries a commit. The commit
-// stage (§9.4–§9.5, captures, stored and display text) runs through the `commit` hook when the case has a reply.
-// Until those modules land, a case that needs them reports so instead of guessing.
+// history up to the baseline (§8.2): declared defaults, then each message's commit (the active swipe's, for swipes)
+// and manual commits in order; a malformed or non-applying commit is a case error. The commit stage (§9.3–§9.5:
+// captures, strip, stored and display text) runs through the `commit` hook when the case has a reply. A history
+// message may carry `raw`, its raw reply text, which a `continue` re-reads (§9.4); without it the content is used.
+// The default hooks (defaultCaseHooks) are state.ts's; a caller passing hooks replaces them all.
+//
+// Transforms (§10, D-276) are wired the same way for every case: the prompt effect runs inside the assembly
+// (transforms.ts `createPromptTransforms`, unless the hooks carry their own `applyPromptTransforms`), each history
+// message reading the state for the history that ends at it (the `replay` hook over that prefix) when the case is
+// at S2 and its state is replayed, else the assembly's snapshot (a pinned `state`, S0 and S1: the current state);
+// lore entries read the snapshot. The `stored` effect runs in the commit stage after the captures' strip and tidy,
+// and `display` on the stored text, reading the state after the reply's commit (state.ts `commitReply`). The case's
+// `engine.transform_timeout_ms` is the budget of every transform and capture step (default 100 ms).
 //
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
 // extra diagnostics; `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
-// `stored`, `display`) by JSON equality. A field listed as null in an item means "absent". The diagnostics of a
+// `stored`, `display`) by JSON equality, and `captures` (the commit stage's capture trace, D-278: id, ran, matches,
+// ranges, ops, no_match, regex) the listed fields of each item, in document order, the lists having the same length.
+// A field listed as null in an item means "absent". The diagnostics of a
 // run are the load's, then the assembly's, then the commit stage's.
 
 import { readFileSync } from 'node:fs';
@@ -47,6 +59,8 @@ import { countCodepointsQuarter } from './budget.ts';
 import type { MorsDiagnostic } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset } from './load.ts';
 import { parseSeed } from './logic/index.ts';
+import { commitCaseReply, replayCaseHistory, StateInputError, type StateHooks } from './state.ts';
+import { createPromptTransforms, type PromptTransformOptions } from './transforms.ts';
 import { GENERATION_TYPES, ROLES, type GenerationType, type JsonValue, type Role, type StateLevel } from './types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
@@ -82,6 +96,7 @@ export type CaseExpect = {
   state_after?: JsonValue;
   stored?: string;
   display?: string;
+  captures?: Array<Record<string, unknown>>;
   [k: string]: unknown;
 };
 
@@ -125,16 +140,17 @@ export type CommitStage = {
   [k: string]: unknown;
 };
 
-export type CaseHooks = AssemblyHooks & {
-  /** §9.6: the snapshot for a history (declared defaults, then each message's commit in order). */
-  replay?: (loaded: LoadedPreset, history: readonly CaseHistoryMessage[], doc: CaseDocument) => Snapshot | Promise<Snapshot>;
-  /** §9.4–§9.5 and the stored / display effects for the case's reply. */
-  commit?: (args: { loaded: LoadedPreset; doc: CaseDocument; assembly: AssemblyResult; history: readonly CaseHistoryMessage[] }) => CommitStage | Promise<CommitStage>;
-};
+export type CaseHooks = AssemblyHooks &
+  StateHooks & {
+    /** §9.6: the snapshot for a history (declared defaults, then each message's commit in order). May throw StateInputError. */
+    replay?: (loaded: LoadedPreset, history: readonly CaseHistoryMessage[], doc: CaseDocument) => Snapshot | Promise<Snapshot>;
+    /** §9.4–§9.5 and the stored / display effects for the case's reply; `hooks` are the case's hooks (applyStored, applyDisplay, match). */
+    commit?: (args: { loaded: LoadedPreset; doc: CaseDocument; assembly: AssemblyResult; history: readonly CaseHistoryMessage[]; hooks: CaseHooks }) => CommitStage | Promise<CommitStage>;
+  };
 
-/** The hooks a case runs with unless the caller passes others. State and transforms register theirs here as they land. */
+/** The hooks a case runs with unless the caller passes others: state.ts replay and commit stage. */
 export function defaultCaseHooks(): CaseHooks {
-  return {};
+  return { replay: replayCaseHistory, commit: commitCaseReply };
 }
 
 export type CaseRun = {
@@ -378,9 +394,10 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   const history = caseHistory.map(toHistoryMessage);
   // The snapshot: pinned, replayed, or the defaults.
   let snapshot: Snapshot | undefined;
+  let baseline: CaseHistoryMessage[] = [];
   try {
     const { history: before } = generationHistory(history, gen);
-    const baseline = caseHistory.slice(0, before.length);
+    baseline = caseHistory.slice(0, before.length);
     if (doc.state !== undefined) snapshot = { chat: doc.state.chat ?? {}, picks: doc.state.picks ?? {} };
     else if (hooks.replay) snapshot = await hooks.replay(loaded, baseline, doc);
     else if (baseline.some(carriesState)) {
@@ -389,11 +406,36 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       return out;
     }
   } catch (e) {
+    if (e instanceof StateInputError) {
+      out.errors.push({ path: e.path, message: e.message });
+      return out;
+    }
     if (!(e instanceof AssemblyInputError)) throw e;
     out.errors.push({ path: '/gen/target', message: e.message });
     return out;
   }
   const limit = doc.budget?.limit_tokens;
+  const level = doc.engine?.state_level ?? 'S2';
+  // The prompt effect (§10, D-276): per-message states at S2 when the state is replayed, else the snapshot.
+  let applyPromptTransforms = hooks.applyPromptTransforms;
+  if (applyPromptTransforms === undefined) {
+    const popts: PromptTransformOptions = {};
+    const replay = hooks.replay;
+    if (replay && doc.state === undefined && level === 'S2') {
+      const states = new Map<number, Promise<Snapshot>>();
+      popts.stateFor = (t) => {
+        if (t.index >= baseline.length) return undefined;
+        let s = states.get(t.index);
+        if (s === undefined) {
+          s = Promise.resolve(replay(loaded, baseline.slice(0, t.index + 1), doc));
+          states.set(t.index, s);
+        }
+        return s;
+      };
+    }
+    if (doc.engine?.transform_timeout_ms !== undefined) popts.timeoutMs = doc.engine.transform_timeout_ms;
+    applyPromptTransforms = createPromptTransforms(popts);
+  }
   let assembly: AssemblyResult;
   try {
     assembly = await assemble({
@@ -413,9 +455,9 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       gen,
       seed: doc.seed,
       ...(doc.clock ? { clock: doc.clock } : {}),
-      engine: { state_level: doc.engine?.state_level ?? 'S2', allow_overrides: doc.engine?.allow_overrides !== false },
+      engine: { state_level: level, allow_overrides: doc.engine?.allow_overrides !== false },
       ...(limit !== undefined && limit !== null ? { budget: { limit_tokens: limit, count: countCodepointsQuarter } } : {}),
-      hooks,
+      hooks: { ...hooks, applyPromptTransforms },
     });
   } catch (e) {
     if (!(e instanceof AssemblyInputError)) throw e;
@@ -435,7 +477,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   }
   if (doc.reply !== undefined) {
     if (hooks.commit) {
-      const stage = await hooks.commit({ loaded, doc, assembly, history: caseHistory });
+      const stage = await hooks.commit({ loaded, doc, assembly, history: caseHistory, hooks });
       out.commit = stage;
       out.diagnostics.push(...stage.diagnostics);
     } else out.notRun.push('commit');
@@ -527,10 +569,13 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
     }
     for (const d of left) diffs.push({ path: '/diagnostics', message: `unexpected diagnostic ${String(d.code)}${d.id !== undefined ? ` (${String(d.id)})` : ''}: ${String(d.message)}`, actual: d });
   }
-  for (const k of ['commit', 'state_after', 'stored', 'display'] as const) {
+  for (const k of ['commit', 'state_after', 'stored', 'display', 'captures'] as const) {
     if (expect[k] === undefined) continue;
     if (!run.commit) diffs.push({ path: `/${k}`, message: `${k}: the commit stage did not run${run.notRun.includes('commit') ? ' (not available in this build)' : ''}.`, expected: expect[k] });
-    else if (!same(expect[k], run.commit[k])) diffs.push({ path: `/${k}`, message: `${k} differs.`, expected: expect[k], actual: run.commit[k] });
+    else if (k === 'captures') {
+      const got = run.commit.captures;
+      compareItems('captures', expect.captures!, Array.isArray(got) ? (got as object[]) : [], diffs);
+    } else if (!same(expect[k], run.commit[k])) diffs.push({ path: `/${k}`, message: `${k} differs.`, expected: expect[k], actual: run.commit[k] });
   }
   return diffs;
 }

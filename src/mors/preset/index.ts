@@ -13,8 +13,11 @@
 // - assemble(input): one generation (§5, §6, §8) → AssemblyResult (assemble.ts; D-273, D-278), with budget.ts (§8.3).
 // - runCase / runCaseFile / compareCase: the conformance case format `mors.preset.case` 0.1 (case.ts; D-277).
 // - sanitizeDisplay: the §11.4 floor for any view that shows display text (sanitize.ts).
-//
-// State and transforms add their entry points here as they land.
+// - State (state.ts; §9, D-274): replaySnapshot / replayStates (§9.6), commitReply (§9.3–§9.5: captures, strip,
+//   tidy, stored and display), reprocess and manualCommit (§9.7), and the ops, conversions and RFC 6902 patch.
+// - Transforms (transforms.ts; §10, D-275, D-276): applyEffect over targets, applyStored / displayText on one text,
+//   textEffect (the commit stage's stored / display hook), the assembly's prompt hook (applyPromptTransforms,
+//   createPromptTransforms with per-message states) and listTransforms.
 
 import type { MorsDiagnostic, MorsLevel } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset, type LoadHooks, type PresetLoad } from './load.ts';
@@ -82,6 +85,67 @@ export {
   type CommitStage,
 } from './case.ts';
 export { sanitizeDisplay } from './sanitize.ts';
+export {
+  applyEffect,
+  applyPromptTransforms,
+  applyStored,
+  createPromptTransforms,
+  displayText,
+  listTransforms,
+  textEffect,
+  type EffectResult,
+  type PromptTransformOptions,
+  type TextHookContext,
+  type TransformContext,
+  type TransformInfo,
+  type TransformRecord,
+  type TransformTarget,
+} from './transforms.ts';
+export {
+  applyCommit,
+  applyCommitOp,
+  applyCommitOps,
+  applyManual,
+  commitCaseReply,
+  commitReply,
+  convertCaptured,
+  deepMerge,
+  defaultChatState,
+  identityTextTransforms,
+  initialSnapshot,
+  jsonEqual,
+  jsonPatch,
+  manualCommit,
+  presetTextTransforms,
+  readCommit,
+  readManual,
+  replayCaseHistory,
+  replaySnapshot,
+  replayStates,
+  reprocess,
+  resolveCaptureOp,
+  runCaptures,
+  stagedCommitParts,
+  StateInputError,
+  stripAndTidy,
+  type ApplyTextTransforms,
+  type CaptureError,
+  type CaptureRun,
+  type CaptureTrace,
+  type Commit,
+  type CommitOp,
+  type CommitOutcome,
+  type CommitReplyArgs,
+  type ManualCommit,
+  type RegexMatcher,
+  type ReplyStatus,
+  type ReprocessArgs,
+  type ReprocessOutcome,
+  type StateHooks,
+  type StateMessage,
+  type TextTransformContext,
+  type TextTransformResult,
+} from './state.ts';
 
 /**
  * Loads a preset. A string is JSON text; anything else is taken as the parsed document (to load a document that
