@@ -1,25 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// One lore verdict → one trace v0 decision (D-248), and an entry's position → the anchor it asks for
-// (D-247). This is the normative mapping: one exhaustive switch over every reason the engine can give,
-// with a `never` check, so a new LoreFireReason or LoreSkipReason fails to compile until it has a
-// stage and a trace reason here. Nothing in this file decides anything about lore; it only renames.
+// One lore verdict → one trace 0.2 decision (D-248, D-258, D-259, D-260), and an entry's position →
+// the anchor it asks for (D-247). This is the normative mapping: one exhaustive switch over every
+// reason the engine can give, with a `never` check, so a new LoreFireReason or LoreSkipReason fails
+// to compile until it has a stage and a trace reason here. Nothing in this file decides anything
+// about lore; it only renames (and truncates a roll for the document).
 
 import type { ChatRole, LorePosition } from '../formats/native.ts';
 import type { LoreFireReason, LoreSkipReason, LoreVerdict } from '../lore/engine.ts';
+import { parseRegexKey } from '../lore/keys.ts';
 import { normDepth } from '../prompt/depth.ts';
-import type { TraceAnchor, TraceDecision, TraceRef, TraceVia } from './types.ts';
+import { ownPlaceAnchor } from './anchor.ts';
+import type { TraceAnchor, TraceDecision, TraceRef, TraceRoll, TraceVia } from './types.ts';
 
 /**
- * The reporting-only fields of D-246 (`via`, `detail.group`), typed here as optional so this module reads
- * them the same whether or not the engine's own LoreVerdict declares them yet.
+ * The reporting-only fields of D-246 (`via`, `detail.group`) and D-259 (`wokenBy`), typed here as
+ * optional so this module reads them the same whether or not the engine's own LoreVerdict declares
+ * them yet.
  */
 type GroupDetail = { name: string; winner?: { book: string; id: string } };
 export type ExplainVerdict = LoreVerdict & {
   via?: LoreFireReason;
   detail?: LoreVerdict['detail'] & { group?: GroupDetail };
+  /** Explain only (D-259): the entries accepted earlier whose expanded text woke this one by recursion. */
+  wokenBy?: readonly { book: string; id: string }[];
 };
+
+/** Decimal places roll.value keeps (spec §2: truncated toward zero). */
+export const ROLL_DECIMALS = 10;
+
+/**
+ * A drawn value truncated toward zero to ROLL_DECIMALS places (D-260): the exact binary value's
+ * decimal expansion (toFixed(100) is exact for a double in [0, 1)) cut after the tenth place. Not
+ * Math.trunc(v * 1e10) / 1e10, whose product rounds (0.73 → 0.73, though its binary value is
+ * 0.72999…). The result is ≤ v, so a draw below 1 stays below 1. The pass rule was decided on v.
+ */
+export function truncRoll(value: number): number {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e21) return value;
+  const s = value.toFixed(100);
+  const dot = s.indexOf('.');
+  return Number(dot < 0 ? s : s.slice(0, dot + 1 + ROLL_DECIMALS));
+}
 
 /** What the verdict alone does not know: the turn's placement facts for this entry. */
 export interface DecisionContext {
@@ -32,7 +54,12 @@ export interface DecisionContext {
   blankOutlet?: boolean;
   /** It fired with an expanded text of '' (a router entry that only wakes others). */
   emptyText?: boolean;
-  /** Index of the turn's delivery that carries its text (the first, when it lands in several). */
+  /**
+   * Indices of the turn's deliveries that carry its text, in delivery order. A fired entry that is
+   * neither empty nor unsent and has none was dropped while the request was built (D-258).
+   */
+  deliveries?: readonly number[];
+  /** The single delivery that carries its text: the same as `deliveries: [delivery]` (kept for callers that know one). */
   delivery?: number;
   /** The anchor its position asks for (anchorOfPosition, with the author's note depth and role). */
   requested?: TraceAnchor;
@@ -60,12 +87,11 @@ export function anchorOfPosition(position: LorePosition, note?: NotePlace): Trac
         return { anchor: 'author_note_top', ...notePlace(note) };
       case 'note_after':
         return { anchor: 'author_note_bottom', ...notePlace(note) };
-      // RoleCall/Compendium positions with no v0 anchor (prompt top, prompt bottom, before the chat):
-      // 'other' until the spec has names for them (feedback).
+      // RoleCall/Compendium positions: the prompt's top and bottom, and the recap slot (D-258).
       case 'top':
       case 'bottom':
       case 'recap':
-        return { anchor: 'other' };
+        return ownPlaceAnchor(position);
       default: {
         const unknown: never = position;
         throw new Error(`unmapped lore position ${String(unknown)}`);
@@ -77,7 +103,8 @@ export function anchorOfPosition(position: LorePosition, note?: NotePlace): Trac
     return { anchor: 'at_depth', depth: normDepth(position.depth), role: position.role ?? 'system' };
   }
   const outlet = position.outlet.trim();
-  // A blank outlet name is valid ST data (position 7 without outletName) but `named` needs a name: 'other'.
+  // A blank outlet name is valid ST data (position 7 without outletName) but `named` needs a name:
+  // 'other' with no label, as the spec prescribes.
   return outlet === '' ? { anchor: 'other' } : { anchor: 'named', outlet };
 }
 
@@ -121,12 +148,12 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
       return withErrors({ ...base, stopped_at: 'match', reason: 'exclude_recursion', ...matchFacts(v) }, v);
     case 'chance':
       return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'chance', via: viaOf(v), ...matchFacts(v), ...rollOf(v) },
+        { ...base, stopped_at: 'selection', reason: 'chance', ...afterMatch(v), ...rollOf(v) },
         v,
       );
     case 'group-lost':
       return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'group_lost', via: viaOf(v), ...matchFacts(v), ...groupOf(v) },
+        { ...base, stopped_at: 'selection', reason: 'group_lost', ...afterMatch(v), ...groupOf(v) },
         v,
       );
     case 'budget-cut':
@@ -135,8 +162,7 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
           ...base,
           stopped_at: 'admission',
           reason: v.detail?.overflowed ? 'budget_overflowed' : 'budget_cut',
-          via: viaOf(v),
-          ...matchFacts(v),
+          ...afterMatch(v),
           cost: {
             units: v.detail?.cost ?? v.tokens,
             ...(v.detail?.left !== undefined ? { left: v.detail.left } : {}),
@@ -151,16 +177,20 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
   }
 }
 
-/** A fired entry: delivered, fired empty, or stopped at placement when no part of the request took it. */
+/**
+ * A fired entry: delivered, fired empty, or stopped at placement: unbound when no part of the
+ * request took it, dropped when it was taken but its text is in no message sent (D-258).
+ */
 function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx: DecisionContext): TraceDecision {
   const requested = ctx.requested ?? requestedFromUnsent(ctx.unsent) ?? { anchor: 'other' as const };
   const common: TraceDecision = {
     ...base,
-    via: why,
+    via: why === 'key' ? keyVia(v) : why,
     ...matchFacts(v),
     ...rollOf(v),
     ...(why === 'sticky' ? timer('sticky_left', v.detail?.remaining) : {}),
     cost: { units: v.tokens },
+    ...wokenBy(v, why),
   };
   // Empty text first: assemble never lists an empty entry as unsent (there was nothing to send).
   if (ctx.emptyText) return { ...common, result: 'fired_empty', placement: { requested, status: 'empty' } };
@@ -173,11 +203,22 @@ function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx:
       placement: { requested, status: 'unbound' },
     };
   }
+  const ds = deliveriesOf(ctx);
+  const first = ds[0];
+  if (first === undefined) {
+    return { ...common, result: 'stopped', stopped_at: 'placement', reason: 'dropped', placement: { requested, status: 'dropped' } };
+  }
   return {
     ...common,
     result: 'delivered',
-    placement: { requested, status: 'bound', ...(ctx.delivery !== undefined ? { delivery: ctx.delivery } : {}) },
+    placement: { requested, status: 'bound', delivery: first, ...(ds.length > 1 ? { deliveries: ds } : {}) },
   };
+}
+
+/** The context's deliveries, in order and once each. */
+function deliveriesOf(ctx: DecisionContext): number[] {
+  const all = ctx.deliveries ?? (ctx.delivery !== undefined ? [ctx.delivery] : []);
+  return [...new Set(all)];
 }
 
 /** The named anchor an unsent outlet value names, when the caller passed no requested anchor. */
@@ -185,6 +226,12 @@ function requestedFromUnsent(unsent: string | undefined): TraceAnchor | undefine
   const m = unsent === undefined ? null : /^\{\{outlet::([\s\S]*)\}\}$/.exec(unsent);
   const name = m?.[1]?.trim();
   return name ? { anchor: 'named', outlet: name } : undefined;
+}
+
+/** via, matched_keys, pass and woken_by of a stop after match (selection, admission). */
+function afterMatch(v: ExplainVerdict): Pick<TraceDecision, 'via' | 'matched_keys' | 'pass' | 'woken_by'> {
+  const via = viaOf(v);
+  return { via, ...matchFacts(v), ...wokenBy(v, via) };
 }
 
 /** matched_keys and pass for every entry that reached matching (the example omits both at eligibility). */
@@ -199,15 +246,34 @@ function matchFacts(v: ExplainVerdict): { matched_keys: string[]; pass: number }
  * than drop it; the engine sets `via` for every such verdict, so the guess is a fallback only.
  */
 function viaOf(v: ExplainVerdict): TraceVia {
-  if (v.via !== undefined) return v.via;
-  if (v.loop > 0) return 'recursion';
-  return v.matched.length > 0 ? 'key' : 'constant';
+  const via: LoreFireReason = v.via ?? (v.loop > 0 ? 'recursion' : v.matched.length > 0 ? 'key' : 'constant');
+  return via === 'key' ? keyVia(v) : via;
 }
 
-/** A roll, only when one was drawn (probability 0 fails without a draw, so there is no value). */
-function rollOf(v: ExplainVerdict): { roll?: { value: number; needed: number } } {
+/**
+ * A key activation is `regex` when every key that matched is a '/re/' key and none of them failed to
+ * compile (D-258, capability via.regex): the explain layer decides it from the keys as written, the
+ * engine does not change for it. A mixed match, or a regex that fell back to its literal text, stays `key`.
+ */
+function keyVia(v: ExplainVerdict): 'key' | 'regex' {
+  if (v.matched.length === 0) return 'key';
+  const failed = new Set(v.regexErrors ?? []);
+  return v.matched.every((k) => !failed.has(k) && parseRegexKey(k.trim()) !== null) ? 'regex' : 'key';
+}
+
+/**
+ * woken_by (D-259): only on a decision whose activation was recursion (the schema forbids it
+ * elsewhere), and only when the engine named at least one waker (a match across the join of two
+ * texts names none).
+ */
+function wokenBy(v: ExplainVerdict, via: TraceVia): { woken_by?: TraceRef[] } {
+  return via === 'recursion' && v.wokenBy !== undefined && v.wokenBy.length > 0 ? { woken_by: v.wokenBy.map(refOf) } : {};
+}
+
+/** A roll, only when one was drawn (probability 0 fails without a draw, so there is no value); value truncated (D-260). */
+function rollOf(v: ExplainVerdict): { roll?: TraceRoll } {
   const d = v.detail;
-  return d?.rolled !== undefined && d.needed !== undefined ? { roll: { value: d.rolled, needed: d.needed } } : {};
+  return d?.rolled !== undefined && d.needed !== undefined ? { roll: { value: truncRoll(d.rolled), needed: d.needed } } : {};
 }
 
 function groupOf(v: ExplainVerdict): { group?: { name: string; winner?: TraceRef } } {

@@ -11,7 +11,7 @@
 // swallowed) gives none. Nothing here decides what is sent: assemble notes where it put a bucket,
 // and settleDestinations keeps the notes whose message the sent request really holds.
 
-import type { TraceAnchor } from '../../explain/anchor.ts';
+import { ownPlaceAnchor, type TraceAnchor } from '../../explain/anchor.ts';
 import type { ChatRole } from '../../formats/native.ts';
 import type { LorePlacement, LorePlacementRefs, LoreRef, LoreSlotName } from '../../lore/place.ts';
 import type { PromptMsg } from '../../providers/types.ts';
@@ -44,7 +44,7 @@ export type LoreBucket =
 /**
  * The trace anchor of a bucket (D-247): the slots and the author's note by name, an outlet as
  * `named`, a depth entry `at_depth` with its depth as depth.ts places it. top / bottom / recap are
- * RoleCall and Compendium places v0 has no anchor for: `other` (trace-v0 feedback).
+ * RoleCall and Compendium places: prompt_top, prompt_bottom, and `other` labelled 'recap' (D-258).
  */
 export function bucketAnchor(b: LoreBucket): TraceAnchor {
   switch (b.kind) {
@@ -72,7 +72,7 @@ export function bucketAnchor(b: LoreBucket): TraceAnchor {
     case 'depth':
       return { anchor: 'at_depth', depth: normDepth(b.depth), role: b.role };
     case 'own':
-      return { anchor: 'other' };
+      return ownPlaceAnchor(b.place);
     default: {
       const never: never = b;
       return never;

@@ -1274,6 +1274,7 @@ export function presetFromRow(row: unknown, chat?: PresetChat & { name?: string 
       code: 'unknown_macro',
       path: 'prompts[*].content',
       message: `macros rp-core does not run stay literal text: ${[...names].map((n) => `{{${n}}}`).join(', ')}`,
+      data: { macros: [...names] },
     });
   }
   if (markers.length > 0) {

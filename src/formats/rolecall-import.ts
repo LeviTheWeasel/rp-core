@@ -163,7 +163,7 @@ function checked<T>(v: Validation<T>, what: string): T {
 }
 
 /** The chats --chat names, in the bundle's order (parents before their branches). */
-function chooseChats(bundle: StoryBundle, choice: string): StoryChat[] {
+export function chooseChats(bundle: StoryBundle, choice: string): StoryChat[] {
   const c = choice.trim();
   if (c === '' || c === 'main') {
     const main = bundle.chats.find((x) => x.id === bundle.mainChatId);

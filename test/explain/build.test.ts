@@ -1,15 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The trace turn builder (D-247, D-249, D-250): complete accounting (one decision per entry of every
-// book read, books in source order, entries in book order), deliveries from the destination log with
-// the message they landed in, placement.delivery at the first of them, the drift check, the routed
-// count and --with-text. Every document built here validates against the vendored schema.
+// The trace turn builder (D-247, D-249, D-250, D-258, D-263): complete accounting (one decision per
+// entry of every book read, books in source order, entries in book order, routed entries included),
+// deliveries from the destination log with the message they landed in (or the prefill),
+// placement.delivery(ies), dropped entries, the drift check with its causes, unavailable turns,
+// run.books with settings and shadowed books, the document's cost scale and the lone-surrogate
+// scrub, and the output helpers (run.filter, no titles). Every document built here validates
+// against the vendored schema.
 import { describe, expect, test } from 'bun:test';
 import type { Character, LoreEntry } from '../../src/formats/native.ts';
-import { buildTrace, buildTraceTurn, mergeBooks, traceBooks, type TraceTurnInput } from '../../src/explain/build.ts';
+import {
+  buildTrace,
+  buildTraceTurn,
+  mergeBooks,
+  shadowedDiagnostics,
+  traceBooks,
+  UNAVAILABLE_CODES,
+  unavailableTurn,
+  type TraceTurnInput,
+} from '../../src/explain/build.ts';
+import { canonicalTrace } from '../../src/explain/canonical.ts';
+import { selectEntry, withoutTitles } from '../../src/explain/output.ts';
 import { traceProducer } from '../../src/explain/producer.ts';
-import type { TraceBook, TraceDecision, TraceTurn } from '../../src/explain/types.ts';
+import type { TraceBook, TraceDecision, TraceRun, TraceTurn } from '../../src/explain/types.ts';
 import { entryLabel } from '../../src/lore/engine.ts';
 import { assemble, budgetUnits, type AssembleInput, type AssembleResult } from '../../src/prompt/assemble.ts';
 import { loreSources } from '../../src/prompt/assemble/lore.ts';
@@ -65,8 +79,8 @@ function turnFrom(asm: Ok, base: AssembleInput, more: Partial<TraceTurnInput> = 
   });
 }
 
-function docOf(turns: TraceTurn[], books: TraceBook[], withText = false) {
-  return buildTrace(traceProducer(), { mode: 'preview', seed: '0', books, cost: { method: 'chars' }, includes_text: withText }, turns);
+function docOf(turns: TraceTurn[], books: TraceBook[], withText = false, more: Partial<TraceRun> = {}) {
+  return buildTrace(traceProducer(), { mode: 'preview', seed: '0', books, cost: { method: 'chars' }, includes_text: withText, ...more }, turns);
 }
 
 const byId = (t: TraceTurn, id: string): TraceDecision => t.entries.find((d) => d.ref.entry === id)!;
@@ -79,11 +93,13 @@ describe('buildTraceTurn', () => {
     expect(t.entries.map((d) => `${d.ref.binding}:${d.ref.entry}`)).toEqual(sources.flatMap((s) => s.book.entries.map((e) => entryLabel(s.key, e.id))));
     expect(t.entries.map((d) => d.ref.binding)).toEqual(['@card', '@card', ...HARBOR.map(() => 'harbor')]);
     const books = traceBooks(sources, asm.trace.loreHashes);
-    expect(books.map((b) => [b.binding, b.scope, b.entries])).toEqual([
-      ['@card', 'card', 2],
-      ['harbor', 'session', HARBOR.length],
+    expect(books.map((b) => [b.binding, b.scope, b.entries, b.settings])).toEqual([
+      ['@card', 'card', 2, { scan_depth: 2, recursion: true }],
+      ['harbor', 'session', HARBOR.length, { scan_depth: 2, recursion: true }],
     ]);
     expect(books.every((b) => /^[0-9a-f]{16}$/.test(b.revision ?? ''))).toBe(true);
+    expect(t.message_count).toBe(asm.messages.length);
+    expect(t.status).toBeUndefined();
     expect(validateTrace(docOf([t], books))).toEqual([]);
   });
 
@@ -152,7 +168,7 @@ describe('buildTraceTurn', () => {
     expect(validateTrace(docOf([t], traceBooks(loreSources(base.cast, base.lorebooks)), true))).toEqual([]);
   });
 
-  test('a src that is not sent exactly once, and the prefill: no message, a diagnostic', () => {
+  test('a src that is not sent exactly once: no message, a warning; the prefill: in prefill, no message, no diagnostic', () => {
     const { asm, base } = run();
     const dests = asm.loreDestinations!;
     const first = dests[0]!;
@@ -161,26 +177,46 @@ describe('buildTraceTurn', () => {
       srcs: [...asm.messages.map((m) => m.src)],
     });
     expect(t.deliveries[0]!.message).toBeUndefined();
+    expect(t.deliveries[0]!.in).toBeUndefined();
     expect(t.deliveries[1]!.message).toBeUndefined();
-    expect(t.diagnostics).toEqual([
-      expect.objectContaining({ code: 'delivery.message_unknown', severity: 'warning' }),
-      expect.objectContaining({ code: 'delivery.message_unknown', severity: 'info' }),
-    ]);
+    expect(t.deliveries[1]!.in).toBe('prefill');
+    expect(t.deliveries.slice(2).every((d) => d.in === undefined && d.message !== undefined)).toBe(true);
+    expect(t.diagnostics).toEqual([expect.objectContaining({ code: 'delivery.message_unknown', severity: 'warning', ref: t.deliveries[0]!.entries[0] })]);
+    // Its entries landed in both, so both deliveries are theirs.
+    const firstRef = t.deliveries[0]!.entries[0]!;
+    expect(t.entries.find((d) => d.ref.entry === firstRef.entry)!.placement).toMatchObject({ delivery: 0, deliveries: [0, 1] });
     const twice = turnFrom(asm, base, { srcs: [...asm.messages.map((m) => m.src), ...asm.messages.map((m) => m.src)] });
     expect(twice.deliveries.every((d) => d.message === undefined)).toBe(true);
     expect(validateTrace(docOf([t, twice], []))).toEqual([]);
   });
 
-  test('a delivered entry no destination names gets delivery.missing', () => {
+  test('a fired entry no destination names was dropped: stopped at placement, no diagnostic', () => {
     const { asm, base } = run();
+    const sent = turnFrom(asm, base).entries.filter((d) => d.result === 'delivered').map((d) => d.ref.entry);
+    expect(sent.length).toBeGreaterThan(0);
     const t = turnFrom(asm, base, { destinations: [] });
-    expect(byId(t, 'mill').placement!.delivery).toBeUndefined();
-    expect((t.diagnostics ?? []).filter((d) => d.code === 'delivery.missing').map((d) => d.ref?.entry)).toEqual(
-      t.entries.filter((d) => d.result === 'delivered').map((d) => d.ref.entry),
-    );
+    expect(t.entries.filter((d) => d.result === 'delivered')).toEqual([]);
+    for (const id of sent) {
+      expect(byId(t, id)).toMatchObject({ result: 'stopped', stopped_at: 'placement', reason: 'dropped', placement: { status: 'dropped' } });
+      expect(byId(t, id).placement!.delivery).toBeUndefined();
+    }
+    expect(byId(t, 'mill').via).toBe('key');
+    expect(t.diagnostics).toBeUndefined();
+    expect(validateTrace(docOf([t], []))).toEqual([]);
   });
 
-  test('a blank outlet name: stopped at placement, unbound_outlet, no delivery.missing', () => {
+  test('one entry in several deliveries: placement.deliveries lists all, delivery is the first', () => {
+    const { asm, base } = run();
+    const dests = asm.loreDestinations!;
+    const mill = dests.findIndex((d) => d.refs.some((r) => r.id === 'mill'));
+    // The mill's bucket used a second time (an outlet named in two blocks gives two records).
+    const t = turnFrom(asm, base, { destinations: [...dests, dests[mill]!] });
+    expect(byId(t, 'mill').placement).toMatchObject({ status: 'bound', delivery: mill, deliveries: [mill, dests.length] });
+    expect(byId(t, 'deep').placement!.deliveries).toBeUndefined();
+    expect(validateTrace(docOf([t], []))).toEqual([]);
+  });
+
+  test('a blank outlet name: stopped at placement, unbound_outlet, not dropped', () => {
     // ST position 7 without outletName: no {{outlet::}} can name it, so its text goes nowhere
     // (assemble's unsent list holds named outlets only). An empty text stays fired_empty.
     const book = [...HARBOR, always('blank', { content: 'Blank outlet.', position: { outlet: '  ' } }), always('blank0', { content: '', position: { outlet: '' } })];
@@ -195,7 +231,6 @@ describe('buildTraceTurn', () => {
     });
     expect(byId(t, 'blank').text).toBeUndefined();
     expect(byId(t, 'blank0')).toMatchObject({ result: 'fired_empty', placement: { requested: { anchor: 'other' }, status: 'empty' } });
-    expect((t.diagnostics ?? []).filter((d) => d.code === 'delivery.missing')).toEqual([]);
     expect(t.deliveries.some((d) => d.entries.some((r) => r.entry === 'blank'))).toBe(false);
     expect(validateTrace(docOf([t], traceBooks(loreSources(base.cast, base.lorebooks)), true))).toEqual([]);
   });
@@ -206,20 +241,56 @@ describe('buildTraceTurn', () => {
     expect(same.diagnostics).toBeUndefined();
     // Stored: 'fog' was delivered then, 'mill' was not; the secret's unsent entry never counts.
     const stored = [...asm.trace.lore.fired.filter((f) => f.id !== 'mill'), { book: 'harbor', id: 'fog', why: 'key' }];
-    const t = turnFrom(asm, base, { stored: { fired: stored, unsent: asm.trace.lore.unsent ?? {}, cause: 'Since this answer was written, lorebook harbor changed.' } });
+    const t = turnFrom(asm, base, {
+      stored: { fired: stored, unsent: asm.trace.lore.unsent ?? {}, cause: 'Since this answer was written, lorebook harbor changed.', causes: ['book:harbor', 'book:harbor', 'preset'] },
+    });
     expect(t.diagnostics).toHaveLength(1);
     const d = t.diagnostics![0]!;
-    expect(d).toMatchObject({ code: 'trace.inputs_changed', severity: 'warning' });
+    expect(d).toMatchObject({ code: 'trace.inputs_changed', severity: 'warning', data: { cause: ['book:harbor', 'preset'] } });
     expect(d.message).toContain('delivered now but not then: harbor:mill');
     expect(d.message).toContain('delivered then but not now: harbor:fog');
     expect(d.message).toContain('lorebook harbor changed');
+    // No named cause: no data.
+    const plain = turnFrom(asm, base, { stored: { fired: stored, unsent: asm.trace.lore.unsent ?? {} } });
+    expect(plain.diagnostics![0]!.data).toBeUndefined();
+    expect(validateTrace(docOf([t, plain], []))).toEqual([]);
   });
 
-  test('routed Compendium entries: one warning with the count', () => {
+  test('routed Compendium entries: eligibility routed in book order (switched off: disabled), whole book counted', () => {
+    // The lore run reads the book without 'fog' and 'off' (the Compendium took them); the trace walks it as bound.
+    const read = HARBOR.filter((e) => e.id !== 'fog' && e.id !== 'off');
+    const { asm, base } = run({ lorebooks: [source('harbor', read, { name: 'Harbor' })] });
+    const whole = { name: 'Harbor', entries: HARBOR };
+    const t = turnFrom(asm, base, { routedFrom: { harbor: whole } });
+    expect(t.entries.filter((d) => d.ref.binding === 'harbor').map((d) => d.ref.entry)).toEqual(HARBOR.map((e) => e.id));
+    expect(byId(t, 'fog')).toEqual({ ref: { binding: 'harbor', entry: 'fog' }, result: 'stopped', stopped_at: 'eligibility', reason: 'routed' });
+    expect(byId(t, 'off')).toMatchObject({ result: 'stopped', stopped_at: 'eligibility', reason: 'disabled' });
+    expect(byId(t, 'mill')).toMatchObject({ result: 'delivered' });
+    // No deliveries name a routed entry; no diagnostic counts them any more.
+    expect(t.deliveries.some((d) => d.entries.some((r) => r.entry === 'fog'))).toBe(false);
+    expect(t.diagnostics).toBeUndefined();
+    const sources = loreSources(base.cast, base.lorebooks);
+    const books = traceBooks(sources, asm.trace.loreHashes, { routedFrom: { harbor: whole } });
+    expect(books.find((b) => b.binding === 'harbor')!.entries).toBe(HARBOR.length);
+    expect(validateTrace(docOf([t], books))).toEqual([]);
+    // A routed entry's title rides along.
+    const titled = turnFrom(asm, base, { routedFrom: { harbor: { ...whole, entries: HARBOR.map((e) => (e.id === 'fog' ? { ...e, title: 'Fog Bank' } : e)) } } });
+    expect(byId(titled, 'fog').title).toBe('Fog Bank');
+  });
+
+  test('cost_scale rides on the turn until buildTrace drops the ones equal to run.cost.scale', () => {
     const { asm, base } = run();
-    const t = turnFrom(asm, base, { routed: 3 });
-    expect(t.diagnostics).toEqual([expect.objectContaining({ code: 'accounting.compendium_routed', severity: 'warning' })]);
-    expect(t.diagnostics![0]!.message).toContain('3 Compendium entries');
+    const a = turnFrom(asm, base, { costScale: 1.15 });
+    const b = turnFrom(asm, base, { index: 7, costScale: 1.2 });
+    expect(a.cost_scale).toBe(1.15);
+    // run.cost.scale: the newest available turn's when the caller gives none.
+    const doc = docOf([a, b], []);
+    expect(doc.run.cost.scale).toBe(1.2);
+    expect(doc.turns.map((t) => t.cost_scale)).toEqual([1.15, undefined]);
+    // The caller's scale wins; none anywhere is 1.
+    expect(docOf([a, b], [], false, { cost: { method: 'chars', scale: 1.15 } }).turns.map((t) => t.cost_scale)).toEqual([undefined, 1.2]);
+    expect(docOf([turnFrom(asm, base)], []).run.cost).toEqual({ method: 'chars', scale: 1 });
+    expect(validateTrace(doc)).toEqual([]);
   });
 
   test('verdicts out of line with the books are an error, never a guess', () => {
@@ -241,6 +312,156 @@ describe('buildTraceTurn', () => {
   });
 });
 
+describe('unavailable turns (D-263)', () => {
+  test('status unavailable, no entries, deliveries or budget, one diagnostic (warning by default)', () => {
+    const t = unavailableTurn({
+      index: 7,
+      messageId: 'a4',
+      chatLength: 8,
+      generation: 'normal',
+      seed: 2 ** 32 + 5,
+      diagnostic: { code: UNAVAILABLE_CODES.contextExceeded, message: 'The request no longer fits the context window.' },
+    });
+    expect(t).toEqual({
+      index: 7,
+      message_id: 'a4',
+      chat_length: 8,
+      generation: 'normal',
+      seed: '5',
+      status: 'unavailable',
+      entries: [],
+      deliveries: [],
+      diagnostics: [{ code: 'turn.context_exceeded', severity: 'warning', message: 'The request no longer fits the context window.' }],
+    });
+    const u = unavailableTurn({ index: 3, chatLength: 4, generation: 'swipe', diagnostic: { code: UNAVAILABLE_CODES.unbuildable, severity: 'error', data: { code: 'preset_invalid' } } });
+    expect(u.seed).toBeUndefined();
+    expect(u.diagnostics).toEqual([{ code: 'turn.unbuildable', severity: 'error', data: { code: 'preset_invalid' } }]);
+    expect(Object.values(UNAVAILABLE_CODES)).toEqual(['replay.continue_skipped', 'turn.not_recorded', 'turn.context_exceeded', 'turn.unbuildable']);
+    // Next to an ok turn, in a replayed and a recorded (seedless) run.
+    const { asm, base } = run();
+    const ok = turnFrom(asm, base, { costScale: 1.1 });
+    const doc = docOf([t, ok, u], traceBooks(loreSources(base.cast, base.lorebooks)), false, { mode: 'replayed' });
+    expect(validateTrace(doc)).toEqual([]);
+    // An unavailable turn's cost_scale never sets the run's (it has none); the ok turn's does.
+    expect(doc.run.cost.scale).toBe(1.1);
+    const { seed: _seed, ...recordedRun } = doc.run;
+    expect(validateTrace({ ...doc, run: { ...recordedRun, mode: 'recorded' } })).toEqual([]);
+  });
+});
+
+describe('run.books (D-258)', () => {
+  const lib = (name: string, n: number, more: object = {}) => ({ name, entries: Array.from({ length: n }, (_, i) => always(`e${i}`)), ...more });
+
+  test('settings on every book read: scan depth, recursion, stem matching', () => {
+    const books = traceBooks([
+      { key: '@card', book: lib('Card', 1, { scanDepth: 6, recursive: false }) },
+      { key: '@notes', book: lib('notes', 2, { scanDepth: 4, recursive: false, match: 'stem' }) },
+      { key: 'w', book: lib('World', 3) },
+    ]);
+    expect(books.map((b) => [b.binding, b.settings])).toEqual([
+      ['@card', { scan_depth: 6, recursion: false }],
+      ['@notes', { scan_depth: 4, recursion: false, match: 'stem' }],
+      ['w', { scan_depth: 2, recursion: true }],
+    ]);
+  });
+
+  test('shadowed books: listed with shadowed_by and their entries, where they would have been read, no settings', () => {
+    const sources = [
+      { key: '@persona', book: lib('Me', 1) },
+      { key: 'b', book: lib('B', 2) },
+      { key: 'a2', book: lib('Shared', 3) },
+    ];
+    const books = traceBooks(sources, {}, {
+      shadowed: [
+        { key: 'a1', book: lib('Shared', 4), by: 'a2' },
+        { key: '@card', book: lib('B', 5), by: 'b' },
+      ],
+    });
+    expect(books.map((b) => [b.binding, b.entries, b.shadowed_by])).toEqual([
+      ['@persona', 1, undefined],
+      ['@card', 5, 'b'],
+      ['b', 2, undefined],
+      ['a1', 4, 'a2'],
+      ['a2', 3, undefined],
+    ]);
+    expect(books.find((b) => b.binding === 'a1')!.settings).toBeUndefined();
+    // A shadowed persona book goes first.
+    expect(traceBooks([{ key: '@card', book: lib('C', 1) }], {}, { shadowed: [{ key: '@persona', book: lib('C', 2), by: '@card' }] }).map((b) => b.binding)).toEqual([
+      '@persona',
+      '@card',
+    ]);
+    // The diagnostic, once per run.
+    const diags = shadowedDiagnostics([{ key: 'a1', by: 'a2' }]);
+    expect(diags).toEqual([expect.objectContaining({ code: 'accounting.book_shadowed', severity: 'info', data: { binding: 'a1', shadowed_by: 'a2' } })]);
+    const doc = docOf([], books, false, { diagnostics: diags });
+    expect(validateTrace(doc)).toEqual([]);
+  });
+
+  test('a turn of a run with a shadowed book has no decisions for it', () => {
+    const { asm, base } = run();
+    const t = turnFrom(asm, base);
+    const books = traceBooks(loreSources(base.cast, base.lorebooks), asm.trace.loreHashes, { shadowed: [{ key: 'old', book: { name: 'Harbor', entries: HARBOR }, by: 'harbor' }] });
+    expect(books.map((b) => b.binding)).toEqual(['@card', 'old', 'harbor']);
+    expect(t.entries.some((d) => d.ref.binding === 'old')).toBe(false);
+    expect(validateTrace(docOf([t], books))).toEqual([]);
+  });
+});
+
+describe('the document', () => {
+  test('0.2, includes_titles defaults to true, lone surrogates scrubbed so the canonical form never throws', () => {
+    const { asm, base } = run({ lorebooks: [source('harbor', [always('odd', { title: 'Half \ud83d pair' })], { name: 'Bad \udc00 name' })] });
+    const t = turnFrom(asm, base);
+    const books = traceBooks(loreSources(base.cast, base.lorebooks));
+    const doc = docOf([t], books);
+    expect(doc.version).toBe('0.2');
+    expect(doc.run.includes_titles).toBe(true);
+    expect(docOf([t], books, false, { includes_titles: false }).run.includes_titles).toBe(false);
+    expect(doc.run.books.find((b) => b.binding === 'harbor')!.name).toBe('Bad \ufffd name');
+    expect(byId(doc.turns[0]!, 'odd').title).toBe('Half \ufffd pair');
+    expect(() => canonicalTrace(doc)).not.toThrow();
+    expect(validateTrace(doc)).toEqual([]);
+  });
+
+  test('deterministic: the same inputs give the same canonical bytes', () => {
+    const one = run();
+    const two = run();
+    const a = canonicalTrace(docOf([turnFrom(one.asm, one.base)], traceBooks(loreSources(one.base.cast, one.base.lorebooks), one.asm.trace.loreHashes)));
+    const b = canonicalTrace(docOf([turnFrom(two.asm, two.base)], traceBooks(loreSources(two.base.cast, two.base.lorebooks), two.asm.trace.loreHashes)));
+    expect(a).toBe(b);
+  });
+});
+
+describe('output helpers', () => {
+  test('selectEntry: one entry per turn, run.filter names it, books, deliveries and run diagnostics stay whole', () => {
+    const { asm, base } = run();
+    const t = turnFrom(asm, base);
+    const u = unavailableTurn({ index: 9, chatLength: 9, generation: 'normal', diagnostic: { code: UNAVAILABLE_CODES.notRecorded } });
+    const books = traceBooks(loreSources(base.cast, base.lorebooks));
+    const doc = docOf([t, u], books, false, { diagnostics: [{ code: 'import.field_kept', severity: 'info', data: { field: 'x' } }] });
+    const one = selectEntry(doc, { binding: 'harbor', entry: 'mill' });
+    expect(one.run.filter).toEqual({ refs: [{ binding: 'harbor', entry: 'mill' }] });
+    expect(one.extensions).toBeUndefined();
+    expect(one.turns[0]!.entries.map((d) => d.ref.entry)).toEqual(['mill']);
+    expect(one.turns[0]!.deliveries).toEqual(t.deliveries);
+    expect(one.turns[1]).toEqual(u);
+    expect(one.run.books).toEqual(doc.run.books);
+    expect(one.run.diagnostics).toEqual(doc.run.diagnostics);
+    expect(validateTrace(one)).toEqual([]);
+  });
+
+  test('withoutTitles: includes_titles false, no decision has a title, the input is not changed', () => {
+    const { asm, base } = run({ lorebooks: [source('harbor', HARBOR.map((e) => ({ ...e, title: `T-${e.id}` })), { name: 'Harbor' })] });
+    const doc = docOf([turnFrom(asm, base)], traceBooks(loreSources(base.cast, base.lorebooks)));
+    expect(doc.turns[0]!.entries.some((d) => d.title !== undefined)).toBe(true);
+    const bare = withoutTitles(doc);
+    expect(bare.run.includes_titles).toBe(false);
+    expect(bare.turns[0]!.entries.every((d) => d.title === undefined)).toBe(true);
+    expect(JSON.stringify(bare)).not.toContain('T-mill');
+    expect(doc.run.includes_titles).toBe(true);
+    expect(validateTrace(bare)).toEqual([]);
+  });
+});
+
 describe('mergeBooks', () => {
   const b = (binding: string): TraceBook => ({ binding, name: binding, scope: 'session' });
   test('every binding once, a late book after its predecessor in that turn', () => {
@@ -253,8 +474,14 @@ describe('mergeBooks', () => {
     expect(mergeBooks([])).toEqual([]);
   });
 
+  test('a binding shadowed on one turn and read on another is listed as read, in its place', () => {
+    const shadow: TraceBook = { ...b('lib'), shadowed_by: 'more', entries: 3 };
+    expect(mergeBooks([[b('@card'), shadow, b('more')], [b('@card'), b('lib')]])).toEqual([b('@card'), b('lib'), b('more')]);
+    expect(mergeBooks([[b('@card'), b('lib')], [b('@card'), shadow]])).toEqual([b('@card'), b('lib')]);
+  });
+
   test('the notes book has no revision and no entry count', () => {
     const books = traceBooks([{ key: '@notes', book: { name: 'notes', entries: [always('n1')] } }], { '@notes': 'abcdabcdabcdabcd' });
-    expect(books).toEqual([{ binding: '@notes', name: 'notes', scope: 'other' }]);
+    expect(books).toEqual([{ binding: '@notes', name: 'notes', scope: 'other', settings: { scan_depth: 2, recursion: true } }]);
   });
 });

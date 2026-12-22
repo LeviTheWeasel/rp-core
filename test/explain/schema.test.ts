@@ -1,17 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The vendored trace v0 schema (D-254): it is the upstream file byte for byte, the worked example
-// validates against it, hand-made broken documents do not, and rp-core's producer object fits it.
+// The vendored MORS Trace 0.2 schema (D-254, D-257): it is the upstream file byte for byte, the
+// worked example validates against it, hand-made broken documents do not (the 0.2 rules included),
+// and rp-core's producer object fits it.
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LORE_DEVIATIONS, RETIRED_LORE_DEVIATIONS, traceProducer } from '../../src/explain/producer.ts';
+import {
+  TRACE_ANCHOR_NAMES,
+  TRACE_DELIVERY_IN,
+  TRACE_PLACEMENT_STATUSES,
+  TRACE_RESULTS,
+  TRACE_STAGE_REASONS,
+  TRACE_STAGES,
+  TRACE_TURN_STATUSES,
+  TRACE_VERSION,
+  TRACE_VIAS,
+} from '../../src/explain/types.ts';
 import { TRACE_SCHEMA_PATH, validateTrace } from './schema-helper.ts';
 
 const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
-const SCHEMA_SHA256 = '4a1653b2141d660f791585823e61fc8573ac49ac7c252f28d580c83ffa1ba7f4';
+const SCHEMA_SHA256 = '1d2068aff4c5fea1d1c556ca704ecc53fe7b1dc73407d7576fd2ad48d96dc5ec';
 
 const example = (): Record<string, any> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, any>;
 
@@ -20,8 +32,26 @@ describe('the vendored schema', () => {
     expect(createHash('sha256').update(readFileSync(TRACE_SCHEMA_PATH)).digest('hex')).toBe(SCHEMA_SHA256);
   });
 
-  test('the worked example validates', () => {
-    expect(validateTrace(example())).toEqual([]);
+  test('the worked example validates, and it is 0.2', () => {
+    const d = example();
+    expect(validateTrace(d)).toEqual([]);
+    expect(d.version).toBe('0.2');
+  });
+});
+
+describe("the TypeScript vocabularies are the schema's", () => {
+  test('version, anchors, stages, reasons, vias, results, placement statuses, turn statuses, delivery places', () => {
+    const schema = JSON.parse(readFileSync(TRACE_SCHEMA_PATH, 'utf8')) as Record<string, any>;
+    const d = schema.$defs as Record<string, any>;
+    expect(schema.properties.version.const).toBe(TRACE_VERSION);
+    expect(d.Anchor.properties.anchor.enum).toEqual([...TRACE_ANCHOR_NAMES]);
+    expect(d.Decision.properties.stopped_at.enum).toEqual([...TRACE_STAGES]);
+    expect(d.Decision.properties.reason.enum).toEqual(Object.values(TRACE_STAGE_REASONS).flat());
+    expect(d.Decision.properties.via.enum).toEqual([...TRACE_VIAS]);
+    expect(d.Decision.properties.result.enum).toEqual([...TRACE_RESULTS]);
+    expect([...d.Decision.properties.placement.properties.status.enum].sort()).toEqual([...TRACE_PLACEMENT_STATUSES].sort());
+    expect(d.Turn.properties.status.enum).toEqual([...TRACE_TURN_STATUSES]);
+    expect(d.Delivery.properties.in.enum).toEqual([...TRACE_DELIVERY_IN]);
   });
 });
 
@@ -42,7 +72,28 @@ describe('invalid documents fail', () => {
     ['named anchor with an empty outlet', (d) => (d.turns[0].entries[4].placement.requested.outlet = ''), /\/outlet/],
     ['a delivery with no entries', (d) => (d.turns[0].deliveries[0].entries = []), /\/deliveries\/0\/entries/],
     ['deviation id with a capital letter', (d) => (d.producer.deviations = ['Placement.tie_order']), /\/producer\/deviations/],
-    ['a revision digest that is not sha256', (d) => (d.run.books[0].digest = 'md5:abc'), /\/run\/books\/0\/digest/],
+    // 0.2 takes any lowercase algorithm and lowercase hex ('md5:abc' is valid now).
+    ['a digest with an uppercase algorithm', (d) => (d.run.books[0].digest = 'MD5:abc'), /\/run\/books\/0\/digest/],
+    ['a digest that is not hex', (d) => (d.run.books[0].digest = 'sha256:xyz'), /\/run\/books\/0\/digest/],
+    // 0.2 rules.
+    ['a replayed run without a seed', (d) => delete d.run.seed, /\/run/],
+    ['an ok turn without a budget', (d) => delete d.turns[0].budget, /\/turns\/0/],
+    ['an unavailable turn with entries', (d) => Object.assign(d.turns[0], { status: 'unavailable', diagnostics: [{ code: 'turn.unbuildable', severity: 'warning' }] }), /\/turns\/0\/entries/],
+    ['an unavailable turn without diagnostics', (d) => {
+        Object.assign(d.turns[0], { status: 'unavailable', entries: [], deliveries: [] });
+        delete d.turns[0].diagnostics;
+      }, /\/turns\/0: must have required property 'diagnostics'/],
+    ['a match stop without pass', (d) => delete d.turns[0].entries[0].pass, /\/turns\/0\/entries\/0/],
+    ['an eligibility stop with matched keys', (d) => (d.turns[0].entries[8].matched_keys = []), /\/turns\/0\/entries\/8/],
+    ['a match stop with via', (d) => (d.turns[0].entries[0].via = 'key'), /\/turns\/0\/entries\/0/],
+    ['delivered without placement.delivery', (d) => delete d.turns[0].entries[1].placement.delivery, /\/turns\/0\/entries\/1/],
+    ['woken_by on a key activation', (d) => (d.turns[0].entries[1].woken_by = [{ binding: 'b0', entry: 'rain' }]), /\/turns\/0\/entries\/1/],
+    ['an empty woken_by', (d) => Object.assign(d.turns[0].entries[1], { via: 'recursion', woken_by: [] }), /\/woken_by/],
+    ['an empty filter', (d) => (d.run.filter = { refs: [] }), /\/run\/filter/],
+    ['repeated placement.deliveries', (d) => (d.turns[0].entries[1].placement.deliveries = [0, 0]), /\/placement\/deliveries/],
+    ['a delivery in neither message nor prefill', (d) => (d.turns[0].deliveries[0].in = 'tail'), /\/deliveries\/0\/in/],
+    ['an empty anchor label', (d) => (d.turns[0].deliveries[0].at.label = ''), /\/deliveries\/0\/at\/label/],
+    ['a cost scale of 0', (d) => (d.run.cost.scale = 0), /\/run\/cost\/scale/],
     ['a non-portable policy without native:', (d) => (d.producer.policy = 'sillytavern'), /\/producer\/policy/],
   ];
   for (const [name, breakIt, where] of broken) {
@@ -63,7 +114,8 @@ describe("rp-core's producer", () => {
     expect(validateTrace(d)).toEqual([]);
     expect(d.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' });
     expect(d.producer.policy_notes).toBeUndefined();
-    expect(d.producer.capabilities).toBeUndefined();
+    // The policy-optional values rp-core emits (D-258).
+    expect(d.producer.capabilities).toEqual(['reason.routed', 'via.regex']);
   });
 
   test('version is package.json version', () => {

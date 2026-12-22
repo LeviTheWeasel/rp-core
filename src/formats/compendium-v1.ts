@@ -416,7 +416,7 @@ function entryOf(row: Rec, c: RowCtx): LoreEntry {
       continue;
     }
     put(extras, col, v);
-    c.sink.fold('unknown_field', ...at(col), `unknown column "${col}" kept in extras`);
+    c.sink.fold('unknown_field', ...at(col), `unknown column "${col}" kept in extras`, { field: col });
   }
   // Every extras key that can nest is named after its column (metadata, position, depth, role, others).
   for (const [k, v] of Object.entries(extras)) put(extras, k, boundSaid(v, () => c.sink.fold('too_deep', ...at(k), TOO_DEEP)));
@@ -522,7 +522,7 @@ function readBook(json: unknown, opts: CompendiumReadOptions, sink: WarningSink)
     const kept = Object.hasOwn(BOOK_KEPT, k);
     if (kept && v === BOOK_KEPT[k]) continue;
     const path = joinPath('lorebook', k);
-    if (!kept) sink.add('unknown_field', path, `unknown lorebook field "${k}" kept in extras`);
+    if (!kept) sink.add('unknown_field', path, `unknown lorebook field "${k}" kept in extras`, { field: k });
     else if (k === 'token_budget') {
       // RoleCall caps each book at its own budget (LorebookEngine.usePerLorebookBudgets); rp-core's
       // books share one lore budget, so the cap is said, not applied.
@@ -533,7 +533,7 @@ function readBook(json: unknown, opts: CompendiumReadOptions, sink: WarningSink)
   const envelope: Rec = {};
   for (const [k, v] of Object.entries(file)) {
     if (FILE_KEYS.has(k) || isUnset(v)) continue;
-    sink.add('unknown_field', k, `unknown field "${k}" kept in extras.envelope`);
+    sink.add('unknown_field', k, `unknown field "${k}" kept in extras.envelope`, { field: k });
     put(envelope, k, boundSaid(v, () => sink.add('too_deep', k, TOO_DEEP)));
   }
   if (Object.keys(envelope).length > 0) extras.envelope = envelope;

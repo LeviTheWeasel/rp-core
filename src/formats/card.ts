@@ -394,7 +394,7 @@ function mapCard(det: Detected): Imported<Character> {
     const rule = CARD_NOT_HONOURED[k];
     const msg = rule ? rule(v) : null;
     if (msg) sink.add('not_honoured', p(k), msg);
-    else if (!rule && !CARD_SILENT.has(k)) sink.add('unknown_field', p(k), `unknown card field "${k}" kept in extras`);
+    else if (!rule && !CARD_SILENT.has(k)) sink.add('unknown_field', p(k), `unknown card field "${k}" kept in extras`, { field: k });
   }
   const extLeft: Rec = {};
   for (const [k, v] of Object.entries(ext)) {
@@ -406,7 +406,7 @@ function mapCard(det: Detected): Imported<Character> {
     const msg = rule && !embedded ? rule(v) : null;
     const path = joinPath(p('extensions'), k);
     if (msg) sink.add('not_honoured', path, msg);
-    else if (!rule && !EXT_SILENT.has(k)) sink.add('unknown_field', path, `unknown extension "${k}" kept in extras`);
+    else if (!rule && !EXT_SILENT.has(k)) sink.add('unknown_field', path, `unknown extension "${k}" kept in extras`, { field: k });
   }
   if (Object.keys(extLeft).length > 0) extras.extensions = extLeft;
   if (enveloped) {
@@ -415,7 +415,7 @@ function mapCard(det: Detected): Imported<Character> {
       if (ENVELOPE_MIRROR.has(k) || usedEnv.has(k)) continue;
       envLeft[k] = v;
       // an unusable top-level character_book already warned in readBooks
-      if (k !== 'character_book') sink.add('unknown_field', k, `unknown envelope field "${k}" kept in extras.envelope`);
+      if (k !== 'character_book') sink.add('unknown_field', k, `unknown envelope field "${k}" kept in extras.envelope`, { field: k });
     }
     if (Object.keys(envLeft).length > 0) extras.envelope = envLeft;
   }

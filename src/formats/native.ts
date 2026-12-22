@@ -154,6 +154,19 @@ export interface ImportWarning {
   code: string;
   path: string;
   message: string;
+  /**
+   * The facts the message states in prose, for a reader that needs them as values (explain's
+   * `run.diagnostics`, D-261). Never a file path. Set where a reader needs it:
+   * - `unknown_field`: `{field}`, the key kept in extras;
+   * - `unknown_macro`: `{macro}`, the name without braces (RoleCall's story preset folds every name
+   *   into one line: `{macros: [...]}`);
+   * - `not_honoured` on a book's scan settings: `{fields: [{field, value, used}, ...]}`, one item per
+   *   ignored field (`used` is the value applied instead);
+   * - `rc_export`: `{rules: 'rolecall', depth_shifted, pins}`; `rc_signs`: `{rules: 'rolecall',
+   *   partial: true, kept}`;
+   * - the SillyTavern chat's own codes: `{line}` on a row, `{count}` on hidden versions.
+   */
+  data?: Record<string, unknown>;
 }
 export interface Imported<T> {
   value: T;

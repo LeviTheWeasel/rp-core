@@ -75,6 +75,18 @@
 //   'no-key-match' / 'secondary-logic' when a key of the entry failed to compile (the likely
 //   cause); the other reasons stand, with regexErrors listed. 'exclude-recursion'
 //   is said only when a recursion loop ran and its text would have woken the entry.
+// - wokenBy (reporting only, explain only, D-259): the engine keeps the entries whose expanded text
+//   went into the recursion buffer, in acceptance order (exactly the texts the buffer holds: a loop
+//   that overflowed or fed nothing adds none). A recursion activation is then attributed with a
+//   KeyMatcher of its own, so the run's matcher and its caches see the same calls as without
+//   explain; nothing is counted, expanded or drawn for it. The keys looked for are the entry's
+//   matched primary keys and its matched and_any/and_all secondary keys (a not_any/not_all key is a
+//   condition against, never what woke it), minus the keys its chat text alone holds. Each fed text
+//   is matched alone: a key that matches only across the join of two texts (a regex spanning the
+//   '\n' between them, or between the chat and the buffer) names no one, and wokenBy is left out
+//   when no text names anyone. A '^'/'$' regex key without the m flag anchors to one fed text here
+//   but to the whole buffer in the real scan, so a text that starts or ends with the key may be
+//   named though the buffer matched elsewhere.
 // - Book `match: 'stem'` (the notes book, any book that asks) matches non-regex keys by word stems
 //   (lore/keys.ts, text/normalize.ts); the entry's caseSensitive and wholeWords do not apply there.
 // - Entries with meta.type are ordinary entries here. From M5a the engine takes the Compendium
@@ -216,6 +228,15 @@ export interface LoreVerdict {
   };
   /** '/re/' keys of this entry that did not compile. */
   regexErrors?: string[];
+  /**
+   * Reporting only, with explain [D-259]: on a verdict whose `via` is 'recursion' (fired, or stopped
+   * after that activation: chance, group-lost, budget-cut), the entries accepted in earlier loops
+   * whose expanded text fed the recursion buffer and holds a key that woke this one, in acceptance
+   * order. Keys the entry's chat text alone holds and not_any/not_all secondary keys are left out.
+   * Absent when no single fed text holds such a key (the match spans the join of two texts), and on
+   * every other verdict. Never empty.
+   */
+  wokenBy?: { book: string; id: string }[];
 }
 
 export interface LoreRunResult {
@@ -276,6 +297,8 @@ interface Act {
   why: LoreFireReason;
   matched: string[];
   sticky: boolean;
+  /** Explain only: the fed entries a recursion activation is attributed to (LoreVerdict.wokenBy). */
+  woken?: { book: string; id: string }[];
 }
 
 type Detail = NonNullable<LoreVerdict['detail']>;
@@ -323,12 +346,21 @@ export function runLore(input: LoreRunInput): LoreRunResult {
   };
   /**
    * `more.text`: what `tokens` counted (the expanded text), when not the entry's own content;
-   * `more.via`: how the judged activation triggered (reporting only, D-246).
+   * `more.via`: how the judged activation triggered (reporting only, D-246); `more.woken`: who
+   * woke it (reporting only, D-259).
    */
-  const judge = (it: Item, fired: boolean, why: LoreVerdict['why'], loop: number, matched: string[], more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason } = {}): void => {
+  const judge = (
+    it: Item,
+    fired: boolean,
+    why: LoreVerdict['why'],
+    loop: number,
+    matched: string[],
+    more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason; woken?: { book: string; id: string }[] } = {},
+  ): void => {
     if (!explain) return;
     const v: LoreVerdict = { book: it.book, id: it.entry.id, fired, why, matched, loop, tokens: more.tokens ?? raw(it) };
     if (more.via !== undefined) v.via = more.via;
+    if (more.woken !== undefined && more.woken.length > 0) v.wokenBy = more.woken;
     if (input.rawCount) v.rawTokens = input.rawCount(more.text ?? it.entry.content);
     if (it.entry.title !== undefined) v.title = it.entry.title;
     if (more.detail) v.detail = more.detail;
@@ -409,6 +441,22 @@ export function runLore(input: LoreRunInput): LoreRunResult {
   const fired: LoreHit[] = [];
   const cut: LoreHit[] = [];
   const recursion: string[] = [];
+  // Reporting only (D-259): the entries whose text is in `recursion`, in acceptance order, and a
+  // matcher of their own to attribute recursion activations to them. No decision reads either.
+  const fedBy: { it: Item; text: string }[] = [];
+  const attr = explain ? new KeyMatcher() : undefined;
+  const wokenBy = (it: Item, matched: readonly string[]): { book: string; id: string }[] | undefined => {
+    if (!attr) return undefined;
+    const prim = new Set(it.entry.keys);
+    const logic = it.entry.logic ?? 'and_any';
+    const sec = logic === 'and_any' || logic === 'and_all' ? new Set(it.entry.secondary ?? []) : new Set<string>();
+    const positive = matched.filter((k) => prim.has(k) || sec.has(k));
+    const own = new Set(attr.match(positive, chatText(it.scanDepth), it.opts).matched);
+    const keys = positive.filter((k) => !own.has(k));
+    if (keys.length === 0) return undefined;
+    const out = fedBy.filter((f) => attr.match(keys, f.text, it.opts).matched.length > 0).map((f) => ({ book: f.it.book, id: f.it.entry.id }));
+    return out.length > 0 ? out : undefined;
+  };
   const finite = Number.isFinite(input.budget);
   let overflow = false;
   let budgetText = '';
@@ -451,7 +499,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       }
       lostGroup.add(a.it);
       const group = { name: g, ...(winner ? { winner: { book: winner.book, id: winner.entry.id } } : {}) };
-      judge(a.it, false, 'group-lost', loop, a.matched, { detail: { group }, via: a.why });
+      judge(a.it, false, 'group-lost', loop, a.matched, { detail: { group }, via: a.why, woken: a.woken });
     };
     // A group with sticky members keeps only those, without a draw.
     const settled = new Set<string>();
@@ -537,7 +585,8 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         judge(it, false, r.matched.length > 0 ? 'secondary-logic' : 'no-key-match', loop, r.matched);
         continue;
       }
-      acts.push({ it, why: loop > 0 ? 'recursion' : r.secondary ? 'secondary' : 'key', matched: r.matched, sticky: false });
+      if (loop > 0) acts.push({ it, why: 'recursion', matched: r.matched, sticky: false, woken: wokenBy(it, r.matched) });
+      else acts.push({ it, why: r.secondary ? 'secondary' : 'key', matched: r.matched, sticky: false });
     }
     if (acts.length === 0) break;
 
@@ -547,6 +596,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
 
     // 4. Probability, then budget.
     const feed: string[] = [];
+    const feedFrom: { it: Item; text: string }[] = [];
     for (const a of kept) {
       const it = a.it;
       const e = it.entry;
@@ -559,7 +609,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         // to `pending`), so under explain the accepted text is counted afresh and `left` is the room
         // now. No decision reads exact/pending after the overflow, and the final `used` is the same count.
         const usedThen = explain ? usedNow() : exact;
-        judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: tokens, left: Math.max(0, input.budget - usedThen - 1), overflowed: true }, via: a.why });
+        judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: tokens, left: Math.max(0, input.budget - usedThen - 1), overflowed: true }, via: a.why, woken: a.woken });
         continue;
       }
       let rolled: number | undefined;
@@ -573,7 +623,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const chance: Detail | undefined = rolled !== undefined || !pass ? { ...(rolled !== undefined ? { rolled } : {}), needed: Math.max(0, it.probability) / 100 } : undefined;
       if (!pass) {
         done.add(it);
-        judge(it, false, 'chance', loop, a.matched, { ...(chance ? { detail: chance } : {}), via: a.why });
+        judge(it, false, 'chance', loop, a.matched, { ...(chance ? { detail: chance } : {}), via: a.why, woken: a.woken });
         continue;
       }
 
@@ -596,7 +646,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
               const before = usedNow();
               overflow = true;
               cut.push(hit);
-              judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text, via: a.why });
+              judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text, via: a.why, woken: a.woken });
               continue;
             }
             exact = total;
@@ -620,13 +670,17 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         if (!groupWinner.has(g)) groupWinner.set(g, it);
       }
       const detail = a.sticky ? { remaining: stickyLeft(timers, it.key, e.sticky) } : chance;
-      judge(it, true, a.why, loop, a.matched, { tokens, ...(detail ? { detail } : {}), text, via: a.why });
+      judge(it, true, a.why, loop, a.matched, { tokens, ...(detail ? { detail } : {}), text, via: a.why, woken: a.woken });
       // 5. Recursion feed.
-      if (it.recursive && !e.preventRecursion && text) feed.push(text);
+      if (it.recursive && !e.preventRecursion && text) {
+        feed.push(text);
+        if (explain) feedFrom.push({ it, text });
+      }
     }
 
     if (overflow || feed.length === 0) break;
     recursion.push(feed.join('\n'));
+    fedBy.push(...feedFrom);
     // The last allowed loop fed text: say which entries it would have woken (explain only).
     if (loop === MAX_RECURSION && explain) {
       const recText = recursion.join('\n');

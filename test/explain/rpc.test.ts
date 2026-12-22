@@ -117,8 +117,24 @@ test('lore/explain: the trace document of the open session, --entry narrowing, r
   const first = (await call('first', 'lore/explain', { sessionId: id, turnId: all.turns[0]!.message_id, withText: true, entry: `${book}:b` })).result as TraceDocument;
   expect(validateTrace(first)).toEqual([]);
   expect(first.turns[0]!.entries).toEqual([{ ...beacon, text: 'The beacon burns.' }]);
-  expect(first.extensions).toEqual({ 'rp-core': { entry: { binding: book, entry: 'b' } } });
+  // The narrowing is run.filter (D-258); run.books stays whole and there are no extensions.
+  expect(first.run.filter).toEqual({ refs: [{ binding: book, entry: 'b' }] });
+  expect(first.extensions).toBeUndefined();
+  expect(first.run.books).toEqual(all.run.books);
   expect(JSON.stringify(first)).not.toContain('A hidden door.');
+
+  // titles:false: includes_titles false and no decision carries a title (D-266).
+  const untitled = (await call('untitled', 'lore/explain', { sessionId: id, all: true, titles: false })).result as TraceDocument;
+  expect(validateTrace(untitled)).toEqual([]);
+  expect(untitled.run.includes_titles).toBe(false);
+  expect(untitled.turns.flatMap((t) => t.entries.filter((d) => d.title !== undefined))).toEqual([]);
+  expect(all.run.includes_titles).toBe(true);
+  // last: the newest answers.
+  const newest = (await call('last', 'lore/explain', { sessionId: id, last: 1 })).result as TraceDocument;
+  expect(newest.turns).toEqual([all.turns[1]!]);
+  for (const bad of [0, -1, 1.5, '1']) expect((await call(`bad-last-${String(bad)}`, 'lore/explain', { sessionId: id, last: bad })).error.code).toBe(-32602);
+  expect((await call('turn-last', 'lore/explain', { sessionId: id, turnId: all.turns[0]!.message_id, last: 1 })).error.code).toBe(-32602);
+  expect((await call('bad-titles', 'lore/explain', { sessionId: id, titles: 'no' })).error.code).toBe(-32602);
 
   expect((await call('both', 'lore/explain', { sessionId: id, turnId: 'x', all: true })).error.code).toBe(-32602);
   expect((await call('bad-entry', 'lore/explain', { sessionId: id, entry: 'nocolon' })).error.code).toBe(-32602);
@@ -145,7 +161,7 @@ test('lore/explain without an explain context in the host: no_connection', async
   await running;
 });
 
-test('lore/explain with all: answers it skips are named in extensions, the CLI notices having no stdio channel', async () => {
+test('lore/explain with all: an answer it cannot rebuild is an unavailable turn (D-263), never extensions', async () => {
   const r = await rig(calls([{ text: 'Answer one.' }], [{ text: 'Answer two.' }], [{ text: ' More.' }]));
   rigs.push(r);
   const book = putBook(r.home, BOOK);
@@ -170,12 +186,21 @@ test('lore/explain with all: answers it skips are named in extensions, the CLI n
   await call('open', 'session/open', { sessionId: id });
   const all = (await call('all', 'lore/explain', { sessionId: id, all: true })).result as TraceDocument;
   expect(validateTrace(all)).toEqual([]);
-  expect(all.turns.map((t) => t.index)).toEqual([2]);
-  const skipped = (all.extensions?.['rp-core'] as { skipped: { index: number; message_id: string; reason: string }[] }).skipped;
-  expect(skipped).toEqual([{ index: 4, message_id: continued, reason: expect.stringContaining('Continue') }]);
-  // With --entry the narrowing and the skipped list share the 'rp-core' object.
+  expect(all.turns.map((t) => [t.index, t.status ?? 'ok'])).toEqual([
+    [2, 'ok'],
+    [4, 'unavailable'],
+  ]);
+  expect(all.turns[1]).toMatchObject({ message_id: continued, entries: [], deliveries: [], diagnostics: [{ code: 'replay.continue_skipped', severity: 'warning' }] });
+  expect(all.extensions).toBeUndefined();
+  // With entry the unavailable turn stays (it names no entry) and the narrowing is run.filter.
   const one = (await call('one', 'lore/explain', { sessionId: id, all: true, entry: `${book}:b` })).result as TraceDocument;
-  expect(one.extensions?.['rp-core']).toEqual({ entry: { binding: book, entry: 'b' }, skipped });
+  expect(validateTrace(one)).toEqual([]);
+  expect(one.turns.map((t) => [t.index, t.entries.length])).toEqual([
+    [2, 1],
+    [4, 0],
+  ]);
+  expect(one.run.filter).toEqual({ refs: [{ binding: book, entry: 'b' }] });
+  expect(one.extensions).toBeUndefined();
   // The continued answer itself is refused, as by the CLI's --turn.
   expect((await call('turn', 'lore/explain', { sessionId: id, turnId: continued })).error).toMatchObject({ code: -32000, data: { code: 'not_found' } });
   source.push({ jsonrpc: '2.0', id: 'bye', method: 'shutdown', params: {} });

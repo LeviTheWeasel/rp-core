@@ -3,8 +3,9 @@
 //
 // Acceptance through the real process, both modes (D-245, D-252), the points cli.test.ts does not
 // already pin down in full:
-// 1  every --json document of the flag matrix (default, --turn, --all, --entry, --with-text and their
-//    combinations) validates against the vendored schema and is in canonical form;
+// 1  every --json document of the flag matrix (default, --turn, --all, --last, --entry, --with-text,
+//    --no-titles and their combinations) validates against the vendored schema and is in canonical
+//    form (the 0.2 special cases and --report are in acceptance-v02.test.ts);
 // 5  recorded drift on one answer: --turn <id> --json carries trace.inputs_changed after a book edit,
 //    and not before it;
 // 7  determinism: the same inputs (and seed) twice give the same bytes, recorded and replayed, JSON
@@ -197,6 +198,9 @@ describe('acceptance 1: every --json document of the flag matrix validates', () 
     ['--with-text'],
     ['--all', '--with-text'],
     ['--all', '--entry', 'harbor:0', '--with-text'],
+    ['--last', '2'],
+    ['--last', '1', '--entry', 'harbor:1'],
+    ['--all', '--no-titles'],
   ];
   test(
     'session mode (recorded)',
@@ -210,7 +214,10 @@ describe('acceptance 1: every --json document of the flag matrix validates', () 
         docs.push(doc);
       }
       expect(docs[1]!.turns).toHaveLength(SAYS.length);
-      expect(docs[2]!.turns.flatMap((t) => t.entries.map((d) => d.ref.entry))).toEqual(['0']);
+      // --entry implies --all (D-265): that entry's decision on every answer.
+      expect(docs[2]!.turns.flatMap((t) => t.entries.map((d) => d.ref.entry))).toEqual(['0', '0', '0']);
+      expect(docs[7]!.turns).toHaveLength(2);
+      expect(docs[9]!.run.includes_titles).toBe(false);
     },
     T,
   );
@@ -365,11 +372,12 @@ describe('acceptance 9: privacy', () => {
       }
       // The hidden outlet's human line names it and says it was not sent, without its text.
       const hidden = await session('--all', '--entry', 'harbor:2');
-      expect(hidden.stdout).toContain('outlet «hidden»');
-      // --with-text does show the delivered texts (so the checks above are not vacuous).
-      const lit = await session('--all', '--with-text');
-      expect(lit.stdout).toContain('Beacon zqa burns bright.');
-      expect(lit.stdout).toContain('Mill zqb turns slowly.');
+      expect(hidden.stdout).toContain('your preset never places «hidden»');
+      // --with-text does show the delivered texts (so the checks above are not vacuous): in the turn
+      // view and the entry view; the book report never shows text.
+      expect((await session('--turn', answers[0]!, '--with-text')).stdout).toContain('Beacon zqa burns bright.');
+      expect((await session('--entry', 'harbor:1', '--with-text')).stdout).toContain('Mill zqb turns slowly.');
+      expect((await session('--all', '--with-text')).stdout).not.toMatch(/zq[a-h]/);
     },
     T,
   );

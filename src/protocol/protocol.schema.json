@@ -2598,10 +2598,23 @@
                         }
                       ]
                     },
+                    "last": {
+                      "type": "number"
+                    },
                     "entry": {
                       "type": "string"
                     },
                     "withText": {
+                      "anyOf": [
+                        {
+                          "const": false
+                        },
+                        {
+                          "const": true
+                        }
+                      ]
+                    },
+                    "titles": {
                       "anyOf": [
                         {
                           "const": false

@@ -10,22 +10,29 @@
 // and narrator caps. So explain and the preview give equal verdicts by construction, and explain
 // works while a chat or the TUI holds the session.
 //
-// Replayed (D-251): a SillyTavern chat file and the card, books, persona and preset it was played
-// with, all read by pure converters or read-only library lookups; nothing is created under the home
-// (no Engine, no session, no library import). Every assistant answer on the chat's active path is
-// rebuilt by buildRequest over the chat folded at the message it answers, with the fires the
-// replay simulated for the earlier answers (what a live turn commits: trace.lore.fired of the sent
-// request, unsent outlet entries included, cut ones not), so sticky, cooldown and delay run as they
-// would have in rp-core. ST chats carry no seeds: each answer's seed is derived from the run seed
-// and its path index (replaySeed). The Compendium is off, the token correction is 1 (no samples).
+// Replayed (D-251): a SillyTavern chat file (or a RoleCall story export, D-262) and the card, books,
+// persona and preset it was played with, all read by pure converters or read-only library lookups;
+// nothing is created under the home (no Engine, no session, no library import). Every assistant
+// answer on the chat's active path is rebuilt by buildRequest over the chat folded at the message it
+// answers, with the fires the replay simulated for the earlier answers (what a live turn commits:
+// trace.lore.fired of the sent request, unsent outlet entries included, cut ones not), so sticky,
+// cooldown and delay run as they would have in rp-core. ST chats carry no seeds: each answer's seed
+// is derived from the run seed and its path index (replaySeed). The Compendium is off, the token
+// correction is 1 (no samples).
+//
+// Both modes (D-257…D-264): an answer that cannot be rebuilt is listed as an unavailable turn under
+// --all / --last (refused under --turn); the entries the Compendium routed out of a book are decided
+// `routed`; a bound book another book is read in place of is listed with shadowed_by; what reading
+// the inputs found is one list of LoadFinding (the stderr line and the run diagnostic, side by side);
+// run.source says where the chat came from.
 
-import { statSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NOTES_BOOK_KEY } from '../agents/compendium/notes.ts';
 import { EMPTY_SEED } from '../agents/compendium/types.ts';
 import { Refusal, type Connection, type RefusalCode } from '../engine/api.ts';
-import { routeTo } from '../engine/admit.ts';
-import { buildRequest, loadLibrary, requestLorebooks, type SessionLibrary } from '../engine/request.ts';
+import { routeTo, type Route } from '../engine/admit.ts';
+import { buildRequest, loadLibrary, replyLimits, requestLorebooks, tokenLimit, type SessionLibrary } from '../engine/request.ts';
 import { previewRequest, type PreviewCtx } from '../engine/session.ts';
 import { ImportError, readImportFile, type ImportedKind } from '../formats/import.ts';
 import { loadFromLibrary, type LibraryKind } from '../formats/library.ts';
@@ -37,60 +44,118 @@ import {
   validatePersona,
   validatePreset,
   type Character,
+  type ImportWarning,
   type LoreBook,
   type Persona,
   type Preset,
   type Validation,
 } from '../formats/native.ts';
-import { parseStChat, StChatError, type StChat } from '../formats/st-chat.ts';
+import { readStoryChat } from '../formats/rolecall-archive.ts';
+import { StoryImportError } from '../formats/rolecall-import.ts';
+import { parseStChat, StChatError } from '../formats/st-chat.ts';
+import { isRecord } from '../formats/wire.ts';
 import { CARD_BOOK_KEY, MAX_RECURSION, PERSONA_BOOK_KEY, type LoreSource } from '../lore/engine.ts';
-import { DEFAULT_SCAN_DEPTH } from '../lore/scan.ts';
 import { chatLengthAt } from '../lore/timers.ts';
 import { budgetUnits, traceForSent } from '../prompt/assemble.ts';
-import { DEFAULT_NOTE_DEPTH, DEFAULT_NOTE_ROLE, loreSources, shadowedCastBooks, shadowedSessionBooks } from '../prompt/assemble/lore.ts';
-import { DEFAULT_REMOTE_WINDOW, LORE_SHARE, loreBudget } from '../prompt/budget.ts';
+import { DEFAULT_NOTE_DEPTH, DEFAULT_NOTE_ROLE, loreHashes, loreSources, shadowedCastBooks, shadowedSessionBooks } from '../prompt/assemble/lore.ts';
+import { contextWindow, DEFAULT_REMOTE_WINDOW, LORE_SHARE, loreBudget, replyReserve } from '../prompt/budget.ts';
 import { splitmix32 } from '../prompt/rng.ts';
 import { defaultCounter, type TokenCounter } from '../prompt/tokens.ts';
 import { SCRIPT_CAPS } from '../providers/scripted.ts';
-import { DEFAULT_SESSION_CONFIG, type Entry, type SessionConfig, type SessionHeader, type Trace } from '../session/entries.ts';
+import { DEFAULT_SESSION_CONFIG, type Entry, type EntryInput, type SessionConfig, type SessionHeader, type Trace } from '../session/entries.ts';
 import { currentConfig, foldView, foldViewAt, mergePatch } from '../session/fold.ts';
-import { readSessionFile, SessionNotFoundError } from '../session/log.ts';
+import { readSessionFile, SessionNotFoundError, type OpenNotice } from '../session/log.ts';
 import { buildTree, type TreeIndex } from '../session/tree.ts';
 import type { PathView } from '../session/view.ts';
-import { buildTrace, buildTraceTurn, mergeBooks, traceBooks, type TraceTurnInput } from './build.ts';
+import { packageVersion } from '../version.ts';
+import {
+  buildTrace,
+  buildTraceTurn,
+  mergeBooks,
+  shadowedDiagnostics,
+  traceBooks,
+  UNAVAILABLE_CODES,
+  unavailableTurn,
+  type ShadowedBook,
+  type TraceTurnInput,
+} from './build.ts';
 import type { NotePlace } from './map.ts';
-import { traceProducer } from './producer.ts';
-import type { TraceBook, TraceCost, TraceDiagnostic, TraceDocument, TraceGeneration, TraceTurn } from './types.ts';
+import { TRACE_POLICY, traceProducer } from './producer.ts';
+import type { TraceBook, TraceCost, TraceDiagnostic, TraceDocument, TraceGeneration, TraceMode, TraceSource, TraceTurn } from './types.ts';
+
+/**
+ * Diagnostics rp-core puts on the first built turn of a document, whichever turns it holds: a note
+ * about the whole run that the schema has no run-level place for (the seeds were derived). A saved
+ * trace narrowed to fewer turns moves it to its first built turn (cli/explain.ts), as a live run
+ * of the narrower choice puts it there.
+ */
+export const FIRST_TURN_CODES: ReadonlySet<string> = new Set(['replay.simulated_seed']);
 
 /** The read-only engine context explain needs: connections, the home's library, the clock's zone, the counter. */
 export type ExplainCtx = PreviewCtx;
 
-/** An answer that is not in the trace, and why (a stderr notice, D-250, D-251). */
+/** An answer asked for that has no decisions in the trace, and why (a stderr notice, D-250, D-251, D-263). */
 export interface ExplainSkip {
   index: number;
   messageId: string;
   reason: string;
 }
 
+/**
+ * One thing found while reading the inputs, or said about the run as a whole (D-261): the line
+ * printed on stderr and the diagnostic run.diagnostics carries, made together so they cannot drift.
+ */
+export interface LoadFinding {
+  /**
+   * The stderr line, without the `rp-core: ` prefix, exactly as explain printed it before 0.2.
+   * Absent: nothing is printed for this finding (one stderr line that names two fields gives two
+   * diagnostics, the second without text; a run note such as the source's was never on stderr).
+   */
+  text?: string;
+  diagnostic: TraceDiagnostic;
+}
+
 export type ExplainOutcome =
   | {
       ok: true;
       trace: TraceDocument;
-      /** Answers asked for (--all) that could not be explained. */
+      /**
+       * Answers asked for that could not be explained, for the stderr notices. Under --all / --last
+       * each one is also an unavailable turn in the trace (D-263).
+       */
       skipped: ExplainSkip[];
-      /** Notices for stderr (the chat's import warnings, a cast name that differs). */
+      /**
+       * What reading the inputs found, and the run's source notes, in order. run.diagnostics is these
+       * findings' diagnostics followed by the run's accounting.book_shadowed ones.
+       */
+      findings: LoadFinding[];
+      /** The findings' stderr lines (`findings` with a text, in order). */
       notices: string[];
+      /**
+       * With `previous` and one answer asked for: the same run with the previous answer that could be
+       * rebuilt (the nearest one before it on the path) as a turn before the asked one. Absent when
+       * there is none. The human view reads it for "Changed since the previous answer"; --json keeps
+       * `trace`.
+       */
+      withPrevious?: TraceDocument;
     }
   | { ok: false; code: RefusalCode | 'context_length_exceeded' | 'preset_invalid' | 'assemble_failed'; message: string };
 
 /** Which answers to explain. */
 export interface TurnChoice<T> {
-  /** One answer; absent with `all` absent: the latest answer on the active path. */
+  /** One answer; absent with `all` and `last` absent: the latest answer on the active path. */
   turn?: T;
   /** Every answer on the active path, oldest first. */
   all?: boolean;
+  /**
+   * The newest `last` answers on the active path, oldest first (a positive integer; implies `all`,
+   * excludes `turn`). Every earlier answer is still rebuilt where its fires feed the timers.
+   */
+  last?: number;
   /** Put each delivered or fired-empty entry's text on its decision. */
   withText?: boolean;
+  /** With one answer: also give `withPrevious` (the previous answer that could be rebuilt, then this one). */
+  previous?: boolean;
 }
 
 // ---- shared ------------------------------------------------------------------------------------
@@ -101,54 +166,48 @@ const notePlace = (config: SessionConfig): NotePlace => ({
   role: config.authorNote?.role ?? DEFAULT_NOTE_ROLE,
 });
 
-/** run.cost (D-252): the tokenizer rp-core counts with. */
+/** run.cost (D-252): the tokenizer rp-core counts with (run.cost.scale is set by buildTrace). */
 const costOf = (counter: TokenCounter): TraceCost =>
   counter.id === 'chars' ? { method: 'chars' } : { method: 'tokenizer', tokenizer: counter.id };
 
-/** A bound book the lore run did not read, and the book of the same name it read instead. */
-interface Shadowed {
-  key: string;
-  by: string;
+/** What one turn's lore run read, in the shape the trace builder takes. */
+interface BooksRead {
+  /** The books read, as read (Compendium entries routed out, shadowed books left out), in source order. */
+  sources: LoreSource[];
+  /** Per binding the Compendium routed entries out of: the book as bound (D-258). */
+  routedFrom: Record<string, LoreBook>;
+  /** The bound books left out because a book of the same name is read in their place. */
+  shadowed: ShadowedBook[];
 }
 
 /**
- * The books a request's lore run read, as it read them, how many Compendium entries were routed
- * out of them first (D-142, D-249), and the bound books it left out because another book of the
- * same name stands in for them (a world is read once by name, as in ST). The same functions
+ * The books a request's lore run read, as it read them, the books as bound before the Compendium
+ * routed entries out of them (D-142, D-258), and the bound books it left out because another book of
+ * the same name stands in for them (a world is read once by name, as in ST). The same functions
  * buildRequest and assemble call.
  */
-function booksRead(header: SessionHeader, library: SessionLibrary, config: SessionConfig, view: PathView): { sources: LoreSource[]; routed: number; shadowed: Shadowed[] } {
+function booksRead(header: SessionHeader, library: SessionLibrary, config: SessionConfig, view: PathView): BooksRead {
   const read = requestLorebooks(library, config, view);
   const sources = loreSources(header.cast, read.lorebooks);
   const keys = new Set(sources.map((s) => s.key));
-  let routed = 0;
+  const routedFrom: Record<string, LoreBook> = {};
   library.sources.forEach((s, i) => {
     const r = read.routed[i];
-    if (r !== undefined && r !== s && keys.has(s.key)) routed += s.book.entries.length - r.book.entries.length;
+    if (r !== undefined && r !== s && keys.has(s.key)) routedFrom[s.key] = s.book;
   });
   // As loreSources decides it: session books first, then the persona's and the card's own books.
   const books = read.lorebooks.filter((s) => s.key !== NOTES_BOOK_KEY);
   const session = shadowedSessionBooks(books);
   const own = shadowedCastBooks(header.cast, books.filter((s) => !session.has(s.key)));
-  const shadowed: Shadowed[] = [
-    ...(header.cast.persona?.book && own.persona !== undefined ? [{ key: PERSONA_BOOK_KEY, by: own.persona }] : []),
-    ...(header.cast.character.book && own.card !== undefined ? [{ key: CARD_BOOK_KEY, by: own.card }] : []),
-    ...[...session].map(([key, by]) => ({ key, by })),
+  const persona = header.cast.persona?.book;
+  const card = header.cast.character.book;
+  const shadowed: ShadowedBook[] = [
+    ...(persona && own.persona !== undefined ? [{ key: PERSONA_BOOK_KEY, book: persona, by: own.persona }] : []),
+    ...(card && own.card !== undefined ? [{ key: CARD_BOOK_KEY, book: card, by: own.card }] : []),
+    // The book as bound (before routing): its entry count is the whole book's.
+    ...[...session].map(([key, by]) => ({ key, book: (library.sources.find((s) => s.key === key) ?? books.find((s) => s.key === key))!.book, by })),
   ];
-  return { sources, routed, shadowed };
-}
-
-/**
- * accounting.book_shadowed: a bound book with no decisions on the turn, because a book of the same
- * name was read in its place. Complete accounting covers the books read; this says which binding
- * the user gave is not among them, and why (feedback: the spec has no place for it).
- */
-function shadowDiagnostics(shadowed: readonly Shadowed[]): TraceDiagnostic[] {
-  return shadowed.map(({ key, by }) => ({
-    code: 'accounting.book_shadowed',
-    severity: 'info',
-    message: `Book ${key} was not read: ${by} has the same name and is read in its place (a world is read once by name, as in SillyTavern), so ${key}'s entries have no decision here.`,
-  }));
+  return { sources, routedFrom, shadowed };
 }
 
 /** The greeting the path starts with, when it starts with one. */
@@ -167,7 +226,7 @@ interface Rebuilt {
 function turnInput(
   r: Rebuilt,
   at: { index: number; messageId: string; generation: TraceGeneration; greetingIndex?: number; seed: number },
-  books: { sources: LoreSource[]; routed: number; shadowed: readonly Shadowed[] },
+  books: BooksRead,
   config: SessionConfig,
   counter: TokenCounter,
   withText: boolean,
@@ -182,6 +241,7 @@ function turnInput(
     ...(at.greetingIndex !== undefined ? { greetingIndex: at.greetingIndex } : {}),
     seed: at.seed,
     sources: books.sources,
+    ...(Object.keys(books.routedFrom).length > 0 ? { routedFrom: books.routedFrom } : {}),
     verdicts: asm.verdicts ?? [],
     ...(asm.lorePasses !== undefined ? { passes: asm.lorePasses } : {}),
     fired: asm.loreFired ?? [],
@@ -192,67 +252,131 @@ function turnInput(
     note: notePlace(config),
     budget: { limit: r.sent.lore.budget, used: asm.loreUse?.used ?? 0 },
     units: (text) => budgetUnits(text, counter, factor),
-    ...(books.routed > 0 ? { routed: books.routed } : {}),
-    ...(books.shadowed.length > 0 ? { diagnostics: shadowDiagnostics(books.shadowed) } : {}),
+    costScale: factor,
     withText,
   };
 }
 
-/** What one explained turn adds to run.settings: its token correction, lore budget and the books it read. */
+/** What one explained turn adds to run.settings (D-264). */
 interface TurnSettings {
-  index: number;
-  factor: number;
+  window: number;
+  reserve: number;
+  /** The lore budget the turn had (Infinity: none). */
   budget: number;
-  sources: readonly LoreSource[];
+}
+
+/** The run.settings values that are the mode's, not a turn's (D-264). */
+interface ModeSettings {
+  time_zone: string;
+  speaker_names: string;
+  chat_author_note: boolean;
+  chat_books: boolean;
 }
 
 /**
- * A setting as resolved over the run (D-252): the value when every item agrees, else a map under
- * `<key>_by_<what>` (the scalar left out, since no one value is true). No items: the default.
+ * run.settings (D-251, D-264): the window and reserve, the newest turn's lore budget (null: none;
+ * each turn's own is its budget.limit), and the settings the spec asks a replay to state. Per-book
+ * values (scan depth, recursion) are in run.books[].settings; the cost scale in run.cost.scale.
  */
-function resolved<T>(key: string, by: string, items: readonly (readonly [string, T])[], fallback: T): Record<string, unknown> {
-  const first = items[0];
-  if (first === undefined) return { [key]: fallback };
-  if (items.every(([, v]) => v === first[1])) return { [key]: first[1] };
-  return { [`${key}_by_${by}`]: Object.fromEntries(items) };
-}
-
-/** run.settings (D-251, D-252): the effective settings as the turns resolved them. */
-function settingsOf(window: number, reserve: number, turns: readonly TurnSettings[]): Record<string, unknown> {
-  const last = turns.at(-1)?.factor ?? 1;
-  const differ = turns.some((s) => s.factor !== last);
-  // Scan depth and recursion are per book (an entry may still override its depth): each binding once,
-  // at its first reading, as the engine resolves them (book value, else the default).
-  const books = new Map<string, LoreSource['book']>();
-  for (const t of turns) for (const s of t.sources) if (!books.has(s.key)) books.set(s.key, s.book);
-  const bookList = [...books];
-  // A budget is JSON only when finite (turn.budget.limit says null for none).
-  const budgets = turns.map((t) => [String(t.index), Number.isFinite(t.budget) && t.budget >= 0 ? t.budget : null] as const);
-  const lastBudget = budgets.at(-1)?.[1];
+function settingsOf(newest: TurnSettings, mode: ModeSettings): Record<string, unknown> {
   return {
-    window,
-    reserve,
-    // The token correction the budget units carry (D-50); per turn when the turns differ (feedback).
-    token_scale: last,
-    ...(differ ? { token_scale_by_turn: Object.fromEntries(turns.map((s) => [String(s.index), s.factor])) } : {}),
-    // The lore budget the turns had (the newest turn's; per turn when they differ, as token_scale).
-    budget: lastBudget === undefined ? loreBudget(window, reserve) : lastBudget,
-    ...(budgets.some(([, b]) => b !== lastBudget) ? { budget_by_turn: Object.fromEntries(budgets) } : {}),
+    window: newest.window,
+    budget: Number.isFinite(newest.budget) && newest.budget >= 0 ? newest.budget : null,
+    reserve: newest.reserve,
     budget_share: LORE_SHARE,
-    ...resolved('scan_depth', 'book', bookList.map(([k, b]) => [k, b.scanDepth ?? DEFAULT_SCAN_DEPTH] as const), DEFAULT_SCAN_DEPTH),
     include_names: true,
-    ...resolved('recursion', 'book', bookList.map(([k, b]) => [k, b.recursive ?? true] as const), true),
     max_recursion: MAX_RECURSION,
+    ...mode,
   };
 }
 
-/** The answers a choice picks among the explainable ones (by path index), or why none. */
+/** One answer as explained: a turn with decisions (books and settings set), or an unavailable one. */
+interface Explained {
+  turn: TraceTurn;
+  books?: TraceBook[];
+  shadowed?: readonly ShadowedBook[];
+  settings?: TurnSettings;
+}
+
+/** What a run's document says beside its turns. */
+interface RunBase {
+  mode: TraceMode;
+  seed?: string;
+  counter: TokenCounter;
+  includesText: boolean;
+  source: TraceSource;
+  findings: readonly LoadFinding[];
+  settings: ModeSettings;
+  /** A diagnostic the first turn with decisions carries first (one of FIRST_TURN_CODES). */
+  firstTurn?: TraceDiagnostic;
+  /**
+   * The books (and, in file mode, the room) the run would read, for a document with no turn built
+   * (every answer unavailable, or no answer at all): run.books and run.settings are still stated.
+   */
+  idle?: () => Idle;
+}
+
+/** What a run with no built turn says of its books and room. */
+interface Idle {
+  books: TraceBook[];
+  shadowed: readonly ShadowedBook[];
+  settings?: TurnSettings;
+}
+
+/** The books a run reads at the path's end, as a built turn would list them (no turn needed). */
+function idleBooks(header: SessionHeader, library: SessionLibrary, config: SessionConfig, view: PathView): Omit<Idle, 'settings'> {
+  const read = booksRead(header, library, config, view);
+  // trace.loreHashes hashes the books as loaded, before routing (buildRequest's booksAsLoaded).
+  const hashes = loreHashes(loreSources(header.cast, library.sources));
+  return { books: traceBooks(read.sources, hashes, { routedFrom: read.routedFrom, shadowed: read.shadowed }), shadowed: read.shadowed };
+}
+
+/**
+ * The document of `items`, in path order: run.books merged over the turns with decisions (shadowed
+ * books listed with shadowed_by), run.settings from the newest of them, run.diagnostics = the
+ * findings, then accounting.book_shadowed once per shadowed binding.
+ */
+function documentOf(base: RunBase, items: readonly Explained[]): TraceDocument {
+  const built = items.filter((i) => i.books !== undefined);
+  // No turn built: the books and room the run would have read stand in for the turns'.
+  const idle = built.length === 0 ? base.idle?.() : undefined;
+  const reads: readonly Omit<Explained, 'turn'>[] = idle ? [idle] : built;
+  const shadowed = new Map<string, ShadowedBook>();
+  for (const i of reads) for (const s of i.shadowed ?? []) if (!shadowed.has(s.key)) shadowed.set(s.key, s);
+  // A binding shadowed on one turn and read on another has decisions: not shadowed in the run.
+  const read = new Set(reads.flatMap((i) => i.books!.filter((b) => b.shadowed_by === undefined).map((b) => b.binding)));
+  const newest = reads.at(-1)?.settings;
+  const diagnostics = [...base.findings.map((f) => f.diagnostic), ...shadowedDiagnostics([...shadowed.values()].filter((s) => !read.has(s.key)))];
+  const first = built[0];
+  const turns = items.map((i) => (i === first && base.firstTurn ? { ...i.turn, diagnostics: [base.firstTurn, ...(i.turn.diagnostics ?? [])] } : i.turn));
+  return buildTrace(
+    traceProducer(),
+    {
+      mode: base.mode,
+      ...(base.seed !== undefined ? { seed: base.seed } : {}),
+      books: mergeBooks(reads.map((i) => i.books!)),
+      cost: costOf(base.counter),
+      ...(newest ? { settings: settingsOf(newest, base.settings) } : {}),
+      includes_text: base.includesText,
+      source: base.source,
+      ...(diagnostics.length > 0 ? { diagnostics } : {}),
+    },
+    turns,
+  );
+}
+
+/** The answers a choice picks among the model answers (by path index), or why none. */
 function pick<T>(
   answers: readonly { index: number; id: string }[],
   choice: TurnChoice<T>,
   match: (a: { index: number; id: string }, turn: T) => boolean,
   what: (turn: T) => string,
-): { ok: true; picked: { index: number; id: string }[] } | { ok: false; code: 'not_found'; message: string } {
+): { ok: true; picked: { index: number; id: string }[] } | { ok: false; code: 'not_found' | 'invalid_params'; message: string } {
+  if (choice.last !== undefined) {
+    if (choice.turn !== undefined) return { ok: false, code: 'invalid_params', message: 'last and turn exclude each other' };
+    if (!Number.isSafeInteger(choice.last) || choice.last < 1) return { ok: false, code: 'invalid_params', message: 'last must be a positive integer' };
+    return { ok: true, picked: answers.slice(-choice.last) };
+  }
   if (choice.all) return { ok: true, picked: [...answers] };
   if (choice.turn !== undefined) {
     const turn = choice.turn;
@@ -261,6 +385,84 @@ function pick<T>(
   }
   const last = answers.at(-1);
   return last ? { ok: true, picked: [last] } : { ok: false, code: 'not_found', message: 'there is no model answer on the active path yet' };
+}
+
+/** Whether a choice asks for several answers (then an answer that cannot be rebuilt is listed, not refused). */
+const many = <T>(choice: TurnChoice<T>): boolean => choice.all === true || choice.last !== undefined;
+
+/** The diagnostic of an answer that cannot be rebuilt because its request cannot be built (D-263). */
+function unbuildable(code: string, message: string): Omit<TraceDiagnostic, 'severity'> {
+  return code === 'context_length_exceeded'
+    ? { code: UNAVAILABLE_CODES.contextExceeded, message: `The request cannot be built: ${message}`, data: { code } }
+    : { code: UNAVAILABLE_CODES.unbuildable, message: `The request cannot be built (${code}): ${message}`, data: { code } };
+}
+
+/** A diagnostic code made of the schema's characters ([a-z0-9_] words joined by dots). */
+const codeWord = (code: string): string => code.toLowerCase().replace(/[^a-z0-9_]+/g, '_') || 'unknown';
+
+// ---- load findings (D-261) ----------------------------------------------------------------------
+
+/** The scan depth SillyTavern scans every world at (books' own scan settings are ignored). */
+const ST_SCAN_DEPTH = 2;
+
+/** import.book_setting_ignored for one field (D-261): a book's own scan setting the policy does not read. */
+function settingIgnored(field: string, value: unknown, binding: string | undefined, prefix: string): TraceDiagnostic {
+  return {
+    code: 'import.book_setting_ignored',
+    severity: 'warning',
+    message: `${prefix}the book's ${field} ${JSON.stringify(value)} is ignored: SillyTavern scans every world at its global depth ${ST_SCAN_DEPTH} with recursion on, and rp-core does the same.`,
+    data: { field, value, ...(binding !== undefined ? { binding } : {}) },
+  };
+}
+
+/**
+ * The book-scan settings a book keeps in extras (an ST world's scan_depth / recursive_scanning),
+ * which the policy ignores: for books read without an import (a library id, the session's books, a
+ * persona file), where no import warning names them. No stderr line, as before.
+ */
+function extrasFindings(binding: string, book: LoreBook | undefined): LoadFinding[] {
+  const extras = book?.extras;
+  if (!extras) return [];
+  const out: LoadFinding[] = [];
+  const depth = extras['scan_depth'];
+  if (typeof depth === 'number' && Number.isSafeInteger(depth) && depth >= 0 && depth !== ST_SCAN_DEPTH) {
+    out.push({ diagnostic: settingIgnored('scan_depth', depth, binding, `${binding}: `) });
+  }
+  if (extras['recursive_scanning'] === false) out.push({ diagnostic: settingIgnored('recursive_scanning', false, binding, `${binding}: `) });
+  return out;
+}
+
+/**
+ * One import warning → its findings (D-261): the stderr line `text`, and the diagnostics. A book's
+ * ignored scan settings (`not_honoured` with data.fields) are one line and one diagnostic per field;
+ * a RoleCall preset's merged macro line (data.macros) one diagnostic per macro.
+ */
+export function importFindings(text: string, w: ImportWarning, binding?: string): LoadFinding[] {
+  const data = w.data;
+  const each = (list: TraceDiagnostic[]): LoadFinding[] => list.map((diagnostic, i) => (i === 0 ? { text, diagnostic } : { diagnostic }));
+  const prefix = text.slice(0, text.length - w.message.length);
+  if (w.code === 'not_honoured' && Array.isArray(data?.['fields'])) {
+    const fields = (data['fields'] as unknown[]).filter((f): f is Record<string, unknown> => isRecord(f) && typeof f['field'] === 'string');
+    if (fields.length > 0) return each(fields.map((f) => settingIgnored(f['field'] as string, f['value'], binding, prefix)));
+  }
+  if (w.code === 'unknown_macro' && Array.isArray(data?.['macros'])) {
+    const names = (data['macros'] as unknown[]).filter((m): m is string => typeof m === 'string');
+    if (names.length > 0) return each(names.map((macro) => ({ code: 'import.unknown_macro', severity: 'warning', message: text, data: { macro } })));
+  }
+  const diagnostic = ((): TraceDiagnostic => {
+    switch (w.code) {
+      case 'unknown_field':
+        return { code: 'import.field_kept', severity: 'info', message: text, ...(data ? { data } : {}) };
+      case 'unknown_macro':
+        return { code: 'import.unknown_macro', severity: 'warning', message: text, ...(data ? { data } : {}) };
+      case 'rc_export':
+      case 'rc_signs':
+        return { code: 'import.preset_rules', severity: 'info', message: text, data: { ...data, rules: 'rolecall' } };
+      default:
+        return { code: `import.${codeWord(w.code)}`, severity: 'info', message: text, ...(data ? { data } : {}) };
+    }
+  })();
+  return [{ text, diagnostic }];
 }
 
 // ---- recorded (D-250) ---------------------------------------------------------------------------
@@ -278,6 +480,8 @@ export interface RecordedSession {
   version: number;
   /** What the journal reader said about lines it skipped (a torn tail, a bad line). */
   notices: string[];
+  /** The same notices with their codes (journal.<code> in run.diagnostics). */
+  journal: OpenNotice[];
 }
 
 /**
@@ -308,29 +512,61 @@ export function readRecordedSession(home: string, sessionId: string): RecordedSe
     view,
     version: tree.version,
     notices: file.notices.map((n) => n.message),
+    journal: [...file.notices],
   };
 }
 
 /**
+ * What a recorded run found before rebuilding anything (D-261, D-262): the journal's notices, the
+ * session books that were not read (accounting.book_missing, also on stderr), the scan settings the
+ * books read keep in extras, and where the chat came from.
+ */
+function recordedFindings(s: RecordedSession): { findings: LoadFinding[]; source: TraceSource } {
+  const findings: LoadFinding[] = s.journal.map((n) => ({
+    text: n.message,
+    diagnostic: { code: `journal.${codeWord(n.code)}`, severity: 'warning', message: n.message, ...(n.line !== undefined ? { data: { line: n.line } } : {}) },
+  }));
+  for (const k of s.library.notices) {
+    const n = k.notice;
+    if (n.code === 'lorebook_missing') {
+      const name = k.key.startsWith('lorebook_missing:') ? k.key.slice('lorebook_missing:'.length) : undefined;
+      findings.push({ text: n.message, diagnostic: { code: 'accounting.book_missing', severity: 'warning', message: n.message, ...(name !== undefined ? { data: { name } } : {}) } });
+    } else {
+      findings.push({ text: n.message, diagnostic: { code: `import.${codeWord(n.code)}`, severity: 'warning', message: n.message } });
+    }
+  }
+  for (const src of loreSources(s.header.cast, s.library.sources)) findings.push(...extrasFindings(src.key, src.book));
+  const source: TraceSource = { engine: 'rp-core', version: packageVersion(), format: 'rp-core-journal' };
+  const from = s.header.imported?.from;
+  if (from !== undefined) {
+    findings.push({
+      diagnostic: {
+        code: 'source.imported',
+        severity: 'info',
+        message: `The session was imported from ${from === 'rolecall' ? 'RoleCall' : 'SillyTavern'}: its imported answers were not written by rp-core and have no stored trace.`,
+        data: { from },
+      },
+    });
+  }
+  return { findings, source };
+}
+
+/**
  * Explain past answers of a session (run.mode "recorded"). `turn` is a full message id (the CLI
- * resolves a prefix first). An answer without a stored trace (imported) or extended with Continue
- * cannot be rebuilt: refused by `turn`, skipped by `all`. A request that cannot be built today (the window shrank) is the same.
+ * resolves a prefix first). An answer without a stored trace (imported), extended with Continue, or
+ * whose request cannot be built today (the window shrank) is refused by `turn` and listed as an
+ * unavailable turn by `all` / `last` (D-263).
  */
 export function explainRecorded(ctx: ExplainCtx, s: RecordedSession, choice: TurnChoice<string> = {}): ExplainOutcome {
   const withText = choice.withText === true;
   const path = s.view.path;
-  // Every model answer on the path, traced or not: a traceless one is named when it is refused or skipped.
+  // Every model answer on the path, traced or not: a traceless one is named when it is refused or listed.
   const answers: { index: number; id: string }[] = [];
   path.forEach((m, index) => {
     if (m.role === 'assistant' && m.parent !== null && m.gen?.kind === 'model') answers.push({ index, id: m.id });
   });
   const chosen = pick(answers, choice, (a, id) => a.id === id, (id) => `message ${id}`);
   if (!chosen.ok) return chosen;
-  const skipped: ExplainSkip[] = [];
-  const turns: TraceTurn[] = [];
-  const books: TraceBook[][] = [];
-  const scales: TurnSettings[] = [];
-  let window: { window: number; reserve: number } | undefined;
   const source = {
     ctx,
     sessionId: s.sessionId,
@@ -349,8 +585,24 @@ export function explainRecorded(ctx: ExplainCtx, s: RecordedSession, choice: Tur
     },
   };
   const gIndex = greetingIndex(path);
-  for (const a of chosen.picked) {
+  const greeting = gIndex !== undefined ? { greetingIndex: gIndex } : {};
+
+  /** One answer rebuilt, or why it cannot be (an unavailable turn and the refusal --turn gives). */
+  const rebuild = (a: { index: number; id: string }): { ok: true; item: Explained } | { ok: false; item: Explained; skip: ExplainSkip; refusal: { code: Extract<ExplainOutcome, { ok: false }>['code']; message: string } } => {
+    const m = path[a.index]!;
     const stored = s.tree.msgs.get(a.id)?.trace;
+    const generation: TraceGeneration = m.swipe.index > 0 ? 'swipe' : 'normal';
+    const unavailable = (diagnostic: Omit<TraceDiagnostic, 'severity'>): Explained => ({
+      turn: unavailableTurn({
+        index: a.index,
+        messageId: a.id,
+        chatLength: chatLengthAt(s.view, m.parent!),
+        generation,
+        ...greeting,
+        ...(stored ? { seed: stored.seed } : {}),
+        diagnostic,
+      }),
+    });
     // A continued answer keeps its reply's trace, but its text also carries what the continue's own
     // lore scan sent, and that scan cannot be rebuilt (D-250): explaining the reply alone would
     // pass for the whole answer's lore.
@@ -359,64 +611,124 @@ export function explainRecorded(ctx: ExplainCtx, s: RecordedSession, choice: Tur
       const reason = !stored
         ? 'it has no stored trace (imported, not generated by rp-core), so its request cannot be rebuilt'
         : "it was extended with Continue, and the continue's own lore scan cannot be rebuilt";
-      if (!choice.all) return { ok: false, code: 'not_found', message: `message ${a.id}: ${reason}` };
-      skipped.push({ index: a.index, messageId: a.id, reason });
-      continue;
+      const diagnostic = !stored
+        ? { code: UNAVAILABLE_CODES.notRecorded, message: 'This answer has no stored trace (imported, not generated by rp-core), so its request cannot be rebuilt.' }
+        : { code: UNAVAILABLE_CODES.continueSkipped, message: "This answer was extended with Continue, and the continue's own lore scan cannot be rebuilt." };
+      return { ok: false, item: unavailable(diagnostic), skip: { index: a.index, messageId: a.id, reason }, refusal: { code: 'not_found', message: `message ${a.id}: ${reason}` } };
     }
-    let core: ReturnType<typeof previewRequest>;
-    try {
-      core = previewRequest(source, { turn: a.id, explain: true });
-    } catch (e) {
-      // Admission refused today's inputs (no narrator connection, a missing preset): no turn can be rebuilt.
-      if (e instanceof Refusal) return { ok: false, code: e.code, message: e.message };
-      throw e;
-    }
+    // Admission refusing today's inputs (no narrator connection, a missing preset) throws: no turn can be rebuilt.
+    const core = previewRequest(source, { turn: a.id, explain: true });
     if (!core.ok) {
-      if (!choice.all) return core;
-      skipped.push({ index: a.index, messageId: a.id, reason: `its request cannot be built today (${core.code}: ${core.message})` });
-      continue;
+      return {
+        ok: false,
+        item: unavailable(unbuildable(core.code, core.message)),
+        skip: { index: a.index, messageId: a.id, reason: `its request cannot be built today (${core.code}: ${core.message})` },
+        refusal: core,
+      };
     }
     const read = booksRead(s.header, s.library, s.config, core.built.view);
-    const cause = core.notices.find((n) => n.code === 'preview_inputs_changed')?.message;
+    const notice = core.notices.find((n) => n.code === 'preview_inputs_changed')?.message;
+    const gen = s.tree.msgs.get(a.id)?.gen;
+    const causes = causesOf(stored, core.built.asm.trace, core.sent, notice, gen?.connection, gen?.model, `${core.plan.primary.conn.id}:${core.plan.primary.model}`);
     const input = turnInput(
       { built: core.built, sent: core.sent, upTo: core.plan.upTo },
-      {
-        index: a.index,
-        messageId: a.id,
-        generation: core.plan.kind === 'swipe' ? 'swipe' : 'normal',
-        ...(gIndex !== undefined ? { greetingIndex: gIndex } : {}),
-        seed: stored.seed,
-      },
+      { index: a.index, messageId: a.id, generation: core.plan.kind === 'swipe' ? 'swipe' : 'normal', ...greeting, seed: stored.seed },
       read,
       s.config,
       ctx.counter,
       withText,
     );
-    turns.push(
-      buildTraceTurn({
-        ...input,
-        recomputed: true,
-        stored: { fired: stored.lore.fired, ...(stored.lore.unsent ? { unsent: stored.lore.unsent } : {}), ...(cause ? { cause } : {}) },
-      }),
-    );
-    books.push(traceBooks(read.sources, core.built.asm.trace.loreHashes));
-    scales.push({ index: a.index, factor: core.built.asm.loreUse?.factor ?? core.built.tokenFactor, budget: core.sent.lore.budget, sources: read.sources });
-    window ??= { window: core.built.window, reserve: core.built.reserve };
+    const turn = buildTraceTurn({
+      ...input,
+      recomputed: true,
+      stored: {
+        fired: stored.lore.fired,
+        ...(stored.lore.unsent ? { unsent: stored.lore.unsent } : {}),
+        ...(notice ? { cause: notice } : {}),
+        ...(causes.length > 0 ? { causes } : {}),
+      },
+    });
+    return {
+      ok: true,
+      item: {
+        turn,
+        books: traceBooks(read.sources, core.built.asm.trace.loreHashes, { routedFrom: read.routedFrom, shadowed: read.shadowed }),
+        shadowed: read.shadowed,
+        settings: { window: core.built.window, reserve: core.built.reserve, budget: core.sent.lore.budget },
+      },
+    };
+  };
+
+  const items: Explained[] = [];
+  const skipped: ExplainSkip[] = [];
+  let previous: Explained | undefined;
+  try {
+    for (const a of chosen.picked) {
+      const r = rebuild(a);
+      if (!r.ok) {
+        if (!many(choice)) return { ok: false, ...r.refusal };
+        skipped.push(r.skip);
+      }
+      items.push(r.item);
+    }
+    if (choice.previous && !many(choice)) {
+      const at = answers.findIndex((a) => a.id === chosen.picked[0]!.id);
+      for (let i = at - 1; i >= 0 && previous === undefined; i--) {
+        const r = rebuild(answers[i]!);
+        if (r.ok) previous = r.item;
+      }
+    }
+  } catch (e) {
+    if (e instanceof Refusal) return { ok: false, code: e.code, message: e.message };
+    throw e;
   }
-  const trace = buildTrace(
-    traceProducer(),
-    {
-      mode: 'recorded',
-      // A recorded run has no run seed; each turn carries its stored seed (feedback).
-      seed: '0',
-      books: mergeBooks(books),
-      cost: costOf(ctx.counter),
-      ...(window ? { settings: settingsOf(window.window, window.reserve, scales) } : {}),
-      includes_text: withText,
-    },
-    turns,
-  );
-  return { ok: true, trace, skipped, notices: [...s.notices] };
+  const { findings, source: chatSource } = recordedFindings(s);
+  const base: RunBase = {
+    mode: 'recorded',
+    // A recorded run has no run seed (D-258): each turn carries its stored one.
+    counter: ctx.counter,
+    includesText: withText,
+    source: chatSource,
+    findings,
+    settings: { time_zone: ctx.timeZone, speaker_names: 'cast', chat_author_note: true, chat_books: true },
+    // No answer built: the books the session reads; its room needs a built request (the narrator's route).
+    idle: () => idleBooks(s.header, s.library, s.config, s.view),
+  };
+  return outcome(base, items, skipped, previous);
+}
+
+/** The outcome of a run: the document, and with a previous answer the two-turn one. */
+function outcome(base: RunBase, items: readonly Explained[], skipped: ExplainSkip[], previous: Explained | undefined): ExplainOutcome {
+  const trace = documentOf(base, items);
+  const findings = [...base.findings];
+  return {
+    ok: true,
+    trace,
+    skipped,
+    findings,
+    notices: findings.flatMap((f) => (f.text !== undefined ? [f.text] : [])),
+    ...(previous ? { withPrevious: documentOf(base, [previous, ...items]) } : {}),
+  };
+}
+
+/**
+ * trace.inputs_changed's data.cause (D-258), as the spec names the causes: 'preset', 'book:<binding>'
+ * (each book whose hash changed, added or gone), 'window', 'model' read off the stored trace and the
+ * rebuilt one, and 'history' when the preview's notice names the history (an edit or a hidden
+ * message; the journal decides that, and only the notice carries it). Other causes the notice names
+ * (the Compendium, inserts, shaping…) have no spec name and stay in its text.
+ */
+function causesOf(past: Trace, now: Trace, sent: Trace, notice: string | undefined, conn: string | undefined, model: string | undefined, nowModel: string): string[] {
+  if (notice === undefined) return [];
+  const out: string[] = [];
+  if (past.presetHash !== now.presetHash) out.push('preset');
+  const was = past.loreHashes ?? {};
+  const is = now.loreHashes ?? {};
+  for (const k of [...new Set([...Object.keys(was), ...Object.keys(is)])].sort()) if (was[k] !== is[k]) out.push(`book:${k}`);
+  if (past.window !== sent.window || past.reserve !== sent.reserve) out.push('window');
+  if (notice.includes('the history (')) out.push('history');
+  if (conn !== undefined && `${conn}:${model ?? '?'}` !== nowModel) out.push('model');
+  return out;
 }
 
 // ---- replayed (D-251): the inputs --------------------------------------------------------------
@@ -433,10 +745,25 @@ export interface ReplayRefs {
   persona?: string;
   /** 'builtin', an ST chat-completion preset file or a library preset id; absent: builtin. */
   preset?: string;
-  /** The SillyTavern chat export (.jsonl). */
+  /** The SillyTavern chat export (.jsonl), or a RoleCall story export (.rolecall, a ZIP; D-262). */
   chat: string;
+  /** Which chat of a RoleCall story export: 'main' (default) or one chat id prefix. */
+  storyChat?: string;
   /** For `~/` in refs. */
   env?: Record<string, string | undefined>;
+}
+
+/** The chat a file-mode run replays, whichever format it was read from. */
+export interface ReplayChat {
+  /** The entries an import would write: every version, parents first, hides and the head. */
+  entries: readonly EntryInput[];
+  created?: string;
+  /** The user's name in the chat (the persona's when no persona file is given). */
+  userName?: string;
+  /** The character the chat was played with. */
+  characterName?: string;
+  /** Where the chat came from, as the file says (D-262; --source-engine may name another engine). */
+  source: TraceSource;
 }
 
 /** What a file-mode run reads, all in memory. */
@@ -446,8 +773,10 @@ export interface ReplayInputs {
   /** The lorebooks with their binding keys (a library id, or canonicalId of a file book's name). */
   books: LoreSource[];
   preset: Preset;
-  chat: StChat;
-  /** Import warnings worth a stderr line. */
+  chat: ReplayChat;
+  /** What reading the inputs found, in input order (card, books, preset, persona, chat, the cast name). */
+  findings: LoadFinding[];
+  /** The findings' stderr lines (`findings` with a text, in order). */
   notices: string[];
 }
 
@@ -462,7 +791,7 @@ function isFile(path: string): boolean {
 }
 
 /** It was meant as a path (a separator or a file extension), not as a library id (cli/refs.ts' rule). */
-const looksLikePath = (ref: string): boolean => /[/\\]/.test(ref) || /\.(json|png|jsonl)$/i.test(ref);
+const looksLikePath = (ref: string): boolean => /[/\\]/.test(ref) || /\.(json|png|jsonl|rolecall)$/i.test(ref);
 
 function expandHome(ref: string, env: Record<string, string | undefined>): string {
   const home = env.HOME;
@@ -480,7 +809,8 @@ function firstError<T>(v: Validation<T>): string {
 /**
  * A ref as cli/refs.ts resolves it, but read-only: an existing file is converted (readImportFile,
  * nothing saved), anything else is a library id read from the home. `key` is the library id, or
- * for a file the library name the import would give it (canonicalId of its name).
+ * for a file the library name the import would give it (canonicalId of its name). `warnings` are the
+ * conversion's (a library id has none).
  */
 function readRef<T>(
   home: string,
@@ -489,8 +819,7 @@ function readRef<T>(
   dir: LibraryKind,
   validate: (v: unknown) => Validation<T>,
   env: Record<string, string | undefined>,
-  notices: string[],
-): { key: string; value: T; file: boolean } {
+): { key: string; value: T; file: boolean; typed: string; warnings: ImportWarning[] } {
   const typed = ref.trim();
   if (typed === '') throw new Refusal('invalid_params', `which ${kind}? give a file or a library id`);
   const file = expandHome(typed, env);
@@ -504,8 +833,7 @@ function readRef<T>(
     }
     const v = validate(r.value);
     if (!v.ok) throw new Refusal('invalid_params', `${typed} is not a valid ${kind} (${firstError(v)})`);
-    for (const w of r.warnings) notices.push(`${typed}: ${w.message}`);
-    return { key: canonicalId(r.name), value: v.value, file: true };
+    return { key: canonicalId(r.name), value: v.value, file: true, typed, warnings: r.warnings };
   }
   if (looksLikePath(typed)) throw new Refusal('not_found', `no such file: ${typed}`);
   let raw: unknown = null;
@@ -517,8 +845,12 @@ function readRef<T>(
   if (raw === null) throw new Refusal('not_found', `no file and no library ${kind} named ${JSON.stringify(typed)}`);
   const v = validate(raw);
   if (!v.ok) throw new Refusal('invalid_params', `library ${kind} ${typed} is invalid (${firstError(v)})`);
-  return { key: typed, value: v.value, file: false };
+  return { key: typed, value: v.value, file: false, typed, warnings: [] };
 }
+
+/** A ref's findings: its conversion's warnings (`<ref as typed>: <message>`, as printed before 0.2). */
+const refFindings = (r: { typed: string; warnings: readonly ImportWarning[] }, binding?: string): LoadFinding[] =>
+  r.warnings.flatMap((w) => importFindings(`${r.typed}: ${w.message}`, w, binding));
 
 /**
  * Read a file-mode run's inputs, writing nothing (D-251). A missing file or library id is
@@ -526,31 +858,37 @@ function readRef<T>(
  */
 export function readReplayInputs(refs: ReplayRefs): ReplayInputs {
   const env = refs.env ?? {};
-  const notices: string[] = [];
-  const character = readRef(refs.home, refs.card, 'character', 'characters', validateCharacter, env, notices).value;
+  const findings: LoadFinding[] = [];
+  const card = readRef(refs.home, refs.card, 'character', 'characters', validateCharacter, env);
+  const character = card.value;
+  // A card's only book-level finding is its own book's (`@card`); a library card's book keeps them in extras.
+  findings.push(...(card.file ? refFindings(card, CARD_BOOK_KEY) : extrasFindings(CARD_BOOK_KEY, character.book)));
 
   // Binding keys: a library id as is; a file book under the id an import would give it, with the
   // import's numeric suffix when an earlier book of this run took that id (D-249).
   const books: LoreSource[] = [];
   const taken = new Set<string>();
   for (const ref of refs.lore ?? []) {
-    const r = readRef<LoreBook>(refs.home, ref, 'lorebook', 'lorebooks', validateLoreBook, env, notices);
+    const r = readRef<LoreBook>(refs.home, ref, 'lorebook', 'lorebooks', validateLoreBook, env);
     let key = r.key;
     if (r.file) for (let n = 2; taken.has(key); n++) key = `${r.key}-${n}`;
     else if (taken.has(key)) continue; // the same library book twice is read once, as loadLorebooks does
     taken.add(key);
     books.push({ key, book: r.value });
+    findings.push(...(r.file ? refFindings(r, key) : extrasFindings(key, r.value)));
   }
 
-  const preset =
-    refs.preset === undefined || refs.preset.trim() === 'builtin'
-      ? BUILTIN_PRESET
-      : readRef(refs.home, refs.preset, 'preset', 'presets', validatePreset, env, notices).value;
+  let preset = BUILTIN_PRESET;
+  if (refs.preset !== undefined && refs.preset.trim() !== 'builtin') {
+    const r = readRef(refs.home, refs.preset, 'preset', 'presets', validatePreset, env);
+    preset = r.value;
+    findings.push(...refFindings(r));
+  }
 
-  const chat = readChat(expandHome(refs.chat.trim(), env));
-  notices.push(...chat.warnings.map((w) => `chat: ${w}`));
+  const read = readChat(expandHome(refs.chat.trim(), env), refs.storyChat);
+  const chatFindings = read.warnings.flatMap((w) => importFindings(`chat: ${w.message}`, w));
 
-  let persona: Persona = { name: chat.userName ?? 'User', description: '' };
+  let persona: Persona = { name: read.chat.userName ?? 'User', description: '' };
   if (refs.persona !== undefined) {
     const file = expandHome(refs.persona.trim(), env);
     let raw: unknown;
@@ -562,22 +900,57 @@ export function readReplayInputs(refs: ReplayRefs): ReplayInputs {
     const v = validatePersona(raw);
     if (!v.ok) throw new Refusal('invalid_params', `${refs.persona} is not a valid persona (${firstError(v)})`);
     persona = v.value;
+    findings.push(...extrasFindings(PERSONA_BOOK_KEY, persona.book));
   }
-  if (chat.characterName !== undefined && chat.characterName !== character.name) {
-    notices.push(`the chat was played with "${chat.characterName}", the card is "${character.name}": the scan names each answer by the card's name`);
+  findings.push(...chatFindings);
+  if (read.chat.characterName !== undefined && read.chat.characterName !== character.name) {
+    const text = `the chat was played with "${read.chat.characterName}", the card is "${character.name}": the scan names each answer by the card's name`;
+    findings.push({ text, diagnostic: { code: 'replay.character_name_differs', severity: 'info', message: text } });
   }
-  return { character, persona, books, preset, chat, notices };
+  return { character, persona, books, preset, chat: read.chat, findings, notices: findings.flatMap((f) => (f.text !== undefined ? [f.text] : [])) };
 }
 
-function readChat(file: string): StChat {
+/** A ZIP's local file header: a RoleCall story export is a ZIP, an ST chat is JSONL text. */
+const isZip = (bytes: Uint8Array): boolean => bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+
+/** The chat file, as an ST JSONL chat or a RoleCall story export (by its bytes, D-262). */
+function readChat(file: string, storyChat: string | undefined): { chat: ReplayChat; warnings: ImportWarning[] } {
   let bytes: Uint8Array;
   try {
     bytes = readFileSync(file);
   } catch (e) {
     throw new Refusal('not_found', `cannot read the chat ${file}: ${errText(e)}`);
   }
+  if (isZip(bytes)) {
+    try {
+      const story = readStoryChat(bytes, storyChat !== undefined ? { chat: storyChat } : {});
+      return {
+        chat: {
+          entries: story.entries,
+          created: story.created,
+          userName: story.userName,
+          characterName: story.characterName,
+          source: { engine: 'rolecall', ...(story.appVersion ? { version: story.appVersion } : {}), format: 'rolecall-story' },
+        },
+        warnings: story.warnings,
+      };
+    } catch (e) {
+      if (e instanceof StoryImportError) throw new Refusal('invalid_params', `${file}: ${e.message}`);
+      throw e;
+    }
+  }
   try {
-    return parseStChat(bytes);
+    const st = parseStChat(bytes);
+    return {
+      chat: {
+        entries: st.entries,
+        ...(st.created !== undefined ? { created: st.created } : {}),
+        ...(st.userName !== undefined ? { userName: st.userName } : {}),
+        ...(st.characterName !== undefined ? { characterName: st.characterName } : {}),
+        source: { engine: st.source, format: 'st-chat-jsonl' },
+      },
+      warnings: st.warnings,
+    };
   } catch (e) {
     if (e instanceof StChatError) throw new Refusal('invalid_params', `${file}: ${e.message}`);
     throw e;
@@ -590,6 +963,8 @@ function readChat(file: string): StChat {
 const REPLAY_SESSION = 'explain';
 /** The fixed epoch of a chat with no dates (parseStChat counts on from it). */
 const EPOCH = '1970-01-01T00:00:00.000Z';
+/** The policy's engine (run.source.engine equal to it: the trace shows what that engine sends). */
+const POLICY_ENGINE = 'sillytavern';
 
 /**
  * An answer's seed in a replay (D-251): the run seed folded to 32 bits, then mixed with the answer's
@@ -609,6 +984,11 @@ export interface ReplayOptions extends TurnChoice<number> {
   seed?: bigint;
   /** The context window (--window); else the preset's max context, else the engine's default. */
   window?: number;
+  /**
+   * The engine that wrote the chat (--source-engine), when the file's own signs do not say it
+   * (D-262): run.source.engine. Anything but 'sillytavern' adds replay.policy_differs_from_source.
+   */
+  sourceEngine?: string;
   /** TEST SEAM: an answer's seed by path index instead of replaySeed (the live seeds of the same chat). */
   seedOf?: (index: number) => number;
   /** The counter (default o200k, as the engine's). */
@@ -631,9 +1011,57 @@ function replayConnection(window: number): Connection {
 }
 
 /**
- * Replay a SillyTavern chat turn by turn and explain its answers (run.mode "replayed"). `turn` is
- * the path index of an assistant answer; a greeting or a user message is refused (not_found). Every
- * answer up to the last one asked for is rebuilt, since each one's fires feed the next one's timers.
+ * run.source of a replay (D-262) and its note: the chat's own source, or the engine --source-engine
+ * names (the format stays the file's); replay.policy_differs_from_source when the engine is not the
+ * policy's.
+ */
+function replaySource(chat: ReplayChat, named: string | undefined): { source: TraceSource; findings: LoadFinding[] } {
+  const source: TraceSource =
+    named === undefined || named === chat.source.engine ? chat.source : { engine: named, ...(chat.source.format !== undefined ? { format: chat.source.format } : {}) };
+  if (source.engine === POLICY_ENGINE) return { source, findings: [] };
+  const who =
+    source.engine === 'unknown'
+      ? 'The chat file has none of SillyTavern\'s own signs, so another engine may have written it'
+      : `The chat was written by ${source.engine}, not SillyTavern`;
+  return {
+    source,
+    findings: [
+      {
+        diagnostic: {
+          code: 'replay.policy_differs_from_source',
+          severity: 'warning',
+          message: `${who}: this trace shows what SillyTavern's rules (as rp-core follows them) would send, not what the source engine sent.`,
+          data: { source: source.engine, policy: TRACE_POLICY },
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * The window, reserve and lore budget a replayed request has, as buildRequest computes them (the
+ * route's window shrunk by the preset and the config, the reply reserve from the narrator's and the
+ * preset's max_tokens, the lore share of the rest; the Compendium is off in file mode): run.settings
+ * of a replay that built no turn. test/explain/replay.test.ts checks it against a built turn's.
+ */
+function replayRoom(primary: Route, preset: Preset, config: SessionConfig): TurnSettings {
+  const window = contextWindow({
+    caps: primary.caps,
+    local: primary.conn.local,
+    preset,
+    ...(config.window !== undefined ? { configWindow: config.window } : {}),
+  });
+  const limits = replyLimits(config.roles.narrator, preset.samplers);
+  const maxOutput = tokenLimit(primary.caps.maxOutput);
+  const wanted = limits.maxTokens !== undefined && maxOutput !== undefined ? Math.min(limits.maxTokens, maxOutput) : (limits.maxTokens ?? maxOutput);
+  const reserve = replyReserve(window, wanted);
+  return { window, reserve, budget: loreBudget(window, reserve) };
+}
+
+/**
+ * Replay a chat turn by turn and explain its answers (run.mode "replayed"). `turn` is the path index
+ * of an assistant answer; a greeting or a user message is refused (not_found). Every answer up to the
+ * last one asked for is rebuilt, since each one's fires feed the next one's timers.
  */
 export function explainReplayed(inputs: ReplayInputs, opts: ReplayOptions = {}): ExplainOutcome {
   const withText = opts.withText === true;
@@ -643,6 +1071,8 @@ export function explainReplayed(inputs: ReplayInputs, opts: ReplayOptions = {}):
   if (opts.window !== undefined && !(Number.isSafeInteger(opts.window) && opts.window > 0)) {
     return { ok: false, code: 'invalid_params', message: 'the window must be a positive integer' };
   }
+  const named = opts.sourceEngine?.trim();
+  if (named === '') return { ok: false, code: 'invalid_params', message: 'the source engine must be a non-empty name' };
   const seedOf = opts.seedOf ?? ((index: number) => replaySeed(runSeed, index));
 
   // --window wins over the preset's max context (which may only shrink a window), so it goes.
@@ -666,7 +1096,8 @@ export function explainReplayed(inputs: ReplayInputs, opts: ReplayOptions = {}):
   };
   const entries = inputs.chat.entries.map((e, i) => ({ ...e, seq: i + 1 }) as Entry);
   const tree = buildTree(entries);
-  const path = foldView(header, entries, tree, { library: EMPTY_SEED }).path;
+  const head = foldView(header, entries, tree, { library: EMPTY_SEED });
+  const path = head.path;
   const library: SessionLibrary = { sources: inputs.books, notices: [], seed: EMPTY_SEED };
   // The replay has no model caps: --window, else the preset's own max context (contextWindow only lets
   // a preset shrink the model's window, so the model's is set to it), else the engine's default.
@@ -683,14 +1114,15 @@ export function explainReplayed(inputs: ReplayInputs, opts: ReplayOptions = {}):
   if (!chosen.ok) return chosen;
   const wanted = new Set(chosen.picked.map((a) => a.index));
   const lastWanted = Math.max(...wanted);
+  const listAll = many(opts);
 
   const gIndex = greetingIndex(path);
+  const greeting = gIndex !== undefined ? { greetingIndex: gIndex } : {};
   const sim: PathView['fires'] = [];
-  const turns: TraceTurn[] = [];
-  const books: TraceBook[][] = [];
-  const scales: TurnSettings[] = [];
+  const items: Explained[] = [];
   const skipped: ExplainSkip[] = [];
-  let window: { window: number; reserve: number } | undefined;
+  // With `previous`: how to explain the last answer before the asked one that could be built.
+  let previous: (() => Explained) | undefined;
   for (const a of answers) {
     if (a.index > lastWanted) break;
     const m = path[a.index]!;
@@ -718,50 +1150,54 @@ export function explainReplayed(inputs: ReplayInputs, opts: ReplayOptions = {}):
     if (!built.ok) {
       // As live: a turn whose request cannot be built never ran, so it fired nothing.
       if (wanted.has(a.index)) {
-        if (!opts.all) return { ok: false, code: built.code === 'shape_failed' ? 'assemble_failed' : built.code, message: built.message };
+        const code = built.code === 'shape_failed' ? 'assemble_failed' : built.code;
+        if (!listAll) return { ok: false, code, message: built.message };
         skipped.push({ index: a.index, messageId: a.id, reason: `its request cannot be built (${built.code}: ${built.message})` });
+        items.push({
+          turn: unavailableTurn({
+            index: a.index,
+            messageId: a.id,
+            chatLength: chatLengthAt(view, upTo),
+            generation: 'normal',
+            ...greeting,
+            seed,
+            diagnostic: unbuildable(code, built.message),
+          }),
+        });
       }
       continue;
     }
     const sent = traceForSent(built.asm.trace, built.shaped.messages, built.shaped.prefill);
     // What a live turn commits: the accepted entries, unsent ones included (they fired), cut ones not.
     if (sent.lore.fired.length > 0) sim.push({ msgId: m.id, fired: sent.lore.fired, ...(sent.loreNames ? { names: sent.loreNames } : {}) });
-    if (!wanted.has(a.index)) continue;
-    const read = booksRead(header, library, config, built.view);
-    const diagnostics: TraceDiagnostic[] =
-      turns.length === 0
-        ? [
-            {
-              code: 'replay.simulated_seed',
-              severity: 'info',
-              message: `The chat has no seeds: each answer's seed is derived from the run seed ${runSeed} and its path index.`,
-            },
-          ]
-        : [];
-    const input = turnInput(
-      { built, sent, upTo },
-      { index: a.index, messageId: a.id, generation: 'normal', ...(gIndex !== undefined ? { greetingIndex: gIndex } : {}), seed },
-      read,
-      config,
-      counter,
-      withText,
-    );
-    turns.push(buildTraceTurn({ ...input, diagnostics: [...diagnostics, ...(input.diagnostics ?? [])] }));
-    books.push(traceBooks(read.sources, built.asm.trace.loreHashes));
-    scales.push({ index: a.index, factor: built.asm.loreUse?.factor ?? built.tokenFactor, budget: sent.lore.budget, sources: read.sources });
-    window ??= { window: built.window, reserve: built.reserve };
+    const explain = (): Explained => {
+      const read = booksRead(header, library, config, built.view);
+      const input = turnInput({ built, sent, upTo }, { index: a.index, messageId: a.id, generation: 'normal', ...greeting, seed }, read, config, counter, withText);
+      return {
+        turn: buildTraceTurn(input),
+        books: traceBooks(read.sources, built.asm.trace.loreHashes, { routedFrom: read.routedFrom, shadowed: read.shadowed }),
+        shadowed: read.shadowed,
+        settings: { window: built.window, reserve: built.reserve, budget: sent.lore.budget },
+      };
+    };
+    if (wanted.has(a.index)) items.push(explain());
+    else if (opts.previous && !listAll) previous = explain;
   }
-  const trace = buildTrace(
-    traceProducer(),
-    {
-      mode: 'replayed',
-      seed: runSeed.toString(),
-      books: mergeBooks(books),
-      cost: costOf(counter),
-      ...(window ? { settings: settingsOf(window.window, window.reserve, scales) } : {}),
-      includes_text: withText,
+  const { source, findings: sourceFindings } = replaySource(inputs.chat, named);
+  const base: RunBase = {
+    mode: 'replayed',
+    seed: runSeed.toString(),
+    counter,
+    includesText: withText,
+    source,
+    findings: [...inputs.findings, ...sourceFindings],
+    settings: { time_zone: 'UTC', speaker_names: 'cast', chat_author_note: false, chat_books: false },
+    idle: () => ({ ...idleBooks(header, library, config, head), settings: replayRoom(primary, preset, config) }),
+    firstTurn: {
+      code: 'replay.simulated_seed',
+      severity: 'info',
+      message: `The chat has no seeds: each answer's seed is derived from the run seed ${runSeed} and its path index.`,
     },
-    turns,
-  );
-  return { ok: true, trace, skipped, notices: [...inputs.notices] };
+  };
+  return outcome(base, items, skipped, previous?.());
 }

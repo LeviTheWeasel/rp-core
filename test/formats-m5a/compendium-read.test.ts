@@ -290,7 +290,7 @@ describe('rows (CV2–CV5, CV7)', () => {
     expect(r.warnings).toEqual([
       { code: 'not_honoured', path: 'entries[0].trigger_mode', message: 'advanced trigger mode (per-trigger frequency and probability) is not honoured; kept in extras' },
       { code: 'not_honoured', path: 'entries[0].scan_user_persona', message: 'scanning the persona description is not honoured; kept in extras' },
-      { code: 'unknown_field', path: 'entries[0].future_column', message: 'unknown column "future_column" kept in extras' },
+      { code: 'unknown_field', path: 'entries[0].future_column', message: 'unknown column "future_column" kept in extras', data: { field: 'future_column' } },
     ]);
   });
 

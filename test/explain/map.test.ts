@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// explain/map.ts (D-248, D-247): every engine reason lands on the right stage and trace reason, the
-// detail fields land where the trace wants them, and every mapped decision validates against the
-// vendored schema. Compile-time exhaustiveness is the `never` check in map.ts (tsc); the CASES table
+// explain/map.ts (D-248, D-247, D-258–D-260): every engine reason lands on the right stage and trace
+// reason, the detail fields land where the trace wants them (roll truncated, woken_by, via regex,
+// dropped, several deliveries), and every mapped decision validates against the vendored schema. Compile-time exhaustiveness is the `never` check in map.ts (tsc); the CASES table
 // below is a Record over every reason, so a new reason also breaks this file until it has a case.
 import { describe, expect, test } from 'bun:test';
 import type { LoreFireReason, LoreSkipReason, LoreVerdict } from '../../src/lore/engine.ts';
-import { anchorOfPosition, mapVerdict, type DecisionContext, type ExplainVerdict } from '../../src/explain/map.ts';
+import { anchorOfPosition, mapVerdict, truncRoll, type DecisionContext, type ExplainVerdict } from '../../src/explain/map.ts';
 import { TRACE_STAGE_REASONS, type TraceDecision, type TraceDocument, type TraceReason, type TraceStage } from '../../src/explain/types.ts';
 import { validateTrace } from './schema-helper.ts';
 
@@ -20,10 +20,20 @@ function verdict(why: LoreFireReason | LoreSkipReason, patch: Partial<ExplainVer
 function doc(...entries: TraceDecision[]): TraceDocument {
   return {
     format: 'mors.trace',
-    version: '0.1',
+    version: '0.2',
     producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [{ binding: 'lib-harbor', name: 'Harbor Town', scope: 'session' }], cost: { method: 'tokenizer', tokenizer: 'o200k' } },
-    turns: [{ index: 1, chat_length: 1, generation: 'normal', budget: { limit: 100, used: 0, overflowed: false }, entries, deliveries: [] }],
+    turns: [
+      {
+        index: 1,
+        chat_length: 1,
+        generation: 'normal',
+        budget: { limit: 100, used: 0, overflowed: false },
+        entries,
+        // Enough deliveries for every placement.delivery(ies) index the cases use.
+        deliveries: [0, 1, 2, 3].map((index) => ({ index, at: { anchor: 'after_character' as const }, entries: [{ binding: 'lib-harbor', entry: 'mill' }], units: 1 })),
+      },
+    ],
   };
 }
 
@@ -33,16 +43,16 @@ type Expected = { result: TraceDecision['result']; stage?: TraceStage; reason?: 
 const CASES: Record<LoreFireReason | LoreSkipReason, { v: LoreVerdict; ctx?: DecisionContext; want: Expected }> = {
   constant: { v: verdict('constant'), ctx: { requested: { anchor: 'after_character' }, delivery: 0 }, want: { result: 'delivered', via: 'constant' } },
   key: { v: verdict('key', { matched: ['mill'] }), ctx: { requested: { anchor: 'after_character' }, delivery: 0 }, want: { result: 'delivered', via: 'key' } },
-  secondary: { v: verdict('secondary', { matched: ['mill', 'night'] }), ctx: { requested: { anchor: 'before_character' } }, want: { result: 'delivered', via: 'secondary' } },
-  sticky: { v: verdict('sticky', { detail: { remaining: 2 } }), ctx: { requested: { anchor: 'before_character' } }, want: { result: 'delivered', via: 'sticky' } },
-  recursion: { v: verdict('recursion', { matched: ['wheel'], loop: 1 }), ctx: { requested: { anchor: 'before_character' } }, want: { result: 'delivered', via: 'recursion' } },
+  secondary: { v: verdict('secondary', { matched: ['mill', 'night'] }), ctx: { requested: { anchor: 'before_character' }, delivery: 0 }, want: { result: 'delivered', via: 'secondary' } },
+  sticky: { v: verdict('sticky', { detail: { remaining: 2 } }), ctx: { requested: { anchor: 'before_character' }, deliveries: [1] }, want: { result: 'delivered', via: 'sticky' } },
+  recursion: { v: verdict('recursion', { matched: ['wheel'], loop: 1 }), ctx: { requested: { anchor: 'before_character' }, delivery: 2 }, want: { result: 'delivered', via: 'recursion' } },
   disabled: { v: verdict('disabled'), want: { result: 'stopped', stage: 'eligibility', reason: 'disabled' } },
   delay: { v: verdict('delay', { detail: { remaining: 3 } }), want: { result: 'stopped', stage: 'eligibility', reason: 'delay' } },
   cooldown: { v: verdict('cooldown', { detail: { remaining: 2 } }), want: { result: 'stopped', stage: 'eligibility', reason: 'cooldown' } },
   'no-key-match': { v: verdict('no-key-match'), want: { result: 'stopped', stage: 'match', reason: 'no_key_match' } },
   'secondary-logic': { v: verdict('secondary-logic', { matched: ['mill'] }), want: { result: 'stopped', stage: 'match', reason: 'secondary_logic' } },
   chance: {
-    v: verdict('chance', { via: 'key', matched: ['ghost'], detail: { rolled: 0.73, needed: 0.5 } }),
+    v: verdict('chance', { via: 'key', matched: ['ghost'], detail: { rolled: 3135326126 / 2 ** 32, needed: 0.5 } }),
     want: { result: 'stopped', stage: 'selection', reason: 'chance', via: 'key' },
   },
   'budget-cut': {
@@ -91,8 +101,9 @@ describe('details', () => {
     });
   });
 
-  test('a fired roll is kept; a sticky fire carries sticky_left', () => {
-    expect(mapVerdict(verdict('key', { detail: { rolled: 0.16, needed: 0.5 } })).roll).toEqual({ value: 0.16, needed: 0.5 });
+  test('a fired roll is kept, truncated; a sticky fire carries sticky_left', () => {
+    // 687194767 / 2^32 = 0.159999999916180968…: truncated, not rounded up to 0.16.
+    expect(mapVerdict(verdict('key', { detail: { rolled: 687194767 / 2 ** 32, needed: 0.5 } })).roll).toEqual({ value: 0.1599999999, needed: 0.5 });
     expect(mapVerdict(verdict('sticky', { detail: { remaining: 2 } })).timers).toEqual({ sticky_left: 2 });
     // A non-sticky fire's remaining is not a sticky window.
     expect(mapVerdict(verdict('key', { detail: { remaining: 2 } })).timers).toBeUndefined();
@@ -148,7 +159,8 @@ describe('details', () => {
   });
 
   test('chance: roll only when a value was drawn (probability 0 draws none)', () => {
-    expect(mapVerdict(verdict('chance', { via: 'key', detail: { rolled: 0.73, needed: 0.5 } })).roll).toEqual({ value: 0.73, needed: 0.5 });
+    // 3135326126 / 2^32 = 0.72999999998137354851…
+    expect(mapVerdict(verdict('chance', { via: 'key', detail: { rolled: 3135326126 / 2 ** 32, needed: 0.5 } })).roll).toEqual({ value: 0.7299999999, needed: 0.5 });
     const p0 = mapVerdict(verdict('chance', { via: 'constant', detail: { needed: 0 } }));
     expect(p0.roll).toBeUndefined();
     expect(validateTrace(doc(p0))).toEqual([]);
@@ -197,6 +209,91 @@ describe('anchors of positions (D-247)', () => {
     expect(anchorOfPosition({ depth: Number.NaN })).toEqual({ anchor: 'at_depth', depth: 0, role: 'system' });
     expect(anchorOfPosition({ outlet: ' hidden ' })).toEqual({ anchor: 'named', outlet: 'hidden' });
     expect(anchorOfPosition({ outlet: '  ' })).toEqual({ anchor: 'other' });
-    for (const p of ['top', 'bottom', 'recap'] as const) expect(anchorOfPosition(p)).toEqual({ anchor: 'other' });
+    expect(anchorOfPosition('top')).toEqual({ anchor: 'prompt_top' });
+    expect(anchorOfPosition('bottom')).toEqual({ anchor: 'prompt_bottom' });
+    expect(anchorOfPosition('recap')).toEqual({ anchor: 'other', label: 'recap' });
+  });
+});
+
+describe('roll truncation (D-260)', () => {
+  test('toward zero from the exact binary value, never rounded up', () => {
+    // 0.73's binary value is 0.729999999999999982236431605997495353221893310546875.
+    expect(truncRoll(0.73)).toBe(0.7299999999);
+    expect(truncRoll(0.159910392934)).toBe(0.1599103929);
+    expect(truncRoll(0.12345678905)).toBe(0.123456789);
+    expect(truncRoll(0.5)).toBe(0.5);
+    expect(truncRoll(0)).toBe(0);
+    expect(truncRoll(2 ** -33)).toBe(1e-10);
+    expect(truncRoll(2 ** -40)).toBe(0);
+    // The largest mulberry32 draw stays below 1 (rounding gave 0.9999999998, the shortest decimal 1 would not).
+    expect(truncRoll(1 - 2 ** -32)).toBe(0.9999999997);
+    for (let k = 0; k < 2000; k++) {
+      const v = ((k * 2654435761) >>> 0) / 2 ** 32;
+      const t = truncRoll(v);
+      expect(t).toBeLessThanOrEqual(v);
+      expect(v - t).toBeLessThan(1e-10);
+      expect(t * 1e10 - Math.round(t * 1e10)).toBeCloseTo(0, 3);
+    }
+  });
+});
+
+describe('0.2 fields', () => {
+  test('several deliveries: placement.deliveries lists all, delivery is the first; one delivery has no list', () => {
+    const d = mapVerdict(verdict('key', { matched: ['mill'] }), { requested: { anchor: 'named', outlet: 'map' }, deliveries: [1, 3] });
+    expect(d.placement).toEqual({ requested: { anchor: 'named', outlet: 'map' }, status: 'bound', delivery: 1, deliveries: [1, 3] });
+    expect(mapVerdict(verdict('key', { matched: ['mill'] }), { deliveries: [2] }).placement).toEqual({ requested: { anchor: 'other' }, status: 'bound', delivery: 2 });
+    expect(validateTrace(doc(d))).toEqual([]);
+  });
+
+  test('fired, not empty, not unsent, in no delivery → stopped at placement, dropped', () => {
+    const d = mapVerdict(verdict('key', { matched: ['mill'], tokens: 9 }), { requested: { anchor: 'after_character' } });
+    expect(d).toEqual({
+      ref: { binding: 'lib-harbor', entry: 'mill' },
+      title: 'The Old Mill',
+      result: 'stopped',
+      stopped_at: 'placement',
+      reason: 'dropped',
+      via: 'key',
+      matched_keys: ['mill'],
+      pass: 0,
+      cost: { units: 9 },
+      placement: { requested: { anchor: 'after_character' }, status: 'dropped' },
+    });
+    expect(mapVerdict(verdict('constant'), { deliveries: [] }).reason).toBe('dropped');
+    expect(validateTrace(doc(d))).toEqual([]);
+  });
+
+  test('via regex: every matched key is a /re/ key that compiled; mixed or failed stays key', () => {
+    const re = (matched: string[], patch: Partial<ExplainVerdict> = {}) => mapVerdict(verdict('key', { matched, ...patch }), { delivery: 0 }).via;
+    expect(re(['/mill(s)?/i'])).toBe('regex');
+    expect(re(['/mill/', ' /wheel/ '])).toBe('regex');
+    expect(re(['/mill/', 'wheel'])).toBe('key');
+    expect(re(['mill'])).toBe('key');
+    // A key that failed to compile matched as its literal text: not a regex match.
+    expect(re(['/(?<=a)b/'], { regexErrors: ['/(?<=a)b/'] })).toBe('key');
+    // An unescaped slash inside is not a delimited regex (parseRegexKey).
+    expect(re(['/a/b/'])).toBe('key');
+    // Stops after match say regex too; a recursion or secondary activation keeps its via.
+    expect(mapVerdict(verdict('chance', { via: 'key', matched: ['/ghost/'], detail: { needed: 0 } })).via).toBe('regex');
+    expect(mapVerdict(verdict('budget-cut', { via: 'key', matched: ['/ghost/'], detail: { cost: 5, left: 1 } })).via).toBe('regex');
+    expect(mapVerdict(verdict('recursion', { matched: ['/wheel/'], loop: 1 }), { delivery: 0 }).via).toBe('recursion');
+    expect(mapVerdict(verdict('secondary', { matched: ['/mill/', '/night/'] }), { delivery: 0 }).via).toBe('secondary');
+    expect(validateTrace(doc(mapVerdict(verdict('key', { matched: ['/mill/'] }), { delivery: 0 })))).toEqual([]);
+  });
+
+  test('woken_by from the engine, only on a recursion activation, never empty', () => {
+    const by = [{ book: 'lib-harbor', id: 'river' }, { book: '@card', id: 'c1' }];
+    const fired = mapVerdict(verdict('recursion', { matched: ['wheel'], loop: 1, wokenBy: by }), { delivery: 0 });
+    expect(fired.woken_by).toEqual([{ binding: 'lib-harbor', entry: 'river' }, { binding: '@card', entry: 'c1' }]);
+    const cut = mapVerdict(verdict('budget-cut', { via: 'recursion', matched: ['wheel'], loop: 2, wokenBy: by, detail: { cost: 5, left: 1 } }));
+    expect(cut.woken_by).toHaveLength(2);
+    const lost = mapVerdict(verdict('group-lost', { via: 'recursion', matched: ['wheel'], loop: 1, wokenBy: by }));
+    expect(lost.woken_by).toHaveLength(2);
+    // A key activation never carries it, even if a verdict had one; an empty list is left out.
+    expect(mapVerdict(verdict('key', { matched: ['wheel'], wokenBy: by }), { delivery: 0 }).woken_by).toBeUndefined();
+    expect(mapVerdict(verdict('recursion', { matched: ['wheel'], loop: 1, wokenBy: [] }), { delivery: 0 }).woken_by).toBeUndefined();
+    // Match stops have no via, so no woken_by either.
+    expect(mapVerdict(verdict('exclude-recursion', { matched: ['wheel'], loop: 1, wokenBy: by })).woken_by).toBeUndefined();
+    expect(validateTrace(doc(fired, cut, lost))).toEqual([]);
   });
 });

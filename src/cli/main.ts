@@ -11,7 +11,8 @@
 // (the full-screen host; OpenTUI is imported dynamically on that path only). M5a: --keep-requests on
 // chat, tui and new (D-164). The RoleCall story import: `import <file.rolecall>` (D-185, import-story.ts).
 // M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
-// MORS Trace v0, for a session's answers or a replayed SillyTavern chat (explain.ts).
+// MORS Trace 0.2 and a report a card creator can read, for a session's answers, a replayed chat or
+// a saved trace (explain.ts).
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
@@ -36,6 +37,7 @@ import { EXIT, runSend } from './oneshot.ts';
 import { cmdPreview } from './preview.ts';
 import { cmdExplain, explainCtxOf } from './explain.ts';
 import { parseEntryRef } from '../explain/output.ts';
+import { wantColor } from '../explain/report/index.ts';
 import { DEFAULT_REMOTE_WINDOW } from '../prompt/budget.ts';
 import { parseProviderSpec, prepareProvider, ScriptFileError, type PreparedProvider } from './provider.ts';
 import { engineOptions, loadRuntime, redactor, type Runtime } from './runtime.ts';
@@ -278,35 +280,63 @@ message is not_found).`,
       chat: 'string',
       seed: 'string',
       window: 'string',
+      report: 'string',
+      last: 'string',
+      timeline: 'bool',
+      ids: 'bool',
+      'no-titles': 'bool',
+      changes: 'string',
+      'source-engine': 'string',
     },
-    usage: `rp-core explain <session> [--turn id | --all] [--entry book:id] [--json] [--with-text] [--provider script:<f>|replay:<f>]
-       rp-core explain --card <file|id> [--lore <file|id>]... [--persona <file>] [--preset <file|id>] --chat <st-chat.jsonl> [--turn N | --all] [--entry book:id] [--seed N] [--window N] [--json] [--with-text]`,
-    summary: 'show why each lore entry reached the model or where it stopped (trace v0)',
+    usage: `rp-core explain <session> [--turn id | --all | --last N] [--entry book:id] [view flags] [--json] [--with-text] [--provider script:<f>|replay:<f>]
+       rp-core explain --card <file|id> [--lore <file|id>]... [--persona <file>] [--preset <file|id>] --chat <file> [--turn N | --all | --last N] [--entry book:id] [--seed N] [--window N] [--source-engine name] [view flags] [--json] [--with-text]
+       rp-core explain --report <trace.json> [--turn N | --all | --last N] [--entry book:id] [view flags] [--json] [--with-text]
+       view flags: [--timeline] [--ids] [--no-titles] [--changes all]`,
+    summary: 'show why each lore entry reached the model or where it stopped (MORS Trace 0.2)',
     help: `For every entry of every bound lorebook, on each answer explained: whether it reached the model
 and, if not, the stage where it stopped (eligibility, match, selection, admission, placement) and
-why, with the numbers (budget: needs 210, 36 left; lost group «weather» to harbor:rain; fired,
-but outlet «hidden» is not in the preset → not sent). Nothing is sent to a model, nothing written.
+why, with the numbers (didn't fit: needs 1 100, 900 left; lost its group to another entry; fired,
+but the preset never places outlet «hidden»). Nothing is sent to a model, nothing written.
 
 With a session (recorded): the session's past answers. The journal is read without opening the
 session, so it works while a chat or the TUI has it open. Each answer's lore is recomputed from its
 own stored seed and time with today's books, preset and config; when that delivers other entries
 than the answer really sent (a book was edited since), the turn says so (trace.inputs_changed).
 Answers continued with Continue or imported without a trace cannot be rebuilt: --turn refuses
-them, --all skips them with a notice on stderr.
+them; --all and --last list them as unavailable, with a notice on stderr.
 
-With --card and --chat (replayed): a SillyTavern chat export replayed answer by answer over the
-card, books, persona and preset given, with sticky, cooldown and delay simulated from the earlier
-answers' fires. ST chats keep no seeds: each answer's seed comes from --seed and its position.
-Files are read in place and ids from the library; nothing is imported or created in the home.
+With --card and --chat (replayed): a SillyTavern chat export (or a RoleCall story export, .rolecall)
+replayed answer by answer over the card, books, persona and preset given, with sticky, cooldown and
+delay simulated from the earlier answers' fires. Chat files keep no seeds: each answer's seed comes
+from --seed and its position. Files are read in place and ids from the library; nothing is imported
+or created in the home. The trace shows what SillyTavern's rules would send; a chat another engine
+wrote (no SillyTavern signs in the file, a RoleCall story, --source-engine) says so in the trace.
+
+With --report: a trace saved by --json, shown again without the engine. It prints what the live run
+printed (the turn view compares with the previous answer only when that answer is in the file).
+
+What is shown: --all or --last N print the book report (room in the budget, suggestions, one row per
+entry, what changed from answer to answer); --turn or no answer flag print one answer (what changed
+since the previous answer, what was sent and what was not); --entry prints that entry's history.
   --turn <id>        session: the answer to explain (an id or a unique prefix, as show prints);
                      default: the latest answer on the active path
   --turn <N>         --card: the answer's position in the chat (0 = the first message); default:
                      the last answer; a greeting or a user message is not an answer
-  --all              every answer on the active path, oldest first, then a timeline
-                     (· no key matched, ✓ delivered, ✗ + a letter: why it stopped)
-  --entry <book:id>  only that entry: its history across the turns (book = the binding the trace
-                     names: @card, @persona, @notes, a library id or a --lore file's name as an id)
-  --json             print one MORS Trace v0 document (canonical JSON) and a newline
+                     --report: the turn's index as the trace numbers it
+  --all              every answer on the active path, oldest first: the book report
+  --last <N>         the newest N answers (every earlier one is still replayed for its timers)
+  --entry <book:id>  only that entry: its history across the answers (all of them unless --turn;
+                     book = the binding the trace names: @card, @persona, @notes, a library id or a
+                     --lore file's name as an id)
+  --timeline         add a row per entry and a column per answer (or per few answers, as wide as the
+                     terminal), with its legend; alone it covers every answer (as --all);
+                     not with --turn
+  --ids              also show book:id after the names, and the request's message numbers (#N)
+  --no-titles        leave entry titles out (the --json trace says includes_titles false); the views
+                     also hide matched keys, group names and outlet names
+  --changes all      every changed answer in the report (default: the last 15)
+  --json             print one MORS Trace 0.2 document (canonical JSON) and a newline; --last,
+                     --entry and --no-titles narrow it; --timeline, --ids and --changes are refused
   --with-text        also the text of each delivered entry; without it no entry text is printed
                      and the text of an entry that fired but was not sent is never printed
   --card <file|id>   the character card (PNG or JSON) or a library character id
@@ -314,16 +344,21 @@ Files are read in place and ids from the library; nothing is imported or created
                      id; repeat for more books, in binding order
   --persona <file>   a persona JSON {name, description}; default: the chat's user name
   --preset <file|id> builtin, a SillyTavern chat-completion preset file or a library id
-  --chat <file>      the SillyTavern chat export (.jsonl) to replay
+  --chat <file>      the chat to replay: a SillyTavern export (.jsonl) or a RoleCall story (.rolecall)
   --seed <N>         the run seed, 0 to 18446744073709551615 (default 0)
   --window <N>       the context window in tokens (default: the preset's max context, else
                      ${DEFAULT_REMOTE_WINDOW})
+  --source-engine <name>  --card: the engine that wrote the chat, when the file does not show it
+                     (sillytavern, or any other name: the trace then says the rules differ)
+  --report <file>    a trace saved with --json (MORS Trace 0.2): shown with the flags above
   --provider <spec>  a session only: the connection its narrator binding resolves to, as for
                      preview (script:<file> or replay:<file>; not record:, as no call is made)
-Budget numbers are o200k tokens times the session's token correction (1 in a replay). Titles, ids
-and keys are printed; secrets are redacted as in preview. #N numbers the request's messages as
-preview does. Exit 5 when nothing can be explained: no such session, answer or entry, a session
-and --card together or neither, a file that cannot be read (the reason in the refusal line).`,
+Budget numbers are o200k tokens times the session's token correction (1 in a replay). Lines are cut
+to the terminal width (COLUMNS, else the terminal's, else 100); colour only on a terminal without
+NO_COLOR. Secrets are redacted as in preview. Load notes go to stderr as before. Exit 5 when nothing
+can be explained: no such session, answer, entry or file, a session and --card together or neither,
+a file that cannot be read or is not a 0.2 trace (the reason in the refusal line). Exit 64 for a
+flag mistake (--turn with --all or --last, a view flag with --json, --timeline on one answer).`,
   },
   probe: {
     flags: { write: 'bool', json: 'bool', active: 'bool' },
@@ -465,6 +500,8 @@ export interface MainDeps {
   input?: AsyncIterable<Uint8Array>;
   /** stdin and stdout are a terminal: `new` then opens the chat right away. Default false. */
   tty?: boolean;
+  /** stdout alone: whether it is a terminal and its width (explain's human views: colour, width). */
+  stdout?: { tty: boolean; columns?: number };
   /** For probe / models (default globalThis.fetch). */
   fetch?: typeof fetch;
   /** The wall clock (probe cache as_of). Default the system clock. */
@@ -781,6 +818,8 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
       const turn = str(p, 'turn');
       const all = bool(p, 'all');
       if (turn !== undefined && all) throw new UsageError('--turn and --all cannot be combined: --turn explains one answer, --all every one', name);
+      const last = positiveInt(p, 'last', name);
+      if (turn !== undefined && last !== undefined) throw new UsageError('--turn and --last cannot be combined: --turn explains one answer, --last the newest N', name);
       const entryText = str(p, 'entry');
       const entry = entryText !== undefined ? parseEntryRef(entryText) : undefined;
       if (entry === null) throw new UsageError(`--entry takes book:id (as the trace names them, e.g. @card:3), got ${JSON.stringify(entryText)}`, name);
@@ -789,34 +828,64 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
         throw new UsageError(`--seed must be a whole number from 0 to 18446744073709551615, got ${JSON.stringify(seedText)}`, name);
       }
       const window = positiveInt(p, 'window', name);
+      const changes = str(p, 'changes');
+      if (changes !== undefined && changes !== 'all' && changes !== 'recent') {
+        throw new UsageError(`--changes takes all (every changed answer) or recent (the default), got ${JSON.stringify(changes)}`, name);
+      }
+      const timeline = bool(p, 'timeline');
+      const ids = bool(p, 'ids');
+      // Options of the human views only: with --json they would change nothing, so they are a mistake.
+      if (json) {
+        const human = [timeline ? '--timeline' : null, ids ? '--ids' : null, changes !== undefined ? `--changes ${changes}` : null].filter((f): f is string => f !== null);
+        if (human.length > 0) throw new UsageError(`${human.join(', ')} ${human.length === 1 ? 'is' : 'are'} for the human views, not --json`, name);
+      }
+      // The timeline is a row per entry over several answers: --all, --last or --entry, never --turn.
+      // Alone it means every answer, as --all --timeline.
+      if (timeline && turn !== undefined) {
+        throw new UsageError('--timeline needs several answers: give --all, --last N or --entry (without --turn)', name);
+      }
+      const timelineAll = timeline && !all && last === undefined && entry === undefined;
       const sessionId = p.positionals[0];
+      const report = str(p, 'report');
       const card = str(p, 'card');
       const persona = str(p, 'persona');
       const preset = str(p, 'preset');
       const chat = str(p, 'chat');
+      const sourceEngine = str(p, 'source-engine');
       // File mode calls no model: its --provider is refused by cmdExplain, never opened here. Nor is
       // record:, which explain refuses too: opening it would create its file, and no call is made to
-      // record. Parsing it first keeps a malformed spec a usage error, as for preview.
+      // record. Parsing it first keeps a malformed spec a usage error, as for preview. --report reads a
+      // file and opens no connection either.
       const providerSpec = str(p, 'provider');
       const record = providerSpec !== undefined && parseProviderSpec(providerSpec, name).scheme === 'record';
-      const rt = runtimeOf(home, deps, p, card === undefined && !record ? providerOf(p, name) : undefined);
+      const rt = runtimeOf(home, deps, p, card === undefined && report === undefined && !record ? providerOf(p, name) : undefined);
+      const out = deps.stdout;
       return cmdExplain({
         home: home.dir,
         lore: list(p, 'lore'),
-        all,
+        all: all || timelineAll,
         provider: providerSpec !== undefined,
         providerRecord: record,
         json,
         withText: bool(p, 'with-text'),
+        titles: !bool(p, 'no-titles'),
+        timeline,
+        ids,
+        changesAll: changes === 'all',
+        color: wantColor(deps.env, out?.tty === true),
         io,
         rt,
         env: deps.env,
+        ...(out?.columns !== undefined ? { columns: out.columns } : {}),
         ...(sessionId !== undefined ? { sessionId } : {}),
+        ...(report !== undefined ? { report } : {}),
         ...(card !== undefined ? { card } : {}),
         ...(persona !== undefined ? { persona } : {}),
         ...(preset !== undefined ? { preset } : {}),
         ...(chat !== undefined ? { chat } : {}),
+        ...(sourceEngine !== undefined ? { sourceEngine } : {}),
         ...(turn !== undefined ? { turn } : {}),
+        ...(last !== undefined ? { last } : {}),
         ...(entry !== undefined ? { entry } : {}),
         ...(seedText !== undefined ? { seed: BigInt(seedText) } : {}),
         ...(window !== undefined ? { window } : {}),
@@ -919,6 +988,7 @@ if (import.meta.main) {
     exit: (c) => process.exit(c),
     readStdin: readAllStdin,
     tty: process.stdin.isTTY === true && process.stdout.isTTY === true,
+    stdout: { tty: process.stdout.isTTY === true, ...(process.stdout.columns ? { columns: process.stdout.columns } : {}) },
   });
   // Only exit once both channels have drained; a bare process.exit can cut a piped stdout short.
   await io.out.flush();

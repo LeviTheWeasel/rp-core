@@ -306,17 +306,18 @@ const POST_PROCESSING: Readonly<Record<string, NonNullable<Preset['postProcessin
 /** Warnings, with per-block ones folded by (code, field) so 150 blocks do not give 150 lines. */
 class Warnings {
   readonly list: ImportWarning[] = [];
-  private readonly folded = new Map<string, { code: string; paths: string[]; star: string; message: string }>();
+  private readonly folded = new Map<string, { code: string; paths: string[]; star: string; message: string; data?: Record<string, unknown> }>();
 
-  add(code: string, path: string, message: string): void {
-    this.list.push({ code, path: path || '$', message });
+  add(code: string, path: string, message: string, data?: Record<string, unknown>): void {
+    this.list.push({ code, path: path || '$', message, ...(data ? { data } : {}) });
   }
 
-  fold(code: string, path: string, star: string, message: string): void {
+  /** The fold key holds the message, so one group carries one `data` (its first hit's). */
+  fold(code: string, path: string, star: string, message: string, data?: Record<string, unknown>): void {
     const key = `${code}\u0000${star}\u0000${message}`;
     const hit = this.folded.get(key);
     if (hit) hit.paths.push(path);
-    else this.folded.set(key, { code, paths: [path], star, message });
+    else this.folded.set(key, { code, paths: [path], star, message, ...(data ? { data } : {}) });
   }
 
   all(): ImportWarning[] {
@@ -324,8 +325,8 @@ class Warnings {
     for (const f of this.folded.values()) {
       out.push(
         f.paths.length === 1
-          ? { code: f.code, path: f.paths[0] ?? f.star, message: f.message }
-          : { code: f.code, path: f.star, message: `${f.message} (${f.paths.length} blocks)` },
+          ? { code: f.code, path: f.paths[0] ?? f.star, message: f.message, ...(f.data ? { data: f.data } : {}) }
+          : { code: f.code, path: f.star, message: `${f.message} (${f.paths.length} blocks)`, ...(f.data ? { data: f.data } : {}) },
       );
     }
     return out;
@@ -527,7 +528,7 @@ function toDraft(row: Row, enabled: boolean, unreferenced: boolean, index: numbe
   for (const [k, v] of Object.entries(r)) {
     if (PROMPT_FIELDS.has(k)) continue;
     extras[k] = v;
-    c.w.fold('unknown_field', at(k), star(k), `unknown prompt field "${k}" kept in extras`);
+    c.w.fold('unknown_field', at(k), star(k), `unknown prompt field "${k}" kept in extras`, { field: k });
   }
 
   const block: PresetBlock = compact({
@@ -883,7 +884,7 @@ function classifyLeftovers(json: Rec, extras: Rec, c: Ctx): void {
     if (rule) {
       if (rule.active(v, json)) c.w.add('not_honoured', k, `not honoured: ${rule.what}; kept in extras`);
     } else if (!QUIET.has(k)) {
-      c.w.add('unknown_field', k, `unknown preset field "${k}" kept in extras`);
+      c.w.add('unknown_field', k, `unknown preset field "${k}" kept in extras`, { field: k });
     }
   }
 }
@@ -906,7 +907,7 @@ function readExtensions(raw: unknown, extras: Rec, c: Ctx): void {
       const live = Object.values(rules).filter((x) => nonEmptyList(x, {})).length;
       if (live > 0) c.w.add('not_honoured', joinPath(path, 'prompt_regex_rules'), `RoleCall regex rules on ${live} prompt(s) are not honoured; kept in extras`);
     } else if (v !== undefined && v !== null && !(isRecord(v) && Object.keys(v).length === 0) && !(Array.isArray(v) && v.length === 0)) {
-      c.w.add('unknown_field', path, `extension data "${k}" is not honoured; kept in extras`);
+      c.w.add('unknown_field', path, `extension data "${k}" is not honoured; kept in extras`, { field: k });
     }
   }
 }
@@ -919,14 +920,14 @@ function readExtensions(raw: unknown, extras: Rec, c: Ctx): void {
 function warnUnknownMacros(drafts: readonly Draft[], settings: Partial<Preset>, w: Warnings): void {
   const message = (name: string): string => `{{${name}}} is not an rp-core macro; it is sent as literal text`;
   for (const d of drafts) {
-    for (const name of unknownMacrosIn(d.block.content)) w.fold('unknown_macro', joinPath(d.path, 'content'), 'prompts[*].content', message(name));
+    for (const name of unknownMacrosIn(d.block.content)) w.fold('unknown_macro', joinPath(d.path, 'content'), 'prompts[*].content', message(name), { macro: name });
   }
   const texts: [string, string | undefined][] = [
     ['assistant_prefill', settings.prefill],
     ['impersonation_prompt', settings.impersonation?.prompt],
     ['assistant_impersonation', settings.impersonation?.prefill],
   ];
-  for (const [path, text] of texts) if (text !== undefined) for (const name of unknownMacrosIn(text)) w.add('unknown_macro', path, message(name));
+  for (const [path, text] of texts) if (text !== undefined) for (const name of unknownMacrosIn(text)) w.add('unknown_macro', path, message(name), { macro: name });
 }
 
 // ---- entry point -------------------------------------------------------------------------------
@@ -954,6 +955,7 @@ export function stPresetToPreset(json: unknown, fallbackName: string): Imported<
       'rc_signs',
       'prompts',
       `the file carries RoleCall signs (prompt_post_processing, {{message_history}}): its custom prompts are sent as RoleCall sends them; SillyTavern would not send ${c.rcKept} of them (system_prompt not false)`,
+      { rules: 'rolecall', partial: true, kept: c.rcKept },
     );
   }
 
@@ -969,7 +971,7 @@ export function stPresetToPreset(json: unknown, fallbackName: string): Imported<
   if (c.rc) {
     const inChat = drafts.filter((d) => typeof d.block.at === 'object').length;
     const pins = drafts.filter((d) => d.block.at === 'top' || d.block.at === 'bottom').length;
-    w.add('rc_export', 'extensions.rolecall', `RoleCall export: read with RoleCall's rules (in-chat depths +1 on ${inChat} block(s), ${pins} top/bottom pin(s) in injection_order, lore and persona always on, numeric {{random}} rewritten)`);
+    w.add('rc_export', 'extensions.rolecall', `RoleCall export: read with RoleCall's rules (in-chat depths +1 on ${inChat} block(s), ${pins} top/bottom pin(s) in injection_order, lore and persona always on, numeric {{random}} rewritten)`, { rules: 'rolecall', depth_shifted: inChat, pins });
     // Every text the macro engine expands: block contents, the prefill and the impersonation texts.
     const rewrite = (text: string, path: string): string => {
       const r = rewriteRcRandom(text);

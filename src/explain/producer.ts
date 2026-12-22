@@ -112,7 +112,7 @@ export const LORE_DEVIATIONS: readonly LoreDeviation[] = [
   {
     id: 'sources.compendium_routed',
     summary:
-      "rp-core only: Compendium-typed entries of library books leave the lore run (they reach the prompt through the Compendium block), and the block's minimum share shrinks the lore budget.",
+      "rp-core only: Compendium-typed entries of library books leave the lore run (they reach the prompt through the Compendium block, decided eligibility routed), and the block's minimum share shrinks the lore budget.",
   },
 ];
 
@@ -140,12 +140,19 @@ export const RETIRED_LORE_DEVIATIONS: readonly LoreDeviation[] = [
   },
 ];
 
-/** The trace producer (D-252): no policy_notes, no capabilities. */
+/**
+ * The policy-optional values rp-core emits (D-258, spec §1): the `routed` reason (Compendium entries)
+ * and the `regex` via (a match by '/re/' keys only). Values every policy must know are not listed.
+ */
+export const TRACE_CAPABILITIES: readonly string[] = ['reason.routed', 'via.regex'];
+
+/** The trace producer (D-252, D-258): no policy_notes. */
 export function traceProducer(): TraceProducer {
   return {
     name: PRODUCER_NAME,
     version: packageVersion(),
     policy: TRACE_POLICY,
     deviations: LORE_DEVIATIONS.map((d) => d.id),
+    capabilities: [...TRACE_CAPABILITIES],
   };
 }

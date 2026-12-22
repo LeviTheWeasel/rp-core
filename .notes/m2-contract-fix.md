@@ -11,7 +11,7 @@ and why, the readings taken, and what is left open.
    to `LoreBook.scanDepth` / `recursive` (formats/st-worldinfo.ts). They ride `extras`, with one
    `not_honoured` warning when they differ from ST's globals (2 / on). Why: SillyTavern never reads
    them (convertCharacterBook copies entries only; world_info_depth and world_info_recursive are
-   global); the user's Wymare cards (scan_depth 100, recursive_scanning false) scanned 100 messages
+   global); some real cards (scan_depth 100, recursive_scanning false) scanned 100 messages
    with recursion off. Native core.lorebook files still set scanDepth / recursive. This replaces an
    unexamined M1a mapping (test/formats/worldinfo.test.ts, card.test.ts, formats-m2/import.test.ts
    updated).

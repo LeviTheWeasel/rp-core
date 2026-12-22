@@ -1,27 +1,56 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mors-rp.org/schemas/trace/0.1/schema.json",
-  "title": "MORS Trace v0.1 (draft)",
+  "$id": "https://mors-rp.org/schemas/trace/0.2/schema.json",
+  "title": "MORS Trace v0.2 (draft)",
   "description": "Shape only. Semantics, ordering and comparison rules are in trace-v0-spec.md.",
   "type": "object",
-  "required": ["format", "version", "producer", "run", "turns"],
+  "required": [
+    "format",
+    "version",
+    "producer",
+    "run",
+    "turns"
+  ],
   "additionalProperties": false,
   "properties": {
-    "format": { "const": "mors.trace" },
-    "version": { "const": "0.1" },
-    "producer": { "$ref": "#/$defs/Producer" },
-    "run": { "$ref": "#/$defs/Run" },
-    "turns": { "type": "array", "items": { "$ref": "#/$defs/Turn" } },
-    "extensions": { "type": "object" }
+    "format": {
+      "const": "mors.trace"
+    },
+    "version": {
+      "const": "0.2"
+    },
+    "producer": {
+      "$ref": "#/$defs/Producer"
+    },
+    "run": {
+      "$ref": "#/$defs/Run"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Turn"
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
   },
   "$defs": {
     "Producer": {
       "type": "object",
-      "required": ["name", "policy"],
+      "required": [
+        "name",
+        "policy"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "version": { "type": "string" },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string"
+        },
         "policy": {
           "type": "string",
           "pattern": "^(portable|native:[a-z0-9_-]+(@[^\\s]+)?)$",
@@ -30,221 +59,1015 @@
         "deviations": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" },
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+          },
           "description": "For a native policy: ids of the producer's documented deviations from the native engine."
         },
-        "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "description": "Policy-optional reasons/vias this producer can emit, e.g. reason.window, via.regex."
+        }
       }
     },
     "Run": {
       "type": "object",
-      "required": ["mode", "seed", "books", "cost"],
+      "required": [
+        "mode",
+        "books",
+        "cost"
+      ],
       "additionalProperties": false,
       "properties": {
-        "mode": { "enum": ["recorded", "replayed", "preview"] },
-        "seed": { "type": "string", "pattern": "^[0-9]+$", "description": "Unsigned 64-bit run seed as a decimal string." },
-        "books": { "type": "array", "items": { "$ref": "#/$defs/Book" } },
+        "mode": {
+          "enum": [
+            "recorded",
+            "replayed",
+            "preview"
+          ]
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^[0-9]+$",
+          "description": "Unsigned 64-bit run seed as a decimal string."
+        },
+        "books": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Book"
+          }
+        },
         "cost": {
           "type": "object",
-          "required": ["method"],
+          "required": [
+            "method"
+          ],
           "additionalProperties": false,
           "properties": {
-            "method": { "enum": ["tokenizer", "chars", "fixed"] },
-            "tokenizer": { "type": "string", "description": "Required when method is tokenizer, e.g. o200k." }
+            "method": {
+              "enum": [
+                "tokenizer",
+                "chars",
+                "fixed"
+              ]
+            },
+            "tokenizer": {
+              "type": "string",
+              "description": "Required when method is tokenizer, e.g. o200k."
+            },
+            "scale": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           },
-          "if": { "properties": { "method": { "const": "tokenizer" } } },
-          "then": { "required": ["tokenizer"] }
+          "if": {
+            "properties": {
+              "method": {
+                "const": "tokenizer"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "tokenizer"
+            ]
+          }
         },
-        "settings": { "type": "object", "description": "Effective run settings (scan, budget, recursion) as the producer resolved them." },
-        "includes_text": { "type": "boolean", "default": false }
-      }
+        "settings": {
+          "type": "object",
+          "description": "Effective run settings (scan, budget, recursion) as the producer resolved them."
+        },
+        "includes_text": {
+          "type": "boolean",
+          "default": false
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "engine"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "engine": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string"
+            },
+            "format": {
+              "type": "string"
+            }
+          }
+        },
+        "includes_titles": {
+          "type": "boolean",
+          "default": true
+        },
+        "filter": {
+          "type": "object",
+          "required": [
+            "refs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "refs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Ref"
+              }
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "replayed",
+                  "preview"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "seed"
+            ]
+          }
+        }
+      ]
     },
     "Book": {
       "type": "object",
-      "required": ["binding", "name", "scope"],
+      "required": [
+        "binding",
+        "name",
+        "scope"
+      ],
       "additionalProperties": false,
       "properties": {
-        "binding": { "type": "string", "minLength": 1, "description": "Unique per run; stable across turns and replays." },
-        "name": { "type": "string" },
-        "scope": { "enum": ["card", "persona", "chat", "global", "session", "other"] },
-        "revision": { "type": "string" },
-        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-        "entries": { "type": "integer", "minimum": 0, "description": "Number of entries in the book, disabled ones included." }
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique per run; stable across turns and replays."
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "card",
+            "persona",
+            "chat",
+            "global",
+            "session",
+            "other"
+          ]
+        },
+        "revision": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+          "description": "<algorithm>:<hex> over the book's RFC 8785 form."
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Entries in the book, disabled ones included. Absent: accounted per turn."
+        },
+        "settings": {
+          "type": "object"
+        },
+        "shadowed_by": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "Ref": {
       "type": "object",
-      "required": ["binding", "entry"],
+      "required": [
+        "binding",
+        "entry"
+      ],
       "additionalProperties": false,
       "properties": {
-        "binding": { "type": "string", "minLength": 1 },
-        "entry": { "type": "string", "minLength": 1 }
+        "binding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entry": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "Turn": {
       "type": "object",
-      "required": ["index", "chat_length", "generation", "budget", "entries", "deliveries"],
+      "required": [
+        "index",
+        "chat_length",
+        "generation",
+        "entries",
+        "deliveries"
+      ],
       "additionalProperties": false,
       "properties": {
-        "index": { "type": "integer", "minimum": 0, "description": "Position on the active path of the message being generated." },
-        "message_id": { "type": "string" },
-        "chat_length": { "type": "integer", "minimum": 0 },
-        "generation": { "enum": ["normal", "continue", "swipe", "regenerate", "impersonate", "quiet", "preview"] },
-        "greeting_index": { "type": "integer", "minimum": 0 },
-        "seed": { "type": "string", "pattern": "^[0-9]+$" },
-        "recomputed": { "type": "boolean", "description": "Decisions were recomputed, not read from a stored record." },
-        "passes": { "type": "integer", "minimum": 1 },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Position on the active path of the message being generated."
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "chat_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generation": {
+          "enum": [
+            "normal",
+            "continue",
+            "swipe",
+            "regenerate",
+            "impersonate",
+            "quiet",
+            "preview"
+          ]
+        },
+        "greeting_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "recomputed": {
+          "type": "boolean",
+          "description": "Decisions were recomputed, not read from a stored record."
+        },
+        "passes": {
+          "type": "integer",
+          "minimum": 1
+        },
         "budget": {
           "type": "object",
-          "required": ["used", "overflowed"],
+          "required": [
+            "used",
+            "overflowed"
+          ],
           "additionalProperties": false,
           "properties": {
-            "limit": { "type": ["number", "null"], "minimum": 0, "description": "null = no budget." },
-            "used": { "type": "number", "minimum": 0 },
-            "overflowed": { "type": "boolean" }
+            "limit": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "null = no budget."
+            },
+            "used": {
+              "type": "number",
+              "minimum": 0
+            },
+            "overflowed": {
+              "type": "boolean"
+            }
           }
         },
-        "entries": { "type": "array", "items": { "$ref": "#/$defs/Decision" } },
-        "deliveries": { "type": "array", "items": { "$ref": "#/$defs/Delivery" } },
-        "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/Diagnostic" } }
-      }
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Decision"
+          }
+        },
+        "deliveries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Delivery"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        },
+        "mode": {
+          "enum": [
+            "recorded",
+            "replayed",
+            "preview"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "unavailable"
+          ],
+          "default": "ok"
+        },
+        "cost_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "message_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "entries": {
+                "maxItems": 0
+              },
+              "deliveries": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "diagnostics"
+            ]
+          },
+          "else": {
+            "required": [
+              "budget"
+            ]
+          }
+        }
+      ]
     },
     "Decision": {
       "type": "object",
-      "required": ["ref", "result"],
+      "required": [
+        "ref",
+        "result"
+      ],
       "additionalProperties": false,
       "properties": {
-        "ref": { "$ref": "#/$defs/Ref" },
-        "title": { "type": "string" },
-        "result": { "enum": ["delivered", "fired_empty", "stopped"] },
-        "stopped_at": { "enum": ["eligibility", "match", "selection", "admission", "placement"] },
-        "reason": {
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "title": {
+          "type": "string"
+        },
+        "result": {
           "enum": [
-            "disabled", "delay", "cooldown", "window", "generation_type", "character_filter", "greeting",
-            "manual_not_requested", "unsupported_condition",
-            "no_key_match", "secondary_logic", "regex_error", "exclude_recursion", "recursion_limit",
-            "chance", "group_lost",
-            "budget_cut", "budget_overflowed",
-            "unbound_outlet", "unbound_slot", "disallowed_role"
+            "delivered",
+            "fired_empty",
+            "stopped"
           ]
         },
-        "via": { "enum": ["constant", "key", "secondary", "regex", "tag", "recursion", "sticky", "semantic", "manual"] },
-        "matched_keys": { "type": "array", "items": { "type": "string" } },
-        "pass": { "type": "integer", "minimum": 0 },
+        "stopped_at": {
+          "enum": [
+            "eligibility",
+            "match",
+            "selection",
+            "admission",
+            "placement"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "disabled",
+            "delay",
+            "cooldown",
+            "window",
+            "generation_type",
+            "character_filter",
+            "greeting",
+            "manual_not_requested",
+            "unsupported_condition",
+            "routed",
+            "no_key_match",
+            "secondary_logic",
+            "regex_error",
+            "exclude_recursion",
+            "recursion_limit",
+            "chance",
+            "group_lost",
+            "budget_cut",
+            "budget_overflowed",
+            "unbound_outlet",
+            "unbound_slot",
+            "disallowed_role",
+            "dropped"
+          ]
+        },
+        "via": {
+          "enum": [
+            "constant",
+            "key",
+            "secondary",
+            "regex",
+            "tag",
+            "recursion",
+            "sticky",
+            "semantic",
+            "manual"
+          ]
+        },
+        "matched_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
         "roll": {
           "type": "object",
-          "required": ["value", "needed"],
+          "required": [
+            "value",
+            "needed"
+          ],
           "additionalProperties": false,
           "properties": {
-            "value": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 },
-            "needed": { "type": "number", "minimum": 0, "maximum": 1 }
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1,
+              "description": "Truncated toward zero to 10 decimals; the pass rule uses the unrounded value."
+            },
+            "needed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
           }
         },
         "group": {
           "type": "object",
-          "required": ["name"],
+          "required": [
+            "name"
+          ],
           "additionalProperties": false,
-          "properties": { "name": { "type": "string" }, "winner": { "$ref": "#/$defs/Ref" } }
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "winner": {
+              "$ref": "#/$defs/Ref"
+            }
+          }
         },
         "cost": {
           "type": "object",
-          "required": ["units"],
+          "required": [
+            "units"
+          ],
           "additionalProperties": false,
-          "properties": { "units": { "type": "number", "minimum": 0 }, "left": { "type": "number" } }
+          "properties": {
+            "units": {
+              "type": "number",
+              "minimum": 0
+            },
+            "left": {
+              "type": "number"
+            }
+          }
         },
         "timers": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "sticky_left": { "type": "integer", "minimum": 0 },
-            "cooldown_left": { "type": "integer", "minimum": 0 },
-            "delay_left": { "type": "integer", "minimum": 0 }
+            "sticky_left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cooldown_left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "delay_left": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "placement": {
           "type": "object",
-          "required": ["requested", "status"],
+          "required": [
+            "requested",
+            "status"
+          ],
           "additionalProperties": false,
           "properties": {
-            "requested": { "$ref": "#/$defs/Anchor" },
-            "status": { "enum": ["bound", "unbound", "remapped", "disallowed", "empty"] },
-            "delivery": { "type": "integer", "minimum": 0, "description": "Index into the turn's deliveries." }
+            "requested": {
+              "$ref": "#/$defs/Anchor"
+            },
+            "status": {
+              "enum": [
+                "bound",
+                "unbound",
+                "remapped",
+                "disallowed",
+                "dropped",
+                "empty"
+              ]
+            },
+            "delivery": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Index into the turn's deliveries."
+            },
+            "deliveries": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         },
-        "regex_errors": { "type": "array", "items": { "type": "string" } },
-        "text": { "type": "string", "description": "Only when run.includes_text is true." },
+        "regex_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Failing keys as written, never compiler messages."
+        },
+        "text": {
+          "type": "string",
+          "description": "Only when run.includes_text is true."
+        },
         "policy_notes": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["policy", "rule", "would"],
+            "required": [
+              "policy",
+              "rule",
+              "would"
+            ],
             "additionalProperties": false,
             "properties": {
-              "policy": { "type": "string" },
-              "rule": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" },
-              "would": { "enum": ["delivered", "fired_empty", "stopped"] },
-              "detail": { "type": "string" }
+              "policy": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+              },
+              "would": {
+                "enum": [
+                  "delivered",
+                  "fired_empty",
+                  "stopped"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
             }
+          }
+        },
+        "woken_by": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Ref"
           }
         }
       },
       "allOf": [
-        { "if": { "properties": { "result": { "const": "stopped" } } }, "then": { "required": ["stopped_at", "reason"] },
-          "else": { "required": ["via"], "not": { "anyOf": [ { "required": ["stopped_at"] }, { "required": ["reason"] } ] } } },
-        { "if": { "required": ["stopped_at"], "properties": { "stopped_at": { "const": "eligibility" } } },
-          "then": { "properties": { "reason": { "enum": ["disabled", "delay", "cooldown", "window", "generation_type", "character_filter", "greeting", "manual_not_requested", "unsupported_condition"] } } } },
-        { "if": { "required": ["stopped_at"], "properties": { "stopped_at": { "const": "match" } } },
-          "then": { "properties": { "reason": { "enum": ["no_key_match", "secondary_logic", "regex_error", "exclude_recursion", "recursion_limit"] } } } },
-        { "if": { "required": ["stopped_at"], "properties": { "stopped_at": { "const": "selection" } } },
-          "then": { "required": ["via"], "properties": { "reason": { "enum": ["chance", "group_lost"] } } } },
-        { "if": { "required": ["stopped_at"], "properties": { "stopped_at": { "const": "admission" } } },
-          "then": { "required": ["via", "cost"], "properties": { "reason": { "enum": ["budget_cut", "budget_overflowed"] } } } },
-        { "if": { "required": ["stopped_at"], "properties": { "stopped_at": { "const": "placement" } } },
-          "then": { "required": ["via", "placement"], "properties": { "reason": { "enum": ["unbound_outlet", "unbound_slot", "disallowed_role"] } } } },
-        { "if": { "properties": { "result": { "const": "delivered" } } }, "then": { "required": ["placement"] } }
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "stopped"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "stopped_at",
+              "reason"
+            ]
+          },
+          "else": {
+            "required": [
+              "via"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stopped_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "enum": [
+                  "eligibility",
+                  "match"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "via"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "eligibility"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "disabled",
+                  "delay",
+                  "cooldown",
+                  "window",
+                  "generation_type",
+                  "character_filter",
+                  "greeting",
+                  "manual_not_requested",
+                  "unsupported_condition",
+                  "routed"
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "pass"
+                  ]
+                },
+                {
+                  "required": [
+                    "matched_keys"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "match"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pass"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "no_key_match",
+                  "secondary_logic",
+                  "regex_error",
+                  "exclude_recursion",
+                  "recursion_limit"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "selection"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "chance",
+                  "group_lost"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "admission"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via",
+              "cost"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "budget_cut",
+                  "budget_overflowed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "placement"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via",
+              "placement"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "unbound_outlet",
+                  "unbound_slot",
+                  "disallowed_role",
+                  "dropped"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "delivered"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "placement"
+            ],
+            "properties": {
+              "placement": {
+                "required": [
+                  "delivery"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "via": {
+                "enum": [
+                  "recursion",
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "via"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "woken_by"
+              ]
+            }
+          }
+        }
       ]
     },
     "Anchor": {
       "type": "object",
-      "required": ["anchor"],
+      "required": [
+        "anchor"
+      ],
       "additionalProperties": false,
       "properties": {
         "anchor": {
           "enum": [
-            "before_character", "after_character", "before_examples", "after_examples", "before_scenario", "after_scenario",
-            "author_note_top", "author_note_bottom", "at_depth", "named", "personality_append", "scenario_append", "other"
+            "before_character",
+            "after_character",
+            "before_examples",
+            "after_examples",
+            "before_scenario",
+            "after_scenario",
+            "author_note_top",
+            "author_note_bottom",
+            "at_depth",
+            "named",
+            "personality_append",
+            "scenario_append",
+            "prompt_top",
+            "prompt_bottom",
+            "before_chat",
+            "other"
           ]
         },
-        "depth": { "type": "integer", "minimum": 0 },
-        "role": { "enum": ["system", "user", "assistant"] },
-        "outlet": { "type": "string", "minLength": 1 }
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant"
+          ]
+        },
+        "outlet": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "allOf": [
-        { "if": { "properties": { "anchor": { "const": "at_depth" } } }, "then": { "required": ["depth"] } },
-        { "if": { "properties": { "anchor": { "const": "named" } } }, "then": { "required": ["outlet"] } }
+        {
+          "if": {
+            "properties": {
+              "anchor": {
+                "const": "at_depth"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "depth"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "anchor": {
+                "const": "named"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outlet"
+            ]
+          }
+        }
       ]
     },
     "Delivery": {
       "type": "object",
-      "required": ["index", "at", "entries", "units"],
+      "required": [
+        "index",
+        "at",
+        "entries",
+        "units"
+      ],
       "additionalProperties": false,
       "properties": {
-        "index": { "type": "integer", "minimum": 0 },
-        "at": { "$ref": "#/$defs/Anchor" },
-        "message": { "type": "integer", "minimum": 0, "description": "Index of the request message the text landed in." },
-        "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Ref" } },
-        "units": { "type": "number", "minimum": 0 }
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "at": {
+          "$ref": "#/$defs/Anchor"
+        },
+        "message": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Index in the producer's own message list before provider adaptation. Informative, never compared."
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "units": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Cost of the bucket's joined text, separators included, wrappers excluded."
+        },
+        "in": {
+          "enum": [
+            "message",
+            "prefill"
+          ],
+          "default": "message"
+        }
       }
     },
     "Diagnostic": {
       "type": "object",
-      "required": ["code", "severity"],
+      "required": [
+        "code",
+        "severity"
+      ],
       "additionalProperties": false,
       "properties": {
-        "code": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" },
-        "severity": { "enum": ["info", "warning", "error"] },
-        "ref": { "$ref": "#/$defs/Ref" },
-        "message": { "type": "string" }
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object"
+        }
       }
     }
   }

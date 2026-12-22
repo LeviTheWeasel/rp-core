@@ -2,9 +2,11 @@
 // Copyright (C) 2026 the rp-core authors
 
 // SillyTavern's solo-chat JSONL export: one header, then messages. No file or library I/O here.
+// stChatSource tells a file SillyTavern wrote from one another tool wrote in its format (D-262).
 
 import { createHash } from 'node:crypto';
 import type { Block, EntryInput, Generation } from '../session/entries.ts';
+import type { ImportWarning } from './native.ts';
 import { rcIsoTime } from './rolecall-import.ts';
 import { isRecord } from './wire.ts';
 
@@ -28,7 +30,73 @@ export interface StChat {
   messages: number;
   versions: number;
   hidden: number;
-  warnings: string[];
+  /**
+   * The chat's own notes, each with a code (D-261): `chat_version_added` and `chat_row_skipped` name a
+   * row (`path` `line N`, `data.line`), `chat_hidden` counts the hidden versions (`data.count`),
+   * `chat_media_dropped` says attachments are not carried. `message` is the text printed today.
+   */
+  warnings: ImportWarning[];
+  /** Who wrote the file, by SillyTavern's own signs (stChatSource). */
+  source: StChatSource;
+  /** The signs found (stChatSigns); empty when `source` is 'unknown'. */
+  signs: string[];
+}
+
+export type StChatSource = 'sillytavern' | 'unknown';
+
+/** ST's humanizedDateTime (`2024-5-12@18h03m22s`), the create_date older SillyTavern wrote. */
+const HUMANIZED_DATE = /^\d{4}-\d{1,2}-\d{1,2}@\d{1,2}h\d{1,2}m\d{1,2}s/;
+
+/**
+ * SillyTavern's own signs in a chat file (D-262), in a fixed order: the header's
+ * `chat_metadata.integrity` / `chat_metadata.chat_id_hash`, both header names `"unused"` (what ST
+ * writes since names left the header), an ST `create_date` (`YYYY-M-D@HHhMMmSSs`), and on an
+ * assistant row `extra.api`, `extra.model`, `gen_started` or `swipe_info`. The ISO `send_date` is no
+ * sign (ST writes it, and so do others). Another tool's file in ST's format has none of them.
+ */
+export function stChatSigns(header: Readonly<Record<string, unknown>>, rows: readonly Readonly<Record<string, unknown>>[]): string[] {
+  const signs: string[] = [];
+  const meta = isRecord(header.chat_metadata) ? header.chat_metadata : {};
+  if (typeof meta.integrity === 'string' && meta.integrity !== '') signs.push('chat_metadata.integrity');
+  if ((typeof meta.chat_id_hash === 'string' && meta.chat_id_hash !== '') || typeof meta.chat_id_hash === 'number') signs.push('chat_metadata.chat_id_hash');
+  if (header.user_name === 'unused' && header.character_name === 'unused') signs.push('unused names');
+  if (typeof header.create_date === 'string' && HUMANIZED_DATE.test(header.create_date)) signs.push('create_date');
+  const found = new Set<string>();
+  for (const row of rows) {
+    if (row.is_user === true) continue;
+    const extra = isRecord(row.extra) ? row.extra : {};
+    if (typeof extra.api === 'string' && extra.api !== '') found.add('extra.api');
+    if (typeof extra.model === 'string' && extra.model !== '') found.add('extra.model');
+    if (row.gen_started !== undefined && row.gen_started !== null) found.add('gen_started');
+    if (Array.isArray(row.swipe_info)) found.add('swipe_info');
+  }
+  for (const sign of ['extra.api', 'extra.model', 'gen_started', 'swipe_info']) if (found.has(sign)) signs.push(sign);
+  return signs;
+}
+
+/**
+ * Who wrote an ST-format chat: 'sillytavern' when the file carries any of SillyTavern's own signs
+ * (stChatSigns), else 'unknown' (never guessed from the card or the preset). Takes the file's bytes
+ * (lines that are not JSON objects are passed over) or its header and rows already read.
+ */
+export function stChatSource(chat: Uint8Array | string | { header: Readonly<Record<string, unknown>>; rows: readonly Readonly<Record<string, unknown>>[] }): StChatSource {
+  const read = typeof chat === 'string' || chat instanceof Uint8Array ? linesOf(chat) : chat;
+  return stChatSigns(read.header, read.rows).length > 0 ? 'sillytavern' : 'unknown';
+}
+
+/** A JSONL file's header and rows, leniently: a line that is not a JSON object is left out. */
+function linesOf(data: Uint8Array | string): { header: Record<string, unknown>; rows: Record<string, unknown>[] } {
+  const text = (typeof data === 'string' ? data : Buffer.from(data).toString('utf8')).replace(/^\ufeff/, '');
+  const objects = text.split(/\r?\n/).map((line): Record<string, unknown> | undefined => {
+    try {
+      const v = JSON.parse(line) as unknown;
+      return isRecord(v) ? v : undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const header = objects[0] ?? {};
+  return { header, rows: objects.slice(1).filter((o): o is Record<string, unknown> => o !== undefined) };
 }
 
 /** Parse a complete .jsonl export. Bad JSON and missing header data are refused before any writes. */
@@ -58,7 +126,8 @@ export function parseStChat(bytes: Uint8Array): StChat {
   const userName = named(header.user_name);
   const created = rcIsoTime(header.create_date);
   const sourceHash = hash(bytes);
-  const warnings: string[] = [];
+  const warnings: ImportWarning[] = [];
+  const rows: Record<string, unknown>[] = [];
   const entries: EntryInput[] = [];
   let parent: string | null = null;
   let lastTime = created ?? new Date(0).toISOString();
@@ -69,6 +138,7 @@ export function parseStChat(bytes: Uint8Array): StChat {
 
   for (let pos = 1; pos < lines.length; pos++) {
     const row = read(lines[pos]!, pos + 1);
+    rows.push(row);
     if (typeof row.is_user !== 'boolean') throw new StChatError(`line ${pos + 1}: is_user must be true or false`);
     if (row.mes !== undefined && typeof row.mes !== 'string') throw new StChatError(`line ${pos + 1}: mes must be text`);
     if (row.swipes !== undefined && (!Array.isArray(row.swipes) || row.swipes.some((s) => typeof s !== 'string'))) {
@@ -84,10 +154,10 @@ export function parseStChat(bytes: Uint8Array): StChat {
     if (active < 0 && text !== undefined) active = choices.lastIndexOf(text);
     if (active < 0 && text !== undefined) {
       active = choices.push(text) - 1;
-      if (swipes.length > 0) warnings.push(`line ${pos + 1}: mes was not among swipes; kept it as another version`);
+      if (swipes.length > 0) warnings.push({ code: 'chat_version_added', path: `line ${pos + 1}`, message: `line ${pos + 1}: mes was not among swipes; kept it as another version`, data: { line: pos + 1 } });
     }
     if (choices.length === 0) {
-      warnings.push(`line ${pos + 1}: empty message skipped`);
+      warnings.push({ code: 'chat_row_skipped', path: `line ${pos + 1}`, message: `line ${pos + 1}: empty message skipped`, data: { line: pos + 1 } });
       continue;
     }
     if (active < 0) active = choices.length - 1;
@@ -118,7 +188,9 @@ export function parseStChat(bytes: Uint8Array): StChat {
   if (messages === 0) throw new StChatError('the chat has no messages to import');
   if (assistantNames.size > 1) throw new StChatError(`group chats are not supported (assistant names: ${[...assistantNames].join(', ')})`);
   if (parent !== entries.filter((e) => e.t === 'msg').at(-1)?.id) entries.push({ t: 'head', ts: nextTime(lastTime), leaf: parent! });
-  if (hidden > 0) warnings.push(`${hidden} hidden version(s) excluded from the model context, as in SillyTavern`);
-  if (lines.some((line) => /"(?:files|media|image|video)"\s*:/.test(line))) warnings.push('media and file attachments are not carried; message text is kept');
-  return { hash: sourceHash, ...(characterName ? { characterName } : {}), ...(userName ? { userName } : {}), ...(created ? { created } : {}), entries, messages, versions, hidden, warnings };
+  if (hidden > 0) warnings.push({ code: 'chat_hidden', path: '$', message: `${hidden} hidden version(s) excluded from the model context, as in SillyTavern`, data: { count: hidden } });
+  if (lines.some((line) => /"(?:files|media|image|video)"\s*:/.test(line))) warnings.push({ code: 'chat_media_dropped', path: '$', message: 'media and file attachments are not carried; message text is kept' });
+  const signs = stChatSigns(header, rows);
+  const writer: StChatSource = signs.length > 0 ? 'sillytavern' : 'unknown';
+  return { hash: sourceHash, ...(characterName ? { characterName } : {}), ...(userName ? { userName } : {}), ...(created ? { created } : {}), entries, messages, versions, hidden, warnings, source: writer, signs };
 }

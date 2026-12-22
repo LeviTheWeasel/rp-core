@@ -1,138 +1,141 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The human views of `rp-core explain` (spec §5) over a made-up Harbor Town turn: the per-turn
-// words for each kind of stop with their numbers, the timeline's letters and legend, the --entry
-// history, and that a decision's text is printed only when the document carries it.
+// The CLI's side of the human views (D-265): which view the flags ask for, the options the views get
+// (width from COLUMNS, else the terminal, else 100; colour as main.ts decides; the view flags), and
+// the structural check behind --report (read-trace.ts): the vendored 0.2 example passes, a 0.1 trace,
+// a file that is not a trace and a document whose fields the views read have the wrong types do
+// not. The views themselves are tested in report-*.test.ts.
 import { describe, expect, test } from 'bun:test';
-import { decisionWords, renderEntryHistory, renderTimeline, renderTurn, stopWords } from '../../src/cli/explain-render.ts';
-import { makeStyle } from '../../src/cli/repl-render.ts';
-import { TRACE_STAGE_REASONS, type TraceDecision, type TraceDocument, type TraceTurn } from '../../src/explain/types.ts';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { renderOptionsOf, viewOf } from '../../src/cli/explain.ts';
+import { canonicalTrace } from '../../src/explain/canonical.ts';
+import { parseTrace, readTraceFile, traceProblem } from '../../src/explain/read-trace.ts';
+import { render } from '../../src/explain/report/index.ts';
+import type { TraceDocument } from '../../src/explain/types.ts';
+import { handTrace, sent } from './gen-trace.ts';
 
-const style = makeStyle(false);
-const ref = (entry: string) => ({ binding: 'harbor', entry });
+const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
+const example = (): Record<string, unknown> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, unknown>;
 
-const MILL: TraceDecision = {
-  ref: ref('mill'),
-  title: 'Mill',
-  result: 'delivered',
-  via: 'key',
-  matched_keys: ['mill'],
-  pass: 0,
-  cost: { units: 24 },
-  placement: { requested: { anchor: 'after_character' }, status: 'bound', delivery: 0 },
-};
-const STORM: TraceDecision = {
-  ref: ref('storm'),
-  result: 'stopped',
-  stopped_at: 'selection',
-  reason: 'group_lost',
-  via: 'key',
-  matched_keys: ['storm'],
-  pass: 0,
-  group: { name: 'weather', winner: ref('rain') },
-};
-const SECRET: TraceDecision = {
-  ref: ref('secret'),
-  result: 'stopped',
-  stopped_at: 'placement',
-  reason: 'unbound_outlet',
-  via: 'constant',
-  pass: 0,
-  cost: { units: 9 },
-  placement: { requested: { anchor: 'named', outlet: 'hidden' }, status: 'unbound' },
-};
-const TOWN: TraceDecision = {
-  ref: ref('town'),
-  result: 'stopped',
-  stopped_at: 'admission',
-  reason: 'budget_cut',
-  via: 'constant',
-  pass: 0,
-  cost: { units: 210, left: 36 },
-};
-const ROUTER: TraceDecision = {
-  ref: ref('router'),
-  result: 'fired_empty',
-  via: 'key',
-  matched_keys: ['harbor'],
-  pass: 0,
-  cost: { units: 0 },
-  placement: { requested: { anchor: 'before_character' }, status: 'empty' },
+const flags = {
+  all: false,
+  titles: true,
+  timeline: false,
+  ids: false,
+  changesAll: false,
+  withText: false,
+  color: false,
+  env: {},
 };
 
-const turn = (index: number, entries: TraceDecision[]): TraceTurn => ({
-  index,
-  chat_length: index,
-  generation: 'normal',
-  seed: '1',
-  budget: { limit: 246, used: 24, overflowed: false },
-  entries,
-  deliveries: [{ index: 0, at: { anchor: 'after_character' }, message: 2, entries: [ref('mill')], units: 24 }],
+describe('the view the flags ask for', () => {
+  test('--all and --last: the report; --turn or nothing: the turn view; --entry: the entry view', () => {
+    expect(viewOf({ all: true })).toBe('report');
+    expect(viewOf({ all: false, last: 3 })).toBe('report');
+    expect(viewOf({ all: false })).toBe('turn');
+    expect(viewOf({ all: false, turn: '4' })).toBe('turn');
+    expect(viewOf({ all: false, entry: { binding: 'harbor', entry: '1' } })).toBe('entry');
+    expect(viewOf({ all: false, turn: '4', entry: { binding: 'harbor', entry: '1' } })).toBe('entry');
+    expect(viewOf({ all: true, entry: { binding: 'harbor', entry: '1' } })).toBe('entry');
+  });
+
+  test('the options: width from COLUMNS, else the terminal, else 100 (never under 40); the view flags', () => {
+    expect(renderOptionsOf(flags, undefined)).toEqual({ view: 'turn', width: 100, color: false, ids: false, titles: true, changes: 'recent', timeline: false, withText: false });
+    expect(renderOptionsOf({ ...flags, columns: 132 }, 6).width).toBe(132);
+    expect(renderOptionsOf({ ...flags, columns: 132, env: { COLUMNS: '70' } }, 6).width).toBe(70);
+    expect(renderOptionsOf({ ...flags, env: { COLUMNS: '12' } }, 6).width).toBe(40);
+    expect(renderOptionsOf({ ...flags, env: { COLUMNS: 'wide' } }, 6).width).toBe(100);
+    expect(renderOptionsOf(flags, 6).turn).toBe(6);
+    const entry = { binding: 'harbor', entry: '1' };
+    expect(renderOptionsOf({ ...flags, entry, timeline: true, ids: true, titles: false, changesAll: true, withText: true, color: true }, 6)).toEqual({
+      view: 'entry',
+      width: 100,
+      color: true,
+      ids: true,
+      titles: false,
+      changes: 'all',
+      timeline: true,
+      withText: true,
+      entry,
+    });
+    expect(renderOptionsOf({ ...flags, all: true }, 6).turn).toBeUndefined();
+  });
+
+  test('the options render: the turn view of the turn asked for, the report, the entry', () => {
+    const doc = handTrace([[sent('mill')], []]);
+    expect(render(doc, renderOptionsOf(flags, 2)).split('\n')[0]).toMatch(/^t2 /);
+    expect(render(doc, renderOptionsOf(flags, 4)).split('\n')[0]).toMatch(/^t4 /);
+    expect(render(doc, renderOptionsOf({ ...flags, all: true }, undefined))).toContain('ENTRIES');
+  });
 });
 
-describe('explain human views', () => {
-  test('per turn: the spec §5 lines, icons, numbers; text only when the decision carries it', () => {
-    const t = turn(4, [MILL, STORM, SECRET, TOWN, ROUTER]);
-    expect(decisionWords(MILL, t)).toBe('key «mill» → after character in #3 · 24');
-    expect(decisionWords(STORM, t)).toBe('lost group «weather» to harbor:rain');
-    expect(decisionWords(SECRET, t)).toBe('fired, but outlet «hidden» is not in the preset → not sent');
-    // A blank outlet name asks for 'other': it has no name to look for in the preset.
-    expect(decisionWords({ ...SECRET, placement: { requested: { anchor: 'other' }, status: 'unbound' } }, t)).toBe('fired, but its outlet has no name → not sent');
-    expect(decisionWords(TOWN, t)).toBe('budget: needs 210, 36 left');
-    expect(decisionWords(ROUTER, t)).toBe('key «harbor», but its text is empty → nothing to send');
-    const text = renderTurn(t, style);
-    expect(text).toMatch(/✅ harbor:mill "Mill" +key «mill»/);
-    expect(text).toMatch(/❌ harbor:storm +lost group/);
-    expect(text).toMatch(/⚠️ harbor:secret +fired, but/);
-    expect(text).toMatch(/⚠️ harbor:router +key/);
-    expect(text).toContain('1 of 5 entries delivered · 2 fired but not sent · budget 24 of 246');
-    expect(text).not.toContain('│');
-    const withText = renderTurn(turn(4, [{ ...MILL, text: 'The old mill turns.' }, { ...ROUTER, text: '' }]), style);
-    expect(withText).toContain('│ The old mill turns.');
-    expect(withText).toContain('(empty)');
+describe('--report: the structural check', () => {
+  test('the vendored 0.2 example passes and renders', () => {
+    expect(traceProblem(example())).toBeNull();
+    const r = parseTrace(readFileSync(EXAMPLE, 'utf8'), 'example.json');
+    expect(r.ok).toBe(true);
+    const doc = (r as { doc: TraceDocument }).doc;
+    expect(render(doc, { view: 'report', width: 80 }).length).toBeGreaterThan(0);
+    // A byte order mark is skipped.
+    expect(parseTrace(`﻿${readFileSync(EXAMPLE, 'utf8')}`, 'example.json').ok).toBe(true);
   });
 
-  test('every stop reason has words of its own', () => {
-    const words = new Set<string>();
-    for (const [stage, reasons] of Object.entries(TRACE_STAGE_REASONS)) {
-      for (const reason of reasons) {
-        const w = stopWords({ ref: ref('x'), result: 'stopped', stopped_at: stage as TraceDecision['stopped_at'], reason });
-        expect(w).not.toContain('undefined');
-        words.add(w);
-      }
-    }
-    expect(words.size).toBe(Object.values(TRACE_STAGE_REASONS).flat().length);
-  });
-
-  test('a large turn folds its no-key-match bulk into one line', () => {
-    const quiet = Array.from({ length: 60 }, (_, i): TraceDecision => ({ ref: ref(`q${i}`), result: 'stopped', stopped_at: 'match', reason: 'no_key_match', matched_keys: [], pass: 0 }));
-    const text = renderTurn(turn(2, [MILL, ...quiet]), style);
-    expect(text).toContain('❌ 60 more entries: no key matched 60');
-    expect(text).not.toContain('harbor:q0');
-  });
-
-  test('timeline and --entry history', () => {
-    const doc: TraceDocument = {
-      format: 'mors.trace',
-      version: '0.1',
-      producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
-      run: { mode: 'replayed', seed: '0', books: [{ binding: 'harbor', name: 'Harbor', scope: 'session', entries: 2 }], cost: { method: 'chars' } },
-      turns: [
-        turn(1, [{ ...MILL, result: 'stopped', stopped_at: 'match', reason: 'no_key_match', via: undefined, cost: undefined, placement: undefined }, STORM]),
-        turn(2, [MILL, { ...STORM, reason: 'chance', group: undefined, roll: { value: 0.62, needed: 0.25 } }]),
-        turn(3, [MILL, STORM]),
-        turn(4, [{ ...MILL, ...TOWN, ref: ref('mill'), title: 'Mill', placement: undefined }, STORM]),
-      ],
+  test('not a trace, another version, a field the views read with the wrong type', () => {
+    expect(traceProblem([])).toContain('not a MORS trace');
+    expect(traceProblem({ format: 'other' })).toContain('format is "other"');
+    expect(traceProblem({ ...example(), version: '0.1' })).toBe('a MORS trace of version "0.1": only 0.2 is read');
+    expect(traceProblem({ ...example(), producer: { name: 'x' } })).toContain('producer');
+    const broken = (patch: (d: { run: Record<string, unknown>; turns: Record<string, unknown>[] }) => void): string | null => {
+      const d = example() as { run: Record<string, unknown>; turns: Record<string, unknown>[] };
+      patch(d);
+      return traceProblem(d);
     };
-    const tl = renderTimeline(doc, style);
-    expect(tl).toMatch(/entry +t1 t2 t3 t4\n/);
-    expect(tl).toMatch(/harbor:mill "Mill" +· +✓ +✓ +✗b\n/);
-    expect(tl).toMatch(/harbor:storm +✗g ✗c ✗g ✗g\n/);
-    expect(tl).toContain('· no key matched · ✓ delivered · ✗b budget · ✗g lost its group · ✗c chance');
-    const h = renderEntryHistory(doc, ref('mill'), style);
-    expect(h).toContain('on t1 no key matched; delivered on t2, t3; on t4 budget: needs 210, 36 left');
-    const s = renderEntryHistory(doc, ref('storm'), style);
-    expect(s).toContain('on t2 chance: rolled 62 %, needed below 25 %');
+    expect(broken((d) => void (d.run['books'] = 'none'))).toBe('run.books is not an array');
+    expect(broken((d) => void (d.turns[0]!['index'] = -1))).toBe('turns[0].index is not a whole number');
+    expect(broken((d) => void ((d.turns[0]!['entries'] as unknown[])[0] = { result: 'delivered' }))).toBe('turns[0].entries[0].ref is not an object');
+    expect(broken((d) => void ((d.turns[0]!['entries'] as Record<string, unknown>[])[0]!['matched_keys'] = [1]))).toBe('turns[0].entries[0].matched_keys is not a list of strings');
+    expect(broken((d) => void ((d.turns[0]!['deliveries'] as Record<string, unknown>[]).push({ index: 9, at: 'top', entries: [] })))).toContain('needs an index, an anchor');
+    expect(broken((d) => void (d.turns[0]!['diagnostics'] = [{ code: 'x' }]))).toBe('turns[0].diagnostics[0] needs a code and a severity (strings)');
+    // Fields the schema does not allow, an entry decided twice, a delivered entry with no delivery.
+    expect(traceProblem({ ...example(), bogus: 1 })).toBe('the trace has a field the 0.2 schema does not allow: "bogus"');
+    expect(broken((d) => void (d.run['extra'] = 1))).toBe('run has a field the 0.2 schema does not allow: "extra"');
+    expect(broken((d) => void (d.turns[0]!['mood'] = 1))).toBe('turns[0] has a field the 0.2 schema does not allow: "mood"');
+    expect(broken((d) => void ((d.turns[0]!['entries'] as Record<string, unknown>[])[0]!['note'] = 'x'))).toBe('turns[0].entries[0] has a field the 0.2 schema does not allow: "note"');
+    expect(broken((d) => void ((d.run['books'] as Record<string, unknown>[])[0]!['x'] = 1))).toBe('run.books[0] has a field the 0.2 schema does not allow: "x"');
+    expect(broken((d) => void (d.turns[0]!['entries'] as unknown[]).push((d.turns[0]!['entries'] as unknown[])[0]))).toContain('a second time in the turn');
+    expect(
+      broken((d) => {
+        const sent = (d.turns[0]!['entries'] as Record<string, unknown>[]).find((x) => x['result'] === 'delivered')!;
+        delete (sent['placement'] as Record<string, unknown>)['delivery'];
+      }),
+    ).toContain('was delivered but names no delivery');
+    expect(parseTrace('{', 'x.json')).toMatchObject({ ok: false, code: 'invalid_params', message: expect.stringContaining('x.json is not JSON') });
+    expect(parseTrace(JSON.stringify({ ...example(), version: '0.1' }), 'x.json')).toMatchObject({ ok: false, code: 'invalid_params', message: 'x.json: a MORS trace of version "0.1": only 0.2 is read' });
+  });
+
+  test('a lone surrogate escaped in the JSON becomes U+FFFD, so --json can re-emit the document canonically', () => {
+    const text = readFileSync(EXAMPLE, 'utf8').replace('"Harbor Town"', '"Harbor \\ud800Town"');
+    expect(text).toContain('\\ud800');
+    const r = parseTrace(text, 'x.json');
+    expect(r.ok).toBe(true);
+    const doc = (r as { doc: TraceDocument }).doc;
+    expect(JSON.stringify(doc)).toContain('Harbor \ufffdTown');
+    expect(() => canonicalTrace(doc)).not.toThrow();
+  });
+
+  test('a missing file is not_found, a directory invalid_params', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rp-core-read-trace-'));
+    try {
+      expect(readTraceFile(join(dir, 'nope.json'))).toMatchObject({ ok: false, code: 'not_found' });
+      expect(readTraceFile(dir)).toMatchObject({ ok: false, code: 'invalid_params' });
+      const file = join(dir, 't.json');
+      writeFileSync(file, readFileSync(EXAMPLE));
+      expect(readTraceFile(file).ok).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

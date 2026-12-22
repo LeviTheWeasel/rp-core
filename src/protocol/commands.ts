@@ -54,8 +54,11 @@ export interface RpcCommandParams {
   'memory/retry': { sessionId: string; messageId?: string };
   'memory/export': { sessionId: string; name: string; format: 'core' | 'compendium'; force?: boolean };
   'lore/test': { sessionId: string; text: string };
-  /** D-256: the trace v0 document of past answers (recorded mode); turnId is a full message id. */
-  'lore/explain': { sessionId: string; turnId?: string; all?: boolean; entry?: string; withText?: boolean };
+  /**
+   * D-256, D-266: the MORS Trace 0.2 document of past answers (recorded mode); turnId is a full message
+   * id; last (a positive integer) keeps the newest answers; titles false leaves entry titles out.
+   */
+  'lore/explain': { sessionId: string; turnId?: string; all?: boolean; last?: number; entry?: string; withText?: boolean; titles?: boolean };
   'director/show': { sessionId: string; at?: string };
   'models/list': { conn: string };
   'caps/get': { conn: string; model: string };

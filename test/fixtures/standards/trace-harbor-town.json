@@ -1,19 +1,53 @@
 {
   "format": "mors.trace",
-  "version": "0.1",
+  "version": "0.2",
   "producer": {
     "name": "rp-core",
     "version": "illustrative",
     "policy": "native:sillytavern@sillybunny-3021edcae",
-    "deviations": ["placement.tie_order", "budget.ignore_budget_text", "timers.cooldown_start"]
+    "deviations": [
+      "keys.unicode_boundary",
+      "placement.depth_unmerged",
+      "timers.path_derived"
+    ]
   },
   "run": {
     "mode": "replayed",
     "seed": "1311768467",
-    "books": [ { "binding": "b0", "name": "Harbor Town", "scope": "session", "entries": 10 } ],
-    "cost": { "method": "tokenizer", "tokenizer": "o200k" },
-    "settings": { "scan_depth": 2, "include_names": true, "budget": 120, "recursion": true, "max_recursion": 3 },
-    "includes_text": false
+    "books": [
+      {
+        "binding": "b0",
+        "name": "Harbor Town",
+        "scope": "session",
+        "entries": 10
+      }
+    ],
+    "cost": {
+      "method": "tokenizer",
+      "tokenizer": "o200k"
+    },
+    "settings": {
+      "scan_depth": 2,
+      "include_names": true,
+      "budget": 120,
+      "recursion": true,
+      "max_recursion": 3
+    },
+    "includes_text": false,
+    "source": {
+      "engine": "sillytavern",
+      "format": "st-chat-jsonl"
+    },
+    "diagnostics": [
+      {
+        "code": "import.book_setting_ignored",
+        "severity": "warning",
+        "message": "The book's recursive_scanning false is ignored by this policy.",
+        "data": {
+          "field": "recursive_scanning"
+        }
+      }
+    ]
   },
   "turns": [
     {
@@ -23,48 +57,272 @@
       "seed": "8273645",
       "recomputed": true,
       "passes": 1,
-      "budget": { "limit": 120, "used": 84, "overflowed": true },
+      "budget": {
+        "limit": 120,
+        "used": 84,
+        "overflowed": true
+      },
       "entries": [
-        { "ref": { "binding": "b0", "entry": "places" }, "title": "Places", "result": "stopped",
-          "stopped_at": "match", "reason": "no_key_match", "matched_keys": [], "pass": 0 },
-        { "ref": { "binding": "b0", "entry": "mill" }, "title": "The Old Mill", "result": "delivered", "via": "key",
-          "matched_keys": ["mill"], "pass": 0, "cost": { "units": 24 },
-          "placement": { "requested": { "anchor": "after_character" }, "status": "bound", "delivery": 0 } },
-        { "ref": { "binding": "b0", "entry": "rain" }, "title": "Rain", "result": "delivered", "via": "key",
-          "matched_keys": ["storm"], "pass": 0, "group": { "name": "weather" }, "cost": { "units": 18 },
-          "placement": { "requested": { "anchor": "after_character" }, "status": "bound", "delivery": 0 } },
-        { "ref": { "binding": "b0", "entry": "storm" }, "title": "Storm", "result": "stopped", "via": "key",
-          "stopped_at": "selection", "reason": "group_lost", "matched_keys": ["storm"], "pass": 0,
-          "group": { "name": "weather", "winner": { "binding": "b0", "entry": "rain" } } },
-        { "ref": { "binding": "b0", "entry": "secret" }, "title": "The Miller's Secret", "result": "stopped", "via": "key",
-          "stopped_at": "placement", "reason": "unbound_outlet", "matched_keys": ["mill"], "pass": 0, "cost": { "units": 12 },
-          "placement": { "requested": { "anchor": "named", "outlet": "hidden" }, "status": "unbound" } },
-        { "ref": { "binding": "b0", "entry": "ghosts" }, "title": "Ghosts", "result": "delivered", "via": "key",
-          "matched_keys": ["ghost"], "pass": 0, "roll": { "value": 0.1599103929, "needed": 0.5 }, "cost": { "units": 30 },
-          "placement": { "requested": { "anchor": "at_depth", "depth": 2, "role": "system" }, "status": "bound", "delivery": 1 } },
-        { "ref": { "binding": "b0", "entry": "town_overview" }, "title": "Town Overview", "result": "stopped", "via": "constant",
-          "stopped_at": "admission", "reason": "budget_cut", "pass": 0, "cost": { "units": 210, "left": 36 } },
-        { "ref": { "binding": "b0", "entry": "smugglers" }, "title": "Smugglers", "result": "stopped", "via": "constant",
-          "stopped_at": "admission", "reason": "budget_overflowed", "pass": 0, "cost": { "units": 20 },
-          "policy_notes": [ { "policy": "portable", "rule": "budget.skip_oversize", "would": "delivered",
-                              "detail": "portable skips an entry that does not fit and keeps trying; 20 <= 36 would fit" } ] },
-        { "ref": { "binding": "b0", "entry": "ghost_sighting" }, "title": "Ghost Sighting", "result": "stopped",
-          "stopped_at": "eligibility", "reason": "cooldown", "timers": { "cooldown_left": 2 } },
-        { "ref": { "binding": "b0", "entry": "old_draft" }, "result": "stopped", "stopped_at": "eligibility", "reason": "disabled" }
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "places"
+          },
+          "title": "Places",
+          "result": "stopped",
+          "stopped_at": "match",
+          "reason": "no_key_match",
+          "matched_keys": [],
+          "pass": 0
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "mill"
+          },
+          "title": "The Old Mill",
+          "result": "delivered",
+          "via": "key",
+          "matched_keys": [
+            "mill"
+          ],
+          "pass": 0,
+          "cost": {
+            "units": 24
+          },
+          "placement": {
+            "requested": {
+              "anchor": "after_character"
+            },
+            "status": "bound",
+            "delivery": 0
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "rain"
+          },
+          "title": "Rain",
+          "result": "delivered",
+          "via": "key",
+          "matched_keys": [
+            "storm"
+          ],
+          "pass": 0,
+          "group": {
+            "name": "weather"
+          },
+          "cost": {
+            "units": 18
+          },
+          "placement": {
+            "requested": {
+              "anchor": "after_character"
+            },
+            "status": "bound",
+            "delivery": 0
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "storm"
+          },
+          "title": "Storm",
+          "result": "stopped",
+          "via": "key",
+          "stopped_at": "selection",
+          "reason": "group_lost",
+          "matched_keys": [
+            "storm"
+          ],
+          "pass": 0,
+          "group": {
+            "name": "weather",
+            "winner": {
+              "binding": "b0",
+              "entry": "rain"
+            }
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "secret"
+          },
+          "title": "The Miller's Secret",
+          "result": "stopped",
+          "via": "key",
+          "stopped_at": "placement",
+          "reason": "unbound_outlet",
+          "matched_keys": [
+            "mill"
+          ],
+          "pass": 0,
+          "cost": {
+            "units": 12
+          },
+          "placement": {
+            "requested": {
+              "anchor": "named",
+              "outlet": "hidden"
+            },
+            "status": "unbound"
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "ghosts"
+          },
+          "title": "Ghosts",
+          "result": "delivered",
+          "via": "key",
+          "matched_keys": [
+            "ghost"
+          ],
+          "pass": 0,
+          "roll": {
+            "value": 0.1599103929,
+            "needed": 0.5
+          },
+          "cost": {
+            "units": 30
+          },
+          "placement": {
+            "requested": {
+              "anchor": "at_depth",
+              "depth": 2,
+              "role": "system"
+            },
+            "status": "bound",
+            "delivery": 1
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "town_overview"
+          },
+          "title": "Town Overview",
+          "result": "stopped",
+          "via": "constant",
+          "stopped_at": "admission",
+          "reason": "budget_cut",
+          "pass": 0,
+          "cost": {
+            "units": 210,
+            "left": 36
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "smugglers"
+          },
+          "title": "Smugglers",
+          "result": "stopped",
+          "via": "constant",
+          "stopped_at": "admission",
+          "reason": "budget_overflowed",
+          "pass": 0,
+          "cost": {
+            "units": 20
+          },
+          "policy_notes": [
+            {
+              "policy": "portable",
+              "rule": "budget.skip_oversize",
+              "would": "delivered",
+              "detail": "portable skips an entry that does not fit and keeps trying; 20 <= 36 would fit"
+            }
+          ]
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "ghost_sighting"
+          },
+          "title": "Ghost Sighting",
+          "result": "stopped",
+          "stopped_at": "eligibility",
+          "reason": "cooldown",
+          "timers": {
+            "cooldown_left": 2
+          }
+        },
+        {
+          "ref": {
+            "binding": "b0",
+            "entry": "old_draft"
+          },
+          "result": "stopped",
+          "stopped_at": "eligibility",
+          "reason": "disabled"
+        }
       ],
       "deliveries": [
-        { "index": 0, "at": { "anchor": "after_character", "role": "system" }, "message": 0,
-          "entries": [ { "binding": "b0", "entry": "mill" }, { "binding": "b0", "entry": "rain" } ], "units": 42 },
-        { "index": 1, "at": { "anchor": "at_depth", "depth": 2, "role": "system" }, "message": 3,
-          "entries": [ { "binding": "b0", "entry": "ghosts" } ], "units": 30 }
+        {
+          "index": 0,
+          "at": {
+            "anchor": "after_character",
+            "role": "system"
+          },
+          "message": 0,
+          "entries": [
+            {
+              "binding": "b0",
+              "entry": "mill"
+            },
+            {
+              "binding": "b0",
+              "entry": "rain"
+            }
+          ],
+          "units": 42
+        },
+        {
+          "index": 1,
+          "at": {
+            "anchor": "at_depth",
+            "depth": 2,
+            "role": "system"
+          },
+          "message": 3,
+          "entries": [
+            {
+              "binding": "b0",
+              "entry": "ghosts"
+            }
+          ],
+          "units": 30
+        }
       ],
       "diagnostics": [
-        { "code": "placement.unbound_outlet", "severity": "warning", "ref": { "binding": "b0", "entry": "secret" },
-          "message": "Outlet 'hidden' is not used by the preset; the entry fired but was not sent." },
-        { "code": "budget.overflowed", "severity": "info", "ref": { "binding": "b0", "entry": "town_overview" },
-          "message": "Budget overflowed here; later entries were not tried (native:sillytavern)." },
-        { "code": "replay.simulated_seed", "severity": "info",
-          "message": "The source chat has no recorded seeds; rolls use seeds derived from the run seed." }
+        {
+          "code": "placement.unbound_outlet",
+          "severity": "warning",
+          "ref": {
+            "binding": "b0",
+            "entry": "secret"
+          },
+          "message": "Outlet 'hidden' is not used by the preset; the entry fired but was not sent."
+        },
+        {
+          "code": "budget.overflowed",
+          "severity": "info",
+          "ref": {
+            "binding": "b0",
+            "entry": "town_overview"
+          },
+          "message": "Budget overflowed here; later entries were not tried (native:sillytavern)."
+        },
+        {
+          "code": "replay.simulated_seed",
+          "severity": "info",
+          "message": "The source chat has no recorded seeds; rolls use seeds derived from the run seed."
+        }
       ]
     }
   ]

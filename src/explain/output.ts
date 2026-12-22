@@ -2,9 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // What `rp-core explain` and the --stdio method lore/explain do to a finished trace before handing it
-// out (D-252, D-256): narrow it to one entry (--entry / `entry`), and scrub the secrets this process
-// knows from every string in it. Both outputs go through the same two functions, so the CLI's
-// --json and the method's result are the same document. Nothing here decides anything about lore.
+// out (D-252, D-256, D-258): narrow it to one entry (--entry / `entry`, run.filter), leave the titles
+// out (--no-titles / `titles: false`, run.includes_titles), and scrub the secrets this process knows
+// from every string in it. Both outputs go through the same functions, so the CLI's --json and the
+// method's result are the same document. Nothing here decides anything about lore.
 
 import type { TraceDocument, TraceRef } from './types.ts';
 
@@ -28,10 +29,9 @@ export function hasEntry(doc: TraceDocument, ref: TraceRef): boolean {
 
 /**
  * The document narrowed to one entry: each turn keeps that entry's decision only, and the
- * diagnostics about it or about the whole turn. Deliveries stay whole, so `placement.delivery`
- * still indexes them, and they carry refs and units, never text. The narrowing breaks the spec's
- * complete accounting on purpose, so the document says so in `extensions` (feedback: the spec has
- * no way to declare a filtered trace).
+ * diagnostics about it or about the whole turn. Deliveries, run.books and run.diagnostics stay
+ * whole, so `placement.delivery` still indexes them, and deliveries carry refs and units, never
+ * text. run.filter declares the narrowing (spec §3: accounting covers the listed refs only).
  */
 export function selectEntry(doc: TraceDocument, ref: TraceRef): TraceDocument {
   const same = (r: TraceRef | undefined): boolean => r === undefined || (r.binding === ref.binding && r.entry === ref.entry);
@@ -46,25 +46,28 @@ export function selectEntry(doc: TraceDocument, ref: TraceRef): TraceDocument {
         ...(diagnostics !== undefined && diagnostics.length > 0 ? { diagnostics } : {}),
       };
     }),
-    extensions: withRpCore(doc, { entry: { binding: ref.binding, entry: ref.entry } }),
+    run: { ...doc.run, filter: { refs: [{ binding: ref.binding, entry: ref.entry }] } },
   };
 }
 
-/** doc.extensions with fields added to its own 'rp-core' object (other producers' keys kept). */
-function withRpCore(doc: TraceDocument, add: Record<string, unknown>): Record<string, unknown> {
-  const own = doc.extensions?.['rp-core'];
-  return { ...doc.extensions, 'rp-core': { ...(own !== null && typeof own === 'object' ? own : {}), ...add } };
-}
-
 /**
- * The document with the answers it leaves out (skipped by `all`: no stored trace, continued, a
- * request that cannot be built) named in `extensions['rp-core'].skipped`, for a reader with no
- * stderr (lore/explain): the schema has no turn-level failure (feedback), so a client would
- * otherwise not know a turn is missing. Unchanged when nothing was skipped.
+ * The document without entry titles (D-265 --no-titles): run.includes_titles false and no decision
+ * carries a title. A copy; `doc` is not modified. Matched keys, group names and outlet names stay in
+ * the document (the spec's includes_titles covers titles only); a human view hides them itself.
  */
-export function withSkipped(doc: TraceDocument, skipped: readonly { index: number; messageId: string; reason: string }[]): TraceDocument {
-  if (skipped.length === 0) return doc;
-  return { ...doc, extensions: withRpCore(doc, { skipped: skipped.map((x) => ({ index: x.index, message_id: x.messageId, reason: x.reason })) }) };
+export function withoutTitles(doc: TraceDocument): TraceDocument {
+  return {
+    ...doc,
+    run: { ...doc.run, includes_titles: false },
+    turns: doc.turns.map((t) => ({
+      ...t,
+      entries: t.entries.map((d) => {
+        if (d.title === undefined) return d;
+        const { title: _title, ...rest } = d;
+        return rest;
+      }),
+    })),
+  };
 }
 
 /**

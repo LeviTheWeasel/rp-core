@@ -51,7 +51,7 @@ These ids are listed in `producer.deviations`, in this order.
 | `placement.examples_plain_text_kept` | Example-positioned lore without `Name:` lines is sent. SillyTavern keeps only the empty marker and drops the text. | G-2 |
 | `eligibility.unhonoured_fields` | Character filters, generation-type triggers, delay until recursion, vectorized activation, extra match sources (persona and character description, scenario, creator notes, …) and automation ids are not honoured. The import warns and keeps them in extras. | D-70; §10.5 |
 | `sources.notes_book` | rp-core only: the notes book (`@notes`: the player's notes, stem matching, scan depth 4, no recursion) is gathered as its own group right after the card's book. | §5.8, §10.3 step 1 |
-| `sources.compendium_routed` | rp-core only: Compendium-typed entries of library books leave the lore run and reach the prompt through the Compendium block; the block's minimum share shrinks the lore budget. A trace has no decision for these entries (diagnostic `accounting.compendium_routed`). | D-142, D-155; §10.3 step 1 |
+| `sources.compendium_routed` | rp-core only: Compendium-typed entries of library books leave the lore run and reach the prompt through the Compendium block; the block's minimum share shrinks the lore budget. A trace decides these entries at eligibility with reason `routed` (MORS Trace 0.2; until 0.2 they had no decision). | D-142, D-155; §10.3 step 1 |
 
 ## Retired ids
 

@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// One explained turn → one trace v0 turn (D-247, D-249, D-250), and the turns → one document. The
-// facts come from the request a turn builds (verdicts, the accepted entries with their texts, the
-// unsent map, the destination log, the srcs of the messages sent); this file only arranges them:
-// one decision per entry of every book the lore run read, books in source order, entries in book
-// order (complete accounting), one delivery per destination, and the turn's diagnostics. Both modes
-// (recorded, replayed) and the golden check call it, so a trace says the same whichever way it was
-// made. Nothing here decides anything about lore.
+// One explained turn → one trace 0.2 turn (D-247, D-249, D-250, D-258), and the turns → one
+// document. The facts come from the request a turn builds (verdicts, the accepted entries with their
+// texts, the unsent map, the destination log, the srcs of the messages sent); this file only arranges
+// them: one decision per entry of every book the lore run read, books in source order, entries in
+// book order (complete accounting, the entries the Compendium routed out included), one delivery per
+// destination, and the turn's diagnostics. A turn that cannot be built is listed as unavailable
+// (D-263). Both modes (recorded, replayed) and the golden check call it, so a trace says the same
+// whichever way it was made. Nothing here decides anything about lore.
 
 import { NOTES_BOOK_KEY } from '../agents/compendium/notes.ts';
+import type { LoreBook, LoreEntry } from '../formats/native.ts';
 import { CARD_BOOK_KEY, entryLabel, PERSONA_BOOK_KEY, type LoreSource, type LoreVerdict } from '../lore/engine.ts';
+import { DEFAULT_SCAN_DEPTH } from '../lore/scan.ts';
 import { PREFILL_DESTINATION, type LoreDestination } from '../prompt/assemble/destinations.ts';
+import { scrubStrings } from './canonical.ts';
 import { anchorOfPosition, mapVerdict, refOf, type NotePlace } from './map.ts';
 import {
   TRACE_FORMAT,
@@ -43,9 +47,14 @@ export interface StoredLore {
   unsent?: Readonly<Record<string, string>>;
   /**
    * Which input changed since the answer was written, as the preview names it
-   * (preview_inputs_changed), when it names one: the diagnostic's cause.
+   * (preview_inputs_changed), when it names one: appended to the diagnostic's message.
    */
   cause?: string;
+  /**
+   * The same causes as the spec names them (D-258): 'preset', 'book:<binding>', 'window', 'history',
+   * 'model'. They go into the diagnostic's data.cause; a cause with no such name stays in `cause` only.
+   */
+  causes?: readonly string[];
 }
 
 export interface TraceTurnInput {
@@ -65,6 +74,12 @@ export interface TraceTurnInput {
    * out), in source order: the order the verdicts come in.
    */
   sources: readonly LoreSource[];
+  /**
+   * Per binding the Compendium routed entries out of (D-142): the book as bound, before routing.
+   * Its entries that the book read (`sources`) lacks, by id, are decided `routed` (a switched-off one
+   * `disabled`), in their place in book order; the others take the verdicts as usual (D-258).
+   */
+  routedFrom?: Readonly<Record<string, LoreBook>>;
   /** One per entry of `sources`, in the same order (runLore with explain). */
   verdicts: readonly LoreVerdict[];
   /** The run's scan loops (D-246). */
@@ -85,8 +100,11 @@ export interface TraceTurnInput {
   units(text: string): number;
   /** Recorded mode: the stored record, for the drift check (D-250). */
   stored?: StoredLore;
-  /** Entries the Compendium took out of the lore run before it ran (D-142): counted, not decided. */
-  routed?: number;
+  /**
+   * The turn's cost scale (the model's correction factor its units carry). buildTrace keeps it as
+   * turn.cost_scale only when it differs from run.cost.scale.
+   */
+  costScale?: number;
   /** Put each delivered or fired-empty entry's text on its decision (--with-text). */
   withText: boolean;
   /** Diagnostics the caller already has for this turn (they come first). */
@@ -103,63 +121,64 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
   // Deliveries in the destination log's order (by message, then template order). A destination
   // with no refs cannot be one (the schema wants at least one entry); assemble never makes one.
   const deliveries: TraceDelivery[] = [];
-  const firstDelivery = new Map<string, number>();
+  const deliveredIn = new Map<string, number[]>();
   for (const d of input.destinations) {
     if (d.refs.length === 0) continue;
     const index = deliveries.length;
     const entries = d.refs.map(refOf);
-    const message = messageIndex(d, input.srcs, entries, diagnostics);
-    deliveries.push({ index, at: { ...d.at }, ...(message !== undefined ? { message } : {}), entries, units: input.units(d.text) });
+    const prefill = d.src === PREFILL_DESTINATION;
+    const message = prefill ? undefined : messageIndex(d, input.srcs, entries, diagnostics);
+    deliveries.push({
+      index,
+      at: { ...d.at },
+      ...(prefill ? { in: 'prefill' as const } : {}),
+      ...(message !== undefined ? { message } : {}),
+      entries,
+      units: input.units(d.text),
+    });
     for (const r of d.refs) {
       const label = entryLabel(r.book, r.id);
-      if (!firstDelivery.has(label)) firstDelivery.set(label, index);
+      const list = deliveredIn.get(label);
+      if (list === undefined) deliveredIn.set(label, [index]);
+      else if (list.at(-1) !== index) list.push(index);
     }
   }
 
   // Complete accounting: the verdicts walk the books entry by entry; a verdict out of line would
-  // put a decision on the wrong entry, so it is an error, never a guess.
+  // put a decision on the wrong entry, so it is an error, never a guess. A book the Compendium
+  // routed entries out of is walked as bound, its routed entries decided here (no verdict).
   const decisions: TraceDecision[] = [];
   let k = 0;
   for (const source of input.sources) {
-    for (const entry of source.book.entries) {
+    const whole = input.routedFrom?.[source.key];
+    const read = whole === undefined ? null : new Set(source.book.entries.map((e) => e.id));
+    for (const entry of whole?.entries ?? source.book.entries) {
+      if (read !== null && !read.has(entry.id)) {
+        decisions.push(routedDecision(source.key, entry));
+        continue;
+      }
       const v = input.verdicts[k++];
       if (v === undefined || v.book !== source.key || v.id !== entry.id) {
         throw new Error(`explain: the verdicts do not line up with book ${source.key} at entry ${entry.id}`);
       }
       const label = entryLabel(v.book, v.id);
       const text = v.fired ? texts.get(label) : undefined;
-      const delivery = firstDelivery.get(label);
+      const landed = deliveredIn.get(label);
       const pos = entry.position;
       const blankOutlet = typeof pos === 'object' && 'outlet' in pos && pos.outlet.trim() === '';
       const d = mapVerdict(v, {
         ...(unsent[label] !== undefined ? { unsent: unsent[label] } : {}),
         ...(blankOutlet ? { blankOutlet: true } : {}),
         ...(text === '' ? { emptyText: true } : {}),
-        ...(delivery !== undefined ? { delivery } : {}),
+        ...(landed !== undefined ? { deliveries: landed } : {}),
         requested: anchorOfPosition(entry.position, input.note),
       });
       if (input.withText && (d.result === 'delivered' || d.result === 'fired_empty')) d.text = text ?? '';
-      if (d.result === 'delivered' && delivery === undefined) {
-        diagnostics.push({
-          code: 'delivery.missing',
-          severity: 'warning',
-          ref: d.ref,
-          message: 'It fired and its slot was taken, but its text is in no message of the request sent.',
-        });
-      }
       decisions.push(d);
     }
   }
   if (k !== input.verdicts.length) throw new Error(`explain: ${input.verdicts.length - k} verdicts name no entry of the books read`);
 
-  if (input.routed !== undefined && input.routed > 0) {
-    const n = input.routed;
-    diagnostics.push({
-      code: 'accounting.compendium_routed',
-      severity: 'warning',
-      message: `${n} Compendium entr${n === 1 ? 'y was' : 'ies were'} taken out of the lore run before it ran (they reach the prompt through the Compendium block) and ${n === 1 ? 'has' : 'have'} no decision here.`,
-    });
-  }
   if (input.stored) {
     const drift = driftOf(input.stored, input.fired, unsent);
     if (drift) diagnostics.push(drift);
@@ -175,6 +194,8 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
     seed: String(input.seed >>> 0),
     ...(input.recomputed ? { recomputed: true } : {}),
     ...(input.passes !== undefined && input.passes >= 1 ? { passes: input.passes } : {}),
+    ...(input.costScale !== undefined && Number.isFinite(input.costScale) && input.costScale > 0 ? { cost_scale: input.costScale } : {}),
+    message_count: input.srcs.length,
     budget: {
       limit: Number.isFinite(limit) && limit >= 0 ? limit : null,
       used: input.budget.used,
@@ -188,21 +209,77 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
 }
 
 /**
+ * The decision of an entry the Compendium took out of the lore run (D-258): it reaches the prompt
+ * another way (the Compendium block, or {{recap}} for a library arc), so it stops at eligibility
+ * with `routed`; a switched-off one would not have been read either way, so it says `disabled`.
+ */
+function routedDecision(binding: string, entry: LoreEntry): TraceDecision {
+  return {
+    ref: { binding, entry: entry.id },
+    ...(entry.title !== undefined ? { title: entry.title } : {}),
+    result: 'stopped',
+    stopped_at: 'eligibility',
+    reason: entry.enabled === false ? 'disabled' : 'routed',
+  };
+}
+
+// ---- turns that cannot be built (D-263) ----------------------------------------------------------
+
+/** The codes an unavailable turn's diagnostic carries (D-263). */
+export const UNAVAILABLE_CODES = {
+  /** An answer extended with Continue: its own scan cannot be rebuilt. */
+  continueSkipped: 'replay.continue_skipped',
+  /** An imported answer with no stored trace. */
+  notRecorded: 'turn.not_recorded',
+  /** The request no longer fits the context window. */
+  contextExceeded: 'turn.context_exceeded',
+  /** Any other reason the request cannot be built (data.code says which). */
+  unbuildable: 'turn.unbuildable',
+} as const;
+export type UnavailableCode = (typeof UNAVAILABLE_CODES)[keyof typeof UNAVAILABLE_CODES];
+
+export interface UnavailableTurnInput {
+  /** Position on the active path of the answer. */
+  index: number;
+  messageId?: string;
+  /** The chat length the scan would have seen. */
+  chatLength: number;
+  generation: TraceGeneration;
+  greetingIndex?: number;
+  /** The turn's u32 seed, when one is known (the stored one, or the derived one in a replay). */
+  seed?: number;
+  /** Why the turn cannot be built: severity defaults to warning. */
+  diagnostic: Omit<TraceDiagnostic, 'severity'> & { severity?: TraceDiagnostic['severity'] };
+}
+
+/**
+ * A turn listed instead of left out (D-263, spec §3 Accounting): status unavailable, no entries, no
+ * deliveries, no budget, and the diagnostic that says why.
+ */
+export function unavailableTurn(input: UnavailableTurnInput): TraceTurn {
+  const { severity, ...rest } = input.diagnostic;
+  return {
+    index: input.index,
+    ...(input.messageId !== undefined ? { message_id: input.messageId } : {}),
+    chat_length: input.chatLength,
+    generation: input.generation,
+    ...(input.greetingIndex !== undefined ? { greeting_index: input.greetingIndex } : {}),
+    ...(input.seed !== undefined ? { seed: String(input.seed >>> 0) } : {}),
+    status: 'unavailable',
+    entries: [],
+    deliveries: [],
+    diagnostics: [{ ...rest, severity: severity ?? 'warning' }],
+  };
+}
+
+/**
  * The index of the message sent a destination landed in (D-247): its src among the srcs sent, each
  * split on '+' (shaping joins merged messages' srcs). Unknown when the src is not there exactly once
- * (then the place is ambiguous or gone), and for the prefill, which is no message.
+ * (then the place is ambiguous or gone): a warning. The prefill is no message; the caller marks it
+ * `in: 'prefill'` and never asks.
  */
 function messageIndex(d: LoreDestination, srcs: readonly string[], entries: TraceDelivery['entries'], diagnostics: TraceDiagnostic[]): number | undefined {
   const ref = entries[0];
-  if (d.src === PREFILL_DESTINATION) {
-    diagnostics.push({
-      code: 'delivery.message_unknown',
-      severity: 'info',
-      ...(ref ? { ref } : {}),
-      message: "The text lands in the assistant prefill, which is not one of the request's messages.",
-    });
-    return undefined;
-  }
   const at: number[] = [];
   srcs.forEach((src, i) => {
     if (src.split('+').includes(d.src)) at.push(i);
@@ -233,10 +310,12 @@ function driftOf(stored: StoredLore, fired: readonly FiredText[], unsent: Readon
     ...(added.length > 0 ? [`delivered now but not then: ${added.join(', ')}`] : []),
     ...(missing.length > 0 ? [`delivered then but not now: ${missing.join(', ')}`] : []),
   ];
+  const causes = [...new Set(stored.causes ?? [])];
   return {
     code: 'trace.inputs_changed',
     severity: 'warning',
     message: `The recomputed lore differs from what this answer sent (${parts.join('; ')}).${stored.cause ? ` ${stored.cause}` : ''}`,
+    ...(causes.length > 0 ? { data: { cause: causes } } : {}),
   };
 }
 
@@ -256,29 +335,86 @@ export function scopeOf(key: string): TraceScope {
   }
 }
 
+/** A bound book the lore run did not read, because the book `by` (a binding read) stands in for it. */
+export interface ShadowedBook {
+  key: string;
+  book: LoreBook;
+  by: string;
+}
+
+/** What else run.books needs to know about a turn's books (D-258). */
+export interface BookFacts {
+  /** Per binding, the book as bound before the Compendium routed entries out (entries counts the whole book). */
+  routedFrom?: Readonly<Record<string, LoreBook>>;
+  /** Bound books another book was read in place of: listed with shadowed_by, no decisions. */
+  shadowed?: readonly ShadowedBook[];
+}
+
+/** books[].settings (D-264): the book's scan depth and recursion as the engine resolves them, and stem matching when set. */
+export function bookSettings(book: LoreBook): Record<string, unknown> {
+  return {
+    scan_depth: book.scanDepth ?? DEFAULT_SCAN_DEPTH,
+    recursion: book.recursive ?? true,
+    ...(book.match === 'stem' ? { match: 'stem' } : {}),
+  };
+}
+
 /**
- * The books one turn's lore run read, as run.books lists them (D-249): binding = the source key,
- * revision = rp-core's 16-hex book hash (`hashes`, trace.loreHashes), entries = the entries the run
- * decided (disabled ones included). The notes book changes from turn to turn, so it has neither.
+ * The books one turn's lore run read, as run.books lists them (D-249, D-258): binding = the source
+ * key, revision = rp-core's 16-hex book hash (`hashes`, trace.loreHashes), entries = the entries of
+ * the book as bound (disabled and routed ones included), settings = its scan settings. The notes
+ * book changes from turn to turn, so it has neither revision nor entries. Shadowed books are listed
+ * with shadowed_by and their entry count: the persona's first, the card's after the persona's, a
+ * session book right before the book read in its place.
  */
-export function traceBooks(sources: readonly LoreSource[], hashes: Readonly<Record<string, string>> = {}): TraceBook[] {
-  return sources.map((s) => {
+export function traceBooks(sources: readonly LoreSource[], hashes: Readonly<Record<string, string>> = {}, facts: BookFacts = {}): TraceBook[] {
+  const out: TraceBook[] = sources.map((s) => {
     const notes = s.key === NOTES_BOOK_KEY;
     const revision = notes ? undefined : hashes[s.key];
+    const whole = facts.routedFrom?.[s.key] ?? s.book;
     return {
       binding: s.key,
       name: s.book.name,
       scope: scopeOf(s.key),
       ...(revision !== undefined ? { revision } : {}),
-      ...(notes ? {} : { entries: s.book.entries.length }),
+      ...(notes ? {} : { entries: whole.entries.length }),
+      settings: bookSettings(s.book),
     };
   });
+  for (const sh of facts.shadowed ?? []) {
+    if (out.some((b) => b.binding === sh.key)) continue;
+    const book: TraceBook = { binding: sh.key, name: sh.book.name, scope: scopeOf(sh.key), entries: sh.book.entries.length, shadowed_by: sh.by };
+    out.splice(shadowedAt(out, sh), 0, book);
+  }
+  return out;
+}
+
+/** Where a shadowed book goes in run.books: where loreSources would have read it. */
+function shadowedAt(books: readonly TraceBook[], sh: ShadowedBook): number {
+  if (sh.key === PERSONA_BOOK_KEY) return 0;
+  if (sh.key === CARD_BOOK_KEY) return books[0]?.binding === PERSONA_BOOK_KEY ? 1 : 0;
+  const by = books.findIndex((b) => b.binding === sh.by);
+  return by >= 0 ? by : books.length;
+}
+
+/**
+ * accounting.book_shadowed (D-258), once per run in run.diagnostics: a bound book with no decisions,
+ * because a book of the same name was read in its place.
+ */
+export function shadowedDiagnostics(shadowed: readonly { key: string; by: string }[]): TraceDiagnostic[] {
+  return shadowed.map(({ key, by }) => ({
+    code: 'accounting.book_shadowed',
+    severity: 'info',
+    message: `Book ${key} was not read: ${by} has the same name and is read in its place (a world is read once by name, as in SillyTavern), so ${key}'s entries have no decisions.`,
+    data: { binding: key, shadowed_by: by },
+  }));
 }
 
 /**
  * run.books over several turns: every binding once, at its first reading, in source order. Turns
  * of one run read the same books, except that the notes book comes and goes with the notes; a book
- * first seen in a later turn goes right after the last book before it in that turn.
+ * first seen in a later turn goes right after the last book before it in that turn. A binding that
+ * is shadowed on one turn and read on another is listed as read (it has decisions), in its place.
  */
 export function mergeBooks(perTurn: readonly (readonly TraceBook[])[]): TraceBook[] {
   const out: TraceBook[] = [];
@@ -287,6 +423,7 @@ export function mergeBooks(perTurn: readonly (readonly TraceBook[])[]): TraceBoo
     for (const b of books) {
       const i = out.findIndex((x) => x.binding === b.binding);
       if (i >= 0) {
+        if (out[i]!.shadowed_by !== undefined && b.shadowed_by === undefined) out[i] = b;
         at = i;
         continue;
       }
@@ -297,7 +434,25 @@ export function mergeBooks(perTurn: readonly (readonly TraceBook[])[]): TraceBoo
   return out;
 }
 
-/** The whole document (spec §2). */
+/**
+ * The whole document (spec §2). run.cost.scale is always set: the caller's, else the newest
+ * available turn's cost_scale, else 1; a turn keeps cost_scale only when it differs from it.
+ * run.includes_titles defaults to true. Every string has its lone surrogates replaced by U+FFFD
+ * (D-260), so the canonical form never meets one from a book or a file.
+ */
 export function buildTrace(producer: TraceProducer, run: TraceRun, turns: readonly TraceTurn[]): TraceDocument {
-  return { format: TRACE_FORMAT, version: TRACE_VERSION, producer, run, turns: [...turns] };
+  const newest = [...turns].reverse().find((t) => t.status !== 'unavailable' && t.cost_scale !== undefined)?.cost_scale;
+  const scale = run.cost.scale ?? newest ?? 1;
+  const doc: TraceDocument = {
+    format: TRACE_FORMAT,
+    version: TRACE_VERSION,
+    producer,
+    run: { ...run, cost: { ...run.cost, scale }, includes_titles: run.includes_titles ?? true },
+    turns: turns.map((t) => {
+      if (t.cost_scale === undefined || t.cost_scale !== scale) return t;
+      const { cost_scale: _same, ...rest } = t;
+      return rest;
+    }),
+  };
+  return scrubStrings(doc);
 }

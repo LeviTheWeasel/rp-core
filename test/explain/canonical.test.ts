@@ -1,30 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// explain/canonical.ts (spec §4): code point key order (not UTF-16 units), no whitespace, shortest
-// round-trip numbers, roll.value rounded to 10 decimals, arrays in their own order, idempotence.
+// explain/canonical.ts (spec §4, D-260): RFC 8785. UTF-16 code unit key order, no whitespace,
+// ECMAScript shortest numbers, JSON's minimal string escapes, arrays in their own order, nothing
+// rewritten (roll.value is truncated by explain/map.ts), lone surrogates refused, and the scrub
+// that keeps them out of a document. Vectors from RFC 8785 itself, no dependency.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { canonicalJson, canonicalTrace, compareCodePoints, roundRoll } from '../../src/explain/canonical.ts';
+import { canonicalJson, canonicalTrace, hasLoneSurrogate, scrubStrings, wellFormed } from '../../src/explain/canonical.ts';
 import type { TraceDocument } from '../../src/explain/types.ts';
 
 const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
 
-describe('key order by code point', () => {
-  test('an astral key sorts after U+E000–U+FFFF, unlike the default UTF-16 sort', () => {
-    const astral = '\u{1F600}'; // surrogates D83D DE00
-    const high = '～'; // a BMP code point above the surrogate range
-    expect([astral, high].sort()).toEqual([astral, high]); // UTF-16 order: 0xD83D < 0xFF5E
-    expect([astral, high].sort(compareCodePoints)).toEqual([high, astral]); // code point order: 0xFF5E < 0x1F600
-    expect(canonicalJson({ [astral]: 1, [high]: 2 })).toBe(`{"${high}":2,"${astral}":1}`);
+describe('key order by UTF-16 code units (RFC 8785 §3.2.3)', () => {
+  test("the RFC's own sorting example", () => {
+    // RFC 8785 §3.2.3: the keys below sort as written there (by UTF-16 code units).
+    const input = { '€': 'Euro Sign', '\r': 'Carriage Return', 'דּ': 'Hebrew Letter Dalet With Dagesh', '1': 'One', '\u{1f600}': 'Emoji: Grinning Face', '\u0080': 'Control', 'ö': 'Latin Small Letter O With Diaeresis' };
+    expect(canonicalJson(input)).toBe(
+      '{"\\r":"Carriage Return","1":"One","\u0080":"Control","ö":"Latin Small Letter O With Diaeresis","€":"Euro Sign","\u{1f600}":"Emoji: Grinning Face","דּ":"Hebrew Letter Dalet With Dagesh"}',
+    );
   });
 
-  test('prefixes first, ASCII by code point (uppercase before lowercase), equal strings compare 0', () => {
+  test('an astral key sorts before U+E000–U+FFFF (its high surrogate is smaller), unlike code point order', () => {
+    const astral = '\u{1F600}'; // surrogates D83D DE00
+    const high = '～'; // U+FF5E, above the surrogate range
+    expect(canonicalJson({ [high]: 2, [astral]: 1 })).toBe(`{"${astral}":1,"${high}":2}`);
+  });
+
+  test('prefixes first, ASCII uppercase before lowercase', () => {
     expect(canonicalJson({ b: 1, a: 2, B: 3, ab: 4, '': 5 })).toBe('{"":5,"B":3,"a":2,"ab":4,"b":1}');
-    expect(compareCodePoints('a\u{10000}', 'a\u{10000}')).toBe(0);
-    expect(compareCodePoints('a', 'a\u{10000}')).toBe(-1);
-    expect(compareCodePoints('\u{10001}', '\u{10000}x')).toBe(1);
   });
 
   test('nested objects are sorted, arrays keep their order, no whitespace', () => {
@@ -33,8 +38,11 @@ describe('key order by code point', () => {
 });
 
 describe('values', () => {
-  test('numbers in shortest round-trip form', () => {
+  test('numbers in ECMAScript shortest round-trip form (RFC 8785 Appendix B samples)', () => {
     expect(canonicalJson([1, 1.5, 0.1 + 0.2, -0, 1e21, 1e-7, 100, 2 ** 53])).toBe('[1,1.5,0.30000000000000004,0,1e+21,1e-7,100,9007199254740992]');
+    expect(canonicalJson([333333333.3333333, 1e23, 5e-324, 9007199254740991, 295147905179352830000, 4.5])).toBe(
+      '[333333333.3333333,1e+23,5e-324,9007199254740991,295147905179352830000,4.5]',
+    );
   });
 
   test('non-JSON values throw; undefined members are left out', () => {
@@ -46,26 +54,42 @@ describe('values', () => {
   });
 
   test('strings use JSON escapes; non-ASCII stays as UTF-8 text', () => {
-    expect(canonicalJson({ s: 'мельница "mill"\n\t\u0001' })).toBe('{"s":"мельница \\"mill\\"\\n\\t\\u0001"}');
+    expect(canonicalJson({ s: 'мельница "mill"\n\t\u0001\u001f\b\f\r\\/' })).toBe('{"s":"мельница \\"mill\\"\\n\\t\\u0001\\u001f\\b\\f\\r\\\\/"}');
+    expect(canonicalJson('\u{1F600}')).toBe('"\u{1F600}"');
+  });
+
+  test('a lone surrogate is not I-JSON: it throws, in a value or a key (a producer bug)', () => {
+    expect(() => canonicalJson({ s: 'a\ud800b' })).toThrow(/lone surrogate/);
+    expect(() => canonicalJson(['\udc00'])).toThrow(/lone surrogate/);
+    expect(() => canonicalJson({ ['k\udfff']: 1 })).toThrow(/lone surrogate/);
+    expect(() => canonicalJson({ s: '😀' })).not.toThrow();
+  });
+
+  test('nothing is rewritten: a roll value and every other number stay as given', () => {
+    const doc = traceWith({ value: 0.123456789012345, needed: 0.123456789012345 }, 0.123456789012345);
+    const out = JSON.parse(canonicalTrace(doc)) as TraceDocument;
+    expect(out.turns[0]!.entries[0]!.roll).toEqual({ value: 0.123456789012345, needed: 0.123456789012345 });
+    expect(out.turns[0]!.entries[0]!.cost).toEqual({ units: 0.123456789012345 });
   });
 });
 
-describe('roll.value rounding', () => {
-  test('rounded to 10 decimals from the exact binary value', () => {
-    expect(roundRoll(0.159910392934)).toBe(0.1599103929);
-    expect(roundRoll(0.12345678905)).toBe(0.1234567891);
-    expect(roundRoll(0.5)).toBe(0.5);
-    // The largest mulberry32 draw stays below 1 after rounding.
-    expect(roundRoll(1 - 2 ** -32)).toBe(0.9999999998);
+describe('the lone-surrogate scrub', () => {
+  test('lone surrogates become U+FFFD; pairs and plain text stay', () => {
+    expect(hasLoneSurrogate('a\ud800b')).toBe(true);
+    expect(hasLoneSurrogate('😀')).toBe(false);
+    expect(wellFormed('a\ud800b')).toBe('a�b');
+    expect(wellFormed('\udc00x😀\ud83d')).toBe('�x\u{1F600}�');
+    expect(wellFormed('plain')).toBe('plain');
   });
 
-  test('only roll.value is rounded, everything else is kept as is', () => {
-    const doc = traceWith({ value: 0.123456789012345, needed: 0.123456789012345 }, 0.123456789012345);
-    const out = JSON.parse(canonicalTrace(doc)) as TraceDocument;
-    expect(out.turns[0]!.entries[0]!.roll).toEqual({ value: 0.123456789, needed: 0.123456789012345 });
-    expect(out.turns[0]!.entries[0]!.cost).toEqual({ units: 0.123456789012345 });
-    // The input is not modified.
-    expect(doc.turns[0]!.entries[0]!.roll!.value).toBe(0.123456789012345);
+  test('scrubStrings mends every string and key, leaves clean values as the same objects', () => {
+    const clean = { a: [{ b: 'x' }], n: 1 };
+    expect(scrubStrings(clean)).toBe(clean);
+    const dirty = { a: ['ok', 't\ud800'], ['k\udc00']: { deep: '\ud83d' }, n: 2 };
+    const out: unknown = scrubStrings(dirty);
+    expect(out).toEqual({ a: ['ok', 't�'], ['k�']: { deep: '�' }, n: 2 });
+    expect(dirty.a[1]).toBe('t\ud800');
+    expect(() => canonicalJson(out)).not.toThrow();
   });
 });
 
@@ -88,7 +112,7 @@ describe('idempotence and determinism', () => {
 function traceWith(roll: { value: number; needed: number }, units: number): TraceDocument {
   return {
     format: 'mors.trace',
-    version: '0.1',
+    version: '0.2',
     producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [], cost: { method: 'tokenizer', tokenizer: 'o200k' } },
     turns: [

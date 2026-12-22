@@ -17,7 +17,7 @@ import { directorAt } from '../agents/director/state.ts';
 import { effectiveRecall } from '../engine/recall.ts';
 import { buildTree } from '../session/tree.ts';
 import { explainRecorded, readRecordedSession, type ExplainCtx } from '../explain/replay.ts';
-import { hasEntry, parseEntryRef, redactTrace, refLabel, selectEntry, withSkipped } from '../explain/output.ts';
+import { hasEntry, parseEntryRef, redactTrace, refLabel, selectEntry, withoutTitles } from '../explain/output.ts';
 import {
   InvalidParams, booleanParam, numberParam, objectParam, paramsOf, stringParam, stringArrayParam,
   type RpcId, type RpcRequest,
@@ -296,18 +296,29 @@ export async function runRpc(input: AsyncIterable<Uint8Array> | ReadableStream<U
         const s = sessionOf(p);
         const turnId = stringParam(p, 'turnId', true);
         const all = booleanParam(p, 'all', true) ?? false;
+        const last = p.last === undefined ? undefined : p.last;
+        if (last !== undefined && !(Number.isSafeInteger(last) && (last as number) >= 1)) throw new InvalidParams('last must be a positive integer');
         const withText = booleanParam(p, 'withText', true) ?? false;
+        const titles = booleanParam(p, 'titles', true) ?? true;
         const entryText = stringParam(p, 'entry', true);
         if (turnId !== undefined && all) throw new InvalidParams('turnId and all exclude each other');
+        if (turnId !== undefined && last !== undefined) throw new InvalidParams('turnId and last exclude each other');
         const entry = entryText === undefined ? undefined : parseEntryRef(entryText);
         if (entry === null) throw new InvalidParams('entry must be book:id');
         if (!options.explain) throw new Refusal('no_connection', 'lore/explain is not available in this host');
         const redact = options.redact ?? ((text: string): string => text);
-        const r = explainRecorded(options.explain, readRecordedSession(home, s.id), { ...(turnId !== undefined ? { turn: turnId } : {}), all, withText });
+        const r = explainRecorded(options.explain, readRecordedSession(home, s.id), {
+          ...(turnId !== undefined ? { turn: turnId } : {}),
+          all,
+          ...(last !== undefined ? { last: last as number } : {}),
+          withText,
+        });
         if (!r.ok) throw new MethodRefusal(r.code, redact(r.message));
         if (entry && !hasEntry(r.trace, entry)) throw new Refusal('not_found', `no entry ${refLabel(entry)} in the books read`);
-        // Skipped answers (all) ride in extensions['rp-core'].skipped: a client has no stderr notice.
-        return redactTrace(withSkipped(entry ? selectEntry(r.trace, entry) : r.trace, r.skipped), redact);
+        // D-266: answers that cannot be rebuilt are unavailable turns, the load findings run.diagnostics,
+        // an entry's narrowing run.filter; titles:false leaves the titles out (run.includes_titles false).
+        const narrowed = entry ? selectEntry(r.trace, entry) : r.trace;
+        return redactTrace(titles ? narrowed : withoutTitles(narrowed), redact);
       }
       case 'director/show': {
         const s = sessionOf(p);

@@ -513,7 +513,7 @@ function classifyLeftovers(left: Rec, c: EntryCtx, inExt: boolean): void {
       continue;
     }
     if (SILENT.has(k) || (c.dialect === 'wi' && k === 'extensions')) continue;
-    c.sink.fold('unknown_field', joinPath(base, k), joinPath(star, k), `unknown field "${k}" kept in extras`);
+    c.sink.fold('unknown_field', joinPath(base, k), joinPath(star, k), `unknown field "${k}" kept in extras`, { field: k });
   }
 }
 
@@ -535,13 +535,23 @@ const ST_SCAN_DEPTH = 2;
 function bookScanWarning(raw: Rec, prefix: string, sink: WarningSink): void {
   const depth = optCount(raw.scan_depth);
   const parts: string[] = [];
-  if (depth !== undefined && depth !== ST_SCAN_DEPTH) parts.push(`scan_depth ${depth}`);
-  if (raw.recursive_scanning === false) parts.push('recursive_scanning false');
+  // One warning names both fields (its text is fixed); `data.fields` holds one item per field, so a
+  // reader can report each one (explain's import.book_setting_ignored, D-261).
+  const fields: { field: string; value: unknown; used: unknown }[] = [];
+  if (depth !== undefined && depth !== ST_SCAN_DEPTH) {
+    parts.push(`scan_depth ${depth}`);
+    fields.push({ field: 'scan_depth', value: depth, used: ST_SCAN_DEPTH });
+  }
+  if (raw.recursive_scanning === false) {
+    parts.push('recursive_scanning false');
+    fields.push({ field: 'recursive_scanning', value: false, used: true });
+  }
   if (parts.length === 0) return;
   sink.add(
     'not_honoured',
     joinPath(prefix, parts[0]!.split(' ')[0]!),
     `the book's ${parts.join(' and ')} ${parts.length === 1 ? 'is' : 'are'} ignored by SillyTavern, which scans every world at its global depth 2 with recursion on; rp-core does the same (kept in extras)`,
+    { fields },
   );
 }
 
@@ -550,7 +560,7 @@ function bookExtras(raw: Rec, consumed: string[], prefix: string, sink: WarningS
   for (const [k, v] of Object.entries(raw)) {
     if (consumed.includes(k)) continue;
     extras[k] = v;
-    if (!SILENT_BOOK.has(k) && !BOOK_SCAN.includes(k)) sink.add('unknown_field', joinPath(prefix, k), `unknown book field "${k}" kept in extras`);
+    if (!SILENT_BOOK.has(k) && !BOOK_SCAN.includes(k)) sink.add('unknown_field', joinPath(prefix, k), `unknown book field "${k}" kept in extras`, { field: k });
   }
   bookScanWarning(raw, prefix, sink);
   return Object.keys(extras).length > 0 ? extras : undefined;

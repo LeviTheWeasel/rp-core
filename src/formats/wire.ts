@@ -96,18 +96,18 @@ export function uniqueIds<T extends { id: string }>(items: T[]): T[] {
  */
 export class WarningSink {
   private readonly plain: ImportWarning[] = [];
-  private readonly folded = new Map<string, { code: string; paths: string[]; star: string; message: string }>();
+  private readonly folded = new Map<string, { code: string; paths: string[]; star: string; message: string; data?: Record<string, unknown> }>();
 
-  add(code: string, path: string, message: string): void {
-    this.plain.push({ code, path, message });
+  add(code: string, path: string, message: string, data?: Record<string, unknown>): void {
+    this.plain.push({ code, path, message, ...(data ? { data } : {}) });
   }
 
-  /** Fold with other entries: `star` is the wildcard path used when more than one entry hits. */
-  fold(code: string, path: string, star: string, message: string): void {
+  /** Fold with other entries: `star` is the wildcard path used when more than one entry hits; the first hit's `data` stays. */
+  fold(code: string, path: string, star: string, message: string, data?: Record<string, unknown>): void {
     const key = `${code}\u0000${star}`;
     const hit = this.folded.get(key);
     if (hit) hit.paths.push(path);
-    else this.folded.set(key, { code, paths: [path], star, message });
+    else this.folded.set(key, { code, paths: [path], star, message, ...(data ? { data } : {}) });
   }
 
   addAll(ws: readonly ImportWarning[]): void {
@@ -119,8 +119,8 @@ export class WarningSink {
     for (const f of this.folded.values()) {
       out.push(
         f.paths.length === 1
-          ? { code: f.code, path: f.paths[0] ?? f.star, message: f.message }
-          : { code: f.code, path: f.star, message: `${f.message} (${f.paths.length} entries)` },
+          ? { code: f.code, path: f.paths[0] ?? f.star, message: f.message, ...(f.data ? { data: f.data } : {}) }
+          : { code: f.code, path: f.star, message: `${f.message} (${f.paths.length} entries)`, ...(f.data ? { data: f.data } : {}) },
       );
     }
     return out;

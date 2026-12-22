@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// `rp-core explain` as a process (D-245, D-252): both modes, the canonical --json document that
-// validates against the vendored schema, the human views (per turn, --all timeline, --entry history),
-// the output contract of preview (stdout product, stderr notices, refusal line + exit 5, --json
-// refusal on stdout, usage mistakes exit 64), privacy (no entry text without --with-text, never the
-// unsent outlet's text), nothing written (the session's journal, a file-mode home), and --help.
+// `rp-core explain` as a process (D-245, D-252, D-265): both modes, the canonical --json document
+// that validates against the vendored schema, the human views (the book report under --all, the turn
+// view, the --entry history, the timeline), the output contract of preview (stdout product, stderr
+// notices, refusal line + exit 5, --json refusal on stdout, usage mistakes exit 64), privacy (no entry
+// text without --with-text, never the unsent outlet's text), nothing written (the session's journal,
+// a file-mode home), and --help. The 0.2 flags are in acceptance-v02.test.ts.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -135,7 +136,9 @@ describe('rp-core explain, session mode (recorded)', () => {
     async () => {
       const before = journalBytes();
       const latest = docOf(await session('--json'));
-      expect(latest.run).toMatchObject({ mode: 'recorded', seed: '0', includes_text: false, cost: { method: 'tokenizer', tokenizer: 'o200k' } });
+      expect(latest.run).toMatchObject({ mode: 'recorded', includes_text: false, cost: { method: 'tokenizer', tokenizer: 'o200k' } });
+      // Recorded mode has no run seed (each answer keeps its own, D-258).
+      expect(latest.run.seed).toBeUndefined();
       expect(latest.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' });
       expect(latest.turns).toHaveLength(1);
       expect(latest.turns[0]).toMatchObject({ recomputed: true, generation: 'normal' });
@@ -161,46 +164,54 @@ describe('rp-core explain, session mode (recorded)', () => {
   );
 
   test(
-    'human view: a line per decision, the totals; --all ends with the timeline and its legend',
+    'human views: --all is the book report, no flag the turn view of the latest answer, --timeline adds the grid',
     async () => {
       const r = await session('--all');
       expect(r.code).toBe(0);
       expect(r.stderr).toBe('');
-      expect(r.stdout).toContain('explain · recorded session');
-      expect(r.stdout).toContain('turn t2 · message ');
-      expect(r.stdout).toMatch(/✅ harbor:0 "Beacon" +key «beacon» → after character in #\d+ · \d+/);
-      expect(r.stdout).toMatch(/⚠️ harbor:2 "Hidden" +fired, but outlet «hidden» is not in the preset → not sent/);
-      expect(r.stdout).toMatch(/❌ harbor:3 "Off" +disabled/);
-      expect(r.stdout).toContain('1 of 4 entries delivered · 1 fired but not sent');
-      const timeline = r.stdout.slice(r.stdout.indexOf('\nentry '));
-      expect(timeline).toMatch(/\nentry +t2 t4 t6\n/);
-      expect(timeline).toMatch(/harbor:0 "Beacon" +✓/);
-      expect(timeline).toMatch(/harbor:2 "Hidden" +✗u/);
-      expect(timeline).toMatch(/harbor:3 "Off" +✗x ✗x ✗x/);
-      expect(timeline).toContain('· no key matched · ✓ delivered');
-      expect(timeline).toContain('✗u outlet not in the preset');
+      expect(r.stdout).toContain('Harbor · 4 entries · 3 replies rebuilt from the session (t2–t6)');
+      for (const head of ['\nROOM\n', '\nSUGGESTIONS', '\nENTRIES', '\nCHANGES']) expect(r.stdout).toContain(head);
+      expect(r.stdout).toContain('Hidden fired on 1 reply (t2), but your preset never places «hidden».');
+      expect(r.stdout).toMatch(/\n {2}Mill +1 \/ 3 +not mentioned\n/);
+      expect(r.stdout).toMatch(/\n {2}Off +0 \/ 3 +switched off\n/);
+      expect(r.stdout).toContain('t4  ✓ Mill: the chat mentioned «mill»');
+      expect(r.stdout).not.toContain('TIMELINE');
+      // No line wider than the default width on a pipe.
+      expect(Math.max(...r.stdout.split('\n').map((l) => Bun.stringWidth(l)))).toBeLessThanOrEqual(100);
 
-      // One turn: no timeline.
+      const timeline = await session('--all', '--timeline');
+      const grid = timeline.stdout.slice(timeline.stdout.indexOf('TIMELINE'));
+      expect(grid).toMatch(/\n +t2 t4 t6\n/);
+      expect(grid).toMatch(/\n {2}Off +o +o +o\n/);
+      expect(grid).toMatch(/\n {2}Hidden +p +· +·\n/);
+      expect(grid).toContain('✓ sent');
+      expect(grid).toContain('p fired, but not placed');
+
+      // One answer: the turn view, with what changed since the previous answer.
       const latest = await session();
-      expect(latest.stdout).toContain('turn t6');
-      expect(latest.stdout).not.toContain('\nentry ');
+      expect(latest.stdout).toContain('t6 · 0 sent, 4 not');
+      expect(latest.stdout).toContain('Changed since the previous reply (t4)');
+      expect(latest.stdout).toMatch(/✗ Mill +not mentioned in the last 2 messages/);
+      expect(latest.stdout).not.toContain('TIMELINE');
     },
     T,
   );
 
   test(
-    '--entry: the entry history in words; --json keeps that one decision per turn and says so',
+    '--entry: the entry history in words (every answer unless --turn); --json keeps that one decision per turn and says so',
     async () => {
-      const h = await session('--all', '--entry', 'harbor:1');
+      const h = await session('--entry', 'harbor:1');
       expect(h.code).toBe(0);
-      expect(h.stdout).toContain('harbor:1 "Mill"\n');
-      expect(h.stdout).toContain('on t2 no key matched; delivered on t4; on t6 no key matched');
-      expect(h.stdout).toMatch(/t4 +✅ key «mill» → before character/);
-      expect(h.stdout).not.toContain('harbor:0');
+      expect(h.stdout).toContain('Mill · Harbor · sent on 1 of 3 replies');
+      expect(h.stdout).toContain('t4  sent (the chat mentioned «mill»)');
+      expect(h.stdout).not.toContain('Beacon');
+      expect((await session('--entry', 'harbor:2', '--ids')).stdout).toContain('Hidden (harbor:2) · Harbor');
 
-      const doc = docOf(await session('--all', '--entry', 'harbor:2', '--json'));
+      const doc = docOf(await session('--entry', 'harbor:2', '--json'));
+      expect(doc.turns.map((t) => t.index)).toEqual([2, 4, 6]);
       expect(doc.turns.map((t) => t.entries.map((d) => d.ref))).toEqual(doc.turns.map(() => [{ binding: 'harbor', entry: '2' }]));
-      expect(doc.extensions).toEqual({ 'rp-core': { entry: { binding: 'harbor', entry: '2' } } });
+      expect(doc.run.filter).toEqual({ refs: [{ binding: 'harbor', entry: '2' }] });
+      expect(doc.extensions).toBeUndefined();
     },
     T,
   );
@@ -208,9 +219,11 @@ describe('rp-core explain, session mode (recorded)', () => {
   test(
     '--with-text: delivered text in both views, never the unsent outlet',
     async () => {
-      const text = await session('--all', '--with-text');
+      const ids = docOf(await session('--all', '--json')).turns.map((t) => t.message_id!);
+      const text = await session('--turn', ids[0]!, '--with-text');
       expect(text.stdout).toContain('│ The beacon burns.');
-      expect(text.stdout).toContain('│ The old mill turns.');
+      expect((await session('--turn', ids[1]!, '--with-text')).stdout).toContain('│ The old mill turns.');
+      expect((await session('--entry', 'harbor:0', '--with-text')).stdout).toContain('│ The beacon burns.');
       const doc = docOf(await session('--all', '--with-text', '--json'));
       expect(doc.run.includes_text).toBe(true);
       expect(doc.turns[0]!.entries.find((d) => d.ref.entry === '0')!.text).toBe('The beacon burns.');
@@ -239,8 +252,8 @@ describe('rp-core explain, session mode (recorded)', () => {
       expect(first.diagnostics!.find((d) => d.code === 'trace.inputs_changed')!.message).toContain('delivered now but not then: harbor:1');
       expect(first.entries.find((d) => d.ref.entry === '1')).toMatchObject({ result: 'delivered', via: 'constant' });
       const human = await edited('--turn', first.message_id!);
-      expect(human.stdout).toContain('warning: The recomputed lore differs');
-      expect(human.stdout).toContain('(trace.inputs_changed)');
+      expect(human.stdout).toContain('The recomputed lore differs from what this answer sent');
+      expect(human.stdout).toMatch(/Mill +\d+ +[a-z ]+ +always on/);
     },
     T,
   );
@@ -269,16 +282,18 @@ describe('rp-core explain, file mode (replayed)', () => {
   );
 
   test(
-    'human view and --entry in file mode',
+    'human views and --entry in file mode',
     async () => {
       const r = await files('--all');
       expect(r.code).toBe(0);
-      expect(r.stdout).toContain('explain · replayed from files');
-      expect(r.stdout).toMatch(/✅ harbor:0 "Beacon" +key «beacon»/);
-      expect(r.stdout).toContain('info: The chat has no seeds');
-      expect(r.stdout).toMatch(/\nentry +t2 t4\n/);
-      const h = await files('--all', '--entry', 'harbor:0');
-      expect(h.stdout).toContain('harbor:0 "Beacon"\n  delivered on t2; on t4 ');
+      expect(r.stdout).toContain('Harbor · 4 entries · 2 replies replayed (t2–t4)');
+      // The chat file has none of SillyTavern's signs: the report says the rules may differ.
+      expect(r.stdout).toContain("App unknown (--source-engine sets it): this shows what SillyTavern's rules would send.");
+      expect(r.stdout).toContain('t2  starts with 1 of 4 sent');
+      const h = await files('--entry', 'harbor:0');
+      expect(h.stdout).toContain('Beacon · Harbor · sent on 1 of 2 replies');
+      expect(h.stdout).toContain('t2  sent (the chat mentioned «beacon»)');
+      expect((await files()).stdout).toContain('t4 · 1 sent, 3 not');
       expect(existsSync(join(dir, 'no-home'))).toBe(false);
     },
     T,
@@ -328,6 +343,9 @@ describe('rp-core explain, the contract', () => {
         ['--seed', '-1'],
         ['--seed', '18446744073709551616'],
         ['--window', '0'],
+        ['--all', '--timeline', '--json'],
+        ['--turn', '1', '--timeline'],
+        ['--last', '2', '--turn', '1'],
       ]) {
         const r = await session(...args);
         expect(r.code).toBe(64);
@@ -344,9 +362,9 @@ describe('rp-core explain, the contract', () => {
       expect(general.stdout).toMatch(/\n {2}explain +show why each lore entry/);
       const help = await cli(['explain', '--help']);
       expect(help.code).toBe(0);
-      expect(help.stdout).toContain('Usage: rp-core explain <session> [--turn id | --all]');
+      expect(help.stdout).toContain('Usage: rp-core explain <session> [--turn id | --all | --last N]');
       expect(help.stdout).toContain('rp-core explain --card <file|id>');
-      for (const flag of ['--turn <id>', '--turn <N>', '--all', '--entry <book:id>', '--json', '--with-text', '--card', '--lore', '--persona', '--preset', '--chat', '--seed', '--window', '--provider']) {
+      for (const flag of ['--turn <id>', '--turn <N>', '--all', '--last <N>', '--entry <book:id>', '--json', '--with-text', '--card', '--lore', '--persona', '--preset', '--chat', '--seed', '--window', '--provider', '--report <file>', '--timeline', '--ids', '--no-titles', '--changes all', '--source-engine']) {
         expect(help.stdout).toContain(flag);
       }
       expect(help.stdout).toContain('(recorded)');

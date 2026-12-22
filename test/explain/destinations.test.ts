@@ -5,6 +5,7 @@
 // assemble names every place a lore bucket's joined text lands in the request that is sent (and no
 // place it does not), and the request itself is the same byte for byte with explain or without.
 import { describe, expect, test } from 'bun:test';
+import { anchorOfPosition } from '../../src/explain/map.ts';
 import type { LoreEntry } from '../../src/formats/native.ts';
 import type { LoreHit } from '../../src/lore/engine.ts';
 import { placeLore, placeLoreRefs } from '../../src/lore/place.ts';
@@ -230,7 +231,7 @@ describe('places a bucket lands in', () => {
     ]);
   });
 
-  test('top, bottom and recap are `other`; depth entries one record each; blank ones nowhere', () => {
+  test('top and bottom are prompt_top / prompt_bottom, recap is `other` labelled recap; depth entries one record each; blank ones nowhere', () => {
     const r = withBook([
       always('T', { position: 'top' }),
       always('Bo', { position: 'bottom' }),
@@ -241,12 +242,18 @@ describe('places a bucket lands in', () => {
       always('E', { position: 'before', content: '' }),
     ]);
     expect(compact(r.loreDestinations!)).toEqual([
-      { src: 'lore:top', at: { anchor: 'other' }, ids: ['T'] },
-      { src: 'lore:recap', at: { anchor: 'other' }, ids: ['R'] },
+      { src: 'lore:top', at: { anchor: 'prompt_top' }, ids: ['T'] },
+      { src: 'lore:recap', at: { anchor: 'other', label: 'recap' }, ids: ['R'] },
       { src: 'lore:lib:D2', at: { anchor: 'at_depth', depth: 1, role: 'system' }, ids: ['D2'] },
       { src: 'lore:lib:D1', at: { anchor: 'at_depth', depth: 1, role: 'system' }, ids: ['D1'] },
-      { src: 'lore:bottom', at: { anchor: 'other' }, ids: ['Bo'] },
+      { src: 'lore:bottom', at: { anchor: 'prompt_bottom' }, ids: ['Bo'] },
     ]);
+    // A delivery's anchor is the one its entries asked for (the decision's placement.requested).
+    for (const d of r.loreDestinations!) {
+      const id = d.refs[0]!.id;
+      const position = ({ T: 'top', Bo: 'bottom', R: 'recap' } as const)[id as 'T' | 'Bo' | 'R'];
+      if (position !== undefined) expect(d.at).toEqual(anchorOfPosition(position));
+    }
   });
 
   test('no lore, no records; explain off, no log', () => {

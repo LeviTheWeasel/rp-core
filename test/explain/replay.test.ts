@@ -21,6 +21,10 @@ import { defaultCounter } from '../../src/prompt/tokens.ts';
 import { splitmix32 } from '../../src/prompt/rng.ts';
 import { calls, LEVI, rig, turnOf } from '../engine-m5a/kit.ts';
 import type { Rig } from '../engine/kit.ts';
+import { TRACE_POLICY } from '../../src/explain/producer.ts';
+import { parseStChat } from '../../src/formats/st-chat.ts';
+import * as LOAD from '../formats/load-fixtures.ts';
+import { writeZip } from '../rcimport/kit.ts';
 import { validateTrace } from './schema-helper.ts';
 
 const dirs: string[] = [];
@@ -166,9 +170,21 @@ describe('explain, replayed', () => {
     expect(existsSync(home)).toBe(false);
     expect(listing(files.dir)).toEqual(before);
 
-    expect(doc.run).toMatchObject({ mode: 'replayed', seed: '0', cost: { method: 'tokenizer', tokenizer: 'o200k' } });
-    expect(doc.run.settings).toMatchObject({ window: live.window, token_scale: 1 });
-    expect(doc.run.books).toEqual([expect.objectContaining({ binding: 'harbor', scope: 'session', entries: 5 })]);
+    expect(doc.run).toMatchObject({ mode: 'replayed', seed: '0', cost: { method: 'tokenizer', tokenizer: 'o200k', scale: 1 } });
+    expect(doc.run.settings).toEqual({
+      window: live.window,
+      budget: doc.turns.at(-1)!.budget!.limit,
+      reserve: expect.any(Number),
+      budget_share: expect.any(Number),
+      include_names: true,
+      max_recursion: 3,
+      time_zone: 'UTC',
+      speaker_names: 'cast',
+      chat_author_note: false,
+      chat_books: false,
+    });
+    expect(doc.run.books).toEqual([{ binding: 'harbor', name: expect.any(String), scope: 'session', revision: expect.any(String), entries: 5, settings: { scan_depth: 2, recursion: true } }]);
+    expect(doc.turns.every((t) => t.cost_scale === undefined && t.message_count! > 0)).toBe(true);
     expect(doc.turns.length).toBeGreaterThanOrEqual(6);
     expect(doc.turns.map((t) => t.index)).toEqual(live.recorded.turns.map((t) => t.index));
     expect(doc.turns.every((t) => t.generation === 'normal')).toBe(true);
@@ -233,12 +249,30 @@ describe('explain, replayed', () => {
     expect(explainReplayed(readReplayInputs({ home: files.dir, card: greetingOnly.card, chat: greetingOnly.chat }))).toMatchObject({ ok: false, code: 'not_found' });
   });
 
-  test('a request that cannot be built: --all skips it, --turn refuses it', () => {
+  test('a request that cannot be built: --all lists it as an unavailable turn (and the skip notice), --turn refuses it', () => {
     const files = writeInputs([HEADER, { name: 'Mira', is_user: false, mes: 'Hello.' }, { name: 'Levi', is_user: true, mes: 'x'.repeat(4000) }, { name: 'Mira', is_user: false, mes: 'Ok.' }]);
     const inputs = readReplayInputs({ home: files.dir, card: files.card, chat: files.chat });
     const all = explainReplayed(inputs, { all: true, window: 300 });
     expect(all.ok && all.skipped.map((s) => s.index)).toEqual([2]);
-    expect(okTrace(all).turns).toEqual([]);
+    const doc = okTrace(all);
+    expect(doc.turns).toEqual([
+      {
+        index: 2,
+        message_id: expect.any(String),
+        chat_length: 2,
+        generation: 'normal',
+        greeting_index: 0,
+        seed: String(replaySeed(0n, 2)),
+        status: 'unavailable',
+        entries: [],
+        deliveries: [],
+        diagnostics: [{ code: 'turn.context_exceeded', severity: 'warning', message: expect.stringContaining('cannot be built'), data: { code: 'context_length_exceeded' } }],
+      },
+    ]);
+    // No turn was built: the run still states the room it would have had and the books it reads.
+    expect(doc.run.settings).toMatchObject({ window: 300, reserve: 150, budget: 38 });
+    expect(doc.run.books).toEqual([]);
+    expect(okTrace(explainReplayed(inputs, { last: 1, window: 300 })).turns.map((t) => t.status)).toEqual(['unavailable']);
     expect(explainReplayed(inputs, { turn: 2, window: 300 })).toMatchObject({ ok: false, code: 'context_length_exceeded' });
   });
 
@@ -249,7 +283,7 @@ describe('explain, replayed', () => {
     const settings = (i: ReplayInputs, window?: number) => okTrace(explainReplayed(i, window !== undefined ? { window } : {})).run.settings!;
     const big = settings(withMax(100000));
     expect(big['window']).toBe(100000);
-    expect(okTrace(explainReplayed(withMax(100000))).turns[0]!.budget.limit).toBe(big['budget'] as number);
+    expect(okTrace(explainReplayed(withMax(100000))).turns[0]!.budget!.limit).toBe(big['budget'] as number);
     expect(settings(withMax(12000))['window']).toBe(12000);
     expect(settings(inputs)['window']).toBe(32768);
     expect(settings(withMax(100000), 5000)['window']).toBe(5000);
@@ -257,23 +291,38 @@ describe('explain, replayed', () => {
     expect((big['budget'] as number) > (settings(inputs)['budget'] as number)).toBe(true);
   });
 
-  test('run.settings as resolved: one value when the books agree, a map by book when they differ', () => {
+  test('no turn built: run.books and run.settings are what a built turn of the same inputs states', () => {
+    const answered = writeInputs([HEADER, { name: 'Mira', is_user: false, mes: 'Hello.' }, { name: 'Levi', is_user: true, mes: 'The beacon.' }, { name: 'Mira', is_user: false, mes: 'Yes.' }]);
+    const greetingOnly = writeInputs([HEADER, { name: 'Mira', is_user: false, mes: 'Hello.' }]);
+    for (const window of [undefined, 3000]) {
+      const opts = { all: true, ...(window !== undefined ? { window } : {}) };
+      const built = okTrace(explainReplayed(readReplayInputs({ home: answered.dir, card: answered.card, lore: [answered.world], chat: answered.chat }), opts));
+      const idle = okTrace(explainReplayed(readReplayInputs({ home: greetingOnly.dir, card: greetingOnly.card, lore: [greetingOnly.world], chat: greetingOnly.chat }), opts));
+      expect(built.turns.length).toBe(1);
+      expect(idle.turns).toEqual([]);
+      expect(idle.run.settings).toEqual(built.run.settings!);
+      expect(idle.run.books).toEqual(built.run.books);
+      expect(idle.run.books[0]!.entries).toBe(Object.keys(WORLD.entries).length);
+    }
+  });
+
+  test('books[].settings: each book its own scan depth and recursion; run.settings has none of them', () => {
     const files = writeInputs([HEADER, { name: 'Mira', is_user: false, mes: 'Hello.' }, { name: 'Levi', is_user: true, mes: 'The beacon.' }, { name: 'Mira', is_user: false, mes: 'Yes.' }]);
     // A native library book may set its own scan depth and recursion (an imported ST world never does).
     const home = tmp('rp-core-explain-lib-');
     const book: LoreBook = { name: 'Deep', scanDepth: 6, recursive: false, entries: [{ id: 'd1', keys: ['beacon'], content: 'Deep fact.', position: 'after' }] };
     const deep = saveToLibrary(home, 'lorebooks', book.name, book).id;
-    const only = okTrace(explainReplayed(readReplayInputs({ home, card: files.card, lore: [deep], chat: files.chat }))).run.settings!;
-    expect(only).toMatchObject({ scan_depth: 6, recursion: false });
-    const both = okTrace(explainReplayed(readReplayInputs({ home, card: files.card, lore: [files.world, deep], chat: files.chat }))).run.settings!;
-    expect(both['scan_depth']).toBeUndefined();
-    expect(both['recursion']).toBeUndefined();
-    expect(both['scan_depth_by_book']).toEqual({ harbor: 2, [deep]: 6 });
-    expect(both['recursion_by_book']).toEqual({ harbor: true, [deep]: false });
-    // The budget is the one the turns had.
+    const both = okTrace(explainReplayed(readReplayInputs({ home, card: files.card, lore: [files.world, deep], chat: files.chat }))).run;
+    expect(both.books.map((b) => [b.binding, b.settings])).toEqual([
+      ['harbor', { scan_depth: 2, recursion: true }],
+      [deep, { scan_depth: 6, recursion: false }],
+    ]);
+    for (const key of ['scan_depth', 'recursion', 'scan_depth_by_book', 'recursion_by_book', 'token_scale', 'token_scale_by_turn', 'budget_by_turn']) {
+      expect(both.settings![key]).toBeUndefined();
+    }
+    // The budget is the newest turn's.
     const doc = okTrace(explainReplayed(readReplayInputs({ home: files.dir, card: files.card, lore: [files.world], chat: files.chat }), { all: true }));
-    expect(doc.run.settings).toMatchObject({ scan_depth: 2, recursion: true, budget: doc.turns.at(-1)!.budget.limit });
-    expect(doc.run.settings!['budget_by_turn']).toBeUndefined();
+    expect(doc.run.settings!['budget']).toBe(doc.turns.at(-1)!.budget!.limit);
   });
 
   test('--with-text: delivered texts only, never the unsent outlet', () => {
@@ -302,14 +351,20 @@ describe('explain, replayed', () => {
     expect(listing(home)).toEqual(before);
     expect(inputs.books.map((b) => b.key)).toEqual(['harbor', libId, 'harbor-2']);
     expect(inputs.persona).toEqual({ name: 'Levi', description: '' });
-    // The second Harbor is read once by name (it shadows the first), as a session would.
+    // The second Harbor is read once by name (it shadows the first), as a session would: the first is
+    // listed with shadowed_by and its entry count, before the book read in its place, and has no decisions.
     const doc = okTrace(explainReplayed(inputs));
-    expect(doc.run.books.map((b) => b.binding)).toEqual([libId, 'harbor-2']);
-    // The shadowed binding is named on the turn, not silently missing from the accounting.
-    const shadow = (doc.turns[0]!.diagnostics ?? []).filter((d) => d.code === 'accounting.book_shadowed');
-    expect(shadow).toHaveLength(1);
-    expect(shadow[0]!).toMatchObject({ severity: 'info' });
-    expect(shadow[0]!.message).toContain('Book harbor was not read: harbor-2 has the same name');
+    expect(doc.run.books.map((b) => [b.binding, b.shadowed_by])).toEqual([
+      [libId, undefined],
+      ['harbor', 'harbor-2'],
+      ['harbor-2', undefined],
+    ]);
+    expect(doc.run.books[1]).toEqual({ binding: 'harbor', name: expect.any(String), scope: 'session', entries: 5, shadowed_by: 'harbor-2' });
+    expect(doc.turns[0]!.entries.some((d) => d.ref.binding === 'harbor')).toBe(false);
+    // The run says so once, not on every turn.
+    const shadow = (doc.run.diagnostics ?? []).filter((d) => d.code === 'accounting.book_shadowed');
+    expect(shadow).toEqual([{ code: 'accounting.book_shadowed', severity: 'info', message: expect.stringContaining('Book harbor was not read: harbor-2 has the same name'), data: { binding: 'harbor', shadowed_by: 'harbor-2' } }]);
+    expect(doc.turns.flatMap((t) => t.diagnostics ?? []).filter((d) => d.code === 'accounting.book_shadowed')).toEqual([]);
 
     const code = (f: () => unknown): string => {
       try {
@@ -330,3 +385,232 @@ describe('explain, replayed', () => {
     expect(listing(home)).toEqual(before);
   });
 });
+
+describe('explain, replayed: 0.2 run facts', () => {
+  /** A chat of `n` answers after the greeting, each to a user line from SAYS. */
+  const answers = (n: number): object[] => [
+    HEADER,
+    { name: 'Mira', is_user: false, mes: 'Hello.' },
+    ...SAYS.slice(0, n).flatMap((t, i) => [
+      { name: 'Levi', is_user: true, mes: t },
+      { name: 'Mira', is_user: false, mes: `Answer ${i}.` },
+    ]),
+  ];
+
+  test('--last N: every answer is replayed for its timers, the newest N are kept', () => {
+    const files = writeInputs(answers(SAYS.length));
+    const inputs = readReplayInputs({ home: files.dir, card: files.card, lore: [files.world], chat: files.chat });
+    const all = okTrace(explainReplayed(inputs, { all: true }));
+    const last = okTrace(explainReplayed(inputs, { last: 3 }));
+    expect(last.turns).toEqual(all.turns.slice(-3).map((t, i) => (i === 0 ? { ...t, diagnostics: [all.turns[0]!.diagnostics![0]!, ...(t.diagnostics ?? [])] } : t)));
+    expect(last.turns[0]!.diagnostics!.map((d) => d.code)).toEqual(['replay.simulated_seed']);
+    // More than there are: all of them.
+    expect(okTrace(explainReplayed(inputs, { last: 99 })).turns).toEqual(all.turns);
+    for (const bad of [0, -1, 1.5]) expect(explainReplayed(inputs, { last: bad })).toMatchObject({ ok: false, code: 'invalid_params' });
+    expect(explainReplayed(inputs, { last: 1, turn: 2 })).toMatchObject({ ok: false, code: 'invalid_params' });
+  });
+
+  test('previous: --turn also gives the run with the previous answer that could be built', () => {
+    const files = writeInputs([
+      HEADER,
+      { name: 'Mira', is_user: false, mes: 'Hello.' },
+      { name: 'Levi', is_user: true, mes: 'The beacon.' },
+      { name: 'Mira', is_user: false, mes: 'Yes.' },
+      // Too long for the window below: an answer that cannot be built is passed over.
+      { name: 'Levi', is_user: true, mes: 'x'.repeat(4000) },
+      { name: 'Mira', is_user: false, mes: 'Ok.' },
+      { name: 'Levi', is_user: true, mes: 'The mill.' },
+      { name: 'Mira', is_user: false, mes: 'Turning.' },
+    ]);
+    const inputs = readReplayInputs({ home: files.dir, card: files.card, lore: [files.world], chat: files.chat });
+    const r = explainReplayed(inputs, { turn: 6, previous: true, window: 1000 });
+    const doc = okTrace(r);
+    expect(doc.turns.map((t) => t.index)).toEqual([6]);
+    if (!r.ok || !r.withPrevious) throw new Error('no previous');
+    expect(validateTrace(r.withPrevious)).toEqual([]);
+    expect(r.withPrevious.turns.map((t) => t.index)).toEqual([2, 6]);
+    expect(r.withPrevious.turns[1]!.entries).toEqual(doc.turns[0]!.entries);
+    const all = okTrace(explainReplayed(inputs, { all: true, window: 1000 }));
+    expect(all.turns.map((t) => [t.index, t.status ?? 'ok'])).toEqual([
+      [2, 'ok'],
+      [4, 'unavailable'],
+      [6, 'ok'],
+    ]);
+    expect(r.withPrevious.turns[0]!.entries).toEqual(all.turns[0]!.entries);
+    // The first answer has none; without the option there is none either.
+    const first = explainReplayed(inputs, { turn: 2, previous: true, window: 1000 });
+    expect(first.ok && first.withPrevious).toBeUndefined();
+    const plain = explainReplayed(inputs, { turn: 6, window: 1000 });
+    expect(plain.ok && plain.withPrevious).toBeUndefined();
+  });
+
+  test("run.source: SillyTavern's own signs, a file without them, --source-engine", () => {
+    const run = (rows: object[], sourceEngine?: string) => {
+      const files = writeInputs(rows);
+      return okTrace(explainReplayed(readReplayInputs({ home: files.dir, card: files.card, chat: files.chat }), sourceEngine !== undefined ? { sourceEngine } : {})).run;
+    };
+    const differs = (r: TraceDocument['run']) => (r.diagnostics ?? []).filter((d) => d.code === 'replay.policy_differs_from_source');
+    const chat = answers(1).slice(1);
+    // The header ST writes today: both names "unused".
+    const st = run([{ ...HEADER, user_name: 'unused', character_name: 'unused' }, ...chat]);
+    expect(st.source).toEqual({ engine: 'sillytavern', format: 'st-chat-jsonl' });
+    expect(differs(st)).toEqual([]);
+    const unknown = run([HEADER, ...chat]);
+    expect(unknown.source).toEqual({ engine: 'unknown', format: 'st-chat-jsonl' });
+    expect(differs(unknown)).toEqual([
+      {
+        code: 'replay.policy_differs_from_source',
+        severity: 'warning',
+        message: expect.stringContaining('not what the source engine sent'),
+        data: { source: 'unknown', policy: TRACE_POLICY },
+      },
+    ]);
+    const named = run([HEADER, ...chat], 'rolecall');
+    expect(named.source).toEqual({ engine: 'rolecall', format: 'st-chat-jsonl' });
+    expect(differs(named)[0]!.data).toEqual({ source: 'rolecall', policy: TRACE_POLICY });
+    const sayST = run([HEADER, ...chat], 'sillytavern');
+    expect(sayST.source).toEqual({ engine: 'sillytavern', format: 'st-chat-jsonl' });
+    expect(differs(sayST)).toEqual([]);
+    const files = writeInputs([HEADER, ...chat]);
+    expect(explainReplayed(readReplayInputs({ home: files.dir, card: files.card, chat: files.chat }), { sourceEngine: ' ' })).toMatchObject({ ok: false, code: 'invalid_params' });
+  });
+
+  test('acceptance 8: load findings keep their stderr lines byte for byte and are in run.diagnostics with their codes', () => {
+    const dir = tmp('rp-core-explain-load-');
+    const f = { card: join(dir, 'wren.json'), world: join(dir, 'cove.json'), fog: join(dir, 'fog.json'), preset: join(dir, 'preset.json'), signs: join(dir, 'signs.json'), chat: join(dir, 'chat.jsonl') };
+    writeFileSync(f.card, JSON.stringify(LOAD.CARD));
+    writeFileSync(f.world, JSON.stringify(LOAD.WORLD));
+    writeFileSync(f.fog, JSON.stringify(LOAD.WORLD_DEPTH_ONLY));
+    writeFileSync(f.preset, JSON.stringify(LOAD.PRESET));
+    writeFileSync(f.signs, JSON.stringify(LOAD.PRESET_RC_SIGNS));
+    writeFileSync(f.chat, LOAD.jsonl(LOAD.CHAT_LINES));
+    const inputs = readReplayInputs({ home: join(dir, 'home'), card: f.card, lore: [f.world, f.fog], preset: f.preset, chat: f.chat });
+    // The lines as explain printed them before 0.2: `<ref>: <message>` per import warning, `chat: <message>`.
+    const was = (file: string) => readImportFile(file).warnings.map((w) => `${file}: ${w.message}`);
+    const chatLines = parseStChat(LOAD.jsonl(LOAD.CHAT_LINES)).warnings.map((w) => `chat: ${w.message}`);
+    expect(inputs.notices).toEqual([...was(f.card), ...was(f.world), ...was(f.fog), ...was(f.preset), ...chatLines]);
+    expect(inputs.findings.flatMap((x) => (x.text !== undefined ? [x.text] : []))).toEqual(inputs.notices);
+
+    const r = explainReplayed(inputs);
+    const doc = okTrace(r);
+    expect(r.ok && r.notices).toEqual(inputs.notices);
+    expect(r.ok && r.findings.slice(0, inputs.findings.length)).toEqual(inputs.findings);
+    const diags = doc.run.diagnostics!;
+    expect(diags.slice(0, inputs.findings.length)).toEqual(inputs.findings.map((x) => x.diagnostic));
+    const codes = (code: string) => diags.filter((d) => d.code === code);
+    // One per ignored field, each naming its book; the two-field line is printed once.
+    expect(codes('import.book_setting_ignored').map((d) => d.data)).toEqual([
+      { field: 'scan_depth', value: 4, binding: 'lantern-cove' },
+      { field: 'recursive_scanning', value: false, binding: 'lantern-cove' },
+      { field: 'scan_depth', value: 6, binding: 'fog-shelf' },
+    ]);
+    expect(codes('import.book_setting_ignored').every((d) => d.severity === 'warning')).toBe(true);
+    const twoFields = inputs.findings.filter((x) => x.diagnostic.code === 'import.book_setting_ignored' && x.diagnostic.data!['binding'] === 'lantern-cove');
+    expect(twoFields.map((x) => x.text !== undefined)).toEqual([true, false]);
+    expect(codes('import.field_kept').map((d) => d.data!['field'])).toEqual(expect.arrayContaining(['sparkle', 'mood', 'flavour']));
+    expect(codes('import.unknown_macro').map((d) => d.data)).toEqual(expect.arrayContaining([{ macro: 'weather' }, { macro: 'tide' }]));
+    expect(codes('import.chat_hidden').map((d) => d.data)).toEqual([{ count: 1 }]);
+    expect(codes('import.chat_row_skipped')).toHaveLength(1);
+    expect(diags.every((d) => /^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(d.code))).toBe(true);
+    // data never holds a file path.
+    expect(JSON.stringify(diags.map((d) => d.data ?? {}))).not.toContain(dir);
+
+    // A RoleCall preset read with RoleCall's rules.
+    const rc = readReplayInputs({ home: join(dir, 'home'), card: f.card, preset: f.signs, chat: f.chat });
+    expect(rc.findings.filter((x) => x.diagnostic.code === 'import.preset_rules').map((x) => x.diagnostic.data)).toEqual([expect.objectContaining({ rules: 'rolecall' })]);
+  });
+
+  test('a library book keeps its ignored scan settings in extras: diagnostics, no stderr line (as before)', () => {
+    const files = writeInputs(answers(1));
+    const home = tmp('rp-core-explain-lib-');
+    const imported = readImportFile(writeWorld(files.dir, LOAD.WORLD_DEPTH_ONLY), { expect: 'lorebook' });
+    const id = saveToLibrary(home, 'lorebooks', 'Fog Shelf', imported.value).id;
+    const inputs = readReplayInputs({ home, card: files.card, lore: [id], chat: files.chat });
+    expect(inputs.notices).toEqual([]);
+    expect(inputs.findings.map((x) => [x.text, x.diagnostic.code, x.diagnostic.data])).toEqual([[undefined, 'import.book_setting_ignored', { field: 'scan_depth', value: 6, binding: id }]]);
+  });
+
+  test('--chat <story>.rolecall: the active path replayed, run.source rolecall; a group story is refused', () => {
+    const dir = tmp('rp-core-explain-story-');
+    const { files } = converted();
+    const story = join(dir, 'harbor.rolecall');
+    writeFileSync(story, storyZip());
+    const inputs = readReplayInputs({ home: join(dir, 'home'), card: files.card, lore: [files.world], chat: story });
+    expect(inputs.chat.source).toEqual({ engine: 'rolecall', version: '0.0.0-test', format: 'rolecall-story' });
+    expect(inputs.persona.name).toBe('Levi');
+    const doc = okTrace(explainReplayed(inputs, { all: true }));
+    expect(doc.run.source).toEqual({ engine: 'rolecall', version: '0.0.0-test', format: 'rolecall-story' });
+    expect(doc.run.diagnostics!.filter((d) => d.code === 'replay.policy_differs_from_source').map((d) => d.data)).toEqual([{ source: 'rolecall', policy: TRACE_POLICY }]);
+    // The active version of the last answer (the first of its two swipes) is the one replayed.
+    expect(doc.turns.map((t) => t.index)).toEqual([2, 4]);
+    expect(doc.turns[0]!.entries.find((d) => d.ref.entry === '0')).toMatchObject({ result: 'delivered', via: 'key' });
+
+    const group = join(dir, 'group.rolecall');
+    writeFileSync(group, storyZip(true));
+    let refused: unknown;
+    try {
+      readReplayInputs({ home: join(dir, 'home'), card: files.card, chat: group });
+    } catch (e) {
+      refused = e;
+    }
+    expect(refused).toBeInstanceOf(Refusal);
+    expect((refused as Refusal).code).toBe('invalid_params');
+    expect((refused as Refusal).message).toContain('group stories are not supported');
+  });
+});
+
+/** A world file written next to the others. */
+function writeWorld(dir: string, world: object): string {
+  const file = join(dir, `world-${Object.keys(world).length}.json`);
+  writeFileSync(file, JSON.stringify(world));
+  return file;
+}
+
+/** A made-up RoleCall story export: Mira and Levi at the harbor, the last answer with two swipes; `group` adds a second card. */
+function storyZip(group = false): Uint8Array {
+  const id = '22222222-bbbb-4bbb-8bbb-000000000002';
+  const at = (i: number): number => Date.parse('2026-05-01T20:00:00.000Z') + i * 60_000;
+  const line = (index: number, role: 'user' | 'assistant', content: string, swipes: string[] = [content]) => ({
+    index,
+    message_id: `h${index}`,
+    role,
+    is_user: role === 'user',
+    content,
+    timestamp: at(index),
+    swipes: swipes.map((s, j) => ({ content: s, timestamp: at(index) + j * 1000 })),
+  });
+  const lines = [
+    line(0, 'assistant', 'Hello.'),
+    line(1, 'user', 'I see the beacon.'),
+    line(2, 'assistant', 'It burns.'),
+    line(3, 'user', 'And the mill?'),
+    line(4, 'assistant', 'It turns.', ['It turns.', 'It stops.']),
+  ];
+  const card = { spec: 'chara_card_v3', spec_version: '3.0', data: { name: 'Mira', description: 'A harbor pilot.', first_mes: 'Hello.', extensions: {} } };
+  return writeZip([
+    {
+      name: 'manifest.json',
+      data: JSON.stringify({
+        format: 'rolecall-story-zip',
+        version: 1,
+        exported_at: '2026-05-02T09:00:00.000Z',
+        root_chat_id: id,
+        main_chat_id: id,
+        app_version: '0.0.0-test',
+        character_id: 'char-1',
+        persona_id: 'persona-1',
+        lorebook_ids: [],
+        chat_ids: [id],
+        failed_chunks: [],
+      }),
+    },
+    { name: 'characters/Mira.json', data: JSON.stringify(card) },
+    ...(group ? [{ name: 'characters/Tess.json', data: JSON.stringify({ ...card, data: { ...card.data, name: 'Tess' } }) }] : []),
+    { name: 'personas/Levi.json', data: JSON.stringify({ id: 'persona-1', name: 'Levi', description: 'A visitor.' }) },
+    {
+      name: 'chats/main-22222222/chat.json',
+      data: JSON.stringify({ id, parent_chat_id: null, is_main_timeline: true, active_lorebooks: [], config: {}, created_at: '2026-05-01T19:59:00.000Z' }),
+    },
+    { name: 'chats/main-22222222/messages.jsonl', data: `${lines.map((l) => JSON.stringify(l)).join('\n')}\n` },
+  ]);
+}

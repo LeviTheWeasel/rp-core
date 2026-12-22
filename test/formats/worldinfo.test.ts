@@ -158,6 +158,7 @@ describe('characterBookToLoreBook on a card with positions 0..7 (v2-book-positio
       code: 'unknown_field',
       path: 'entries[5].extensions.my_plugin_flag',
       message: expect.any(String),
+      data: { field: 'my_plugin_flag' },
     });
   });
 
@@ -340,7 +341,7 @@ describe('worldInfoToLoreBook (ST field names)', () => {
   });
 });
 
-describe('a card book with scan_depth 100 and recursive_scanning false (the Wymare cards) scans as SillyTavern does', () => {
+describe('a card book with scan_depth 100 and recursive_scanning false (as some real cards set) scans as SillyTavern does', () => {
   // Regression: the book-level fields were applied, so every entry scanned 100 messages back with
   // recursion off. ST's convertCharacterBook copies the entries only; its globals (depth 2,
   // recursion on) apply.

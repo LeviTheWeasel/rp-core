@@ -95,7 +95,7 @@ describe('parseCardObject: V2 with depth_prompt (v2-depth-prompt.json)', () => {
 
   test('Cyrillic name kept; unknown extension warns; empty world does not', () => {
     expect(value.name).toBe('Мира Солнцева');
-    expect(warnings).toContainEqual({ code: 'unknown_field', path: 'data.extensions.my_tool', message: expect.any(String) });
+    expect(warnings).toContainEqual({ code: 'unknown_field', path: 'data.extensions.my_tool', message: expect.any(String), data: { field: 'my_tool' } });
     expect(warnings.some((w) => w.path === 'data.extensions.world')).toBe(false);
   });
 
@@ -166,7 +166,7 @@ describe('parseCardObject: V1 and flat cards', () => {
     expect(value.name).toBe('Real');
     expect(value.description).toBe('real text');
     expect(value.extras?.envelope).toEqual({ exporter: 'some-tool' });
-    expect(warnings).toContainEqual({ code: 'unknown_field', path: 'exporter', message: expect.any(String) });
+    expect(warnings).toContainEqual({ code: 'unknown_field', path: 'exporter', message: expect.any(String), data: { field: 'exporter' } });
   });
 });
 

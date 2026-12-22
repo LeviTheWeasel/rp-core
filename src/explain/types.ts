@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The MORS Trace v0 document (spec §2) as TypeScript types, field for field with the
+// The MORS Trace 0.2 document (spec §2) as TypeScript types, field for field with the
 // vendored schema (test/fixtures/standards/trace-v0.schema.json, checked by test/explain/schema.test.ts).
 // Names carry a Trace prefix because rp-core already has a `Trace` (the stored per-message record,
 // session/entries.ts) and both meet in the explain builder. The vocabularies are `as const` lists
 // so tests can walk them; the types are derived from the lists, never written twice.
 
-export type { Anchor, TraceAnchor, TraceAnchorName } from './anchor.ts';
+export { TRACE_ANCHOR_NAMES, type Anchor, type TraceAnchor, type TraceAnchorName } from './anchor.ts';
 import type { TraceAnchor } from './anchor.ts';
 
 export const TRACE_FORMAT = 'mors.trace';
-export const TRACE_VERSION = '0.1';
+export const TRACE_VERSION = '0.2';
 
 /** The five stages an entry passes through (spec §1), in order. */
 export const TRACE_STAGES = ['eligibility', 'match', 'selection', 'admission', 'placement'] as const;
@@ -29,11 +29,12 @@ export const TRACE_STAGE_REASONS = {
     'greeting',
     'manual_not_requested',
     'unsupported_condition',
+    'routed',
   ],
   match: ['no_key_match', 'secondary_logic', 'regex_error', 'exclude_recursion', 'recursion_limit'],
   selection: ['chance', 'group_lost'],
   admission: ['budget_cut', 'budget_overflowed'],
-  placement: ['unbound_outlet', 'unbound_slot', 'disallowed_role'],
+  placement: ['unbound_outlet', 'unbound_slot', 'disallowed_role', 'dropped'],
 } as const satisfies Record<TraceStage, readonly string[]>;
 export type TraceReason = (typeof TRACE_STAGE_REASONS)[TraceStage][number];
 
@@ -53,11 +54,18 @@ export type TraceScope = (typeof TRACE_SCOPES)[number];
 export const TRACE_GENERATIONS = ['normal', 'continue', 'swipe', 'regenerate', 'impersonate', 'quiet', 'preview'] as const;
 export type TraceGeneration = (typeof TRACE_GENERATIONS)[number];
 
-export const TRACE_PLACEMENT_STATUSES = ['bound', 'unbound', 'remapped', 'disallowed', 'empty'] as const;
+export const TRACE_PLACEMENT_STATUSES = ['bound', 'unbound', 'remapped', 'disallowed', 'dropped', 'empty'] as const;
 export type TracePlacementStatus = (typeof TRACE_PLACEMENT_STATUSES)[number];
 
 export const TRACE_SEVERITIES = ['info', 'warning', 'error'] as const;
 export type TraceSeverity = (typeof TRACE_SEVERITIES)[number];
+
+export const TRACE_TURN_STATUSES = ['ok', 'unavailable'] as const;
+export type TraceTurnStatus = (typeof TRACE_TURN_STATUSES)[number];
+
+/** Where a delivery's text sits: a message of the request (the default) or the assistant prefill. */
+export const TRACE_DELIVERY_IN = ['message', 'prefill'] as const;
+export type TraceDeliveryIn = (typeof TRACE_DELIVERY_IN)[number];
 
 export const TRACE_COST_METHODS = ['tokenizer', 'chars', 'fixed'] as const;
 export type TraceCostMethod = (typeof TRACE_COST_METHODS)[number];
@@ -71,6 +79,7 @@ export interface TraceProducer {
   policy: TracePolicy;
   /** Stable ids of documented deviations from the native engine (docs/LORE-DEVIATIONS.md). */
   deviations?: string[];
+  /** Policy-optional reasons and vias this producer can emit ('reason.routed', 'via.regex'). */
   capabilities?: string[];
 }
 
@@ -80,27 +89,53 @@ export interface TraceBook {
   name: string;
   scope: TraceScope;
   revision?: string;
-  /** `sha256:<64 hex>`. */
+  /** `<algorithm>:<hex>` over the book's RFC 8785 form (rp-core sets none). */
   digest?: string;
-  /** Entries in the book, disabled ones included. */
+  /** Entries in the book, disabled and routed ones included. Absent: accounted per turn. */
   entries?: number;
+  /** The book's own settings as the run read them (rp-core: scan_depth, recursion, match). */
+  settings?: Record<string, unknown>;
+  /** The binding read in this book's place; such a book has no decisions. */
+  shadowed_by?: string;
 }
 
 export interface TraceCost {
   method: TraceCostMethod;
   /** Required when method is 'tokenizer'. */
   tokenizer?: string;
+  /** Run-wide correction factor every unit carries (> 0); turn.cost_scale overrides it per turn. */
+  scale?: number;
+}
+
+/** Which engine produced the chat a trace is about. */
+export interface TraceSource {
+  /** Non-empty. */
+  engine: string;
+  version?: string;
+  format?: string;
+}
+
+export interface TraceFilter {
+  /** At least one: the entries the document was narrowed to. */
+  refs: TraceRef[];
 }
 
 export interface TraceRun {
   mode: TraceMode;
-  /** Unsigned 64-bit run seed as a decimal string. */
-  seed: string;
+  /** Unsigned 64-bit run seed as a decimal string. Required for replayed and preview; may be absent when recorded. */
+  seed?: string;
   books: TraceBook[];
   cost: TraceCost;
-  /** Effective settings as the producer resolved them (free-form in v0). */
+  /** Effective settings as the producer resolved them (free-form; per-book values go in books[].settings). */
   settings?: Record<string, unknown>;
   includes_text?: boolean;
+  /** Default true. */
+  includes_titles?: boolean;
+  source?: TraceSource;
+  /** The document was narrowed to these entries; accounting covers them only. */
+  filter?: TraceFilter;
+  /** Findings made while reading the inputs, and other run-level notes. */
+  diagnostics?: TraceDiagnostic[];
 }
 
 export interface TraceRef {
@@ -135,8 +170,10 @@ export interface TraceTimers {
 export interface TracePlacement {
   requested: TraceAnchor;
   status: TracePlacementStatus;
-  /** Index into the same turn's deliveries. */
+  /** Index into the same turn's deliveries: the first one, when there are several. */
   delivery?: number;
+  /** Every delivery that carries the entry, in delivery order (rp-core: only when more than one). */
+  deliveries?: number[];
 }
 
 export interface TracePolicyNote {
@@ -167,12 +204,16 @@ export interface TraceDecision {
   /** Only with run.includes_text. */
   text?: string;
   policy_notes?: TracePolicyNote[];
+  /** Only with via recursion (or tag): the entries accepted earlier whose text woke this one. At least one. */
+  woken_by?: TraceRef[];
 }
 
 export interface TraceDelivery {
   index: number;
   at: TraceAnchor;
-  /** Index of the request message the text landed in. */
+  /** 'prefill': the text sits in the assistant prefill (then there is no `message`). Default 'message'. */
+  in?: TraceDeliveryIn;
+  /** Index of the request message the text landed in (the producer's own list, before provider adaptation). */
   message?: number;
   /** At least one, in the order their texts were joined. */
   entries: TraceRef[];
@@ -184,6 +225,8 @@ export interface TraceDiagnostic {
   severity: TraceSeverity;
   ref?: TraceRef;
   message?: string;
+  /** Machine-readable facts (never a file path). */
+  data?: Record<string, unknown>;
 }
 
 export interface TraceTurnBudget {
@@ -204,8 +247,17 @@ export interface TraceTurn {
   seed?: string;
   recomputed?: boolean;
   passes?: number;
-  budget: TraceTurnBudget;
-  /** One per entry of every bound book, books in run.books order, entries in book order. */
+  /** Required unless the turn is unavailable. */
+  budget?: TraceTurnBudget;
+  /** Default: run.mode (rp-core never mixes modes, so never sets it). */
+  mode?: TraceMode;
+  /** Default 'ok'. An unavailable turn has no entries and no deliveries, and diagnostics say why. */
+  status?: TraceTurnStatus;
+  /** The cost scale of this turn when it differs from run.cost.scale. */
+  cost_scale?: number;
+  /** Messages in the producer's own list for this request. */
+  message_count?: number;
+  /** One per entry of every book read, books in run.books order, entries in book order. */
   entries: TraceDecision[];
   /** In request order. */
   deliveries: TraceDelivery[];

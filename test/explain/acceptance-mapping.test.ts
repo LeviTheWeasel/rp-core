@@ -7,12 +7,14 @@
 // least once, and so does every trace outcome rp-core can produce: each trace reason except the ones
 // D-248 lists as never produced, every `via` rp-core knows, and every result. The lists are typed
 // over the engine and trace unions, so a new reason on either side breaks this file until a fixture
-// shows it.
+// shows it. 0.2 (D-258) adds `routed` (the books routed by the Compendium's own routeBooks, as a
+// request routes them), `dropped` (an entry whose text lands in no message) and `via: regex`.
 import { describe, expect, test } from 'bun:test';
+import { routeBooks } from '../../src/agents/compendium/library.ts';
 import { buildTrace, buildTraceTurn, traceBooks } from '../../src/explain/build.ts';
 import { traceProducer } from '../../src/explain/producer.ts';
 import { TRACE_RESULTS, TRACE_STAGE_REASONS, type TraceDocument, type TraceReason, type TraceTurn, type TraceVia } from '../../src/explain/types.ts';
-import type { LoreEntry } from '../../src/formats/native.ts';
+import type { LoreBook } from '../../src/formats/native.ts';
 import type { LoreFireReason, LoreSkipReason } from '../../src/lore/engine.ts';
 import { assemble, budgetUnits, type AssembleInput, type AssembleResult } from '../../src/prompt/assemble.ts';
 import { loreSources } from '../../src/prompt/assemble/lore.ts';
@@ -52,12 +54,19 @@ const NEVER_PRODUCED: readonly TraceReason[] = [
   'disallowed_role',
 ];
 
-/** The ways rp-core says an entry triggered (D-248: never regex, tag, semantic, manual). */
-const VIAS: Record<Extract<TraceVia, LoreFireReason>, true> = { constant: true, key: true, secondary: true, sticky: true, recursion: true };
+/** The ways rp-core says an entry triggered (D-248, D-258: regex too; never tag, semantic, manual). */
+const VIAS: Record<Extract<TraceVia, LoreFireReason | 'regex'>, true> = { constant: true, key: true, secondary: true, sticky: true, recursion: true, regex: true };
 
 /** The request built with explain, and its trace turn (the builder the CLI uses), schema-checked. */
 function traced(over: Partial<AssembleInput>): { asm: Ok; turn: TraceTurn } {
-  const base = input({ view: longView(), ...over });
+  const bound = input({ view: longView(), ...over });
+  // The Compendium's routing, as requestLorebooks applies it: typed entries and arcs leave the lore run.
+  const routed = routeBooks(bound.lorebooks, { enabled: true });
+  const routedFrom: Record<string, LoreBook> = {};
+  bound.lorebooks.forEach((s, i) => {
+    if (routed[i] !== s) routedFrom[s.key] = s.book;
+  });
+  const base = { ...bound, lorebooks: routed };
   const asm = ok(assemble({ ...base, explain: true }));
   const sources = loreSources(base.cast, base.lorebooks);
   const factor = asm.loreUse?.factor ?? 1;
@@ -67,6 +76,7 @@ function traced(over: Partial<AssembleInput>): { asm: Ok; turn: TraceTurn } {
     generation: 'normal',
     seed: base.seed,
     sources,
+    ...(Object.keys(routedFrom).length > 0 ? { routedFrom } : {}),
     verdicts: asm.verdicts ?? [],
     ...(asm.lorePasses !== undefined ? { passes: asm.lorePasses } : {}),
     fired: asm.loreFired ?? [],
@@ -80,7 +90,7 @@ function traced(over: Partial<AssembleInput>): { asm: Ok; turn: TraceTurn } {
   });
   const doc: TraceDocument = buildTrace(
     traceProducer(),
-    { mode: 'preview', seed: String(base.seed), books: traceBooks(sources, asm.trace.loreHashes), cost: { method: 'chars' } },
+    { mode: 'preview', seed: String(base.seed), books: traceBooks(sources, asm.trace.loreHashes, { routedFrom }), cost: { method: 'chars' } },
     [turn],
   );
   expect(validateTrace(doc)).toEqual([]);
@@ -101,6 +111,7 @@ const SCENARIOS: Record<string, () => Partial<AssembleInput>> = {
         entry('exrec', { keys: ['wheel'], excludeRecursion: true }),
         entry('nomatch', { keys: ['zzz-nothing'] }),
         entry('regex', { keys: ['/(unclosed/'] }),
+        entry('rx', { keys: ['/ma+p/'] }),
         entry('off', { keys: ['map'], enabled: false }),
         always('never', { probability: 0 }),
         always('rain', { groups: ['weather'] }),
@@ -131,6 +142,29 @@ const SCENARIOS: Record<string, () => Partial<AssembleInput>> = {
     preset: preset([{ id: 'main', role: 'system', enabled: true, content: 'World: {{lore::before}}', at: 'relative' }, HISTORY_BLOCK]),
     lorebooks: [source('lib', [always('b'), always('a', { position: 'after' })])],
   }),
+  // One outlet in a block and in the prefill: two deliveries, the second `in: prefill` (D-258).
+  outlet: () => ({
+    preset: preset(
+      [{ id: 'main', role: 'system', enabled: true, content: 'Lore: {{outlet::x}}', at: 'relative' }, HISTORY_BLOCK],
+      { prefill: 'Sure. {{outlet::x}}' },
+    ),
+    lorebooks: [source('lib', [always('twice', { position: { outlet: 'x' } })])],
+  }),
+  // A text that is only blanks lands in no message (a blank depth insert): fired, then dropped.
+  dropped: () => ({
+    lorebooks: [source('lib', [always('blank', { content: '   ', position: { depth: 1, role: 'system' } }), always('kept')])],
+  }),
+  // The Compendium's entries leave the lore run (D-142): a typed one, a switched-off typed one, an arc.
+  routed: () => ({
+    lorebooks: [
+      source('lib', [
+        always('plain'),
+        always('typed', { meta: { type: 'location', data: { name: 'Pier', description: 'An old pier.' } } }),
+        always('typedoff', { enabled: false, meta: { type: 'item', data: { name: 'Lamp', description: 'A brass lamp.' } } }),
+        always('arc', { content: 'The pier was rebuilt.', meta: { arc: 'Storm' } }),
+      ]),
+    ],
+  }),
   // Timers from the fires on the path: a1 fired S and C (chat length 6 at u3).
   timers: () => ({
     view: withFires(longView(), [{ msgId: 'a1', fired: [{ book: 'lib', id: 'S', why: 'key' }, { book: 'lib', id: 'C', why: 'key' }] }]),
@@ -159,6 +193,14 @@ describe('acceptance 4: every reason appears in a real fixture', () => {
       ['match', 'exrec', { stopped_at: 'match', reason: 'exclude_recursion' }],
       ['match', 'nomatch', { stopped_at: 'match', reason: 'no_key_match' }],
       ['match', 'regex', { stopped_at: 'match', reason: 'regex_error' }],
+      ['match', 'rx', { result: 'delivered', via: 'regex', matched_keys: ['/ma+p/'] }],
+      ['dropped', 'blank', { result: 'stopped', stopped_at: 'placement', reason: 'dropped', via: 'constant', placement: { status: 'dropped' } }],
+      ['dropped', 'kept', { result: 'delivered' }],
+      ['outlet', 'twice', { result: 'delivered', placement: { status: 'bound', delivery: 0, deliveries: [0, 1] } }],
+      ['routed', 'plain', { result: 'delivered' }],
+      ['routed', 'typed', { result: 'stopped', stopped_at: 'eligibility', reason: 'routed' }],
+      ['routed', 'typedoff', { result: 'stopped', stopped_at: 'eligibility', reason: 'disabled' }],
+      ['routed', 'arc', { result: 'stopped', stopped_at: 'eligibility', reason: 'routed' }],
       ['match', 'off', { stopped_at: 'eligibility', reason: 'disabled' }],
       ['match', 'never', { stopped_at: 'selection', reason: 'chance' }],
       ['match', 'router', { result: 'fired_empty' }],
@@ -174,6 +216,11 @@ describe('acceptance 4: every reason appears in a real fixture', () => {
       ['timers', 'D', { stopped_at: 'eligibility', reason: 'delay' }],
     ];
     for (const [scenario, id, fields] of want) expect({ scenario, id, ...decision(scenario, id) }).toMatchObject({ scenario, id, ...fields });
+    expect(runs['outlet']!.turn.deliveries.map((d) => [d.in, d.message === undefined])).toEqual([
+      [undefined, false],
+      ['prefill', true],
+    ]);
+    expect(runs['outlet']!.turn.diagnostics).toBeUndefined();
     const weather = [decision('match', 'rain'), decision('match', 'storm')];
     expect(weather.filter((d) => d.reason === 'group_lost')).toHaveLength(1);
     expect(weather.filter((d) => d.result === 'delivered')).toHaveLength(1);

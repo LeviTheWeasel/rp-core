@@ -83,7 +83,7 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 | Other UIs (M6) | `rp-core --stdio`: JSON-RPC 2.0, one JSON object per line, for a UI written in any language. Sessions, turns with streamed events, edits while a turn runs and their conflicts, history, the Compendium and recall, lore, the Director, models and probes, with a JSON Schema of the protocol ([`docs/STDIO.md`](STDIO.md)) |
 | Host API (M9) | For a program that embeds rp-core (TypeScript on Bun): hooks before the prompt is built and on the request and the reply, gates that let the host review or change a request before it is sent (over `--stdio` too), one-shot drafts that write nothing (a quiet prompt, or `/impersonate`), and session and record storage the host can plug in ([`docs/M9-HOST.md`](M9-HOST.md)) |
 | Safety | Ctrl+C stops an answer and keeps what arrived; after a crash or `kill -9` the answer comes back as `[interrupted]` |
-| Inspection | `/trace` shows what went into the prompt, which lore fired and why the rest did not, what recall picked, which Compendium entries were picked, what the `{{recap}}` slot held, and the tool rounds; `/preview` prints the exact request before it is sent; `--keep-requests` keeps every request of a turn as a file; `/lore test` explains every lore entry; `rp-core explain` says for every lore entry on every answer of a session, or of a SillyTavern chat export, whether it reached the model and where it stopped ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)); `/usage` shows tokens and cost; `rp-core probe --active` tests what a model can do |
+| Inspection | `/trace` shows what went into the prompt, which lore fired and why the rest did not, what recall picked, which Compendium entries were picked, what the `{{recap}}` slot held, and the tool rounds; `/preview` prints the exact request before it is sent; `--keep-requests` keeps every request of a turn as a file; `/lore test` explains every lore entry; `rp-core explain` says for every lore entry on every answer of a session, or of a SillyTavern chat export or RoleCall story, whether it reached the model and where it stopped, and over many answers prints a report for the card's author (room in the budget, suggestions, what changed from answer to answer); `--report` shows a saved trace again ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)); `/usage` shows tokens and cost; `rp-core probe --active` tests what a model can do |
 | Scripting | One-shot commands with JSON events, a scripted fake model for tests, and recording and replaying real model calls; `rp-core compact` shrinks a session's journal |
 
 **Not yet:**
@@ -866,7 +866,8 @@ their own line.
   messages are shaped for it (another model's connection may merge or re-role them). An answer
   [imported from RoleCall](#continuing-a-rolecall-story) has no request to rebuild, and the line says so.
 - **`/preview --verdicts`** (also with *n*) adds every lore entry's verdict, as `/lore test` prints
-  them.
+  them. With `--json`, the verdict of an entry pulled in by recursion also names the entries whose
+  text woke it (`wokenBy`, a list of `{book, id}`), when one text alone holds the key.
 - **`/preview --wire`** prints the JSON body as the server would receive it, then the notices. Headers,
   and with them your key, are left out.
 - **From the shell:** `rp-core preview <session>` does the same; `--draft "text"` previews a reply to
@@ -882,14 +883,18 @@ For the lore of a whole chat, answer by answer, or of a SillyTavern chat you nev
 ## Why did my lore entry not fire? (rp-core explain)
 
 `rp-core explain` goes over the answers of a chat and says, for every entry of every lorebook on every
-answer, whether the entry reached the model and, if it did not, where it stopped and why. It sends
-nothing to a model and writes nothing. It works in two ways:
+answer, whether the entry reached the model and, if it did not, where it stopped and why. Over many
+answers it prints a report a card's author can act on: how full the lore budget runs, which entries
+never arrive, which ones always come together, what changed from answer to answer. It sends nothing to
+a model and writes nothing. It works on three kinds of input:
 
-- **On a session** (recorded): the answers rp-core itself wrote. Use it when you play in rp-core and an
-  entry seems to be missing.
-- **On files** (replayed): a character card, its lorebooks and a SillyTavern chat export, with no
-  session and no import. Use it when you write a card: give it a chat you played in SillyTavern and see
-  what each entry did on every answer.
+- **On files** (replayed): a character card, its lorebooks and a chat you played in SillyTavern (or a
+  RoleCall story export), with no session and no import. Use it when you write a card.
+- **On a session** (recorded): the answers rp-core itself wrote. Use it when you play in rp-core and
+  an entry seems to be missing.
+- **On a saved trace** (`--report`): a trace an earlier run wrote with `--json`, shown again without
+  the card, the books or the engine. Use it to look at the same run in another way, or to read a
+  trace someone sent you.
 
 ### The five stages
 
@@ -898,39 +903,14 @@ explanation names the first one that stopped it:
 
 | Stage | The question | Why it can stop there |
 |---|---|---|
-| eligibility | May it run on this answer? | switched off, delay not reached, cooling down |
+| eligibility | May it run on this answer? | switched off, delay not reached, cooling down, taken by the [Compendium](#the-compendium) (a session's typed entries go through the Compendium block, not the lore) |
 | match | Did it trigger? | no key matched, its secondary keys failed, a `/regex/` key that does not compile, exclude recursion, the recursion limit (3 loops) |
 | selection | Did it win its roll and its group? | its probability roll, another entry won its inclusion group |
 | admission | Did it fit the budget? | cut by the budget (tried, did not fit), or never tried because an earlier entry overflowed it |
-| placement | Did the prompt take it? | it fired, but the preset has no place for it: its outlet is not in the preset (or has no name), or its slot is not sent |
+| placement | Did the prompt take it? | it fired, but the preset has no place for it (its outlet is not in the preset, or has no name; its slot is not sent), or its place was taken but its text ended up in no message sent |
 
-An entry that passes all five is delivered. One that passes all five with empty text (a "router"
-entry that only wakes others by recursion) is shown as fired with empty text.
-
-### On a session
-
-```bash
-rp-core explain <session>                 # the latest answer
-rp-core explain <session> --turn 16a7     # one answer: its id or a unique prefix, as `rp-core show` prints
-rp-core explain <session> --all           # every answer on the active path, oldest first, then a timeline
-```
-
-Each answer's lore is recomputed from that answer's own seed and time, with the fires really stored
-on its path (so sticky, cooldown and delay are the ones it had) and with today's books, preset and
-config. When that delivers other entries than the answer really sent, because a book or the preset
-was edited since, the turn says so with a warning (`trace.inputs_changed`) and names the entries; the
-lines below it are today's.
-
-The journal is only read: the session is not opened or locked, so `explain` works while a chat or the
-TUI has the same session open. `--provider` (`script:` or `replay:`) gives the narrator's
-connection for the rebuild, as for `preview`; no call is made, so `record:` is refused.
-
-- An answer imported from SillyTavern or RoleCall has no stored request to rebuild: `--turn` refuses
-  it, `--all` skips it with a line on stderr. Use the file mode for such a chat.
-- An answer you extended with Continue cannot be rebuilt either: the continue ran a lore scan of its
-  own that is not stored. `--turn` refuses it, `--all` skips it with a line on stderr.
-- An answer whose request cannot be built today (it no longer fits the window, say) is refused for
-  `--turn` and skipped by `--all`, with the reason on stderr.
+An entry that passes all five is sent. One that passes all five with empty text (a "router" entry that
+only wakes others by recursion) is shown as fired with empty text.
 
 ### On a SillyTavern chat, without a session
 
@@ -944,15 +924,20 @@ rp-core explain --card ./mira.png --lore ./harbor.json --chat ./harbor-chat.json
 - `--persona ./persona.json`: `{name, description}`; without it, the user's name from the chat.
 - `--preset`: a SillyTavern chat-completion preset file, a library id, or `builtin` (the default). The
   preset decides which places (outlets, `worldInfoBefore`, …) are sent.
-- `--chat`: the chat export (**Manage chat files → Export as .jsonl**). A group chat is refused.
+- `--chat`: the chat export (**Manage chat files → Export as .jsonl**), or a RoleCall story export
+  (`.rolecall`, recognised by its content, whatever its name): its main chat's active path is
+  replayed, the speakers named as the story names them. A group chat or a group story is refused.
 - `--turn N`: the answer's position in the chat, 0 being the first message (the greeting), so with a
   greeting and alternating messages the answers are 2, 4, 6, …. A greeting or a user message is not an
   answer. Default: the last answer.
+- `--all`: every answer; `--last N`: the newest N answers. With `--last`, the earlier answers are still
+  replayed, so sticky, cooldown and delay are what they were.
 - `--seed N`: SillyTavern keeps no seeds, so each answer's seed is derived from this one (default 0)
   and the answer's position. Probability rolls and group draws can come out differently from what
   SillyTavern rolled; another `--seed` gives other draws.
 - `--window N`: the context window in tokens. The lore budget is a share of it, so give your model's
   window. Default: the preset's max context (`openai_max_context`), or 32768 when the preset has none.
+- `--source-engine NAME`: the app that wrote the chat, when the file does not show it (see below).
 
 The answers are replayed oldest first, each over the messages before it. Sticky, cooldown and delay
 are simulated from the earlier answers' fires, as a live chat would have them. Files are read in
@@ -960,146 +945,441 @@ place, library ids are only read, and nothing is created in the home. The Compen
 entry is plain lore. Token counts are raw o200k counts (no correction for the model; in a session
 they are the session's budget tokens).
 
-A `--lore` file is named in the output by the id an import would give it: a book called "Harbor" is
-`harbor`. The card's book is `@card`, the persona's `@persona`. Use those names with `--entry`.
-As in SillyTavern, a world is read once by name: of two books with the same name only the later one
-is read (and a `--lore` book named like the card's own book replaces it). The one left out has no
-lines; each turn says which with an info line (`accounting.book_shadowed`).
+A `--lore` file is named by the id an import would give it: a book called "Harbor" is `harbor`. The
+card's book is `@card`, the persona's `@persona`. Use those names with `--entry`. As in SillyTavern, a
+world is read once by name: of two books with the same name only the later one is read (and a
+`--lore` book named like the card's own book replaces it). The one left out has no decisions; the trace
+lists it as shadowed by the book read in its place.
 
-### Reading the view
-
-```
-$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --turn 4
-explain · replayed from files: timers simulated turn by turn, seeds derived from --seed 0
-books: harbor "Harbor" (session, 7 entries)
-units: o200k tokens; ✅ delivered · ❌ stopped · ⚠️ fired but not sent
-
-turn t4 · message df04c2e7 · chat length 4 · seed 2496376458
-  ❌ harbor:0 "mill"    no key matched
-  ❌ harbor:1 "storm"   lost group «weather» to harbor:2
-  ✅ harbor:2 "rain"    key «rain» → after character in #5 · 5
-  ❌ harbor:3 "secret"  no key matched
-  ❌ harbor:4 "beacon"  no key matched
-  ❌ harbor:5 "ghosts"  chance: rolled 24 %, needed below 20 %
-  ❌ harbor:6 "off"     disabled
-  1 of 7 entries delivered · budget 5 of 6144 · 2 passes
-  info: The chat has no seeds: each answer's seed is derived from the run seed 0 and its path index. (replay.simulated_seed)
-```
-
-Each line is one entry: ✅ it reached the model, ❌ it stopped, ⚠️ it fired but was not sent (or fired
-with empty text). Then `book:entry`, its title, and how it fired or why it stopped, with the numbers:
-
-- **Delivered:** how it triggered (`key «rain»`, `keys «x» with secondary`, `constant`, `sticky, 1 more
-  message`, `recursion «x» (pass 1)`), where its text went (`after character`, `depth 2 (system)`, `outlet «scene»`, …), the
-  request message it landed in, numbered as `preview` numbers them (`#5`), and its token count.
-- **Stopped:** `no key matched`, `lost group «weather» to harbor:2`, `chance: rolled 24 %, needed below
-  20 %`, `budget: needs 210, 36 left`, `budget overflowed, not tried (needs 20)`, `cooldown: 2 more messages`, ….
-- **Fired but not sent:** `fired, but outlet «hidden» is not in the preset → not sent`. The entry still
-  starts its sticky and cooldown, as in SillyTavern.
-
-The last lines of a turn count what was delivered, show how much of the lore budget it used, how many
-recursion passes ran, and any warnings. With many entries, the quiet ones (no key matched, disabled)
-are folded into one count line.
-
-With `--all`, a timeline follows the turns: a row per entry, a column per answer.
+**Which app wrote the chat.** explain shows what SillyTavern's rules would send. A chat SillyTavern
+wrote carries its own signs (the chat's integrity id, its date format, the API and model on answers),
+and then nothing more is said. When the file has none of them, or it is a RoleCall story, or you name
+another app with `--source-engine`, the report says so under its header, because that app may have
+sent something else:
 
 ```
-entry              t2 t4 t6
-harbor:0 "mill"    ✓  ·  ✓
-harbor:1 "storm"   ·  ✗g ·
-harbor:2 "rain"    ·  ✓  ·
-harbor:3 "secret"  ✗u ·  ✗u
-harbor:4 "beacon"  ✓  ·  ·
-harbor:5 "ghosts"  ·  ✗c ·
-harbor:6 "off"     ✗x ✗x ✗x
-· no key matched · ✓ delivered · ✗g lost its group · ✗u outlet not in the preset · ✗c chance · ✗x disabled
-```
-
-`·` is no key matched, `✓` delivered, `○` fired with empty text, `✗` stopped, with one letter for the
-reason; the legend under the table names the letters it used.
-
-`--entry book:id` prints one entry's history instead, with `--all` across every answer:
-
-```
-$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --all --entry harbor:1
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./other-chat.jsonl --window 4096 --all
+rp-core: ./mira.json: the book's scan_depth 6 is ignored by SillyTavern, which scans every world at its global depth 2 with recursion on; rp-core does the same (kept in extras)
+Mira + Harbor · 13 entries · 12 replies replayed (t2–t24)
+Rules: like SillyTavern. Sizes in tokens (o200k). t2 = the reply at message 2.
+Mira's scan depth (6) is ignored: these rules use depth 2, recursion on.
+App unknown (--source-engine sets it): this shows what SillyTavern's rules would send.
 …
-harbor:1 "storm"
-  on t2 no key matched; on t4 lost group «weather» to harbor:2; on t6 no key matched
-  t2  ❌ no key matched
-      info: The chat has no seeds: each answer's seed is derived from the run seed 0 and its path index. (replay.simulated_seed)
-  t4  ❌ lost group «weather» to harbor:2
-  t6  ❌ no key matched
 ```
+
+With `--source-engine agnai` that line reads "Your chat comes from agnai; this shows what
+SillyTavern's rules would send."; `--source-engine sillytavern` says the file is SillyTavern's and
+drops the line.
+
+### On a session
+
+```bash
+rp-core explain <session>                 # the latest answer
+rp-core explain <session> --turn 16a7     # one answer: its id or a unique prefix, as `rp-core show` prints
+rp-core explain <session> --all           # every answer on the active path, oldest first: the report
+rp-core explain <session> --last 20       # the newest 20 answers
+```
+
+Each answer's lore is recomputed from that answer's own seed and time, with the fires really stored
+on its path (so sticky, cooldown and delay are the ones it had) and with today's books, preset and
+config. When that sends other entries than the answer really sent, because a book or the preset was
+edited since, the trace says so with a warning (`trace.inputs_changed`) that names the entries and,
+where it can, what changed (the preset, a book, the window, the history, the model); the views show
+today's decisions.
+
+The journal is only read: the session is not opened or locked, so `explain` works while a chat or the
+TUI has the same session open. `--provider` (`script:` or `replay:`) gives the narrator's
+connection for the rebuild, as for `preview`; no call is made, so `record:` is refused.
+
+Some answers cannot be rebuilt: an answer imported from SillyTavern or RoleCall has no stored request,
+an answer you extended with Continue ran a lore scan of its own that is not stored, and an answer
+whose request no longer fits the window cannot be built today. `--turn` refuses such an answer.
+`--all` and `--last` keep it in its place as "could not be rebuilt", with the reason: the report names
+these answers under its header and in CHANGES, and a line on stderr says the same. For an imported
+chat, use the file mode on the original export.
+
+### What it prints
+
+| You give | You get |
+|---|---|
+| no answer flag, or `--turn` | the **turn view** of one answer: what changed since the answer before it, what was sent and what was not |
+| `--all` or `--last N` | the **book report**: room in the budget, suggestions, a row per entry, what changed from answer to answer |
+| `--entry book:id` | the **entry view**: that entry's history, over every answer unless `--turn` names one |
+| `--timeline` (alone it means `--all`), or with `--last` or `--entry` | the **timeline** after the report or the entry view: a row per entry, a column per answer |
+
+Answers are named by their position on the path: `t8` is the answer at position 8. Entries are named by
+their titles; `--ids` adds `book:id` after each name (and the request's message numbers, as `preview`
+numbers them), `--no-titles` leaves the titles out (see [Privacy](#privacy)). No line is wider than
+the terminal (`COLUMNS`, else the terminal's own, else 100 columns): sentences continue on indented
+lines, while table rows and the timeline are cut with `…`.
+Colour (bold heads, ✗ red, ⚠ yellow) only on a terminal and only without `NO_COLOR`.
+
+Load notes go to stderr, as before: settings the rules ignore, unknown fields kept, macros left as
+text. The report repeats the ignored book settings and the source line under its header, and counts
+the other notes in one line.
+
+### The book report
+
+The made-up Harbor book of the examples has 12 entries, the card one more; the chat has 12 answers;
+the window is small (4096) so that the budget runs out now and then:
+
+```
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --window 4096 --all
+rp-core: ./mira.json: the book's scan_depth 6 is ignored by SillyTavern, which scans every world at its global depth 2 with recursion on; rp-core does the same (kept in extras)
+Mira + Harbor · 13 entries · 12 replies replayed (t2–t24)
+Rules: like SillyTavern. Sizes in tokens (o200k). t2 = the reply at message 2.
+Mira's scan depth (6) is ignored: these rules use depth 2, recursion on.
+
+ROOM
+  Lore budget 512 tokens (25 % of 4k minus 2 048 for the reply), usually 77 % full.
+  Full and cutting on 4 of 12 replies (last: t10, t22, t24).
+  Always on: 1 entry, 69 tokens (13 % of the budget) on every reply.
+
+SUGGESTIONS  (heuristics, not decisions)
+  ⚠ Hidden door fired on 2 replies (t16, t18), but your preset never places «secrets».
+  ⚠ Two entries usually arrive together with the same keywords (one of them off saves ~9 tokens):
+      Beacon 10  ⇄  Beacon keeper 9  «beacon»
+  ⚠ The lore budget ran out on 4 of 12 replies.
+      Cut most often: Tide tables 320 (cut 4 ×).
+  ⚠ Harbor Town (69, 13 % of the budget) is always on; if needed only sometimes, give it keywords.
+  ⚠ 2 entries never reached the model:
+      Ghosts (not mentioned), Smugglers (not mentioned)
+      1 more is switched off.
+
+ENTRIES             sent    most common reason when not
+  The Gull        2 / 12    not mentioned
+  Harbor Town    12 / 12    always on
+  The mill        4 / 12    not mentioned
+  Beacon          4 / 12    not mentioned
+  Beacon keeper   4 / 12    not mentioned
+  Storm           1 / 12    not mentioned
+  Rain            2 / 12    not mentioned
+  Ghosts          0 / 12    not mentioned
+  Hidden door     0 / 12    not mentioned (2 × no place in the preset)
+  Smugglers       0 / 12    not mentioned
+  Tide tables     8 / 12    didn't fit
+  The cove        3 / 12    not mentioned
+  Fish market     0 / 12    switched off
+
+CHANGES  (replies where something changed; unchanged replies are not listed)
+  t2   starts with 2 of 13 sent
+  t4   ✓ Beacon: the chat mentioned «beacon»
+       ✓ Beacon keeper: the chat mentioned «beacon»
+  t8   ✓ The mill: the chat mentioned «mill»
+       ✓ The cove: pulled in by another entry: «cove» in The mill
+       ✗ Tide tables: didn't fit: needs 320, 287 left
+  t10  ✓ Storm: the chat mentioned «storm»
+       ✗ Beacon: not mentioned in the last 2 messages
+       ✗ Beacon keeper: not mentioned in the last 2 messages
+  t12  ✓ Rain: the chat mentioned «storm», «rain»
+       ✓ Tide tables: the chat mentioned «harbor»
+       ✗ The mill: not mentioned in the last 2 messages
+       ✗ Storm: its group «weather» picked Rain instead
+       ✗ The cove: not mentioned in the last 2 messages
+  t16  back to the usual set (✗ Rain)
+  t18  ✓ The Gull: the chat mentioned «boat»
+  t20  ✓ Beacon: the chat mentioned «beacon»
+       ✓ Beacon keeper: the chat mentioned «beacon»
+  t22  ✓ The mill: the chat mentioned «mill»
+       ✓ The cove: pulled in by another entry: «cove» in The mill
+       ✗ The Gull: not mentioned in the last 2 messages
+       ✗ Beacon: not mentioned in the last 2 messages
+       ✗ Beacon keeper: not mentioned in the last 2 messages
+       ✗ Tide tables: didn't fit: needs 320, 306 left
+  t24  ✗ The cove: not mentioned in the last 2 messages
+```
+
+- **The header**: the books, the number of entries, the answers and their range, whose rules decided
+  (sizes are o200k tokens, times the session's token correction when it is not 1), what "t2" means
+  (the answer at message 2), book settings the rules ignore and what they use instead, where the chat
+  came from when that matters, and a count of the other load notes.
+- **ROOM**: the lore budget as the share of the window it is (25 % of what is left after the room kept
+  for the reply), how full it usually runs (the median), on how
+  many answers it was full and cutting (and the last three), and the entries that are always on with
+  their share of the budget.
+- **SUGGESTIONS** are guesses from what the trace shows, not decisions the engine made: at most five,
+  three lines each, naming the entries and the tokens at stake. They look for an outlet the preset
+  never places; two entries with the same keywords that almost always arrive together; a budget that
+  runs out, with the entries cut most often; many entries arriving only because other entries mention
+  them, with the entries that pull them in; costly always-on entries (10 % of the budget or more);
+  large entries woken by everyday words (a key the chat itself mentions on 60 % or more of the answers
+  the entry was looked for, 5 % of the budget or more: a key found only in other entries' text does
+  not count); and entries never sent. A pair saving less than 1 % of the budget is left out. When
+  nothing stands out, it says so.
+- **ENTRIES**: one row per entry, books in reading order: on how many answers it was sent, and the most
+  common reason when it was not. In a book of more than 15 entries, the ones sent on every answer fold
+  into one line.
+- **CHANGES**: the answers whose sent entries differ from the answer before, ✓ newly sent and ✗ no
+  longer sent, each with its reason and numbers. The first answer says how many entries it starts
+  with; "back to the usual set" means every entry is back to what it usually is, and names what came
+  back and what left. On a long chat,
+  entries that come and go all the time are named once at the top instead of on every answer, and
+  only the last 15 changed answers are listed, with a count of the earlier ones; `--changes all`
+  lists every one.
+
+### The turn view
+
+One answer: what changed since the answer before it, then what was sent (how it triggered, where it
+went, its size) and what was not:
+
+```
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --window 4096 --turn 8
+rp-core: ./mira.json: the book's scan_depth 6 is ignored by SillyTavern, which scans every world at its global depth 2 with recursion on; rp-core does the same (kept in extras)
+t8 · 5 sent, 8 not
+
+Changed since the previous reply (t6)
+  ✓ The mill       the chat mentioned «mill»
+  ✓ The cove       pulled in by another entry: «cove» in The mill
+  ✗ Tide tables    didn't fit: needs 320, 287 left
+
+Sent (5)
+  Harbor Town     69  before the character  always on
+  The mill       126  after the character   the chat mentioned «mill»
+  Beacon          10  after the character   the chat mentioned «beacon»
+  Beacon keeper    9  after the character   the chat mentioned «beacon»
+  The cove        10  after the character   pulled in by another entry: «cove» in The mill
+
+Not sent (8)
+  The Gull       not mentioned in the last 2 messages
+  Storm          not mentioned in the last 2 messages
+  Rain           not mentioned in the last 2 messages
+  Ghosts         not mentioned in the last 2 messages
+  Hidden door    not mentioned in the last 2 messages
+  Smugglers      not mentioned in the last 2 messages
+  Tide tables    didn't fit: needs 320, 287 left
+  Fish market    switched off
+Budget: 224 of 512 tokens, full: some entries did not fit.
+```
+
+- **Sent:** the size and the place come first, so a narrow terminal cuts the sentence, not them. How
+  it triggered: "always on", "the chat mentioned «mill»", "pulled in by another entry: «cove» in The
+  mill" (recursion, with the entry whose text woke it), "still active from an earlier reply" (sticky).
+- **Why it stopped:** "not mentioned in the last 2 messages" (the scan depth), "its group «weather»
+  picked Rain instead", "random roll said no this time (rolled 31 %, needed under 30 %)", "didn't fit: needs
+  320, 287 left", "switched off", "fired, but your preset never places «secrets»", and so on. An entry that fired into an outlet the preset never
+  places still starts its sticky and cooldown, as in SillyTavern.
+- More than 8 entries not sent for the same short reason fold into one line.
+- The last line is how much of the lore budget the answer used.
 
 Sticky, cooldown and delay count messages, as SillyTavern counts them, not answers: in a chat where
 every answer follows your message, a sticky 2 entry is over by the next answer.
 
+### Saving a trace and showing it again (--report)
+
+`--json` writes the whole run as one trace (see [below](#--json)). `--report` reads such a file back
+and prints any view of it, with no card, books or engine, byte for byte what the live run prints:
+
+```bash
+rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --window 4096 --all --json > harbor-trace.json
+```
+
+`--report` takes `--turn N` (the answer's position, as the views name it: `--turn 8` for t8), `--all`,
+`--last N`, `--entry`, `--timeline`, `--ids`, `--no-titles`, `--changes all` and `--json` (which
+writes the narrowed trace). Without an answer flag it shows the last answer. The turn view compares
+with the answer before it only when that answer is in the file. Only MORS Trace 0.2 files are read:
+an older trace or another JSON file is refused (exit 5), and so is a session or `--card` given with
+it.
+
+### The entry view
+
+`--entry book:id` follows one entry over the answers, one line per stretch of answers with the same
+outcome (every way of being sent is one outcome, so the lines show the gaps):
+
+```
+$ rp-core explain --report harbor-trace.json --entry harbor:9
+Tide tables · Harbor · sent on 8 of 12 replies
+  t2–t6    sent every reply (mentioned 2 ×, pulled in 1 ×); pulled in by Harbor Town
+  t8–t10   didn't fit (needs 320; 287–297 left)
+  t12–t20  sent every reply (mentioned 3 ×, pulled in 2 ×); pulled in by Harbor Town
+  t22–t24  didn't fit (needs 320; 306–316 left)
+```
+
+The entry whose text woke it is named by the title the whole run gives it, live and with `--report`
+on a saved run; a trace saved with `--entry --json` carries no other entry's title, and names it by
+book and id («Harbor» #0). With `--turn`, `--entry` shows that one answer only.
+
+### The timeline
+
+`--timeline` adds a row per entry and a column per answer after the report (`--all`, `--last`), or a
+single row after the entry view. Alone, `--timeline` means `--all --timeline`. This is the end of it:
+
+```
+$ rp-core explain --report harbor-trace.json --all --timeline
+…
+TIMELINE  t2–t24, one column per reply
+                 t2  t4  t6  t8  t10 t12 t14 t16 t18 t20 t22 t24
+  The Gull       ·   ·   ·   ·   ·   ·   ·   ·   ✓   ✓   ·   ·
+  Harbor Town    ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓   ✓
+  The mill       ·   ·   ·   ✓   ✓   ·   ·   ·   ·   ·   ✓   ✓
+  Beacon         ·   ✓   ✓   ✓   ·   ·   ·   ·   ·   ✓   ·   ·
+  Beacon keeper  ·   ✓   ✓   ✓   ·   ·   ·   ·   ·   ✓   ·   ·
+  Storm          ·   ·   ·   ·   ✓   g   ·   ·   ·   ·   ·   ·
+  Rain           ·   ·   ·   ·   g   ✓   ✓   ·   ·   ·   ·   ·
+  Ghosts         ·   ·   ·   ·   ·   ·   r   r   ·   ·   ·   ·
+  Hidden door    ·   ·   ·   ·   ·   ·   ·   p   p   ·   ·   ·
+  Smugglers      ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·
+  Tide tables    ✓   ✓   ✓   b   b   ✓   ✓   ✓   ✓   ✓   b   b
+  The cove       ·   ·   ·   ✓   ✓   ·   ·   ·   ·   ·   ✓   ·
+  Fish market    o   o   o   o   o   o   o   o   o   o   o   o
+  ✓ sent   · not mentioned   o switched off   r random roll   g lost its group
+  b didn't fit (budget)   p fired, but not placed
+```
+
+One glyph per outcome; the legend under the table names the glyphs it used. The timeline is never
+wider than the terminal. When the answers outnumber the columns, each column covers a few answers and
+shows how often the entry was sent in them: `█` on every one, `▆` on most, `▃` on some, `▁` on a few,
+`·` on none, and `b` when something did not fit the budget there. Here the same chat goes round ten
+times (120 answers):
+
+```
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./long-chat.jsonl --window 4096 --all --timeline
+…
+TIMELINE  t2–t240, each column = 2 replies
+                 t2                            t122                      t238
+  The Gull       ····█·····█·····█·····█·····█·····█·····█·····█·····█·····█·
+  Harbor Town    ████████████████████████████████████████████████████████████
+  The mill       ·▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█▃▃▃··█
+  Beacon         ▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·
+  Beacon keeper  ▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·▃█··▃·
+  Storm          ··▃·····▃·····▃·····▃·····▃···········█·····▃·····▃·····█···
+  Rain           ··▃▃····▃▃····▃▃····▃▃····▃▃····█▃·····▃····▃▃····▃▃·····▃··
+  Ghosts         ·········█·····█···········█·····▃·····█·················▃··
+  Hidden door    ····························································
+  Smugglers      ····························································
+  Tide tables    █bb██bbbb██bbbb██bbbb██bbbb██bbbb██bbbb██bbbb██bbbb██bbbb██b
+  The cove       ·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃·▃▃··▃
+  Fish market    ····························································
+  █ sent on every reply   ▃ on some   · on none   b something did not fit (budget)
+```
+
 ### --json
 
-`--json` prints one document in the **MORS Trace v0** format (part of MORS, the Measurable Open Roleplay Standard, a draft open standard that
-rp-core implements), as canonical JSON (keys sorted, no spaces) and a newline. The same inputs and
-seed give the same bytes, so two runs can be compared with `diff` or `cmp`. Pretty-print it with
-`jq .`. In outline:
+`--json` prints one document in the **MORS Trace 0.2** format (part of MORS, the Measurable Open
+Roleplay Standard, a draft open standard that rp-core implements), as canonical JSON (RFC 8785: keys
+sorted, no spaces) and a newline. The same inputs and seed give the same bytes, so two runs can be
+compared with `diff` or `cmp`. Pretty-print it with `jq .`. `--last`, `--entry` and `--no-titles`
+narrow it; `--timeline`, `--ids` and `--changes` are for the views and are refused with `--json`
+(exit 64). In outline:
 
 - `producer`: `rp-core`, its version, the policy `native:sillytavern@sillybunny-3021edcae` (SillyTavern's
-  world info as SillyBunny implements it) and `deviations`, the ids of the places where rp-core knowingly
-  differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md).
-- `run`: `mode` (`recorded` or `replayed`), the `seed`, the `books` in the order they were read
-  (`binding` is the name `--entry` takes, `scope` says whose book it is), how units are counted, and the
-  settings that decided the budget (`window`, `budget`, `scan_depth`, `token_scale`, …).
-- `turns`: one per answer, with `entries` (one decision per entry of every book, switched-off ones
-  included, books in `run.books` order and entries in book order), `deliveries` (where text landed, in
-  request order) and `diagnostics`.
+  world info as SillyBunny implements it), `deviations`, the ids of the places where rp-core knowingly
+  differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md), and `capabilities`.
+- `run`: `mode` (`recorded` or `replayed`), the `seed` (file mode only: in a session each answer keeps
+  its own), `source` (the app and file format the chat came from), the `books` in the order they were
+  read (`binding` is the name `--entry` takes, `scope` says whose book it is, `settings` its scan depth
+  and recursion, `shadowed_by` the book read in its place), how sizes are counted (`cost`), the settings
+  that decided the budget (`window`, `budget`, `budget_share`, `reserve`, …), `filter` when `--entry`
+  narrowed it, and `diagnostics`: the load notes stderr printed, with codes (`import.book_setting_ignored`,
+  `import.unknown_macro`, …).
+- `turns`: one per answer, with `entries` (one decision per entry of every book read, switched-off ones
+  included, books in `run.books` order and entries in book order), `deliveries` (where text landed,
+  in request order) and `diagnostics`. An answer that could not be rebuilt has `status: "unavailable"`,
+  no decisions and a diagnostic that says why.
 
-A decision from the example above:
+A decision from the turn view above:
 
-```json
+```
+$ rp-core explain --report harbor-trace.json --turn 8 --json | jq '.turns[0].entries[] | select(.title == "Tide tables")'
 {
-  "ref": { "binding": "harbor", "entry": "5" },
-  "title": "ghosts",
+  "cost": {
+    "left": 287,
+    "units": 320
+  },
+  "matched_keys": [
+    "harbor"
+  ],
+  "pass": 1,
+  "reason": "budget_cut",
+  "ref": {
+    "binding": "harbor",
+    "entry": "9"
+  },
   "result": "stopped",
-  "stopped_at": "selection",
-  "reason": "chance",
-  "via": "key",
-  "matched_keys": ["ghost"],
-  "pass": 0,
-  "roll": { "value": 0.2400049234, "needed": 0.2 }
+  "stopped_at": "admission",
+  "title": "Tide tables",
+  "via": "recursion",
+  "woken_by": [
+    {
+      "binding": "harbor",
+      "entry": "0"
+    }
+  ]
 }
 ```
 
 `result` is `delivered`, `fired_empty` or `stopped`; a stopped one has `stopped_at` (the stage) and
-`reason`; `via` says how it triggered once it got past matching. A delivered one has a `placement`
-whose `delivery` points into the turn's `deliveries`.
+`reason`; `via` says how it triggered once it got past matching, and `woken_by` names the entries whose
+text woke a recursion match. A delivered one has a `placement` whose `delivery` points into the turn's
+`deliveries`.
 
-The `--stdio` method `lore/explain` returns the same document for a session open in the connection
-([`docs/STDIO.md`](STDIO.md)).
+The `--stdio` method `lore/explain` returns the same document for a session open in the connection,
+with `last` and `titles` as `--last` and `--no-titles` ([`docs/STDIO.md`](STDIO.md)).
 
 ### Privacy
 
-- **No entry text without `--with-text`,** in the view and in `--json`. Titles, ids and matched keys are
-  printed; secrets are redacted as in `preview`.
-- **`--with-text`** adds the text of each delivered entry (and the empty text of a fired-empty one),
-  as it was placed, macros expanded. Think before you share such output: it carries the book.
+- **No entry text without `--with-text`,** in the views and in `--json`. Secrets are redacted as in
+  `preview`.
+- **`--with-text`** adds the text of each sent entry (and the empty text of a fired-empty one), as it
+  was placed, macros expanded: under each line of the turn view, and once in the entry view. Think
+  before you share such output: it carries the book.
 - **The text of an entry that fired but was not sent is never printed,** not even with `--with-text`.
   That is exactly the case where an outlet keeps something the author left out of the prompt.
+- **`--no-titles`** leaves the titles out of the trace (`run.includes_titles: false`), and the views
+  also hide matched keys, group names and outlet names, which can give away as much. Entries are then
+  named by their book and id (by id alone when one book is read). The `--json` document itself still
+  carries the matched keys, group and outlet names: share the view, not the JSON, when they matter:
+
+```
+$ rp-core explain --report harbor-trace.json --turn 8 --no-titles
+t8 · 5 sent, 8 not
+
+Changed since the previous reply (t6)
+  ✓ «Harbor» #1   the chat mentioned one of its keys
+  ✓ «Harbor» #10  pulled in by «Harbor» #1
+  ✗ «Harbor» #9   didn't fit: needs 320, 287 left
+
+Sent (5)
+  «Harbor» #0    69  before the character  always on
+  «Harbor» #1   126  after the character   the chat mentioned one of its keys
+  «Harbor» #2    10  after the character   the chat mentioned one of its keys
+  «Harbor» #3     9  after the character   the chat mentioned one of its keys
+  «Harbor» #10   10  after the character   pulled in by «Harbor» #1
+
+Not sent (8)
+  «Mira» #0     not mentioned in the last 2 messages
+  «Harbor» #4   not mentioned in the last 2 messages
+  «Harbor» #5   not mentioned in the last 2 messages
+  «Harbor» #6   not mentioned in the last 2 messages
+  «Harbor» #7   not mentioned in the last 2 messages
+  «Harbor» #8   not mentioned in the last 2 messages
+  «Harbor» #9   didn't fit: needs 320, 287 left
+  «Harbor» #11  switched off
+Budget: 224 of 512 tokens, full: some entries did not fit.
+```
+
+A trace made with `--json --no-titles` still holds the matched keys, the group names and the outlet
+names: `--no-titles` hides them in the views only. Book names stay in both. A session's trace also
+holds the machine's time zone (`run.settings.time_zone`).
 
 ### Limits
 
 - A recorded answer is recomputed under today's books, preset and config, so its explanation can
-  differ from what really happened; the `trace.inputs_changed` warning says when the delivered entries
+  differ from what really happened; the `trace.inputs_changed` warning says when the sent entries
   differ.
-- Entries the Compendium takes out of the lore (typed entries of library books, delivered through the
-  Compendium block) have no line; a warning gives their count. Your notes for the narrator are the
-  `@notes` book, present on the answers where notes existed.
-- A book that another book of the same name shadows is not read, so it is not listed.
+- Entries the Compendium takes out of the lore (typed entries of library books, sent through the
+  Compendium block) are listed as "sent another way (memory)", at the first stage. Your notes for the
+  narrator are the `@notes` book, present on the answers where notes existed.
 - File mode does not read the author's note or a chat-bound lorebook from the chat file's metadata:
-  pass the book with `--lore`. It scans under the card's and the persona's names, replays every swipe as
-  a normal answer and uses each message's date (UTC) for date macros.
+  pass the book with `--lore`. It scans under the card's and the persona's names, replays every swipe
+  as a normal answer and uses each message's date (UTC) for date macros.
+- The suggestions only see what the trace shows: an entry that never got as far as the budget has no
+  size in it, and keywords are known only from the keys that matched.
 - rp-core follows SillyTavern with the deviations in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md):
   recursion stops after 3 loops, whole-word keys use a Unicode word boundary, at-depth entries stay one
   message each, and so on.
 - Exit 5 with a refusal line when there is nothing to explain: no such session, answer or entry, a file
-  that cannot be read, a session and `--card` together or neither. A wrong flag is exit 64.
+  that cannot be read or is not a 0.2 trace, a session and `--card` together or neither. A wrong flag
+  is exit 64: `--turn` with `--all` or `--last`, a view flag with `--json`, `--timeline` on one answer.
 
 ## Importing a SillyTavern chat
 
@@ -3337,13 +3617,14 @@ redacted.
 | `new --card <file\|library id> [--model conn:model] [--preset <id\|file>] [--lore <id\|file>]… [--max-tokens n] [--persona <id\|file>] [--title t] [--tui \| --no-chat] [--json] [--keep-requests] [--provider …]` | Imports the card (and the preset and lorebook files) and creates a session; opens the chat on a terminal (`--tui`: the full-screen TUI), else prints the id (`--json`: `{sessionId, title, greetings}`) |
 | `chat <session> [--keep-requests] [--provider …]` | The chat on a session (lock and crash recovery first) |
 | `tui [session] [--keep-requests] [--provider …]` | Choose a story or open one directly in the full-screen chat ([details](#the-full-screen-tui)). Needs a terminal on stdin and stdout, else exit 64 |
-| `import <file> [--as name] [--json]` | Imports a card, a SillyTavern preset, world info, a character_book or a RoleCall Compendium export into the library; prints its id |
+| `import <file> [--as name] [--json]` | Imports a card, a SillyTavern preset, world info, a character_book or a RoleCall Compendium export into the library; prints its id (`--json`: `{kind, id, path, name, warnings}`, each warning a `code` and `message`, and for some codes `data` naming the field or macro) |
 | `import <chat.jsonl> --card <library id> [--persona <file>] [--model conn:model] [--as title] [--dry-run] [--new] [--json]` | Imports a SillyTavern solo chat as a session, with its swipes and selected version ([details](#importing-a-sillytavern-chat)) |
 | `import <story.rolecall> [--chat main\|all\|<prefix>[,…]] [--model conn:model] [--compendium on\|off] [--as title] [--dry-run] [--new] [--keep-raw] [--json]` | Imports a RoleCall story export: its library items, then one session per chosen chat (the main one by default); prints a line per item and session, the warnings and the hints ([details](#continuing-a-rolecall-story)) |
 | `send <session> [text] [--kind reply\|swipe\|continue] [--guidance t] [--json] [--provider …]` | One turn. `reply` needs text (`-` reads stdin); `swipe` and `continue` take none |
 | `preview <session> [--draft t] [--turn id] [--wire] [--verdicts] [--json] [--provider …]` | The request a turn would send, never sent: the next turn's, a reply to a draft, or a past answer's |
-| `explain <session> [--turn id \| --all] [--entry book:id] [--json] [--with-text] [--provider …]` | For every lore entry on a session's answers: whether it reached the model and, if not, where and why it stopped; reads the journal, writes nothing ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)) |
-| `explain --card <file\|id> [--lore <file\|id>]… [--persona <file>] [--preset <file\|id>] --chat <st-chat.jsonl> [--turn N \| --all] [--entry book:id] [--seed N] [--window N] [--json] [--with-text]` | The same for a SillyTavern chat export replayed over the card and books given, without a session; writes nothing |
+| `explain <session> [--turn id \| --all \| --last N] [--entry book:id] [--timeline] [--ids] [--no-titles] [--changes all] [--json] [--with-text] [--provider …]` | For every lore entry on a session's answers: whether it reached the model and, if not, where and why it stopped; one answer's turn view, or with `--all` / `--last` the book report; reads the journal, writes nothing ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)) |
+| `explain --card <file\|id> [--lore <file\|id>]… [--persona <file>] [--preset <file\|id>] --chat <st-chat.jsonl\|story.rolecall> [--turn N \| --all \| --last N] [--entry book:id] [--seed N] [--window N] [--source-engine name] [view flags] [--json] [--with-text]` | The same for a SillyTavern chat export or a RoleCall story replayed over the card and books given, without a session (view flags: `--timeline`, `--ids`, `--no-titles`, `--changes all`); writes nothing |
+| `explain --report <trace.json> [--turn N \| --all \| --last N] [--entry book:id] [view flags] [--json] [--with-text]` | Shows a trace saved with `--json` again, in any view, without the engine ([details](#saving-a-trace-and-showing-it-again---report)) |
 | `probe [conn[:model]] [--active] [--write] [--json]` | The server's catalog: kind, models, windows, slots (advice only), on a local server what it said about itself and the [slot pinning](#rp-core-probe) a session would get, and the caps a model gets; `--active` also tries one model with a few tiny calls ([details](#active-probes)); `--write` stores what was learned |
 | `bench ttft [conn:model] [--rounds N] [--prompt-tokens N] [--tail-tokens N] [--agent-tokens N] [--agent-shared PCT] [--pin auto\|on\|off] [--json]` | Times the first token and checks that the server keeps the narrator's prompt cached across an agent's call; makes 3 real calls per round ([details](#rp-core-bench-ttft)). Exit 1 on a FAIL |
 | `models <conn> [--json]` | The connection's model ids |

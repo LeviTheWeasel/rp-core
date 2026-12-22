@@ -105,7 +105,7 @@ export function cmdImportStChat(a: ImportStChatArgs): number {
       throw new StChatError(`could not create session: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  const warnings = [...chat.warnings, ...(chat.characterName && chat.characterName !== character.name
+  const warnings = [...chat.warnings.map((w) => w.message), ...(chat.characterName && chat.characterName !== character.name
     ? [`chat names ${JSON.stringify(chat.characterName)} but --card is ${JSON.stringify(character.name)}`] : [])];
   if (a.json) a.io.out.write(`${JSON.stringify({ kind: 'session', id, title, messages: chat.messages, versions: chat.versions, dryRun: a.dryRun, warnings })}\n`);
   else {

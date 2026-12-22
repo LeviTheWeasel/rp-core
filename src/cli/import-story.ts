@@ -53,9 +53,10 @@ import {
   type StoryImportOptions,
   type StoryImportPlan,
 } from '../formats/rolecall-import.ts';
-import { bookHash, booksFromRows, parseStory, personaFromRow, presetFromRow, type StoryBundle, type StoryChat, type StoryMember } from '../formats/rolecall-story.ts';
+import { chatFaults, storyMembers } from '../formats/rolecall-archive.ts';
+import { bookHash, booksFromRows, parseStory, personaFromRow, presetFromRow, type StoryBundle, type StoryChat } from '../formats/rolecall-story.ts';
 import { isRecord } from '../formats/wire.ts';
-import { isZip, openZip, ZipError, type ZipArchive } from '../formats/zip.ts';
+import { ZipError, type ZipArchive } from '../formats/zip.ts';
 import { parseEntry, type DeepPartial, type EntryInput, type SessionConfig, type SessionHeader } from '../session/entries.ts';
 import { mergePatch } from '../session/fold.ts';
 import { checkHeaderForCreate, fsyncDir, readSessionFile, sessionsDir } from '../session/log.ts';
@@ -68,27 +69,6 @@ const errMessage = (e: unknown): string => (e instanceof Error ? e.message : Str
 const errCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : undefined);
 const short = (id: string): string => id.slice(0, 8);
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-
-/**
- * A ZIP that holds a manifest.json: the story importer takes it (D-185), whatever the manifest says
- * (parseStory names a manifest of another format). null: not a ZIP. `error`: a ZIP that cannot be
- * read, or one without a manifest at its top (said in plain words: no other archive is imported).
- */
-export function storyArchive(bytes: Uint8Array): { zip: ZipArchive } | { error: string } | null {
-  if (!isZip(bytes)) return null;
-  let zip: ZipArchive;
-  try {
-    zip = openZip(bytes);
-  } catch (e) {
-    return { error: `not a readable ZIP archive (${errMessage(e)})` };
-  }
-  if (zip.has('manifest.json')) return { zip };
-  const nested = zip.entries.find((e) => !e.dir && e.name.endsWith('/manifest.json'));
-  const inside = nested ? ` (one is inside ${nested.name.slice(0, -'manifest.json'.length)}: the archive was repacked)` : '';
-  return {
-    error: `a ZIP archive with no manifest.json at its top${inside}; the only archive rp-core imports is a RoleCall story export, which has one: import the .rolecall file as RoleCall exported it`,
-  };
-}
 
 export interface ImportStoryArgs {
   home: string;
@@ -335,33 +315,6 @@ function planOrRefuse(bundle: StoryBundle, opts: StoryImportOptions, chats: read
   }
 }
 
-/**
- * Why no chat folder of the zip could be read, when the parser found none (robust#6): the three
- * faults its chat reading refuses — no chat.json, not a JSON object (or not JSON), no id.
- */
-function chatFaults(zip: ZipArchive): string[] {
-  const dirs = new Set<string>();
-  for (const e of zip.entries) {
-    const parts = e.name.split('/');
-    if (!e.dir && parts.length === 3 && parts[0] === 'chats') dirs.add(`chats/${parts[1]}`);
-  }
-  const out: string[] = [];
-  for (const dir of [...dirs].sort()) {
-    const at = `${dir}/chat.json`;
-    if (!zip.has(at)) {
-      out.push(`${dir}: no chat.json`);
-      continue;
-    }
-    try {
-      const v = JSON.parse(zip.text(at)) as unknown;
-      if (!isRecord(v)) out.push(`${at}: not a JSON object`);
-      else if (!((typeof v.id === 'string' && v.id.trim() !== '') || (typeof v.id === 'number' && Number.isFinite(v.id)))) out.push(`${at}: the chat has no id`);
-    } catch (e) {
-      out.push(`${at}: ${e instanceof SyntaxError ? `not valid JSON (${e.message})` : errMessage(e)}`);
-    }
-  }
-  return out;
-}
 
 // ---- warnings ----------------------------------------------------------------------------------------
 
@@ -721,12 +674,9 @@ export async function cmdImportStory(a: ImportStoryArgs): Promise<number> {
 
   // Members on demand: story.jsonl (the same data again) is never inflated.
   const zip = a.zip;
-  function* members(): Generator<StoryMember> {
-    for (const e of zip.entries) if (!e.dir && e.name !== 'story.jsonl') yield { name: e.name, data: zip.read(e.name) };
-  }
   let parsed: ReturnType<typeof parseStory>;
   try {
-    parsed = parseStory(members());
+    parsed = parseStory(storyMembers(zip));
   } catch (e) {
     if (e instanceof ZipError) throw new StoryImportError(`${base}: ${e.message}`);
     throw e;
