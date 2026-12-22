@@ -2568,6 +2568,83 @@
                   ]
                 },
                 "method": {
+                  "const": "lore/explain"
+                }
+              },
+              "required": [
+                "jsonrpc",
+                "method"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "turnId": {
+                      "type": "string"
+                    },
+                    "all": {
+                      "anyOf": [
+                        {
+                          "const": false
+                        },
+                        {
+                          "const": true
+                        }
+                      ]
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "withText": {
+                      "anyOf": [
+                        {
+                          "const": false
+                        },
+                        {
+                          "const": true
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sessionId"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "jsonrpc": {
+                  "const": "2.0"
+                },
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "method": {
                   "const": "director/show"
                 }
               },
@@ -4420,6 +4497,9 @@
                         },
                         {
                           "const": "historian"
+                        },
+                        {
+                          "const": "host"
                         }
                       ]
                     },

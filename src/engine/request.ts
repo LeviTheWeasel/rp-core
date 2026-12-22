@@ -152,7 +152,10 @@ export interface RequestInput {
    * loaded here (loadLibrary) and the view folded again at upTo with that seed.
    */
   library?: SessionLibrary;
-  /** Also return the lore verdicts (preview, /lore test) [D-45]. */
+  /**
+   * Also return the lore verdicts (preview, /lore test) [D-45], and (D-247) the lore destination log
+   * on `asm.loreDestinations` of the request that is sent (pass A or B, whichever goes).
+   */
   explain?: boolean;
   /**
    * D-195 (ux#2): only whether the request can be built (pass A alone; the file comment). 'bound':
@@ -169,6 +172,12 @@ export interface RequestInput {
    * tier 1) and trace.compendium.source. Absent: no recall (M5a's selector, source 'lexical').
    */
   recall?: RecallInput;
+  /**
+   * The token correction to use instead of the one learned from the path (D-50). Only the explain
+   * replay sets it (D-251: an imported chat has no samples, so it counts raw, factor 1); a turn and
+   * a preview always learn it.
+   */
+  tokenFactor?: number;
 }
 
 /** M5c (D-203): recall's part of a request (RequestInput.recall, compendiumBlockInput). */
@@ -633,6 +642,24 @@ export function shapeRequest(
   return { shaped, notices: keyed(out.notices) };
 }
 
+/**
+ * The books a request's lore run reads, before assemble's "read once by name" (loreSources): C5's
+ * notes book first ('@notes', from the path's live notes; none without notes), then the session's
+ * books with their Compendium entries routed out (D-142; the same array when nothing is routed).
+ * `routed` is the session's books alone, `withNotes` puts the notes book in front of a list. The
+ * explain trace (D-249) reads the same books through this, so its accounting matches the run.
+ */
+export function requestLorebooks(
+  lib: SessionLibrary,
+  config: SessionConfig,
+  view: PathView,
+): { routed: LoreSource[]; lorebooks: LoreSource[]; withNotes: (books: LoreSource[]) => LoreSource[] } {
+  const notes = notesBook(view.compendium);
+  const routed = routeBooks(lib.sources, compendiumConfigOf(config));
+  const withNotes = (books: LoreSource[]): LoreSource[] => (notes ? [{ key: NOTES_BOOK_KEY, book: notes }, ...books] : books);
+  return { routed, lorebooks: withNotes(routed), withNotes };
+}
+
 /** §6.2 steps 4–5 for the primary route: everything a turn sends, nothing written, nothing sent. */
 export function buildRequest(input: RequestInput): BuiltRequest {
   const { plan } = input;
@@ -679,7 +706,7 @@ export function buildRequest(input: RequestInput): BuiltRequest {
       : foldViewAt(input.header, input.tree, plan.upTo, { library: lib.seed });
   // D-50: the model's token correction, learned from the earlier answers on this path that were
   // counted the same way.
-  const tokenFactor = tokenFactorFor(input.tree, view, primary.model, input.counter.id);
+  const tokenFactor = input.tokenFactor ?? tokenFactorFor(input.tree, view, primary.model, input.counter.id);
   const compendium = resolveCompendium(plan.config.compendium);
   if (compendium.enabled) notices.push(...compendiumNotices(view.compendium));
   // D-195: the bound check reads no lore and no Compendium input (the file comment).
@@ -687,10 +714,10 @@ export function buildRequest(input: RequestInput): BuiltRequest {
   // C5: the path's live notes are one more book, before the session's (the lore engine gathers
   // '@notes' after '@card'); none without notes, so an M2 request stays as it was. D-142: the
   // Compendium entries of readable books leave the lore (the same array when there is none).
-  const notes = notesBook(view.compendium);
-  const routed = routeBooks(lib.sources, compendiumConfigOf(plan.config));
-  const withNotes = (books: LoreSource[]): LoreSource[] => (notes ? [{ key: NOTES_BOOK_KEY, book: notes }, ...books] : books);
-  const lorebooks = bound ? [] : withNotes(routed);
+  const read = requestLorebooks(lib, plan.config, view);
+  const routed = read.routed;
+  const withNotes = read.withNotes;
+  const lorebooks = bound ? [] : read.lorebooks;
   const block = bound ? undefined : compendiumBlockInput(view, input.tree, compendium, window, plan.guidance, input.recall);
   const recap = bound ? undefined : recapRequest(view, input.tree, plan.upTo, compendium, window);
 

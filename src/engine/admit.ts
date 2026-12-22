@@ -20,6 +20,13 @@ export const GUIDANCE_MAX = 10_000;
 
 const KINDS: ReadonlySet<string> = new Set(['reply', 'swipe', 'continue']);
 
+/**
+ * What admission reads of the engine: the connections, the --provider override and the home's
+ * preset library. Narrower than EngineCtx so a read-only rebuild (explain, D-250) can admit a past
+ * answer without an Engine.
+ */
+export type AdmitCtx = Pick<EngineCtx, 'home' | 'connections' | 'providerOverride'>;
+
 export interface AdmitState {
   busy: boolean;
   heldOpen: boolean;
@@ -101,13 +108,13 @@ export function checkOnError(v: unknown): 'drop' | 'keep' {
 const textOf = (m: MessageView): string => m.blocks.reduce((s, b) => (b.k === 'text' ? s + b.text : s), '');
 
 /** The connection a binding names, or the process-wide override (CLI --provider). */
-export function resolveConnection(ctx: EngineCtx, connId: string): Connection | undefined {
+export function resolveConnection(ctx: AdmitCtx, connId: string): Connection | undefined {
   if (ctx.providerOverride) return ctx.providerOverride;
   return Object.hasOwn(ctx.connections, connId) ? ctx.connections[connId] : undefined;
 }
 
 /** config.preset → a valid Preset, or Refusal preset_missing. */
-export function resolvePreset(ctx: EngineCtx, ref: string): Preset {
+export function resolvePreset(ctx: AdmitCtx, ref: string): Preset {
   if (ref === 'builtin') return BUILTIN_PRESET;
   let raw: unknown;
   try {
@@ -125,7 +132,7 @@ export function resolvePreset(ctx: EngineCtx, ref: string): Preset {
 }
 
 /** The narrator's primary route; Refusal no_connection when the binding names nothing known. */
-export function resolvePrimary(ctx: EngineCtx, config: SessionConfig): Route {
+export function resolvePrimary(ctx: AdmitCtx, config: SessionConfig): Route {
   const binding = config.roles.narrator;
   const conn = resolveConnection(ctx, binding.conn);
   if (!conn) throw new Refusal('no_connection', `no connection '${binding.conn}' for the narrator`);
@@ -140,7 +147,7 @@ export function resolvePrimary(ctx: EngineCtx, config: SessionConfig): Route {
  * fields. A missing connection or caps that cannot be resolved give route null (the record says
  * no_connection); never a Refusal. providerOverride applies (resolveConnection).
  */
-export function resolveDirector(ctx: EngineCtx, config: SessionConfig, narrator: { binding: Binding; primary: Route }): { binding: Binding; route: Route | null } {
+export function resolveDirector(ctx: AdmitCtx, config: SessionConfig, narrator: { binding: Binding; primary: Route }): { binding: Binding; route: Route | null } {
   const role = config.roles.director;
   if (role === undefined || role === 'narrator') return { binding: { conn: narrator.binding.conn, model: narrator.binding.model }, route: narrator.primary };
   const conn = resolveConnection(ctx, role.conn);
@@ -159,7 +166,7 @@ export function resolveDirector(ctx: EngineCtx, config: SessionConfig, narrator:
  * connection that is missing or whose caps cannot be resolved gives route null (the lane waits).
  * providerOverride applies. (Moved here from lane.ts in M5c, which re-exports it: recall follows it.)
  */
-export function resolveRecorder(ctx: EngineCtx, config: SessionConfig): { binding: Binding; route: Route | null } {
+export function resolveRecorder(ctx: AdmitCtx, config: SessionConfig): { binding: Binding; route: Route | null } {
   const role = config.roles.recorder;
   const narrator = config.roles.narrator;
   const own = role !== undefined && role !== 'narrator';
@@ -182,7 +189,7 @@ export function resolveRecorder(ctx: EngineCtx, config: SessionConfig): { bindin
  * connection or caps that cannot be resolved give route null (the record says no_connection); never a
  * Refusal. providerOverride applies.
  */
-export function resolveRecall(ctx: EngineCtx, config: SessionConfig): { binding: Binding; route: Route | null } {
+export function resolveRecall(ctx: AdmitCtx, config: SessionConfig): { binding: Binding; route: Route | null } {
   const role = config.roles.recall;
   if (role === undefined || role === 'recorder') return resolveRecorder(ctx, config);
   const narrator = config.roles.narrator;
@@ -220,7 +227,7 @@ function placeKind(kind: TurnKind, view: PathView): { parent: string; target?: s
   }
 }
 
-export function admitTurn(ctx: EngineCtx, s: AdmitState, opts: RunTurnOptions): AdmittedTurn {
+export function admitTurn(ctx: AdmitCtx, s: AdmitState, opts: RunTurnOptions): AdmittedTurn {
   if (s.busy) throw new Refusal('session_busy', 'a turn is already running in this session');
   if (s.heldOpen) throw new Refusal('held_pending', 'an answer held by a conflict must be committed or discarded first');
   if (typeof opts !== 'object' || opts === null) throw new Refusal('invalid_params', 'runTurn needs options');

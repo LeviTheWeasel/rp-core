@@ -10,6 +10,7 @@ import type { CEntry, CompendiumView, EntryType, Rec } from '../agents/compendiu
 import type { TreeNode } from '../agents/compendium/tree.ts';
 import type { HistorySearch } from '../tools/builtin/history.ts';
 import type { LoreVerdict } from '../lore/engine.ts';
+import type { LoreDestination } from '../prompt/assemble/destinations.ts';
 import type { ModelCaps, PromptMsg, Provider, ProviderError, ToolSpec } from '../providers/types.ts';
 import type { Usage } from '../providers/types.ts';
 import type { DeepPartial, RecallRecord, SessionConfig, SessionHeader, Trace, TurnKind } from '../session/entries.ts';
@@ -353,6 +354,11 @@ export type PreviewResult =
        * are the raw counts the request rows show.
        */
       loreUse?: { used: number; factor: number };
+      /**
+       * D-247, with explain: where each lore bucket's joined text landed in the request (srcs of the
+       * assembled messages, which `messages` carries split on '+' after shaping, or 'prefill').
+       */
+      loreDestinations?: LoreDestination[];
       /** Provider.wire() of the primary connection, when it has one (no headers). */
       wire?: { url: string; body: unknown };
     }

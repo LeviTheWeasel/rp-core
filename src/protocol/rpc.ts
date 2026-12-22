@@ -16,6 +16,8 @@ import type { EntryType } from '../agents/compendium/types.ts';
 import { directorAt } from '../agents/director/state.ts';
 import { effectiveRecall } from '../engine/recall.ts';
 import { buildTree } from '../session/tree.ts';
+import { explainRecorded, readRecordedSession, type ExplainCtx } from '../explain/replay.ts';
+import { hasEntry, parseEntryRef, redactTrace, refLabel, selectEntry, withSkipped } from '../explain/output.ts';
 import {
   InvalidParams, booleanParam, numberParam, objectParam, paramsOf, stringParam, stringArrayParam,
   type RpcId, type RpcRequest,
@@ -31,7 +33,29 @@ export interface RpcCatalog {
 export interface RpcControl { stopTurns(): void }
 /** Longest request line read from the client, in bytes; a longer one is dropped with -32600. */
 export const RPC_MAX_LINE_BYTES = 16 * 1024 * 1024;
-export interface RpcRunOptions { signal?: AbortSignal; onReady?: (control: RpcControl) => void; sessionDefaults?: DeepPartial<SessionConfig>; maxLineBytes?: number }
+export interface RpcRunOptions {
+  signal?: AbortSignal;
+  onReady?: (control: RpcControl) => void;
+  sessionDefaults?: DeepPartial<SessionConfig>;
+  maxLineBytes?: number;
+  /**
+   * lore/explain (D-256): the read-only context a past answer is rebuilt in (the host's connections,
+   * the engine's zone and counter). Without it the method is refused with no_connection.
+   */
+  explain?: ExplainCtx;
+  /** The scrub applied to events (§13), applied to every string of a lore/explain result too. */
+  redact?: (text: string) => string;
+}
+
+/** A method's own refusal whose code is not one of the engine's (lore/explain's build failures): -32000 like a Refusal. */
+class MethodRefusal extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'MethodRefusal';
+    this.code = code;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -267,6 +291,24 @@ export async function runRpc(input: AsyncIterable<Uint8Array> | ReadableStream<U
         if (!result.ok) return result;
         return { ok: true, verdicts: result.verdicts ?? [], lore: result.trace.lore, loreUse: result.loreUse, notices: result.notices.filter((notice) => notice.code.startsWith('lore')) };
       }
+      case 'lore/explain': {
+        // D-256: the session must be open here; its journal is read without the lock (D-250), as the CLI reads it.
+        const s = sessionOf(p);
+        const turnId = stringParam(p, 'turnId', true);
+        const all = booleanParam(p, 'all', true) ?? false;
+        const withText = booleanParam(p, 'withText', true) ?? false;
+        const entryText = stringParam(p, 'entry', true);
+        if (turnId !== undefined && all) throw new InvalidParams('turnId and all exclude each other');
+        const entry = entryText === undefined ? undefined : parseEntryRef(entryText);
+        if (entry === null) throw new InvalidParams('entry must be book:id');
+        if (!options.explain) throw new Refusal('no_connection', 'lore/explain is not available in this host');
+        const redact = options.redact ?? ((text: string): string => text);
+        const r = explainRecorded(options.explain, readRecordedSession(home, s.id), { ...(turnId !== undefined ? { turn: turnId } : {}), all, withText });
+        if (!r.ok) throw new MethodRefusal(r.code, redact(r.message));
+        if (entry && !hasEntry(r.trace, entry)) throw new Refusal('not_found', `no entry ${refLabel(entry)} in the books read`);
+        // Skipped answers (all) ride in extensions['rp-core'].skipped: a client has no stderr notice.
+        return redactTrace(withSkipped(entry ? selectEntry(r.trace, entry) : r.trace, r.skipped), redact);
+      }
       case 'director/show': {
         const s = sessionOf(p);
         const { entries } = readSessionFile(home, s.id);
@@ -378,7 +420,7 @@ export async function runRpc(input: AsyncIterable<Uint8Array> | ReadableStream<U
         } catch (e) {
           if (options.signal?.aborted) return;
           if (!Object.hasOwn(request, 'id')) return;
-          if (e instanceof Refusal) send(error(request.id ?? null, -32000, e.message, { code: e.code }));
+          if (e instanceof Refusal || e instanceof MethodRefusal) send(error(request.id ?? null, -32000, e.message, { code: e.code }));
           else if (e instanceof ProviderError) send(error(request.id ?? null, -32000, e.message, { code: e.code }));
           else if (e instanceof InvalidParams) send(error(request.id ?? null, -32602, e.message));
           else if (e instanceof Error && e.message.startsWith('method not found:')) send(error(request.id ?? null, -32601, e.message));

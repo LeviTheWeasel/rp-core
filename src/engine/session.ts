@@ -88,13 +88,13 @@ import type {
   SessionHandle,
   TurnHandle,
 } from './api.ts';
-import { admitTurn, checkOnError, resolveDirector, resolvePreset, resolvePrimary, resolveRecall, resolveRecorder, type Route } from './admit.ts';
+import { admitTurn, checkOnError, resolveDirector, resolvePreset, resolvePrimary, resolveRecall, resolveRecorder, type AdmitCtx, type AdmittedTurn, type Route } from './admit.ts';
 import { effectiveText, messageViewOf, placeCommit } from './commit.ts';
 import { isoNow, type EngineCtx } from './context.ts';
 import { Lane, taskOn, type LaneHost } from './lane.ts';
 import { firstRoundLast, modelRequest, roundFields, streamCall, timeoutsFor } from './narrate.ts';
 import { recoverSession, type RecoverJournal } from './recover.ts';
-import { buildRequest, compendiumConfigOf, compendiumNotices, liveTyped, loadLibrary, maxTokensFor, type RecallInput, type SessionLibrary } from './request.ts';
+import { buildRequest, compendiumConfigOf, compendiumNotices, liveTyped, loadLibrary, maxTokensFor, type BuiltRequest, type RecallInput, type SessionLibrary } from './request.ts';
 import { basisHead, capacityOf, prefetchBasis, recallModeOf, recallSetup, wantsPrefetch } from './recall.ts';
 import { callCaps, ollamaNeeds, serverNotices, type ServerRole } from './server-notices.ts';
 import type { ModelCaps } from '../providers/types.ts';
@@ -284,6 +284,211 @@ function historyChangedSince(entries: readonly Entry[], tree: TreeIndex, header:
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// ---- the preview's request, read-only (shared with explain, D-250) -----------------------------
+
+/** What admission and the request builder read of the engine (narrower than EngineCtx, D-250). */
+export type PreviewCtx = AdmitCtx & Pick<EngineCtx, 'timeZone' | 'counter' | 'toolSets'>;
+
+/**
+ * A session as a preview reads it: the journal and what is folded from it, nothing that writes. An
+ * open session passes its own; explain (D-250) reads the journal without opening the session and
+ * passes the same values, so both rebuild a past answer from equal inputs.
+ */
+export interface PreviewSource {
+  ctx: PreviewCtx;
+  sessionId: string;
+  /** The current header (session-level persona changes applied). */
+  header: SessionHeader;
+  entries: readonly Entry[];
+  tree: TreeIndex;
+  library: SessionLibrary;
+  /** The current view, folded with `library.seed`. */
+  view: PathView;
+  config: SessionConfig;
+  version: number;
+  /** The next turn's seed (drawn once and kept); asked only for a draft or the next turn. */
+  nextSeed(): number;
+  /** The clock, for a draft or the next turn (a past answer has its own time). */
+  now(): string;
+}
+
+/** The request a preview shows, before the PreviewResult is put together. */
+export interface PreviewBuilt {
+  ok: true;
+  plan: AdmittedTurn;
+  built: Extract<BuiltRequest, { ok: true }>;
+  /** The rebuilt request's trace, as a turn would store it (traceForSent). */
+  sent: Trace;
+  /** The request's notices (each once), plus preview_inputs_changed for a past answer. */
+  notices: Notice[];
+}
+
+/** The past answer's recall input (M5c, D-203): its own record's picks and its trace's source (ruling K). */
+function previewRecall(tree: TreeIndex, id: string, past: Trace | undefined): RecallInput | undefined {
+  const own = tree.msgs.get(id)?.recall;
+  const rec = own === undefined ? null : checkRecallRecord(own);
+  const source = past?.compendium?.source;
+  if (rec === null && source === undefined) return undefined;
+  return { picks: recallPicks(rec), source: source ?? rec?.source ?? 'lexical' };
+}
+
+/**
+ * M4 (D-106): the depth-1 directive a preview shows. A past answer (`turn`): its stored directive,
+ * re-rendered, so /trace and /preview --turn show what was sent (whatever the Director's setting is
+ * today). The next turn, while the Director is on: the replaced answer's directive when the swipe
+ * would reuse its plan, else the stub.
+ */
+function previewDirective(
+  header: SessionHeader,
+  tree: TreeIndex,
+  plan: { kind: TurnKind; target?: string; guidance?: string; config: SessionConfig },
+  turn: string | undefined,
+): DepthInsert[] {
+  if (turn !== undefined) return directiveInsert(checkRecord(tree.msgs.get(turn)?.dir)?.directive);
+  if (plan.config.director?.enabled !== true) return [];
+  if (plan.kind === 'swipe' && plan.target !== undefined && swipeReuses(plan.config, plan.guidance)) {
+    const reused = reusedRecord(tree, plan.target, header.cast.persona);
+    if (reused !== null) return directiveInsert(reused.directive);
+  }
+  return stubInsert();
+}
+
+/**
+ * M2 (§6.1, §12.4 /preview), D-250: the request a turn would send, built by the turn's own
+ * buildRequest, and nothing written. SessionImpl.preview and explain's recorded mode both call
+ * this, so a past answer's verdicts are equal by construction. Refusals are thrown; a request
+ * that cannot be built comes back as ok:false.
+ */
+export function previewRequest(
+  src: PreviewSource,
+  opts: PreviewOptions,
+): PreviewBuilt | { ok: false; code: 'context_length_exceeded' | 'preset_invalid' | 'assemble_failed'; message: string } {
+  if (!isObject(opts)) throw new Refusal('invalid_params', 'preview options must be an object');
+  if (opts.draft !== undefined && typeof opts.draft !== 'string') throw new Refusal('invalid_params', 'draft must be a string');
+  if (opts.turn !== undefined && typeof opts.turn !== 'string') throw new Refusal('invalid_params', 'turn must be a message id');
+  if (opts.explain !== undefined && typeof opts.explain !== 'boolean') throw new Refusal('invalid_params', 'explain must be a boolean');
+  if (opts.draft !== undefined && opts.turn !== undefined) throw new Refusal('invalid_params', 'draft and turn exclude each other');
+
+  const { ctx, header, tree, library, config } = src;
+  const current = src.view;
+  let view = current;
+  // The kind admission checks, and the kind the request is built as (a past swipe is admitted as
+  // the reply to its U: same prompt).
+  let admitKind: TurnKind;
+  let kind: TurnKind | undefined;
+  // A past answer's own seed; else the next turn's, drawn once admission passed.
+  let seed: number | undefined;
+  let now: string;
+  let past: Trace | undefined;
+  let guided: { guidance: string; rejected?: string } | undefined;
+
+  if (opts.turn !== undefined) {
+    // A past answer: the path up to the user message it answers, that turn's seed and clock.
+    const id = opts.turn;
+    const entry = tree.msgs.get(id);
+    if (!entry) throw new Refusal('not_found', `no message ${id}`);
+    const m = current.path.find((x) => x.id === id);
+    if (!m) throw new Refusal('invalid_params', `message ${id} is not on the active path`);
+    if (m.role !== 'assistant' || m.parent === null || entry.gen?.kind !== 'model' || !entry.trace) {
+      throw new Refusal('invalid_params', `message ${id} is not a model answer with a trace`);
+    }
+    past = entry.trace;
+    seed = past.seed;
+    now = past.now;
+    view = foldViewAt(header, tree, m.parent, { library: library.seed });
+    admitKind = 'reply';
+    kind = m.swipe.index > 0 ? 'swipe' : 'reply';
+    // A guided re-roll is rebuilt with its direction (gen.guidance) and, when today's config shows
+    // it, the text of the answer it replaced (the turn's target) as that answer reads now.
+    const guidance = entry.gen.guidance;
+    if (guidance) {
+      guided = { guidance };
+      const turn = entry.turn === undefined ? undefined : src.entries.find((e) => e.t === 'turn' && e.turn === entry.turn);
+      const target = turn?.t === 'turn' ? turn.target : undefined;
+      if (config.swipe.showRejected && target !== undefined && tree.msgs.has(target)) guided.rejected = effectiveText(tree, target);
+    }
+  } else if (opts.draft !== undefined) {
+    view = withDraft(current, opts.draft);
+    admitKind = 'reply';
+    now = src.now();
+  } else {
+    // What the next turn would be: a reply to a user head, else a swipe of the head answer (/r).
+    admitKind = current.path.at(-1)?.role === 'user' ? 'reply' : 'swipe';
+    now = src.now();
+  }
+
+  // The turn's admission (§6.2 step 1), minus what is about writing: a preview never waits for a
+  // running turn or a held answer, and has no version to be stale against.
+  const admitted = admitTurn(ctx, { busy: false, heldOpen: false, version: src.version, view, config }, { kind: admitKind, expectedVersion: src.version });
+  const plan = kind === undefined ? admitted : { ...admitted, kind, ...guided };
+  seed ??= src.nextSeed();
+  const explain = opts.explain === true;
+  const placements = previewDirective(header, tree, plan, opts.turn);
+  // M5c (D-203; §7.4.2 "/preview --turn rebuilds the block from prep.recall"): a past answer's tier 1
+  // is its RecallRecord's picks, with the source its trace names. A preview never calls recall.
+  const recall = opts.turn !== undefined ? previewRecall(tree, opts.turn, past) : undefined;
+
+  const built = buildRequest({
+    home: ctx.home,
+    sessionId: src.sessionId,
+    header,
+    tree,
+    view,
+    plan,
+    seed,
+    now,
+    timeZone: ctx.timeZone,
+    counter: ctx.counter,
+    // M4 (D-106): the Director is never called by a preview.
+    placements,
+    library,
+    ...(explain ? { explain: true } : {}),
+    ...(ctx.toolSets ? { toolSets: ctx.toolSets } : {}),
+    ...(recall !== undefined ? { recall } : {}),
+  });
+  if (!built.ok) {
+    // A shape failure is the request failing to build, as assemble's own.
+    return { ok: false, code: built.code === 'shape_failed' ? 'assemble_failed' : built.code, message: built.message };
+  }
+
+  // Every notice once (by its key), none of them marked as told: the next turn still tells them.
+  const notices: Notice[] = [];
+  const keys = new Set<string>();
+  for (const n of built.notices) {
+    if (keys.has(n.key)) continue;
+    keys.add(n.key);
+    notices.push(n.notice);
+  }
+  const native = built.tools?.transport === 'native' ? built.tools.specs : undefined;
+  const sent = traceForSent(built.asm.trace, built.shaped.messages, built.shaped.prefill, native);
+  if (past && opts.turn !== undefined) {
+    const answer = tree.msgs.get(opts.turn)!;
+    const was = answer.gen;
+    const named = inputsChanged(past, built.asm.trace);
+    const changed = [
+      ...named,
+      ...sentChanged(past, sent, {
+        history: historyChangedSince(src.entries, tree, header, answer.parent!, answer.seq, library.seed),
+        presetOrBooks: named.length > 0,
+        compendium: compendiumChanged(past, built.asm.trace),
+        presetChanged: past.presetHash !== built.asm.trace.presetHash,
+        model: {
+          ...(was?.connection !== undefined ? { past: `${was.connection}:${was.model ?? '?'}` } : {}),
+          now: `${plan.primary.conn.id}:${plan.primary.model}`,
+        },
+      }),
+    ];
+    if (changed.length > 0) {
+      notices.push({
+        level: 'info',
+        code: 'preview_inputs_changed',
+        message: `Since this answer was written, ${changed.join(', ')} changed: the preview is built with today's.`,
+      });
+    }
+  }
+  return { ok: true, plan, built, sent, notices };
+}
 
 /**
  * The path messages the head answer's request sent (§7.5 "(in context)"): every visible path
@@ -1059,146 +1264,26 @@ export class SessionImpl implements SessionHandle, TurnHost, RecoverJournal, Lan
     return { text: result.text, ...(result.usage ? { usage: result.usage } : {}) };
   }
 
-  /**
-   * M5c: the recall input a past answer's request had: its record's picks and the trace's source (none:
-   * as M5a). The message's own record, not a later continue's (ruling K): the preview rebuilds the
-   * request `past` (the message's own trace) was written for.
-   */
-  private previewRecall(tree: TreeIndex, id: string, past: Trace | undefined): RecallInput | undefined {
-    const own = tree.msgs.get(id)?.recall;
-    const rec = own === undefined ? null : checkRecallRecord(own);
-    const source = past?.compendium?.source;
-    if (rec === null && source === undefined) return undefined;
-    return { picks: recallPicks(rec), source: source ?? rec?.source ?? 'lexical' };
-  }
-
   private buildPreview(opts: PreviewOptions): PreviewResult {
-    if (!isObject(opts)) throw new Refusal('invalid_params', 'preview options must be an object');
-    if (opts.draft !== undefined && typeof opts.draft !== 'string') throw new Refusal('invalid_params', 'draft must be a string');
-    if (opts.turn !== undefined && typeof opts.turn !== 'string') throw new Refusal('invalid_params', 'turn must be a message id');
-    if (opts.explain !== undefined && typeof opts.explain !== 'boolean') throw new Refusal('invalid_params', 'explain must be a boolean');
-    if (opts.draft !== undefined && opts.turn !== undefined) throw new Refusal('invalid_params', 'draft and turn exclude each other');
-
-    const header = this.header();
-    const tree = this.tree();
-    const library = this.library();
-    const current = this.view();
-    let view = current;
-    // The kind admission checks, and the kind the request is built as (a past swipe is admitted as
-    // the reply to its U: same prompt).
-    let admitKind: TurnKind;
-    let kind: TurnKind | undefined;
-    // A past answer's own seed; else the next turn's, drawn once admission passed.
-    let seed: number | undefined;
-    let now: string;
-    let past: Trace | undefined;
-    let guided: { guidance: string; rejected?: string } | undefined;
-
-    if (opts.turn !== undefined) {
-      // A past answer: the path up to the user message it answers, that turn's seed and clock.
-      const id = opts.turn;
-      const entry = tree.msgs.get(id);
-      if (!entry) throw new Refusal('not_found', `no message ${id}`);
-      const m = current.path.find((x) => x.id === id);
-      if (!m) throw new Refusal('invalid_params', `message ${id} is not on the active path`);
-      if (m.role !== 'assistant' || m.parent === null || entry.gen?.kind !== 'model' || !entry.trace) {
-        throw new Refusal('invalid_params', `message ${id} is not a model answer with a trace`);
-      }
-      past = entry.trace;
-      seed = past.seed;
-      now = past.now;
-      view = foldViewAt(header, tree, m.parent, { library: library.seed });
-      admitKind = 'reply';
-      kind = m.swipe.index > 0 ? 'swipe' : 'reply';
-      // A guided re-roll is rebuilt with its direction (gen.guidance) and, when today's config shows
-      // it, the text of the answer it replaced (the turn's target) as that answer reads now.
-      const guidance = entry.gen.guidance;
-      if (guidance) {
-        guided = { guidance };
-        const turn = entry.turn === undefined ? undefined : this.log.entries().find((e) => e.t === 'turn' && e.turn === entry.turn);
-        const target = turn?.t === 'turn' ? turn.target : undefined;
-        if (this.config.swipe.showRejected && target !== undefined && tree.msgs.has(target)) guided.rejected = effectiveText(tree, target);
-      }
-    } else if (opts.draft !== undefined) {
-      view = withDraft(current, opts.draft);
-      admitKind = 'reply';
-      now = this.now();
-    } else {
-      // What the next turn would be: a reply to a user head, else a swipe of the head answer (/r).
-      admitKind = current.path.at(-1)?.role === 'user' ? 'reply' : 'swipe';
-      now = this.now();
-    }
-
-    // The turn's admission (§6.2 step 1), minus what is about writing: a preview never waits for a
-    // running turn or a held answer, and has no version to be stale against.
-    const admitted = admitTurn(this.ctx, { busy: false, heldOpen: false, version: this.ver, view, config: this.config }, { kind: admitKind, expectedVersion: this.ver });
-    const plan = kind === undefined ? admitted : { ...admitted, kind, ...guided };
-    seed ??= this.seedOfNextTurn();
+    const core = previewRequest(
+      {
+        ctx: this.ctx,
+        sessionId: this.id,
+        header: this.header(),
+        entries: this.log.entries(),
+        tree: this.tree(),
+        library: this.library(),
+        view: this.view(),
+        config: this.config,
+        version: this.ver,
+        nextSeed: () => this.seedOfNextTurn(),
+        now: () => this.now(),
+      },
+      opts,
+    );
+    if (!core.ok) return core;
+    const { plan, built, sent, notices } = core;
     const explain = opts.explain === true;
-    const placements = this.previewDirective(tree, plan, opts.turn);
-    // M5c (D-203; §7.4.2 "/preview --turn rebuilds the block from prep.recall"): a past answer's tier 1
-    // is its RecallRecord's picks, with the source its trace names. A preview never calls recall.
-    const recall = opts.turn !== undefined ? this.previewRecall(tree, opts.turn, past) : undefined;
-
-    const built = buildRequest({
-      home: this.ctx.home,
-      sessionId: this.id,
-      header,
-      tree,
-      view,
-      plan,
-      seed,
-      now,
-      timeZone: this.ctx.timeZone,
-      counter: this.ctx.counter,
-      // M4 (D-106): the Director is never called by a preview.
-      placements,
-      library,
-      ...(explain ? { explain: true } : {}),
-      ...(this.ctx.toolSets ? { toolSets: this.ctx.toolSets } : {}),
-      ...(recall !== undefined ? { recall } : {}),
-    });
-    if (!built.ok) {
-      // A shape failure is the request failing to build, as assemble's own.
-      return { ok: false, code: built.code === 'shape_failed' ? 'assemble_failed' : built.code, message: built.message };
-    }
-
-    // Every notice once (by its key), none of them marked as told: the next turn still tells them.
-    const notices: Notice[] = [];
-    const keys = new Set<string>();
-    for (const n of built.notices) {
-      if (keys.has(n.key)) continue;
-      keys.add(n.key);
-      notices.push(n.notice);
-    }
-    const native = built.tools?.transport === 'native' ? built.tools.specs : undefined;
-    const sent = traceForSent(built.asm.trace, built.shaped.messages, built.shaped.prefill, native);
-    if (past && opts.turn !== undefined) {
-      const answer = tree.msgs.get(opts.turn)!;
-      const was = answer.gen;
-      const named = inputsChanged(past, built.asm.trace);
-      const changed = [
-        ...named,
-        ...sentChanged(past, sent, {
-          history: historyChangedSince(this.log.entries(), tree, header, answer.parent!, answer.seq, library.seed),
-          presetOrBooks: named.length > 0,
-          compendium: compendiumChanged(past, built.asm.trace),
-          presetChanged: past.presetHash !== built.asm.trace.presetHash,
-          model: {
-            ...(was?.connection !== undefined ? { past: `${was.connection}:${was.model ?? '?'}` } : {}),
-            now: `${plan.primary.conn.id}:${plan.primary.model}`,
-          },
-        }),
-      ];
-      if (changed.length > 0) {
-        notices.push({
-          level: 'info',
-          code: 'preview_inputs_changed',
-          message: `Since this answer was written, ${changed.join(', ')} changed: the preview is built with today's.`,
-        });
-      }
-    }
-
     const { primary } = plan;
     const { asm, shaped } = built;
     const maxTokens = maxTokensFor(primary, built.reserve);
@@ -1220,6 +1305,8 @@ export class SessionImpl implements SessionHandle, TurnHost, RecoverJournal, Lan
     if (explain) {
       out.verdicts = asm.verdicts ?? [];
       if (asm.loreUse) out.loreUse = asm.loreUse;
+      // D-247: the destination log, passed through as assemble made it (explain only).
+      if (asm.loreDestinations) out.loreDestinations = asm.loreDestinations;
     }
     // What the connection drops from the request (openai-chat samplerFields / stopField read the same caps).
     const spec = primary.caps.samplers;
@@ -1254,22 +1341,6 @@ export class SessionImpl implements SessionHandle, TurnHost, RecoverJournal, Lan
       }
     }
     return out;
-  }
-
-  /**
-   * M4 (D-106): the depth-1 directive a preview shows. A past answer (`turn`): its stored directive,
-   * re-rendered, so /trace and /preview --turn show what was sent (whatever the Director's setting is
-   * today). The next turn, while the Director is on: the replaced answer's directive when the swipe
-   * would reuse its plan, else the stub.
-   */
-  private previewDirective(tree: TreeIndex, plan: { kind: TurnKind; target?: string; guidance?: string; config: SessionConfig }, turn: string | undefined): DepthInsert[] {
-    if (turn !== undefined) return directiveInsert(checkRecord(tree.msgs.get(turn)?.dir)?.directive);
-    if (plan.config.director?.enabled !== true) return [];
-    if (plan.kind === 'swipe' && plan.target !== undefined && swipeReuses(plan.config, plan.guidance)) {
-      const reused = reusedRecord(tree, plan.target, this.header().cast.persona);
-      if (reused !== null) return directiveInsert(reused.directive);
-    }
-    return stubInsert();
   }
 
   configure(patch: DeepPartial<SessionConfig>): void {

@@ -214,6 +214,12 @@ function save<K extends ImportedKind>(
 const isBookWarning = (w: ImportWarning): boolean =>
   /character_books?/.test(w.path) || w.code === 'books_merged' || w.code === 'repaired_json' || w.code === 'chunk_unreadable';
 
+/** What a file converts to, before anything is saved: the library name it would be saved under. */
+export type ReadImport =
+  | { kind: 'character'; name: string; value: Character; warnings: ImportWarning[] }
+  | { kind: 'preset'; name: string; value: Preset; warnings: ImportWarning[] }
+  | { kind: 'lorebook'; name: string; value: LoreBook; warnings: ImportWarning[] };
+
 /**
  * Read a file, convert it and save it to the library. `as` overrides the library name. With
  * `expect`, a file of another kind is refused with 'wrong_kind' before anything is written — except
@@ -221,6 +227,27 @@ const isBookWarning = (w: ImportWarning): boolean =>
  * after the card unless `as` is given).
  */
 export function importFile(home: string, file: string, opts?: { as?: string; expect?: ImportedKind }): ImportResult {
+  const r = readImportFile(file, opts);
+  switch (r.kind) {
+    case 'character':
+      return save(home, 'character', r.name, r.value, r.warnings);
+    case 'preset':
+      return save(home, 'preset', r.name, r.value, r.warnings);
+    case 'lorebook':
+      return save(home, 'lorebook', r.name, r.value, r.warnings);
+    default: {
+      const never: never = r;
+      return never;
+    }
+  }
+}
+
+/**
+ * importFile without the save: the file read, detected, converted and self-checked, and the name it
+ * would be saved under. Writes nothing (explain's file mode reads cards, books and presets with it,
+ * D-251); the same refusals as importFile.
+ */
+export function readImportFile(file: string, opts?: { as?: string; expect?: ImportedKind }): ReadImport {
   let bytes: Uint8Array;
   try {
     bytes = readFileSync(file);
@@ -249,28 +276,28 @@ export function importFile(home: string, file: string, opts?: { as?: string; exp
         const book = card.value.book;
         if (!book) throw new ImportError('wrong_kind', `${base}: expected a lorebook, but this character card has no embedded lorebook`);
         selfCheck(file, 'the embedded book maps to an invalid lorebook', validateLoreBook(book));
-        return save(home, 'lorebook', as ?? card.value.name, book, card.warnings.filter(isBookWarning));
+        return { kind: 'lorebook', name: as ?? card.value.name, value: book, warnings: card.warnings.filter(isBookWarning) };
       }
       selfCheck(file, 'card maps to an invalid character', validateCharacter(card.value));
-      return save(home, 'character', as ?? card.value.name, card.value, card.warnings);
+      return { kind: 'character', name: as ?? card.value.name, value: card.value, warnings: card.warnings };
     }
     case 'st_preset': {
       const r = stPresetToPreset(d.reading, stem);
       selfCheck(file, 'preset maps to an invalid preset', validatePreset(r.value));
-      return save(home, 'preset', as ?? r.value.name, r.value, [...pre, ...r.warnings]);
+      return { kind: 'preset', name: as ?? r.value.name, value: r.value, warnings: [...pre, ...r.warnings] };
     }
     case 'compendium': {
       // Named after `--as`, else `lorebook.name`, else the stem without RoleCall's `.compendium` (D-162).
       const r = readCompendium(d.reading, { fallbackName: stem.replace(/\.compendium$/iu, '').trim() || stem, ...(as !== undefined ? { name: as } : {}) });
       if (r.refused !== undefined) throw new ImportError('unreadable', `${base}: ${r.refused}`);
       selfCheck(file, 'compendium maps to an invalid lorebook', validateLoreBook(r.value));
-      return save(home, 'lorebook', r.value.name, r.value, [...pre, ...r.warnings]);
+      return { kind: 'lorebook', name: r.value.name, value: r.value, warnings: [...pre, ...r.warnings] };
     }
     case 'st_worldinfo':
     case 'character_book': {
       const r = d.kind === 'st_worldinfo' ? worldInfoToLoreBook(d.reading, stem) : characterBookToLoreBook(d.reading, stem);
       selfCheck(file, 'book maps to an invalid lorebook', validateLoreBook(r.value));
-      return save(home, 'lorebook', as ?? r.value.name, r.value, [...pre, ...r.warnings]);
+      return { kind: 'lorebook', name: as ?? r.value.name, value: r.value, warnings: [...pre, ...r.warnings] };
     }
   }
 }

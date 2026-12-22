@@ -62,7 +62,7 @@ export function isInsertSrc(src: string): boolean {
 }
 
 /** Depth as a non-negative integer; NaN (a broken import) behaves like 0 rather than vanishing. */
-function normDepth(depth: number): number {
+export function normDepth(depth: number): number {
   if (Number.isNaN(depth)) return 0;
   return Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(depth)));
 }

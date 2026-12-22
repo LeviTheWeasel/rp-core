@@ -36,26 +36,27 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 6. [The full-screen TUI](#the-full-screen-tui)
 7. [Editing messages and choosing an editor](#editing-messages-and-choosing-an-editor)
 8. [Presets and lorebooks](#presets-and-lorebooks)
-9. [Importing a SillyTavern chat](#importing-a-sillytavern-chat)
-10. [Continuing a RoleCall story](#continuing-a-rolecall-story): [exporting it](#exporting-the-story-from-rolecall),
-   [what comes over](#what-comes-over), [when it does not fit](#when-the-story-does-not-fit)
-11. [Tools and search](#tools-and-search)
-12. [Notes](#notes)
-13. [The Compendium](#the-compendium): [its background agents](#the-background-agents), the
+9. [Why did my lore entry not fire? (`rp-core explain`)](#why-did-my-lore-entry-not-fire-rp-core-explain)
+10. [Importing a SillyTavern chat](#importing-a-sillytavern-chat)
+11. [Continuing a RoleCall story](#continuing-a-rolecall-story): [exporting it](#exporting-the-story-from-rolecall),
+    [what comes over](#what-comes-over), [when it does not fit](#when-the-story-does-not-fit)
+12. [Tools and search](#tools-and-search)
+13. [Notes](#notes)
+14. [The Compendium](#the-compendium): [its background agents](#the-background-agents), the
     [`{{recap}}` slot](#the-recap-slot), [recall](#recall) and [its model](#the-recall-model),
     [the /memory commands](#the-memory-commands), [the keys](#the-compendium-keys)
-14. [The Story Director](#the-story-director)
-15. [Other servers: llama.cpp, LM Studio, OpenRouter and friends](#other-servers)
-16. [Local servers: speed and caching](#local-servers-speed-and-caching): [server setups](#server-setups),
+15. [The Story Director](#the-story-director)
+16. [Other servers: llama.cpp, LM Studio, OpenRouter and friends](#other-servers)
+17. [Local servers: speed and caching](#local-servers-speed-and-caching): [server setups](#server-setups),
     [the notices](#the-notices), [`bench ttft`](#rp-core-bench-ttft)
-17. [Active probes](#active-probes)
-18. [config.toml reference](#configtoml-reference)
-19. [One-shot commands and scripting](#one-shot-commands-and-scripting)
-20. [Recording and replaying a chat](#recording-and-replaying-a-chat)
-21. [Where your data lives](#where-your-data-lives)
-22. [Troubleshooting](#troubleshooting)
-23. [Command reference](#command-reference)
-24. [Development](#development)
+18. [Active probes](#active-probes)
+19. [config.toml reference](#configtoml-reference)
+20. [One-shot commands and scripting](#one-shot-commands-and-scripting)
+21. [Recording and replaying a chat](#recording-and-replaying-a-chat)
+22. [Where your data lives](#where-your-data-lives)
+23. [Troubleshooting](#troubleshooting)
+24. [Command reference](#command-reference)
+25. [Development](#development)
 
 ## What works today
 
@@ -82,7 +83,7 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 | Other UIs (M6) | `rp-core --stdio`: JSON-RPC 2.0, one JSON object per line, for a UI written in any language. Sessions, turns with streamed events, edits while a turn runs and their conflicts, history, the Compendium and recall, lore, the Director, models and probes, with a JSON Schema of the protocol ([`docs/STDIO.md`](STDIO.md)) |
 | Host API (M9) | For a program that embeds rp-core (TypeScript on Bun): hooks before the prompt is built and on the request and the reply, gates that let the host review or change a request before it is sent (over `--stdio` too), one-shot drafts that write nothing (a quiet prompt, or `/impersonate`), and session and record storage the host can plug in ([`docs/M9-HOST.md`](M9-HOST.md)) |
 | Safety | Ctrl+C stops an answer and keeps what arrived; after a crash or `kill -9` the answer comes back as `[interrupted]` |
-| Inspection | `/trace` shows what went into the prompt, which lore fired and why the rest did not, what recall picked, which Compendium entries were picked, what the `{{recap}}` slot held, and the tool rounds; `/preview` prints the exact request before it is sent; `--keep-requests` keeps every request of a turn as a file; `/lore test` explains every lore entry; `/usage` shows tokens and cost; `rp-core probe --active` tests what a model can do |
+| Inspection | `/trace` shows what went into the prompt, which lore fired and why the rest did not, what recall picked, which Compendium entries were picked, what the `{{recap}}` slot held, and the tool rounds; `/preview` prints the exact request before it is sent; `--keep-requests` keeps every request of a turn as a file; `/lore test` explains every lore entry; `rp-core explain` says for every lore entry on every answer of a session, or of a SillyTavern chat export, whether it reached the model and where it stopped ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)); `/usage` shows tokens and cost; `rp-core probe --active` tests what a model can do |
 | Scripting | One-shot commands with JSON events, a scripted fake model for tests, and recording and replaying real model calls; `rp-core compact` shrinks a session's journal |
 
 **Not yet:**
@@ -874,6 +875,231 @@ their own line.
   stdout; the notices and the verdicts go to stderr. A one-shot preview draws its own seed: `{{random}}`, `{{roll}}` and lore entries with
   a probability below 100 % can come out differently in the next `send`. Inside the chat, `/preview`
   and `/lore test` use the next answer's seed.
+
+For the lore of a whole chat, answer by answer, or of a SillyTavern chat you never imported, use
+[`rp-core explain`](#why-did-my-lore-entry-not-fire-rp-core-explain).
+
+## Why did my lore entry not fire? (rp-core explain)
+
+`rp-core explain` goes over the answers of a chat and says, for every entry of every lorebook on every
+answer, whether the entry reached the model and, if it did not, where it stopped and why. It sends
+nothing to a model and writes nothing. It works in two ways:
+
+- **On a session** (recorded): the answers rp-core itself wrote. Use it when you play in rp-core and an
+  entry seems to be missing.
+- **On files** (replayed): a character card, its lorebooks and a SillyTavern chat export, with no
+  session and no import. Use it when you write a card: give it a chat you played in SillyTavern and see
+  what each entry did on every answer.
+
+### The five stages
+
+Every entry goes through five stages. It reaches the model when it passes all of them, and the
+explanation names the first one that stopped it:
+
+| Stage | The question | Why it can stop there |
+|---|---|---|
+| eligibility | May it run on this answer? | switched off, delay not reached, cooling down |
+| match | Did it trigger? | no key matched, its secondary keys failed, a `/regex/` key that does not compile, exclude recursion, the recursion limit (3 loops) |
+| selection | Did it win its roll and its group? | its probability roll, another entry won its inclusion group |
+| admission | Did it fit the budget? | cut by the budget (tried, did not fit), or never tried because an earlier entry overflowed it |
+| placement | Did the prompt take it? | it fired, but the preset has no place for it: its outlet is not in the preset (or has no name), or its slot is not sent |
+
+An entry that passes all five is delivered. One that passes all five with empty text (a "router"
+entry that only wakes others by recursion) is shown as fired with empty text.
+
+### On a session
+
+```bash
+rp-core explain <session>                 # the latest answer
+rp-core explain <session> --turn 16a7     # one answer: its id or a unique prefix, as `rp-core show` prints
+rp-core explain <session> --all           # every answer on the active path, oldest first, then a timeline
+```
+
+Each answer's lore is recomputed from that answer's own seed and time, with the fires really stored
+on its path (so sticky, cooldown and delay are the ones it had) and with today's books, preset and
+config. When that delivers other entries than the answer really sent, because a book or the preset
+was edited since, the turn says so with a warning (`trace.inputs_changed`) and names the entries; the
+lines below it are today's.
+
+The journal is only read: the session is not opened or locked, so `explain` works while a chat or the
+TUI has the same session open. `--provider` (`script:` or `replay:`) gives the narrator's
+connection for the rebuild, as for `preview`; no call is made, so `record:` is refused.
+
+- An answer imported from SillyTavern or RoleCall has no stored request to rebuild: `--turn` refuses
+  it, `--all` skips it with a line on stderr. Use the file mode for such a chat.
+- An answer you extended with Continue cannot be rebuilt either: the continue ran a lore scan of its
+  own that is not stored. `--turn` refuses it, `--all` skips it with a line on stderr.
+- An answer whose request cannot be built today (it no longer fits the window, say) is refused for
+  `--turn` and skipped by `--all`, with the reason on stderr.
+
+### On a SillyTavern chat, without a session
+
+```bash
+rp-core explain --card ./mira.png --lore ./harbor.json --chat ./harbor-chat.jsonl --all
+```
+
+- `--card`: the character card (PNG or JSON) or a library character id. Its embedded lorebook is read.
+- `--lore`: a lorebook file (world info, a `character_book`, a RoleCall Compendium export) or a library
+  id; repeat it for more books, in the order SillyTavern had them.
+- `--persona ./persona.json`: `{name, description}`; without it, the user's name from the chat.
+- `--preset`: a SillyTavern chat-completion preset file, a library id, or `builtin` (the default). The
+  preset decides which places (outlets, `worldInfoBefore`, …) are sent.
+- `--chat`: the chat export (**Manage chat files → Export as .jsonl**). A group chat is refused.
+- `--turn N`: the answer's position in the chat, 0 being the first message (the greeting), so with a
+  greeting and alternating messages the answers are 2, 4, 6, …. A greeting or a user message is not an
+  answer. Default: the last answer.
+- `--seed N`: SillyTavern keeps no seeds, so each answer's seed is derived from this one (default 0)
+  and the answer's position. Probability rolls and group draws can come out differently from what
+  SillyTavern rolled; another `--seed` gives other draws.
+- `--window N`: the context window in tokens. The lore budget is a share of it, so give your model's
+  window. Default: the preset's max context (`openai_max_context`), or 32768 when the preset has none.
+
+The answers are replayed oldest first, each over the messages before it. Sticky, cooldown and delay
+are simulated from the earlier answers' fires, as a live chat would have them. Files are read in
+place, library ids are only read, and nothing is created in the home. The Compendium is off: every
+entry is plain lore. Token counts are raw o200k counts (no correction for the model; in a session
+they are the session's budget tokens).
+
+A `--lore` file is named in the output by the id an import would give it: a book called "Harbor" is
+`harbor`. The card's book is `@card`, the persona's `@persona`. Use those names with `--entry`.
+As in SillyTavern, a world is read once by name: of two books with the same name only the later one
+is read (and a `--lore` book named like the card's own book replaces it). The one left out has no
+lines; each turn says which with an info line (`accounting.book_shadowed`).
+
+### Reading the view
+
+```
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --turn 4
+explain · replayed from files: timers simulated turn by turn, seeds derived from --seed 0
+books: harbor "Harbor" (session, 7 entries)
+units: o200k tokens; ✅ delivered · ❌ stopped · ⚠️ fired but not sent
+
+turn t4 · message df04c2e7 · chat length 4 · seed 2496376458
+  ❌ harbor:0 "mill"    no key matched
+  ❌ harbor:1 "storm"   lost group «weather» to harbor:2
+  ✅ harbor:2 "rain"    key «rain» → after character in #5 · 5
+  ❌ harbor:3 "secret"  no key matched
+  ❌ harbor:4 "beacon"  no key matched
+  ❌ harbor:5 "ghosts"  chance: rolled 24 %, needed below 20 %
+  ❌ harbor:6 "off"     disabled
+  1 of 7 entries delivered · budget 5 of 6144 · 2 passes
+  info: The chat has no seeds: each answer's seed is derived from the run seed 0 and its path index. (replay.simulated_seed)
+```
+
+Each line is one entry: ✅ it reached the model, ❌ it stopped, ⚠️ it fired but was not sent (or fired
+with empty text). Then `book:entry`, its title, and how it fired or why it stopped, with the numbers:
+
+- **Delivered:** how it triggered (`key «rain»`, `keys «x» with secondary`, `constant`, `sticky, 1 more
+  message`, `recursion «x» (pass 1)`), where its text went (`after character`, `depth 2 (system)`, `outlet «scene»`, …), the
+  request message it landed in, numbered as `preview` numbers them (`#5`), and its token count.
+- **Stopped:** `no key matched`, `lost group «weather» to harbor:2`, `chance: rolled 24 %, needed below
+  20 %`, `budget: needs 210, 36 left`, `budget overflowed, not tried (needs 20)`, `cooldown: 2 more messages`, ….
+- **Fired but not sent:** `fired, but outlet «hidden» is not in the preset → not sent`. The entry still
+  starts its sticky and cooldown, as in SillyTavern.
+
+The last lines of a turn count what was delivered, show how much of the lore budget it used, how many
+recursion passes ran, and any warnings. With many entries, the quiet ones (no key matched, disabled)
+are folded into one count line.
+
+With `--all`, a timeline follows the turns: a row per entry, a column per answer.
+
+```
+entry              t2 t4 t6
+harbor:0 "mill"    ✓  ·  ✓
+harbor:1 "storm"   ·  ✗g ·
+harbor:2 "rain"    ·  ✓  ·
+harbor:3 "secret"  ✗u ·  ✗u
+harbor:4 "beacon"  ✓  ·  ·
+harbor:5 "ghosts"  ·  ✗c ·
+harbor:6 "off"     ✗x ✗x ✗x
+· no key matched · ✓ delivered · ✗g lost its group · ✗u outlet not in the preset · ✗c chance · ✗x disabled
+```
+
+`·` is no key matched, `✓` delivered, `○` fired with empty text, `✗` stopped, with one letter for the
+reason; the legend under the table names the letters it used.
+
+`--entry book:id` prints one entry's history instead, with `--all` across every answer:
+
+```
+$ rp-core explain --card ./mira.json --lore ./harbor.json --chat ./chat.jsonl --all --entry harbor:1
+…
+harbor:1 "storm"
+  on t2 no key matched; on t4 lost group «weather» to harbor:2; on t6 no key matched
+  t2  ❌ no key matched
+      info: The chat has no seeds: each answer's seed is derived from the run seed 0 and its path index. (replay.simulated_seed)
+  t4  ❌ lost group «weather» to harbor:2
+  t6  ❌ no key matched
+```
+
+Sticky, cooldown and delay count messages, as SillyTavern counts them, not answers: in a chat where
+every answer follows your message, a sticky 2 entry is over by the next answer.
+
+### --json
+
+`--json` prints one document in the **Open Lorebook trace v0** format (a draft open standard that
+rp-core implements), as canonical JSON (keys sorted, no spaces) and a newline. The same inputs and
+seed give the same bytes, so two runs can be compared with `diff` or `cmp`. Pretty-print it with
+`jq .`. In outline:
+
+- `producer`: `rp-core`, its version, the policy `native:sillytavern@sillybunny-3021edcae` (SillyTavern's
+  world info as SillyBunny implements it) and `deviations`, the ids of the places where rp-core knowingly
+  differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md).
+- `run`: `mode` (`recorded` or `replayed`), the `seed`, the `books` in the order they were read
+  (`binding` is the name `--entry` takes, `scope` says whose book it is), how units are counted, and the
+  settings that decided the budget (`window`, `budget`, `scan_depth`, `token_scale`, …).
+- `turns`: one per answer, with `entries` (one decision per entry of every book, switched-off ones
+  included, books in `run.books` order and entries in book order), `deliveries` (where text landed, in
+  request order) and `diagnostics`.
+
+A decision from the example above:
+
+```json
+{
+  "ref": { "binding": "harbor", "entry": "5" },
+  "title": "ghosts",
+  "result": "stopped",
+  "stopped_at": "selection",
+  "reason": "chance",
+  "via": "key",
+  "matched_keys": ["ghost"],
+  "pass": 0,
+  "roll": { "value": 0.2400049234, "needed": 0.2 }
+}
+```
+
+`result` is `delivered`, `fired_empty` or `stopped`; a stopped one has `stopped_at` (the stage) and
+`reason`; `via` says how it triggered once it got past matching. A delivered one has a `placement`
+whose `delivery` points into the turn's `deliveries`.
+
+The `--stdio` method `lore/explain` returns the same document for a session open in the connection
+([`docs/STDIO.md`](STDIO.md)).
+
+### Privacy
+
+- **No entry text without `--with-text`,** in the view and in `--json`. Titles, ids and matched keys are
+  printed; secrets are redacted as in `preview`.
+- **`--with-text`** adds the text of each delivered entry (and the empty text of a fired-empty one),
+  as it was placed, macros expanded. Think before you share such output: it carries the book.
+- **The text of an entry that fired but was not sent is never printed,** not even with `--with-text`.
+  That is exactly the case where an outlet keeps something the author left out of the prompt.
+
+### Limits
+
+- A recorded answer is recomputed under today's books, preset and config, so its explanation can
+  differ from what really happened; the `trace.inputs_changed` warning says when the delivered entries
+  differ.
+- Entries the Compendium takes out of the lore (typed entries of library books, delivered through the
+  Compendium block) have no line; a warning gives their count. Your notes for the narrator are the
+  `@notes` book, present on the answers where notes existed.
+- A book that another book of the same name shadows is not read, so it is not listed.
+- File mode does not read the author's note or a chat-bound lorebook from the chat file's metadata:
+  pass the book with `--lore`. It scans under the card's and the persona's names, replays every swipe as
+  a normal answer and uses each message's date (UTC) for date macros.
+- rp-core follows SillyTavern with the deviations in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md):
+  recursion stops after 3 loops, whole-word keys use a Unicode word boundary, at-depth entries stay one
+  message each, and so on.
+- Exit 5 with a refusal line when there is nothing to explain: no such session, answer or entry, a file
+  that cannot be read, a session and `--card` together or neither. A wrong flag is exit 64.
 
 ## Importing a SillyTavern chat
 
@@ -3116,6 +3342,8 @@ redacted.
 | `import <story.rolecall> [--chat main\|all\|<prefix>[,…]] [--model conn:model] [--compendium on\|off] [--as title] [--dry-run] [--new] [--keep-raw] [--json]` | Imports a RoleCall story export: its library items, then one session per chosen chat (the main one by default); prints a line per item and session, the warnings and the hints ([details](#continuing-a-rolecall-story)) |
 | `send <session> [text] [--kind reply\|swipe\|continue] [--guidance t] [--json] [--provider …]` | One turn. `reply` needs text (`-` reads stdin); `swipe` and `continue` take none |
 | `preview <session> [--draft t] [--turn id] [--wire] [--verdicts] [--json] [--provider …]` | The request a turn would send, never sent: the next turn's, a reply to a draft, or a past answer's |
+| `explain <session> [--turn id \| --all] [--entry book:id] [--json] [--with-text] [--provider …]` | For every lore entry on a session's answers: whether it reached the model and, if not, where and why it stopped; reads the journal, writes nothing ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)) |
+| `explain --card <file\|id> [--lore <file\|id>]… [--persona <file>] [--preset <file\|id>] --chat <st-chat.jsonl> [--turn N \| --all] [--entry book:id] [--seed N] [--window N] [--json] [--with-text]` | The same for a SillyTavern chat export replayed over the card and books given, without a session; writes nothing |
 | `probe [conn[:model]] [--active] [--write] [--json]` | The server's catalog: kind, models, windows, slots (advice only), on a local server what it said about itself and the [slot pinning](#rp-core-probe) a session would get, and the caps a model gets; `--active` also tries one model with a few tiny calls ([details](#active-probes)); `--write` stores what was learned |
 | `bench ttft [conn:model] [--rounds N] [--prompt-tokens N] [--tail-tokens N] [--agent-tokens N] [--agent-shared PCT] [--pin auto\|on\|off] [--json]` | Times the first token and checks that the server keeps the narrator's prompt cached across an agent's call; makes 3 real calls per round ([details](#rp-core-bench-ttft)). Exit 1 on a FAIL |
 | `models <conn> [--json]` | The connection's model ids |
@@ -3160,7 +3388,7 @@ newline. With `--json` it carries events as JSONL instead: the session's open ev
 | `2` | stopped |
 | `3` | failed; also a piped `chat` under `--provider script:` or `replay:` in which an answer failed |
 | `4` | conflict |
-| `5` | refused before the turn opened (`send`, `chat` and `preview` on a missing session: `session_not_found`), or a preview that cannot be built (`--turn` naming no message: `not_found`), or a `compact` that cannot run (`session_locked`, `turn_open`, `draft_recovered`, `session_not_found`); stderr ends with `{"type":"refusal","code":…,"message":…}` |
+| `5` | refused before the turn opened (`send`, `chat` and `preview` on a missing session: `session_not_found`), or a preview that cannot be built (`--turn` naming no message: `not_found`), or an `explain` with nothing to explain (`not_found`, `invalid_params`), or a `compact` that cannot run (`session_locked`, `turn_open`, `draft_recovered`, `session_not_found`); stderr ends with `{"type":"refusal","code":…,"message":…}` |
 | `64` | usage or `config.toml` error |
 | `130`, `143` | SIGINT, SIGTERM |
 | `129`, `131`, … | `tui` only: SIGHUP (the terminal closed), SIGQUIT and the other exit signals, 128 + the signal's number |

@@ -26,6 +26,7 @@
 // an outlet entry without a name is dropped, and a depth entry without a role is a system message.
 
 import { NOTES_BOOK_KEY } from '../agents/compendium/notes.ts';
+import type { ChatRole } from '../formats/native.ts';
 import type { DepthInsert } from '../prompt/depth.ts';
 import { DEFAULT_LORE_ORDER, entryLabel, type LoreHit } from './engine.ts';
 
@@ -94,6 +95,85 @@ export function placeLore(fired: readonly LoreHit[]): LorePlacement {
         } else if ('outlet' in p) {
           const name = p.outlet.trim();
           if (name) (out.outlets[name] ??= []).push(h.text);
+        }
+    }
+  }
+  return out;
+}
+
+/** A placed entry by its book key and id (the trace's ref). */
+export interface LoreRef {
+  book: string;
+  id: string;
+}
+
+/**
+ * placeLore's buckets with refs in place of texts (explain only, D-247): refs.x[i] is the entry whose
+ * text is placeLore(fired).x[i], so a bucket's joined text can be told entry by entry. A depth ref
+ * carries the depth and role its insert asks for (role default system, as placeLore's).
+ */
+export interface LorePlacementRefs {
+  slots: Record<LoreSlotName, LoreRef[]>;
+  noteBefore: LoreRef[];
+  noteAfter: LoreRef[];
+  top: LoreRef[];
+  bottom: LoreRef[];
+  recap: LoreRef[];
+  outlets: Record<string, LoreRef[]>;
+  depth: (LoreRef & { depth: number; role: ChatRole })[];
+}
+
+/**
+ * The refs of placeLore's buckets, in its join order. A twin of placeLore rather than a change to
+ * it: placeLore's signature is part of the contract and what is sent must not move for explain.
+ * The sort and the skips are placeLore's, line for line (test/explain/destinations.test.ts holds the
+ * two together); assemble re-sorts examples_before (assemble/lore.ts), for refs as for texts.
+ */
+export function placeLoreRefs(fired: readonly LoreHit[]): LorePlacementRefs {
+  const out: LorePlacementRefs = {
+    slots: { before: [], after: [], examples_before: [], examples_after: [] },
+    noteBefore: [],
+    noteAfter: [],
+    top: [],
+    bottom: [],
+    recap: [],
+    outlets: Object.create(null) as Record<string, LoreRef[]>,
+    depth: [],
+  };
+  const orderOf = (h: LoreHit): number => h.entry.order ?? DEFAULT_LORE_ORDER;
+  const sorted = fired.map((h, i) => ({ h, i })).sort((a, b) => orderOf(a.h) - orderOf(b.h) || b.i - a.i);
+  for (const { h } of sorted) {
+    if (h.text === '') continue;
+    const ref: LoreRef = { book: h.book, id: h.id };
+    const p = h.entry.position;
+    switch (p) {
+      case 'before':
+      case 'after':
+      case 'examples_before':
+      case 'examples_after':
+        out.slots[p].push(ref);
+        break;
+      case 'note_before':
+        out.noteBefore.push(ref);
+        break;
+      case 'note_after':
+        out.noteAfter.push(ref);
+        break;
+      case 'top':
+        out.top.push(ref);
+        break;
+      case 'bottom':
+        out.bottom.push(ref);
+        break;
+      case 'recap':
+        out.recap.push(ref);
+        break;
+      default:
+        if ('depth' in p) {
+          out.depth.push({ ...ref, depth: p.depth, role: p.role ?? 'system' });
+        } else if ('outlet' in p) {
+          const name = p.outlet.trim();
+          if (name) (out.outlets[name] ??= []).push(ref);
         }
     }
   }

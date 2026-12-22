@@ -10,18 +10,19 @@
 // in send's text mode. M4.5: tui and new --tui
 // (the full-screen host; OpenTUI is imported dynamically on that path only). M5a: --keep-requests on
 // chat, tui and new (D-164). The RoleCall story import: `import <file.rolecall>` (D-185, import-story.ts).
-// M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs.
+// M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
+// Open Lorebook trace v0, for a session's answers or a replayed SillyTavern chat (explain.ts).
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
 
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigError } from '../config/config.ts';
 import { Engine } from '../engine/engine.ts';
 import { Refusal } from '../engine/api.ts';
 import { systemClock, systemRandom } from '../engine/system.ts';
 import { runRpc } from '../protocol/rpc.ts';
+import { packageVersion } from '../version.ts';
 import { listModels } from '../providers/probe.ts';
 import { redactEvent } from './render.ts';
 import { bool, list, parseArgs, str, UsageError, type FlagKind, type Parsed } from './args.ts';
@@ -33,7 +34,10 @@ import { resolveHome, type Home } from './home.ts';
 import { memoryChannel, processIo, type Io } from './io.ts';
 import { EXIT, runSend } from './oneshot.ts';
 import { cmdPreview } from './preview.ts';
-import { prepareProvider, ScriptFileError, type PreparedProvider } from './provider.ts';
+import { cmdExplain, explainCtxOf } from './explain.ts';
+import { parseEntryRef } from '../explain/output.ts';
+import { DEFAULT_REMOTE_WINDOW } from '../prompt/budget.ts';
+import { parseProviderSpec, prepareProvider, ScriptFileError, type PreparedProvider } from './provider.ts';
 import { engineOptions, loadRuntime, redactor, type Runtime } from './runtime.ts';
 import { EXIT_SIGINT, EXIT_SIGTERM, type SignalSource } from './signals.ts';
 import type { TurnKind } from '../session/entries.ts';
@@ -259,6 +263,68 @@ ${PROVIDER_HELP}
 Exit 5 when the request cannot be built (the reason as for send's refusals; --turn naming no
 message is not_found).`,
   },
+  explain: {
+    flags: {
+      turn: 'string',
+      all: 'bool',
+      entry: 'string',
+      json: 'bool',
+      'with-text': 'bool',
+      provider: 'string',
+      card: 'string',
+      lore: 'list',
+      persona: 'string',
+      preset: 'string',
+      chat: 'string',
+      seed: 'string',
+      window: 'string',
+    },
+    usage: `rp-core explain <session> [--turn id | --all] [--entry book:id] [--json] [--with-text] [--provider script:<f>|replay:<f>]
+       rp-core explain --card <file|id> [--lore <file|id>]... [--persona <file>] [--preset <file|id>] --chat <st-chat.jsonl> [--turn N | --all] [--entry book:id] [--seed N] [--window N] [--json] [--with-text]`,
+    summary: 'show why each lore entry reached the model or where it stopped (trace v0)',
+    help: `For every entry of every bound lorebook, on each answer explained: whether it reached the model
+and, if not, the stage where it stopped (eligibility, match, selection, admission, placement) and
+why, with the numbers (budget: needs 210, 36 left; lost group «weather» to harbor:rain; fired,
+but outlet «hidden» is not in the preset → not sent). Nothing is sent to a model, nothing written.
+
+With a session (recorded): the session's past answers. The journal is read without opening the
+session, so it works while a chat or the TUI has it open. Each answer's lore is recomputed from its
+own stored seed and time with today's books, preset and config; when that delivers other entries
+than the answer really sent (a book was edited since), the turn says so (trace.inputs_changed).
+Answers continued with Continue or imported without a trace cannot be rebuilt: --turn refuses
+them, --all skips them with a notice on stderr.
+
+With --card and --chat (replayed): a SillyTavern chat export replayed answer by answer over the
+card, books, persona and preset given, with sticky, cooldown and delay simulated from the earlier
+answers' fires. ST chats keep no seeds: each answer's seed comes from --seed and its position.
+Files are read in place and ids from the library; nothing is imported or created in the home.
+  --turn <id>        session: the answer to explain (an id or a unique prefix, as show prints);
+                     default: the latest answer on the active path
+  --turn <N>         --card: the answer's position in the chat (0 = the first message); default:
+                     the last answer; a greeting or a user message is not an answer
+  --all              every answer on the active path, oldest first, then a timeline
+                     (· no key matched, ✓ delivered, ✗ + a letter: why it stopped)
+  --entry <book:id>  only that entry: its history across the turns (book = the binding the trace
+                     names: @card, @persona, @notes, a library id or a --lore file's name as an id)
+  --json             print one Open Lorebook trace v0 document (canonical JSON) and a newline
+  --with-text        also the text of each delivered entry; without it no entry text is printed
+                     and the text of an entry that fired but was not sent is never printed
+  --card <file|id>   the character card (PNG or JSON) or a library character id
+  --lore <file|id>   a lorebook file (world info, character_book, Compendium export) or a library
+                     id; repeat for more books, in binding order
+  --persona <file>   a persona JSON {name, description}; default: the chat's user name
+  --preset <file|id> builtin, a SillyTavern chat-completion preset file or a library id
+  --chat <file>      the SillyTavern chat export (.jsonl) to replay
+  --seed <N>         the run seed, 0 to 18446744073709551615 (default 0)
+  --window <N>       the context window in tokens (default: the preset's max context, else
+                     ${DEFAULT_REMOTE_WINDOW})
+  --provider <spec>  a session only: the connection its narrator binding resolves to, as for
+                     preview (script:<file> or replay:<file>; not record:, as no call is made)
+Budget numbers are o200k tokens times the session's token correction (1 in a replay). Titles, ids
+and keys are printed; secrets are redacted as in preview. #N numbers the request's messages as
+preview does. Exit 5 when nothing can be explained: no such session, answer or entry, a session
+and --card together or neither, a file that cannot be read (the reason in the refusal line).`,
+  },
   probe: {
     flags: { write: 'bool', json: 'bool', active: 'bool' },
     usage: 'rp-core probe [connection[:model]] [--active] [--write] [--json]',
@@ -384,12 +450,7 @@ function commandHelp(name: string): string {
 }
 
 function version(): string {
-  try {
-    const pkg = JSON.parse(readFileSync(join(import.meta.dir, '..', '..', 'package.json'), 'utf8')) as { version?: unknown };
-    return typeof pkg.version === 'string' ? pkg.version : 'unknown';
-  } catch {
-    return 'unknown';
-  }
+  return packageVersion();
 }
 
 export interface MainDeps {
@@ -507,7 +568,7 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
           const report = await runProbe({ rt, io: quiet, json: true, target: conn, model, write: false, active, fetch: deps.fetch, clock: deps.clock ?? systemClock, signal: abort.signal });
           return report.results[0];
         },
-      }, { signal: abort.signal, sessionDefaults: rt.config.sessionDefaults, onReady: (control) => { stopTurns = control.stopTurns; } });
+      }, { signal: abort.signal, sessionDefaults: rt.config.sessionDefaults, onReady: (control) => { stopTurns = control.stopTurns; }, explain: explainCtxOf(rt), redact });
       } finally {
         signals.removeListener('SIGINT', onInt);
         signals.removeListener('SIGTERM', onTerm);
@@ -713,6 +774,52 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
         rt,
         ...(draft !== undefined ? { draft } : {}),
         ...(turn !== undefined ? { turn: turn.toLowerCase() } : {}),
+      });
+    }
+    case 'explain': {
+      noPositionals(p, name, 1);
+      const turn = str(p, 'turn');
+      const all = bool(p, 'all');
+      if (turn !== undefined && all) throw new UsageError('--turn and --all cannot be combined: --turn explains one answer, --all every one', name);
+      const entryText = str(p, 'entry');
+      const entry = entryText !== undefined ? parseEntryRef(entryText) : undefined;
+      if (entry === null) throw new UsageError(`--entry takes book:id (as the trace names them, e.g. @card:3), got ${JSON.stringify(entryText)}`, name);
+      const seedText = str(p, 'seed');
+      if (seedText !== undefined && !(/^[0-9]{1,20}$/.test(seedText) && BigInt(seedText) <= 0xffffffffffffffffn)) {
+        throw new UsageError(`--seed must be a whole number from 0 to 18446744073709551615, got ${JSON.stringify(seedText)}`, name);
+      }
+      const window = positiveInt(p, 'window', name);
+      const sessionId = p.positionals[0];
+      const card = str(p, 'card');
+      const persona = str(p, 'persona');
+      const preset = str(p, 'preset');
+      const chat = str(p, 'chat');
+      // File mode calls no model: its --provider is refused by cmdExplain, never opened here. Nor is
+      // record:, which explain refuses too: opening it would create its file, and no call is made to
+      // record. Parsing it first keeps a malformed spec a usage error, as for preview.
+      const providerSpec = str(p, 'provider');
+      const record = providerSpec !== undefined && parseProviderSpec(providerSpec, name).scheme === 'record';
+      const rt = runtimeOf(home, deps, p, card === undefined && !record ? providerOf(p, name) : undefined);
+      return cmdExplain({
+        home: home.dir,
+        lore: list(p, 'lore'),
+        all,
+        provider: providerSpec !== undefined,
+        providerRecord: record,
+        json,
+        withText: bool(p, 'with-text'),
+        io,
+        rt,
+        env: deps.env,
+        ...(sessionId !== undefined ? { sessionId } : {}),
+        ...(card !== undefined ? { card } : {}),
+        ...(persona !== undefined ? { persona } : {}),
+        ...(preset !== undefined ? { preset } : {}),
+        ...(chat !== undefined ? { chat } : {}),
+        ...(turn !== undefined ? { turn } : {}),
+        ...(entry !== undefined ? { entry } : {}),
+        ...(seedText !== undefined ? { seed: BigInt(seedText) } : {}),
+        ...(window !== undefined ? { window } : {}),
       });
     }
     default:

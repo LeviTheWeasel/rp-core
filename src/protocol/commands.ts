@@ -13,7 +13,7 @@ export const RPC_METHODS = [
   'memory/list', 'memory/get', 'memory/tree', 'memory/status', 'memory/wait', 'memory/recall',
   'memory/file', 'memory/add', 'memory/edit', 'memory/retire', 'memory/restore',
   'memory/undo', 'memory/refile', 'memory/retry', 'memory/export',
-  'lore/test', 'director/show',
+  'lore/test', 'lore/explain', 'director/show',
   'models/list', 'caps/get', 'caps/probe',
   'turn/run', 'turn/submit', 'turn/stop', 'turn/commitAnyway', 'turn/discard', 'shutdown',
 ] as const;
@@ -54,6 +54,8 @@ export interface RpcCommandParams {
   'memory/retry': { sessionId: string; messageId?: string };
   'memory/export': { sessionId: string; name: string; format: 'core' | 'compendium'; force?: boolean };
   'lore/test': { sessionId: string; text: string };
+  /** D-256: the trace v0 document of past answers (recorded mode); turnId is a full message id. */
+  'lore/explain': { sessionId: string; turnId?: string; all?: boolean; entry?: string; withText?: boolean };
   'director/show': { sessionId: string; at?: string };
   'models/list': { conn: string };
   'caps/get': { conn: string; model: string };

@@ -39,16 +39,16 @@ import type { CompendiumBlockInput } from '../agents/compendium/types.ts';
 import { placeBlock, type PlaceResult } from '../agents/compendium/place.ts';
 import { DEFAULT_MIN_SHARE } from '../agents/compendium/profile.ts';
 import { RECAP_SHARE, type RecapSlot } from '../agents/compendium/recap.ts';
-import type { Character, Persona, Preset, PresetBlock } from '../formats/native.ts';
+import type { Character, ChatRole, Persona, Preset, PresetBlock } from '../formats/native.ts';
 import { entryLabel, type LoreRunResult, type LoreSource, type LoreVerdict } from '../lore/engine.ts';
-import type { LorePlacement } from '../lore/place.ts';
+import type { LorePlacement, LorePlacementRefs } from '../lore/place.ts';
 import { validatePreset } from '../formats/native.ts';
 import type { ModelCaps, PromptMsg, ToolSpec } from '../providers/types.ts';
 import type { SessionConfig, Trace, TurnKind, VarsDiff } from '../session/entries.ts';
 import type { PathView } from '../session/view.ts';
 import type { Notice } from '../protocol/events.ts';
 import type { DepthInsert } from './depth.ts';
-import { injectAtDepth } from './depth.ts';
+import { injectAtDepth, insertSrc } from './depth.ts';
 import { loreBudget, toolRoom, trimHistory } from './budget.ts';
 import { createMacroRun, type MacroEnv, type MacroRun } from './macros.ts';
 import {
@@ -69,6 +69,16 @@ import { guidanceText } from './assemble/guidance.ts';
 import { gapMsg, offersHistoryTools, remindMsg, widestGapMsgs } from './assemble/gap.ts';
 import { presetHash } from './assemble/hash.ts';
 import { chooseRecap, recapMsg, recapTraceOf, sameBooks, type RecapRequest } from './assemble/recap.ts';
+import {
+  filled,
+  outletBucket,
+  PREFILL_DESTINATION,
+  settleDestinations,
+  slotBucket,
+  type Landing,
+  type LoreDestination,
+  type PendingDestination,
+} from './assemble/destinations.ts';
 import {
   DEFAULT_NOTE_DEPTH,
   DEFAULT_NOTE_ROLE,
@@ -93,6 +103,7 @@ import {
 } from './assemble/slots.ts';
 
 export { presetHash, loreBookHash } from './assemble/hash.ts';
+export type { LoreDestination } from './assemble/destinations.ts';
 export { HISTORY_SRC } from './assemble/chat.ts';
 export { guidanceText, REJECTED_DRAFT_LABEL } from './assemble/guidance.ts';
 export { GAP_SRC, gapText, REMIND_CALL, REMIND_SRC, REMIND_TEXT, REMIND_TEXT_PROMPTED, remindText } from './assemble/gap.ts';
@@ -203,6 +214,20 @@ export type AssembleResult =
        * counts scaled by `factor`, the model's EMA correction [D-50]; 1 = none yet).
        */
       loreUse?: { used: number; factor: number };
+      /**
+       * D-247, with explain: every place a lore bucket's joined text lands in `messages` (or the
+       * prefill), in message order (assemble/destinations.ts). Reporting only: nothing in it decides
+       * what is sent.
+       */
+      loreDestinations?: LoreDestination[];
+      /**
+       * With explain (explain trace, D-248): the accepted entries in acceptance order with their
+       * expanded text, so a decision can tell a fired-empty entry and carry its text (--with-text).
+       * Reporting only, like the verdicts.
+       */
+      loreFired?: { book: string; id: string; text: string }[];
+      /** With explain (D-246): the lore run's scan loops (LoreRunResult.passes). */
+      lorePasses?: number;
       /**
        * M2: the '/regex/' lore keys re2js refused this run (the same list `notices`'
        * 'lore_regex_invalid' names); present only when non-empty. The engine keys its
@@ -368,6 +393,17 @@ interface Layout {
   after: PromptMsg[];
   bottom: PromptMsg[];
   depth: DepthInsert[];
+  /** With explain (D-247): every message the blocks send, in preset order, with the slots that put text in it. */
+  placed?: PlacedMsg[];
+}
+
+/** D-247: one message a preset block sends, and the lore / outlet slots whose value it holds. */
+interface PlacedMsg {
+  block: string;
+  src: string;
+  /** The message itself; absent for an in-chat block (injectAtDepth makes its message later). */
+  msg?: PromptMsg;
+  slots: SlotRef[];
 }
 
 /**
@@ -393,9 +429,13 @@ interface ExpandedBlock {
   scope: string;
 }
 
-/** Expand every planned block once, in preset order (later blocks see earlier setvars). */
-function expandBlocks(plan: PlannedBlock[], run: MacroRun): ExpandedBlock[] {
+/**
+ * Expand every planned block once, in preset order (later blocks see earlier setvars). `onBlock`
+ * (explain, D-247) hears which block is about to expand, so an outlet macro knows where it stands.
+ */
+function expandBlocks(plan: PlannedBlock[], run: MacroRun, onBlock?: (id: string) => void): ExpandedBlock[] {
   return plan.map((p) => {
+    onBlock?.(p.block.id);
     // Slots are numbered per block, in the block's own scope: what the macro engine sees of a block
     // (and so its {{pick}} seed, D-43) never changes when another block is added or toggled.
     const refs: SlotRef[] = [];
@@ -410,21 +450,35 @@ function expandBlocks(plan: PlannedBlock[], run: MacroRun): ExpandedBlock[] {
  * Fill the expanded blocks' slots and sort them into place. No macro runs here, so it can run again
  * with the {{recap}} slot's text once the cut is known (M5b).
  */
-function layoutBlocks(blocks: readonly ExpandedBlock[], value: (ref: SlotRef) => string): Layout {
-  const out: Layout = { top: [], before: [], after: [], bottom: [], depth: [] };
+function layoutBlocks(blocks: readonly ExpandedBlock[], value: (ref: SlotRef) => string, track = false): Layout {
+  const out: Layout = { top: [], before: [], after: [], bottom: [], depth: [], ...(track ? { placed: [] } : {}) };
   let pastHistory = false;
 
   for (const { p, expanded, refs, scope } of blocks) {
-    const fill = (text: string): string => fillSlots(text, refs, value, scope);
+    // With explain (D-247): the slots that rendered text since this block's last message. Without
+    // it the values go straight through, as they always did.
+    let took: SlotRef[] = [];
+    const noted = (ref: SlotRef): string => {
+      const v = value(ref);
+      if (v !== '') took.push(ref);
+      return v;
+    };
+    const fill = (text: string): string => fillSlots(text, refs, track ? noted : value, scope);
+    const placed = (m: PromptMsg, slots: SlotRef[]): PromptMsg => {
+      out.placed?.push({ block: p.block.id, src: m.src, msg: m, slots });
+      return m;
+    };
 
     if (p.history) {
       // Text around the slot becomes its own message on either side of the chat (as Bunraku splits
       // around its marker); the planner guarantees the slot is there, the fallback is defensive.
       const [head, tail] = splitAtHistory(expanded, refs, scope) ?? [expanded, ''];
       const lead = fill(head).trimEnd();
+      const leadSlots = took;
+      took = [];
       const rest = fill(tail).trimStart();
-      if (lead.trim() !== '') out.before.push(blockMsg(p.block, lead));
-      if (rest.trim() !== '') out.after.push(blockMsg(p.block, rest));
+      if (lead.trim() !== '') out.before.push(placed(blockMsg(p.block, lead), leadSlots));
+      if (rest.trim() !== '') out.after.push(placed(blockMsg(p.block, rest), took));
       pastHistory = true;
       continue;
     }
@@ -433,12 +487,96 @@ function layoutBlocks(blocks: readonly ExpandedBlock[], value: (ref: SlotRef) =>
     if (filled.trim() === '') continue; // a block that expands to nothing is not sent
     const at = p.block.at;
     if (typeof at === 'object') {
-      out.depth.push({ depth: at.depth, order: at.order, role: p.block.role, src: 'preset', srcId: p.block.id, text: filled });
-    } else if (at === 'top') out.top.push(blockMsg(p.block, filled));
-    else if (at === 'bottom') out.bottom.push(blockMsg(p.block, filled));
-    else (pastHistory ? out.after : out.before).push(blockMsg(p.block, filled));
+      const insert: DepthInsert = { depth: at.depth, order: at.order, role: p.block.role, src: 'preset', srcId: p.block.id, text: filled };
+      out.depth.push(insert);
+      out.placed?.push({ block: p.block.id, src: insertSrc(insert), slots: took });
+    } else if (at === 'top') out.top.push(placed(blockMsg(p.block, filled), took));
+    else if (at === 'bottom') out.bottom.push(placed(blockMsg(p.block, filled), took));
+    else (pastHistory ? out.after : out.before).push(placed(blockMsg(p.block, filled), took));
   }
   return out;
+}
+
+// ---- D-247: the lore destination log (explain only) ---------------------------------------------
+
+/** What an outlet macro was expanded in: a preset block, or one of assemble's own texts. */
+type OutletAt = { block: string } | { own: 'new_chat' | 'card_depth' | 'author_note' | 'prefill' };
+
+/** An {{outlet::x}} macro (not a preset slot) that resolved to text, and where it stood. */
+interface MacroOutlet {
+  name: string;
+  at: OutletAt;
+}
+
+interface DestinationInput {
+  place: LorePlacement;
+  refs: LorePlacementRefs;
+  layout: Layout;
+  outlets: readonly MacroOutlet[];
+  own: { top: readonly PromptMsg[]; bottom: readonly PromptMsg[]; recap: readonly PromptMsg[] };
+  note: { depth: number; role: ChatRole };
+  messages: readonly PromptMsg[];
+  prefill: string | null;
+}
+
+/**
+ * Every place a lore bucket landed in the sent request (D-247), noted roughly in request order
+ * (settleDestinations sorts by message): lore:top, the preset blocks (their slots in template order,
+ * then their outlet macros), new_chat, lore:recap, the in-chat texts, lore:bottom, the prefill. A
+ * slot is where fillSlots put it; an outlet macro is where its text is found among the messages of
+ * what it was expanded in, since a macro can evaluate an outlet without printing it.
+ */
+function loreDestinationsOf(d: DestinationInput): LoreDestination[] {
+  const { place, refs } = d;
+  const pending: PendingDestination[] = [];
+  const add = (b: ReturnType<typeof filled>, land: Landing[]): void => {
+    if (b !== null) pending.push({ ...b, land });
+  };
+  const own = (where: 'top' | 'bottom' | 'recap', msgs: readonly PromptMsg[]): void => {
+    const m = msgs[0];
+    if (m !== undefined) add(filled({ kind: 'own', place: where }, refs[where], place[where]), [{ src: m.src, msg: m }]);
+  };
+  const macros = (where: Extract<OutletAt, { own: string }>['own'], land: (text: string) => Landing[]): void => {
+    for (const o of d.outlets) {
+      if (!('own' in o.at) || o.at.own !== where) continue;
+      const b = outletBucket(o.name, place, refs);
+      if (b !== null) add(b, land(b.text));
+    }
+  };
+
+  own('top', d.own.top);
+  const rows = d.layout.placed ?? [];
+  const blocks = [...new Set(rows.map((r) => r.block))];
+  for (const id of blocks) {
+    const mine = rows.filter((r) => r.block === id);
+    for (const r of mine) {
+      for (const s of r.slots) {
+        const b = slotBucket(s, place, refs);
+        if (b !== null) add(b, [{ src: r.src, ...(r.msg ? { msg: r.msg } : {}) }]);
+      }
+    }
+    for (const o of d.outlets) {
+      if (!('block' in o.at) || o.at.block !== id) continue;
+      const b = outletBucket(o.name, place, refs);
+      if (b !== null) add(b, mine.map((r) => ({ src: r.src, ...(r.msg ? { msg: r.msg } : {}), needle: b.text })));
+    }
+  }
+  macros('new_chat', (text) => [{ src: 'new_chat', needle: text }]);
+  own('recap', d.own.recap);
+  macros('card_depth', (text) => [{ src: 'card_depth', needle: text }]);
+  // The author's note: AN-top lore, the note's own outlet macros, AN-bottom lore (its text order).
+  const note = { depth: d.note.depth, role: d.note.role };
+  add(filled({ kind: 'note', side: 'top', ...note }, refs.noteBefore, place.noteBefore), [{ src: 'author_note' }]);
+  macros('author_note', (text) => [{ src: 'author_note', needle: text }]);
+  add(filled({ kind: 'note', side: 'bottom', ...note }, refs.noteAfter, place.noteAfter), [{ src: 'author_note' }]);
+  // Depth lore: one message per entry (D-47), so one record each; refs.depth and place.depth pair up.
+  place.depth.forEach((ins, i) => {
+    const r = refs.depth[i];
+    if (r !== undefined) add(filled({ kind: 'depth', depth: r.depth, role: r.role }, [{ book: r.book, id: r.id }], [ins.text]), [{ src: insertSrc(ins) }]);
+  });
+  own('bottom', d.own.bottom);
+  macros('prefill', (text) => [{ src: PREFILL_DESTINATION, needle: text }]);
+  return settleDestinations(pending, d.messages, d.prefill);
 }
 
 // ---- prefill rule [D-28] ------------------------------------------------------------------------
@@ -576,6 +714,14 @@ function scaled(tok: number, factor: number): number {
   return factor === 1 ? tok : Math.ceil(tok * factor);
 }
 
+/**
+ * A text in budget units, counted as the lore budget counts it (the counter, scaled by the model's
+ * correction): what an explain trace reports as a delivery's units (D-247).
+ */
+export function budgetUnits(text: string, counter: TokenCounter, factor: number): number {
+  return scaled(counter.count(text), budgetFactor(factor));
+}
+
 // ---- the trace of what is sent ------------------------------------------------------------------
 
 /** trace.tokens and trace.blocks of a message list (§5.7: blocks are 1:1 with it), raw counts. */
@@ -649,12 +795,26 @@ export function assemble(input: AssembleInput): AssembleResult {
   // entries once the lore run placed them, '' inside lore content (expanded before they exist).
   const used: SlotsUsed = { lore: new Set(), outlets: new Set() };
   let outlets: LorePlacement['outlets'] | null = null;
+  // D-247, explain only: the outlet macros that resolved to text, and what each was expanded in
+  // (`outletAt`, set around every expansion that may hold one). Recording changes no value.
+  const track = input.explain === true;
+  const macroOutlets: MacroOutlet[] = [];
+  let outletAt: OutletAt | null = null;
+  const within = <T>(at: OutletAt, f: () => T): T => {
+    outletAt = at;
+    try {
+      return f();
+    } finally {
+      outletAt = null;
+    }
+  };
   const env: MacroEnv = {
     ...macroEnv(input),
     outlet: (name) => {
       if (outlets === null) return '';
       used.outlets.add(name);
       const texts = Object.hasOwn(outlets, name) ? outlets[name] : undefined;
+      if (track && texts && outletAt !== null) macroOutlets.push({ name, at: outletAt });
       return texts ? texts.join('\n') : '';
     },
   };
@@ -685,7 +845,8 @@ export function assemble(input: AssembleInput): AssembleResult {
   });
   const place = lore.place;
   outlets = place.outlets;
-  const expanded = expandBlocks(plan, run);
+  const expanded = expandBlocks(plan, run, track ? (id) => (outletAt = { block: id }) : undefined);
+  outletAt = null;
   const valueWith =
     (recap: RecapFill) =>
     (ref: SlotRef): string =>
@@ -693,7 +854,7 @@ export function assemble(input: AssembleInput): AssembleResult {
   // The first layout renders {{recap}} empty (the request without a slot); it also tells whether the
   // preset places the slot itself.
   const noRecap: RecapFill = { text: '', asked: 0 };
-  const layout = layoutBlocks(expanded, valueWith(noRecap));
+  const layout = layoutBlocks(expanded, valueWith(noRecap), track);
   const presetRecap = noRecap.asked > 0;
   // Lore with no slot of its own: top and bottom of the prompt, and the recap texts right before
   // the chat area (they stay there in M5b, G-10: the {{recap}} slot is the Compendium's). A lore
@@ -704,7 +865,7 @@ export function assemble(input: AssembleInput): AssembleResult {
   const loreRecap = loreMsg(place.recap, 'lore:recap');
 
   // ST's new_chat_prompt opens the chat area; it is not a chat message, so depths do not count it.
-  const newChatText = preset.formats?.newChat ? run.block(preset.formats.newChat, 'new_chat') : '';
+  const newChatText = preset.formats?.newChat ? within({ own: 'new_chat' }, () => run.block(preset.formats!.newChat!, 'new_chat')) : '';
   const newChat: PromptMsg[] =
     newChatText.trim() === '' ? [] : [{ role: 'system', blocks: [{ k: 'text', text: newChatText }], src: 'new_chat', placement: 'inline' }];
 
@@ -714,12 +875,12 @@ export function assemble(input: AssembleInput): AssembleResult {
   const ownInserts: DepthInsert[] = [...place.depth];
   const dp = character.depthPrompt;
   if (dp && dp.text.trim() !== '') {
-    ownInserts.push({ depth: dp.depth, role: dp.role, src: 'card_depth', text: run.block(dp.text, 'card_depth') });
+    ownInserts.push({ depth: dp.depth, role: dp.role, src: 'card_depth', text: within({ own: 'card_depth' }, () => run.block(dp.text, 'card_depth')) });
   }
   // The author's note, wrapped in AN-top / AN-bottom lore as ST does. Without a note that lore still
   // goes to the note's place: ST's default, in-chat depth 4 as system.
   const note = input.authorNote;
-  const noteText = noteWithLore(note && note.text.trim() !== '' ? run.block(note.text, 'author_note') : '', place);
+  const noteText = noteWithLore(note && note.text.trim() !== '' ? within({ own: 'author_note' }, () => run.block(note.text, 'author_note')) : '', place);
   if (noteText !== '') {
     ownInserts.push({ depth: note?.depth ?? DEFAULT_NOTE_DEPTH, role: note?.role ?? DEFAULT_NOTE_ROLE, src: 'author_note', text: noteText });
   }
@@ -737,7 +898,7 @@ export function assemble(input: AssembleInput): AssembleResult {
   ];
 
   // caps.tools 'none' never carries tools (the request builder offers none then; defensive here).
-  const prefill = decidePrefill(input, run, input.caps.tools === 'none' ? [] : input.tools);
+  const prefill = within({ own: 'prefill' }, () => decidePrefill(input, run, input.caps.tools === 'none' ? [] : input.tools));
   // M3: what survives the prefill rule decides everything tool-related below; with no tools the
   // declarations, the room and the reasoning echo do not exist (exactly M2). M4 (D-106): the core
   // block also holds the Director's contract, so it can exist without tools; "tools are offered" is
@@ -885,7 +1046,7 @@ export function assemble(input: AssembleInput): AssembleResult {
     // The fixed part with the slot in it: in the preset's {{recap}}, else as its own message.
     const withSlot = (s: RecapSlot, b: PlaceResult | null): { fixed: number; layout: Layout } => {
       if (!presetRecap) return { layout, fixed: scaled(blocksTok + insertsTokOf(layout, b) + otherTok + measure(recapMsg(s.text)), factor) };
-      const l = layoutBlocks(expanded, valueWith({ text: s.text, asked: 0 }));
+      const l = layoutBlocks(expanded, valueWith({ text: s.text, asked: 0 }), track);
       return { layout: l, fixed: scaled(blocksTokOf(l) + insertsTokOf(l, b) + otherTok, factor) };
     };
     const first = slotAt(cut, share);
@@ -939,6 +1100,19 @@ export function assemble(input: AssembleInput): AssembleResult {
   const messages: PromptMsg[] = [...lead, ...newChat, ...loreRecap, ...chatPart, ...sentLayout.after, ...sentLayout.bottom, ...loreBottom];
 
   const unsent = unsentLore(lore.run.fired, used);
+  const loreDestinations =
+    track && lore.refs
+      ? loreDestinationsOf({
+          place,
+          refs: lore.refs,
+          layout: sentLayout,
+          outlets: macroOutlets,
+          own: { top: loreTop, bottom: loreBottom, recap: loreRecap },
+          note: { depth: note?.depth ?? DEFAULT_NOTE_DEPTH, role: note?.role ?? DEFAULT_NOTE_ROLE },
+          messages,
+          prefill: prefill.prefill,
+        })
+      : undefined;
   const trace: Trace = {
     seed: input.seed,
     now: input.now,
@@ -1006,6 +1180,9 @@ export function assemble(input: AssembleInput): AssembleResult {
     varsDiff: run.varsDiff(),
     notices,
     ...(input.explain ? { verdicts: lore.run.verdicts ?? [], loreUse: { used: lore.run.used, factor } } : {}),
+    ...(loreDestinations ? { loreDestinations } : {}),
+    ...(input.explain ? { loreFired: lore.run.fired.map((h) => ({ book: h.book, id: h.id, text: h.text })) } : {}),
+    ...(input.explain && lore.run.passes !== undefined ? { lorePasses: lore.run.passes } : {}),
     ...(lore.run.regexErrors.length > 0 ? { loreRegexErrors: lore.run.regexErrors } : {}),
     toolRoom: fitted.room,
     // D-56 inContext: the chat messages whose text this request carries (a blank upTo shows nothing).

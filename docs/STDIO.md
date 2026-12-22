@@ -73,10 +73,10 @@ A client that declared `transform` gets a `transform` gate on every `turn/run` a
 | Messages and history | `message/send`, `message/edit`, `message/hide`, `history/select`, `history/tails`, `history/search` |
 | Turns | `turn/run`, `turn/submit`, `turn/stop`, `turn/commitAnyway`, `turn/discard`, `turn/answerGate` |
 | Compendium | `memory/list`, `memory/get`, `memory/tree`, `memory/status`, `memory/wait`, `memory/recall`, `memory/file`, `memory/add`, `memory/edit`, `memory/retire`, `memory/restore`, `memory/undo`, `memory/refile`, `memory/retry`, `memory/export` |
-| Lore and Director | `lore/test`, `director/show` |
+| Lore and Director | `lore/test`, `lore/explain`, `director/show` |
 | Models | `models/list`, `caps/get`, `caps/probe` |
 
-`models/list` and `caps/probe` contact the configured server; `caps/get` reads the locally resolved capabilities. `caps/probe` accepts `active:true` to call the model for capability checks. `memory/list`, `memory/get`, and `memory/tree` accept `at:<messageId>` to read the Compendium on a historical branch without moving the session's head. `memory/recall` returns the recall record and Compendium trace of the latest answer, or of the answer of `turnId`.
+`models/list` and `caps/probe` contact the configured server; `caps/get` reads the locally resolved capabilities. `caps/probe` accepts `active:true` to call the model for capability checks. `memory/list`, `memory/get`, and `memory/tree` accept `at:<messageId>` to read the Compendium on a historical branch without moving the session's head. `memory/recall` returns the recall record and Compendium trace of the latest answer, or of the answer of `turnId`. `lore/explain` takes `sessionId` (open in this connection), optional `turnId` (a full message id; default the latest answer), `all`, `entry` (`book:id`) and `withText`, and returns the Open Lorebook trace v0 document of `rp-core explain <session> --json` as an object (recorded mode: the journal is read, nothing is written). Answers that `all` skips (no stored trace, extended with Continue, a request that cannot be built today) are listed in the result's `extensions["rp-core"].skipped` as `{index, message_id, reason}`; the CLI prints them on stderr instead. A refusal is `-32000` with `error.data.code` such as `not_found` or `context_length_exceeded`.
 
 ## Errors
 

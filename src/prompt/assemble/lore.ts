@@ -35,7 +35,7 @@ import {
   type LoreRunResult,
   type LoreSource,
 } from '../../lore/engine.ts';
-import { placeLore, type LorePlacement, type LoreSlotName } from '../../lore/place.ts';
+import { placeLore, placeLoreRefs, type LorePlacement, type LorePlacementRefs, type LoreRef, type LoreSlotName } from '../../lore/place.ts';
 import { scanMessages } from '../../lore/scan.ts';
 import { chatLengthAt, pathFires, pathScans, type PastFire } from '../../lore/timers.ts';
 import type { PathView } from '../../session/view.ts';
@@ -148,6 +148,8 @@ export interface LoreRequest {
 export interface AssembledLore {
   run: LoreRunResult;
   place: LorePlacement;
+  /** With explain (D-247): `place`'s buckets as refs, in the same order (examples_before re-sorted too). */
+  refs?: LorePlacementRefs;
 }
 
 
@@ -207,7 +209,7 @@ export function loreNames(sources: readonly LoreSource[]): Record<string, string
 export function runAssembleLore(req: LoreRequest): AssembledLore {
   if (req.sources.length === 0) {
     const run: LoreRunResult = { fired: [], cut: [], used: 0, regexErrors: [], ...(req.explain ? { verdicts: [] } : {}) };
-    return { run, place: placeLore([]) };
+    return { run, place: placeLore([]), ...(req.explain ? { refs: placeLoreRefs([]) } : {}) };
   }
   // expand() is called with entryKey(); the macro source names the entry the way the trace does.
   const labels = new Map<string, string>();
@@ -226,18 +228,22 @@ export function runAssembleLore(req: LoreRequest): AssembledLore {
     explain: req.explain,
   });
   const place = placeLore(run.fired);
-  place.slots.examples_before = examplesBefore(run.fired);
-  return { run, place };
+  const before = examplesBefore(run.fired);
+  place.slots.examples_before = before.map((h) => h.text);
+  if (!req.explain) return { run, place };
+  const refs = placeLoreRefs(run.fired);
+  refs.slots.examples_before = before.map((h): LoreRef => ({ book: h.book, id: h.id }));
+  return { run, place, refs };
 }
 
 /** ST's example-before order: by order descending, ties in acceptance order (see the header). */
-function examplesBefore(fired: readonly LoreHit[]): string[] {
+function examplesBefore(fired: readonly LoreHit[]): LoreHit[] {
   const orderOf = (h: LoreHit): number => h.entry.order ?? DEFAULT_LORE_ORDER;
   return fired
     .filter((h) => h.entry.position === 'examples_before' && h.text !== '')
     .map((h, i) => ({ h, i }))
     .sort((a, b) => orderOf(b.h) - orderOf(a.h) || a.i - b.i)
-    .map(({ h }) => h.text);
+    .map(({ h }) => h);
 }
 
 // ---- slot values ------------------------------------------------------------------------------

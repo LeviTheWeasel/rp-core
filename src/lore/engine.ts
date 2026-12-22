@@ -67,8 +67,13 @@
 //   'secondary', not 'recursion': only an entry the recursion text woke is a 'recursion' fire.
 // - Verdicts: an entry's verdict is the last decision about it, `loop` the last loop it was judged
 //   in. An entry the recursion text would have woken after the last allowed loop keeps
-//   'no-key-match' with detail.recursionLimit (MAX_RECURSION). 'regex-error' replaces 'no-key-match' / 'secondary-logic' when a key of the entry failed to
-//   compile (the likely cause); the other reasons stand, with regexErrors listed. 'exclude-recursion'
+//   'no-key-match' with detail.recursionLimit (MAX_RECURSION). Reporting-only (D-246, explain): `via`
+//   on a fire (= why) and on a chance / group-lost / budget-cut skip (how that same decision's
+//   activation triggered); detail.group on group-lost (the group whose resolution removed the entry,
+//   the first one met for an entry in several, and the member that won it); result.passes = the
+//   scan loops that ran. None of them feeds back into a decision. 'regex-error' replaces
+//   'no-key-match' / 'secondary-logic' when a key of the entry failed to compile (the likely
+//   cause); the other reasons stand, with regexErrors listed. 'exclude-recursion'
 //   is said only when a recursion loop ran and its text would have woken the entry.
 // - Book `match: 'stem'` (the notes book, any book that asks) matches non-regex keys by word stems
 //   (lore/keys.ts, text/normalize.ts); the entry's caseSensitive and wholeWords do not apply there.
@@ -174,6 +179,12 @@ export interface LoreVerdict {
   title?: string;
   fired: boolean;
   why: LoreFireReason | LoreSkipReason;
+  /**
+   * How the entry triggered, reporting only [D-246]: on a fired verdict equal to `why`; on a skip
+   * after activation (chance, group-lost, budget-cut) how the activation this verdict judged came
+   * about; absent when the entry stopped before activation (eligibility or match).
+   */
+  via?: LoreFireReason;
   matched: string[];
   loop: number;
   /** Tokens of the entry's text (expanded when it got that far, else raw), as the budget counts them (`count`). */
@@ -189,8 +200,20 @@ export interface LoreVerdict {
   /**
    * overflowed: a budget-cut entry that was never tried because an earlier entry had already overflowed
    * the budget (ST stops there); its cost is its own count, not what it would add.
+   * group (group-lost, reporting only [D-246]): the inclusion group whose resolution removed the entry
+   * and the member that won it: the drawn member, the (first) sticky member, or the member accepted
+   * into the group in an earlier loop.
    */
-  detail?: { rolled?: number; needed?: number; remaining?: number; cost?: number; left?: number; recursionLimit?: number; overflowed?: true };
+  detail?: {
+    rolled?: number;
+    needed?: number;
+    remaining?: number;
+    cost?: number;
+    left?: number;
+    recursionLimit?: number;
+    overflowed?: true;
+    group?: { name: string; winner?: { book: string; id: string } };
+  };
   /** '/re/' keys of this entry that did not compile. */
   regexErrors?: string[];
 }
@@ -206,6 +229,12 @@ export interface LoreRunResult {
   regexErrors: { book: string; id: string; key: string; message: string }[];
   /** With explain: one per entry of every source, sources in input order, entries in book order. */
   verdicts?: LoreVerdict[];
+  /**
+   * With explain [D-246]: the scan loops that ran (1 = the direct scan only). A loop counts once its
+   * activation scan ran, even when it woke nothing; the recursion-limit probe after the last loop is
+   * not a loop. Every verdict's `loop` is below it, except a detail.recursionLimit one (a loop that never ran).
+   */
+  passes?: number;
 }
 
 /** The key of an entry in maps, timers and expand(): book and id joined by U+0000 (neither can hold it in practice). */
@@ -292,13 +321,17 @@ export function runLore(input: LoreRunInput): LoreRunResult {
     if (n === undefined) rawTokens.set(it, (n = input.count(it.entry.content)));
     return n;
   };
-  /** `text`: what `tokens` counted (the expanded text), when not the entry's own content. */
-  const judge = (it: Item, fired: boolean, why: LoreVerdict['why'], loop: number, matched: string[], tokens?: number, detail?: Detail, text?: string): void => {
+  /**
+   * `more.text`: what `tokens` counted (the expanded text), when not the entry's own content;
+   * `more.via`: how the judged activation triggered (reporting only, D-246).
+   */
+  const judge = (it: Item, fired: boolean, why: LoreVerdict['why'], loop: number, matched: string[], more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason } = {}): void => {
     if (!explain) return;
-    const v: LoreVerdict = { book: it.book, id: it.entry.id, fired, why, matched, loop, tokens: tokens ?? raw(it) };
-    if (input.rawCount) v.rawTokens = input.rawCount(text ?? it.entry.content);
+    const v: LoreVerdict = { book: it.book, id: it.entry.id, fired, why, matched, loop, tokens: more.tokens ?? raw(it) };
+    if (more.via !== undefined) v.via = more.via;
+    if (input.rawCount) v.rawTokens = input.rawCount(more.text ?? it.entry.content);
     if (it.entry.title !== undefined) v.title = it.entry.title;
-    if (detail) v.detail = detail;
+    if (more.detail) v.detail = more.detail;
     (verdicts[it.src] as (LoreVerdict | undefined)[])[it.pos] = v;
   };
 
@@ -370,6 +403,9 @@ export function runLore(input: LoreRunInput): LoreRunResult {
 
   const done = new Set<Item>(); // accepted, failed roll, cut, or blocked by delay/cooldown
   const acceptedGroups = new Set<string>();
+  // Reporting only (D-246): the first member accepted into each group, named as the winner when a
+  // later loop's members lose to it. No decision reads it.
+  const groupWinner = new Map<string, Item>();
   const fired: LoreHit[] = [];
   const cut: LoreHit[] = [];
   const recursion: string[] = [];
@@ -404,7 +440,9 @@ export function runLore(input: LoreRunInput): LoreRunResult {
     }
     if (grouped.size === 0) return acts;
     const lost = new Set<Act>();
-    const lose = (a: Act): void => {
+    // `g` and `winner` are reported only. The first group to remove an entry decided its fate: a
+    // removed entry leaves every list, so no later group sees it.
+    const lose = (a: Act, g: string, winner: Item | undefined): void => {
       if (lost.has(a)) return;
       lost.add(a);
       for (const list of grouped.values()) {
@@ -412,19 +450,21 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         if (i >= 0) list.splice(i, 1);
       }
       lostGroup.add(a.it);
-      judge(a.it, false, 'group-lost', loop, a.matched);
+      const group = { name: g, ...(winner ? { winner: { book: winner.book, id: winner.entry.id } } : {}) };
+      judge(a.it, false, 'group-lost', loop, a.matched, { detail: { group }, via: a.why });
     };
     // A group with sticky members keeps only those, without a draw.
     const settled = new Set<string>();
     for (const [g, members] of grouped) {
-      if (!members.some((a) => a.sticky)) continue;
-      for (const a of [...members]) if (!a.sticky) lose(a);
+      const sticky = members.find((a) => a.sticky);
+      if (!sticky) continue;
+      for (const a of [...members]) if (!a.sticky) lose(a, g, sticky.it);
       settled.add(g);
     }
     for (const [g, members] of grouped) {
       if (settled.has(g)) continue;
       if (acceptedGroups.has(g)) {
-        for (const a of [...members]) lose(a);
+        for (const a of [...members]) lose(a, g, groupWinner.get(g));
         continue;
       }
       if (members.length <= 1) continue;
@@ -433,12 +473,14 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const roll = groupRng() * total;
       let acc = 0;
       const winner = members.find((a) => (acc += a.it.weight) >= roll) ?? members[0];
-      for (const a of [...members]) if (a !== winner) lose(a);
+      for (const a of [...members]) if (a !== winner) lose(a, g, winner?.it);
     }
     return acts.filter((a) => !lost.has(a));
   };
 
+  let passes = 0;
   for (let loop = 0; loop <= MAX_RECURSION; loop++) {
+    passes++;
     const recText = recursion.join('\n');
     const textFor = (it: Item): string => {
       const chat = chatText(it.scanDepth);
@@ -465,7 +507,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const delay = delayLeft(e.delay, input.chatLength);
       if (delay > 0) {
         done.add(it);
-        judge(it, false, 'delay', loop, [], undefined, { remaining: delay });
+        judge(it, false, 'delay', loop, [], { detail: { remaining: delay } });
         continue;
       }
       if (isSticky(timers, it.key, e.sticky)) {
@@ -475,7 +517,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const cooldown = cooldownLeft(timers, it.key, e.sticky, e.cooldown);
       if (cooldown > 0) {
         done.add(it);
-        judge(it, false, 'cooldown', loop, [], undefined, { remaining: cooldown });
+        judge(it, false, 'cooldown', loop, [], { detail: { remaining: cooldown } });
         continue;
       }
       if (e.constant) {
@@ -513,7 +555,11 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         done.add(it);
         const tokens = raw(it);
         cut.push({ book: it.book, id: e.id, entry: e, text: e.content, tokens, why: a.why, matched: a.matched, loop });
-        judge(it, false, 'budget-cut', loop, a.matched, tokens, { cost: tokens, left: Math.max(0, input.budget - exact - 1), overflowed: true });
+        // `exact` is stale once ignoreBudget entries were accepted after the overflow (they only add
+        // to `pending`), so under explain the accepted text is counted afresh and `left` is the room
+        // now. No decision reads exact/pending after the overflow, and the final `used` is the same count.
+        const usedThen = explain ? usedNow() : exact;
+        judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: tokens, left: Math.max(0, input.budget - usedThen - 1), overflowed: true }, via: a.why });
         continue;
       }
       let rolled: number | undefined;
@@ -527,7 +573,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const chance: Detail | undefined = rolled !== undefined || !pass ? { ...(rolled !== undefined ? { rolled } : {}), needed: Math.max(0, it.probability) / 100 } : undefined;
       if (!pass) {
         done.add(it);
-        judge(it, false, 'chance', loop, a.matched, undefined, chance);
+        judge(it, false, 'chance', loop, a.matched, { ...(chance ? { detail: chance } : {}), via: a.why });
         continue;
       }
 
@@ -550,7 +596,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
               const before = usedNow();
               overflow = true;
               cut.push(hit);
-              judge(it, false, 'budget-cut', loop, a.matched, tokens, { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text);
+              judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text, via: a.why });
               continue;
             }
             exact = total;
@@ -569,9 +615,12 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         }
       }
       fired.push(hit);
-      for (const g of it.groups) acceptedGroups.add(g);
+      for (const g of it.groups) {
+        acceptedGroups.add(g);
+        if (!groupWinner.has(g)) groupWinner.set(g, it);
+      }
       const detail = a.sticky ? { remaining: stickyLeft(timers, it.key, e.sticky) } : chance;
-      judge(it, true, a.why, loop, a.matched, tokens, detail, text);
+      judge(it, true, a.why, loop, a.matched, { tokens, ...(detail ? { detail } : {}), text, via: a.why });
       // 5. Recursion feed.
       if (it.recursive && !e.preventRecursion && text) feed.push(text);
     }
@@ -587,7 +636,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         if (!v || (v.why !== 'no-key-match' && v.why !== 'secondary-logic')) continue;
         const chat = chatText(it.scanDepth);
         const r = evaluate(it, chat ? `${chat}\n${recText}` : recText, true);
-        if (r.ok) judge(it, false, 'no-key-match', MAX_RECURSION + 1, r.matched, undefined, { recursionLimit: MAX_RECURSION });
+        if (r.ok) judge(it, false, 'no-key-match', MAX_RECURSION + 1, r.matched, { detail: { recursionLimit: MAX_RECURSION } });
       }
     }
   }
@@ -620,5 +669,5 @@ export function runLore(input: LoreRunInput): LoreRunResult {
     });
   }
 
-  return { fired, cut, used, regexErrors, ...(verdictList ? { verdicts: verdictList } : {}) };
+  return { fired, cut, used, regexErrors, ...(verdictList ? { verdicts: verdictList, passes } : {}) };
 }
