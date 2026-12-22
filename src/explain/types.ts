@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The Open Lorebook trace v0 document (spec §2) as TypeScript types, field for field with the
+// The MORS Trace v0 document (spec §2) as TypeScript types, field for field with the
 // vendored schema (test/fixtures/standards/trace-v0.schema.json, checked by test/explain/schema.test.ts).
 // Names carry a Trace prefix because rp-core already has a `Trace` (the stored per-message record,
 // session/entries.ts) and both meet in the explain builder. The vocabularies are `as const` lists
@@ -10,7 +10,7 @@
 export type { Anchor, TraceAnchor, TraceAnchorName } from './anchor.ts';
 import type { TraceAnchor } from './anchor.ts';
 
-export const TRACE_FORMAT = 'open-lorebook-trace';
+export const TRACE_FORMAT = 'mors.trace';
 export const TRACE_VERSION = '0.1';
 
 /** The five stages an entry passes through (spec §1), in order. */

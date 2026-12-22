@@ -19,7 +19,7 @@ function verdict(why: LoreFireReason | LoreSkipReason, patch: Partial<ExplainVer
 /** One decision wrapped in a minimal trace, for the schema. */
 function doc(...entries: TraceDecision[]): TraceDocument {
   return {
-    format: 'open-lorebook-trace',
+    format: 'mors.trace',
     version: '0.1',
     producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [{ binding: 'lib-harbor', name: 'Harbor Town', scope: 'session' }], cost: { method: 'tokenizer', tokenizer: 'o200k' } },

@@ -1,5 +1,5 @@
 {
-  "format": "open-lorebook-trace",
+  "format": "mors.trace",
   "version": "0.1",
   "producer": {
     "name": "rp-core",

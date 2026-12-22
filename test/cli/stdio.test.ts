@@ -46,7 +46,7 @@ test('stdio session/new uses config.toml defaults and applies the requested patc
 
 test('stdio exposes configured caps and the model catalog', async () => {
   const home = tmpHome();
-  writeFileSync(join(home, 'config.toml'), '[connections.mock]\nbase_url = "https://example.invalid"\n[caps."mock:demo"]\ncontext_length = 32768\n');
+  writeFileSync(join(home, 'config.toml'), '[connections.mock]\nbase_url = "https://mock.invalid"\n[caps."mock:demo"]\ncontext_length = 32768\n');
   const out = memoryChannel();
   const err = memoryChannel();
   async function* input(): AsyncGenerator<Uint8Array> {

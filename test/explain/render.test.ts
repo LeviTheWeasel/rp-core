@@ -114,7 +114,7 @@ describe('explain human views', () => {
 
   test('timeline and --entry history', () => {
     const doc: TraceDocument = {
-      format: 'open-lorebook-trace',
+      format: 'mors.trace',
       version: '0.1',
       producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
       run: { mode: 'replayed', seed: '0', books: [{ binding: 'harbor', name: 'Harbor', scope: 'session', entries: 2 }], cost: { method: 'chars' } },

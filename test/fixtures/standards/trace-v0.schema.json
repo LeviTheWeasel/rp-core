@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/open-lorebook/trace/v0.1/schema.json",
-  "title": "Open Lorebook Trace v0.1 (draft)",
+  "$id": "https://mors-rp.org/schemas/trace/0.1/schema.json",
+  "title": "MORS Trace v0.1 (draft)",
   "description": "Shape only. Semantics, ordering and comparison rules are in trace-v0-spec.md.",
   "type": "object",
   "required": ["format", "version", "producer", "run", "turns"],
   "additionalProperties": false,
   "properties": {
-    "format": { "const": "open-lorebook-trace" },
+    "format": { "const": "mors.trace" },
     "version": { "const": "0.1" },
     "producer": { "$ref": "#/$defs/Producer" },
     "run": { "$ref": "#/$defs/Run" },

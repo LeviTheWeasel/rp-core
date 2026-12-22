@@ -1036,7 +1036,7 @@ every answer follows your message, a sticky 2 entry is over by the next answer.
 
 ### --json
 
-`--json` prints one document in the **Open Lorebook trace v0** format (a draft open standard that
+`--json` prints one document in the **MORS Trace v0** format (part of MORS, the Measurable Open Roleplay Standard, a draft open standard that
 rp-core implements), as canonical JSON (keys sorted, no spaces) and a newline. The same inputs and
 seed give the same bytes, so two runs can be compared with `diff` or `cmp`. Pretty-print it with
 `jq .`. In outline:

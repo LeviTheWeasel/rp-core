@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // `rp-core explain` (D-245, D-252): for every entry of every bound lorebook on every requested turn,
-// whether it reached the model and, if not, where and why it stopped, as an Open Lorebook trace v0
+// whether it reached the model and, if not, where and why it stopped, as an MORS Trace v0
 // document (--json) or as the human views of explain-render.ts. Two modes, decided by what is given:
 // - a session (recorded, D-250): its past answers rebuilt read-only from the journal (no lock, no
 //   recovery, no write), so it works while a chat or the TUI holds the session;

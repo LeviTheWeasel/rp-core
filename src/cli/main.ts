@@ -11,7 +11,7 @@
 // (the full-screen host; OpenTUI is imported dynamically on that path only). M5a: --keep-requests on
 // chat, tui and new (D-164). The RoleCall story import: `import <file.rolecall>` (D-185, import-story.ts).
 // M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
-// Open Lorebook trace v0, for a session's answers or a replayed SillyTavern chat (explain.ts).
+// MORS Trace v0, for a session's answers or a replayed SillyTavern chat (explain.ts).
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
@@ -306,7 +306,7 @@ Files are read in place and ids from the library; nothing is imported or created
                      (· no key matched, ✓ delivered, ✗ + a letter: why it stopped)
   --entry <book:id>  only that entry: its history across the turns (book = the binding the trace
                      names: @card, @persona, @notes, a library id or a --lore file's name as an id)
-  --json             print one Open Lorebook trace v0 document (canonical JSON) and a newline
+  --json             print one MORS Trace v0 document (canonical JSON) and a newline
   --with-text        also the text of each delivered entry; without it no entry text is printed
                      and the text of an entry that fired but was not sent is never printed
   --card <file|id>   the character card (PNG or JSON) or a library character id

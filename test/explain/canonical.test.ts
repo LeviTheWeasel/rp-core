@@ -75,7 +75,7 @@ describe('idempotence and determinism', () => {
     const once = canonicalTrace(doc);
     expect(canonicalTrace(JSON.parse(once) as TraceDocument)).toBe(once);
     expect(once).not.toContain('\n');
-    expect(once.startsWith('{"format":"open-lorebook-trace","producer":{"deviations":[')).toBe(true);
+    expect(once.startsWith('{"format":"mors.trace","producer":{"deviations":[')).toBe(true);
   });
 
   test('insertion order does not matter', () => {
@@ -87,7 +87,7 @@ describe('idempotence and determinism', () => {
 
 function traceWith(roll: { value: number; needed: number }, units: number): TraceDocument {
   return {
-    format: 'open-lorebook-trace',
+    format: 'mors.trace',
     version: '0.1',
     producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [], cost: { method: 'tokenizer', tokenizer: 'o200k' } },

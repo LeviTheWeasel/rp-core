@@ -11,7 +11,7 @@ import { LORE_DEVIATIONS, RETIRED_LORE_DEVIATIONS, traceProducer } from '../../s
 import { TRACE_SCHEMA_PATH, validateTrace } from './schema-helper.ts';
 
 const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
-const SCHEMA_SHA256 = '257e41cd94431785c13155932b7c0e36850e63faecd705cc0b8f15db6dc7755b';
+const SCHEMA_SHA256 = '4a1653b2141d660f791585823e61fc8573ac49ac7c252f28d580c83ffa1ba7f4';
 
 const example = (): Record<string, any> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, any>;
 

@@ -1,3 +1,5 @@
+Renamed to MORS Trace on 2026-12-22; content below unchanged.
+
 # Open Lorebook trace v0: feedback from rp-core
 
 rp-core, 22.12.2026. rp-core is the reference implementation of the trace v0 draft (`trace-v0-spec.md`,
