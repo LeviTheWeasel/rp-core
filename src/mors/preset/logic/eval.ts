@@ -9,8 +9,12 @@
 //   nothing and draws nothing.
 // - Writes and picks of one template go to a local overlay first: later reads in the same template see them,
 //   and they reach the stores only when the template completes. A template that hits a limit (§7.8: 10 000 loop
-//   iterations and 10 000 draws per assembly, nesting depth 64, 1 MiB of UTF-8 output) contributes no output
-//   and its writes and picks are dropped; the draws it took stay taken, so later draw indices do not move.
+//   iterations and 10 000 draws per assembly, nesting depth 64, 1 MiB of UTF-8 output; any value, a map built
+//   by `#set` included, at most 1 MiB; rp-core adds 64 Mi units of function input per assembly, LIMITS.work)
+//   contributes no output and its writes and picks are dropped; the draws it took stay taken, so later draw
+//   indices do not move.
+// - At state level S0 (`chatReadOnly`) chat writes and picks are not kept even inside the template.
+// - The trace keeps read values and turn-write values as traceValue() summaries above 1024 units.
 // - A `#set` into a declared variable whose type does not fit stores the value anyway and reports `logic.type`
 //   (§9.2). `turn.<name>.<key>` / `chat.<name>.<key>` create missing intermediate maps; a non-map in the way
 //   skips the write with `logic.type`.
@@ -42,13 +46,20 @@ import {
   truthy,
   typeName,
   utf8Length,
+  weight,
   type Value,
   type ValueMap,
   type VarType,
 } from './values.ts';
 
-/** Per-assembly limits (§7.8). */
-export const LIMITS = { loops: 10_000, draws: 10_000, depth: 64, outputBytes: OUTPUT_LIMIT_BYTES } as const;
+/**
+ * Per-assembly limits (§7.8), plus `work` (rp-core reading, not in §7.8): the units of input every function call
+ * and every `~` concatenation reads (a string counts its length, a list or map its size, see `weight`), summed over
+ * the assembly. Without it, a short template inside the §7.8 limits can run `replace` on a 1 MiB string ten
+ * thousand times (minutes of CPU). The count is deterministic, unlike a clock; 64 Mi units is far above what a
+ * preset that does not build long strings in a loop ever reads.
+ */
+export const LIMITS = { loops: 10_000, draws: 10_000, depth: 64, outputBytes: OUTPUT_LIMIT_BYTES, work: 64 * 1024 * 1024 } as const;
 
 /** The counters one assembly shares across every template and condition it evaluates. */
 export type LogicRun = {
@@ -58,11 +69,13 @@ export type LogicRun = {
   draws: number;
   /** Loop iterations so far. */
   loops: number;
+  /** Units of input read by function calls and concatenations so far (LIMITS.work). */
+  work: number;
 };
 
 /** A fresh run for one assembly. */
 export function createRun(seed: bigint): LogicRun {
-  return { seed, draws: 0, loops: 0 };
+  return { seed, draws: 0, loops: 0, work: 0 };
 }
 
 /** A variable store (turn variables, chat state with staging, or picks). */
@@ -114,6 +127,12 @@ export type LogicEnv = {
   chat: Store;
   /** Pick entries (§7.7), committed plus staged; never visible as `chat.*`. */
   picks: Store;
+  /**
+   * State level S0 (§9.6): chat writes and picks are ignored, also inside the template that makes them, so a later
+   * read sees the default and every `pick` draws again (whether a write is visible never depends on block
+   * boundaries). The writes and picks are still logged, as not staged.
+   */
+  chatReadOnly?: boolean;
   /** Choice options by id, for `choice_label` / `choice_text`. */
   choices?: Readonly<Record<string, ChoiceInfo>>;
   /** Declared types of chat / turn variables (§9.2). */
@@ -126,6 +145,40 @@ export type LogicEnv = {
   path?: string;
 };
 
+/** Values above this weight (about one unit per character, list item or map member) are traced as a summary. */
+export const TRACE_VALUE_LIMIT = 1024;
+
+/** Characters of a long string kept in its trace summary. */
+const TRACE_PREVIEW = 256;
+
+/**
+ * A value as the trace records it: itself, or, above TRACE_VALUE_LIMIT, a summary map `{truncated: true, type,
+ * length, preview?}` (a string keeps its first 256 UTF-16 units as `preview`; `length` counts UTF-16 units, list
+ * items or map members). The trace thus never keeps every intermediate of a long string a template builds.
+ */
+export function traceValue(v: Value): Value {
+  if (v === null || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (weight(v) <= TRACE_VALUE_LIMIT) return v;
+  const m = newMap();
+  define(m, 'truncated', true);
+  if (typeof v === 'string') {
+    let end = TRACE_PREVIEW;
+    const c = v.charCodeAt(end - 1);
+    if (c >= 0xd800 && c <= 0xdbff) end--;
+    define(m, 'type', 'string');
+    define(m, 'length', v.length);
+    define(m, 'preview', v.slice(0, end));
+  } else if (isList(v)) {
+    define(m, 'type', 'list');
+    define(m, 'length', v.length);
+  } else {
+    define(m, 'type', 'map');
+    define(m, 'length', Object.keys(v).length);
+  }
+  return m;
+}
+
+/** A read in the trace; `value` is traceValue() of what was read. */
 export type ReadRecord = { pos: MorsPos; path: string; value: Value };
 export type WriteRecord = { pos: MorsPos; target: string; scope: 'turn' | 'chat'; name: string; keys: string[]; value: Value; staged: boolean };
 export type DrawRecord = { index: number; fn: string; pos: MorsPos; u: number; result: Value };
@@ -144,15 +197,17 @@ export type EvalResult = {
   diagnostics: MorsDiagnostic[];
   limitHit: boolean;
   /** Which limit, when one was hit. */
-  limit?: 'loops' | 'draws' | 'depth' | 'output' | 'size';
+  limit?: LimitKind;
 };
 
 /** What the evaluator needs from a compiled unit. */
 export type Unit = { src: string; lineStarts: number[] };
 
+type LimitKind = 'loops' | 'draws' | 'depth' | 'output' | 'size' | 'work';
+
 class LimitHit extends Error {
   constructor(
-    readonly kind: 'loops' | 'draws' | 'depth' | 'output' | 'size',
+    readonly kind: LimitKind,
     readonly offset: number,
   ) {
     super(kind);
@@ -209,6 +264,7 @@ const LIMIT_TEXT: Record<LimitHit['kind'], string> = {
   depth: 'nesting deeper than 64',
   output: 'more than 1 MiB of output',
   size: 'a value larger than 1 MiB',
+  work: 'functions in this assembly read more than 64 Mi characters',
 };
 
 class Evaluator implements FnContext {
@@ -283,7 +339,7 @@ class Evaluator implements FnContext {
   }
 
   pickSet(key: string, value: Value, offset: number): void {
-    this.pickOver.set(key, value);
+    if (!this.env.chatReadOnly) this.pickOver.set(key, value);
     this.picks.push({ pos: this.pos(offset), key, value, drawn: true });
   }
 
@@ -298,7 +354,7 @@ class Evaluator implements FnContext {
   }
 
   checkSize(v: Value): Value {
-    if (typeof v === 'string' ? overLimit(v) : isList(v) && tooHeavy(v)) throw new LimitHit('size', -1);
+    if (typeof v === 'string' ? overLimit(v) : (isList(v) || isMap(v)) && tooHeavy(v)) throw new LimitHit('size', -1);
     return v;
   }
 
@@ -399,22 +455,24 @@ class Evaluator implements FnContext {
         this.warn(t.pos, `cannot write ${t.scope}.${t.name}.${t.keys.join('.')}: a value on the way is not a map`);
         return;
       }
-      whole = r;
+      whole = this.checkSizeAt(r, t.pos);
     }
     const types = t.scope === 'chat' ? this.env.chatTypes : this.env.turnTypes;
     const declared = types && Object.hasOwn(types, t.name) ? types[t.name] : undefined;
     if (!fitsType(whole, declared)) {
       this.warn(t.pos, `${t.scope}.${t.name} is declared ${declared} but gets a ${typeName(whole)}; stored anyway`);
     }
-    (t.scope === 'turn' ? this.turnOver : this.chatOver).set(t.name, whole);
+    const ignored = t.scope === 'chat' && this.env.chatReadOnly === true;
+    if (!ignored) (t.scope === 'turn' ? this.turnOver : this.chatOver).set(t.name, whole);
     this.writes.push({
       pos: this.pos(t.pos),
       target: [t.scope, t.name, ...t.keys].join('.'),
       scope: t.scope,
       name: t.name,
       keys: t.keys,
-      value,
-      staged: t.scope === 'chat',
+      // A chat write's value is the commit's template op (§9.3), so it is kept whole; a turn write's is trace only.
+      value: t.scope === 'chat' ? value : traceValue(value),
+      staged: t.scope === 'chat' && !ignored,
     });
   }
 
@@ -461,6 +519,7 @@ class Evaluator implements FnContext {
           if (size > OUTPUT_LIMIT_BYTES) throw new LimitHit('size', e.pos);
           parts.push(t);
         }
+        this.charge(size, e.pos);
         return this.checkSizeAt(parts.join(''), e.pos);
       }
       case 'cmp':
@@ -476,6 +535,13 @@ class Evaluator implements FnContext {
       case 'too_deep':
         throw new LimitHit('depth', e.pos);
     }
+  }
+
+  /** Counts units of work against LIMITS.work. */
+  private charge(units: number, offset: number): void {
+    const run = this.env.run;
+    run.work = (run.work ?? 0) + units;
+    if (run.work > LIMITS.work) throw new LimitHit('work', offset);
   }
 
   private checkSizeAt(v: Value, offset: number): Value {
@@ -527,7 +593,7 @@ class Evaluator implements FnContext {
       v = r.value;
       path += r.label;
     }
-    this.reads.push({ pos: this.pos(e.pos), path, value: v });
+    this.reads.push({ pos: this.pos(e.pos), path, value: traceValue(v) });
     return v;
   }
 
@@ -568,6 +634,9 @@ class Evaluator implements FnContext {
       return x !== null && x !== '' ? x : this.expr(e.args[1] as Expr);
     }
     const args = e.args.map((a) => this.expr(a));
+    let units = 0;
+    for (const a of args) units += weight(a);
+    this.charge(units, e.pos);
     try {
       return callFunction(e.fn, args, this, e.pos);
     } catch (err) {

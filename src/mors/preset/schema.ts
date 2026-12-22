@@ -82,14 +82,15 @@ export type CompiledSchema = {
 
 // ---------------------------------------------------------------------------------------------------- helpers
 
-/** RFC 6901 pointer from segments. */
-export function jsonPointer(segments: readonly (string | number)[]): string {
-  return segments.map((s) => `/${String(s).replace(/~/g, '~0').replace(/\//g, '~1')}`).join('');
+/** One RFC 6901 reference token: `~` → `~0`, `/` → `~1`. */
+export function pointerToken(seg: string | number): string {
+  return String(seg).replace(/~/g, '~0').replace(/\//g, '~1');
 }
 
-const child = (path: string, seg: string | number): string => `${path}/${String(seg).replace(/~/g, '~0').replace(/\//g, '~1')}`;
+const child = (path: string, seg: string | number): string => `${path}/${pointerToken(seg)}`;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** A plain JSON object (not null, not a list). */
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** JSON equality: numbers by value, objects regardless of key order. */
 export function jsonEqual(a: unknown, b: unknown): boolean {

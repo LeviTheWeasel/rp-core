@@ -370,7 +370,8 @@ flag mistake (--turn with --all or --last, a view flag with --json, --timeline o
 the schema can't express (one id namespace, option defaults, placement switches, one history block,
 declared chat variables), every template, condition and transform tag (MORS Logic load errors) and the
 regex rules (captures must be portable). Nothing in the file is evaluated; "<% %>" stays literal text
-and is reported as foreign_template. Nothing is written.
+and is reported as foreign_template. Nothing is written. While the file fails the schema, only the
+schema errors are listed: the other checks run once they are fixed.
 One line per diagnostic: level code id path line:col message ("-" where a diagnostic has no id, path
 or position; path is a JSON pointer into the file, line:col a position inside that string). The counts
 go to stderr.
@@ -382,7 +383,8 @@ state, card, persona, lore, history, model, generation type, seed and clock) and
 the message list with where each message came from, then every block's decision (ran or skipped, and
 why), then the diagnostics. Nothing is sent to a model; display text, when a case produces it, is
 shown sanitised.
-When the case has a reply, the commit stage follows: the captures, the stored text and the display
+When the case has a reply, the commit stage follows: each capture (how many matches and ops, or why
+it did not run), the state after the reply (or why it was discarded), the stored text and the display
 text.
   --json  print the whole result as one JSON object (messages, diagnostics, extensions, commit)
 Exit 0 with no error, 1 with any error, 5 when the case cannot be read, is not a valid case or cannot

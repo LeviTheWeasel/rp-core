@@ -24,6 +24,7 @@
 // deviation; the time-budgeted runner of the transforms is asynchronous).
 
 import { RE2JS } from 're2js';
+import { CHOICE_SEPARATOR_DEFAULT } from '../types.ts';
 import {
   asNumber,
   equals,
@@ -276,7 +277,7 @@ const IMPL: Record<string, Fn> = {
     const v = ctx.optValue(id as string);
     const selected = v === null ? [] : isList(v) ? v : [v];
     const texts = opt.choices.filter((c) => selected.some((s) => s === c.value) && c.text !== undefined).map((c) => c.text as string);
-    return texts.join(opt.separator ?? '\n\n');
+    return texts.join(opt.separator ?? CHOICE_SEPARATOR_DEFAULT);
   },
   random(args, ctx, pos) {
     const items = args.length === 1 && isList(args[0]) ? (args[0] as Value[]) : args;
@@ -376,14 +377,18 @@ export function callFunction(fn: string, args: Value[], ctx: FnContext, pos: num
 // matches(): ECMAScript (u) patterns on re2js.
 
 const ES_SPACE = '\\t\\n\\x{b}\\f\\r \\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}';
+/** The complement of ES_SPACE as explicit ranges, for `\S` inside a character class (`[\s\S]`, `[^\S]`). */
+const ES_NON_SPACE =
+  '\\x{0}-\\x{8}\\x{e}-\\x{1f}\\x{21}-\\x{9f}\\x{a1}-\\x{167f}\\x{1681}-\\x{1fff}\\x{200b}-\\x{2027}\\x{202a}-\\x{202e}' +
+  '\\x{2030}-\\x{205e}\\x{2060}-\\x{2fff}\\x{3001}-\\x{fefe}\\x{ff00}-\\x{10ffff}';
 
 /** The outcome of translating an ECMAScript (flag `u`) pattern to RE2 syntax. */
 export type Translation = { ok: true; re2: string } | { ok: false; reason: 'needs_backtracking' | 'unsupported'; detail: string };
 
 /**
  * Translates a pattern that already compiles as ECMAScript with the `u` flag into RE2 syntax with the same
- * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking); `\S`
- * inside a character class is not translated (unsupported).
+ * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking). `\s` and
+ * `\S` become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
  */
 export function translatePattern(p: string): Translation {
   let out = '';
@@ -431,8 +436,7 @@ export function translatePattern(p: string): Translation {
         continue;
       }
       if (e === 'S') {
-        if (inClass) return { ok: false, reason: 'unsupported', detail: '\\S inside a character class' };
-        out += `[^${ES_SPACE}]`;
+        out += inClass ? ES_NON_SPACE : `[^${ES_SPACE}]`;
         i += 2;
         continue;
       }

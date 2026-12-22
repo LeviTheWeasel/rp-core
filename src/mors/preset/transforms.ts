@@ -18,9 +18,9 @@
 //   current state, the S1 reading of §10.3). Declared chat defaults sit under every state. Tags are evaluated
 //   once per message and effect, before the message's regex job runs, so every match of that message sees the
 //   same values.
-// - `find` tags: each output tag's text is inserted escaped (regex/escape.ts), so a value never changes the
-//   pattern's structure; a pattern that does not compile once the values are in (for example an empty value
-//   before a quantifier) skips the transform for that message with `logic.type` (`data.check: "find_pattern"`).
+// - `find` tags: each output tag's text is inserted escaped inside `(?:…)` (regex/escape.ts), so a value never
+//   changes the pattern's structure; a pattern that does not compile once the values are in skips the transform
+//   for that message with `logic.type` (`data.check: "find_pattern"`).
 // - `replace` (§10.3): `$0` / `$&` / `{{match}}` (after `trim`), `$1`…`$99`, `$<name>`, `$$` follow the runner's
 //   ECMAScript rules (regex/runner.ts `expandTemplate`); name tokens (§6.4) and output tags become literal text.
 // - Time budget (§10.4, D-275): one message's pipeline for one effect is one job of the shared regex runner (a child
@@ -42,8 +42,9 @@ import { Diagnostics, type MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
 import { createRun, evalExpr, fromJson, MemoryStore, outputText, truthy, type ChoiceInfo, type CompiledExpr, type LogicEnv, type RootName, type Value } from './logic/index.ts';
 import { TooLarge } from './logic/values.ts';
+import { choiceInfo } from './options.ts';
 import { buildFindPattern } from './regex/escape.ts';
-import { DEFAULT_STEP_BUDGET_MS, regexRunner, type RegexRunner, type ReplacePart, type ReplaceStep } from './regex/runner.ts';
+import { DEFAULT_STEP_BUDGET_MS, regexRunner, runJobSafely, type RegexRunner, type ReplacePart, type ReplaceStep } from './regex/runner.ts';
 import type { JsonValue, OptionValue, Transform, TransformEffect, TransformInput } from './types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
@@ -161,17 +162,6 @@ function envFor(ctx: TransformContext, choices: Readonly<Record<string, ChoiceIn
   return { roots, chat, picks, choices };
 }
 
-function choiceInfo(loaded: LoadedPreset): Record<string, ChoiceInfo> {
-  const out: Record<string, ChoiceInfo> = {};
-  for (const d of loaded.options) {
-    if (d.option.type !== 'choice') continue;
-    const info: ChoiceInfo = { choices: d.option.choices.map((c) => ({ value: c.value, label: c.label, ...(c.text !== undefined ? { text: c.text } : {}) })) };
-    if (d.option.separator !== undefined) info.separator = d.option.separator;
-    Object.defineProperty(out, d.id, { value: info, enumerable: true });
-  }
-  return out;
-}
-
 function logicEnv(env: Env & { choices: Readonly<Record<string, ChoiceInfo>> }): LogicEnv {
   // Conditions and transform tags cannot draw, read `turn` or write (checked at load); the run and the turn store
   // are there only because the evaluator takes them.
@@ -228,7 +218,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
   const transforms = loaded.preset.transforms ?? [];
   const compiled = loaded.compiled?.transforms ?? [];
   const budget = ctx.timeoutMs ?? DEFAULT_STEP_BUDGET_MS;
-  const choices = choiceInfo(loaded);
+  const choices = choiceInfo(loaded.options);
   const records = new Map<number, TransformRecord>();
   const record = (i: number): TransformRecord => {
     let r = records.get(i);
@@ -331,7 +321,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       continue;
     }
     const runner = ctx.runner ?? regexRunner();
-    const job = await runner.run({ text: target.text, steps: planned.map((p) => p.step), stepBudgetMs: budget });
+    const job = await runJobSafely((j) => runner.run(j), { text: target.text, steps: planned.map((p) => p.step), stepBudgetMs: budget });
     for (const o of job.steps) {
       const p = planned[o.index]!;
       const rec = record(p.index);

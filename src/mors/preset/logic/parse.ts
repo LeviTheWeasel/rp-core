@@ -179,7 +179,9 @@ function readString(src: string, start: number, base: number): { value: string; 
       if (!m) throw new Fail(at, 'a \\u escape must be written \\u{hex}');
       const hex = m[1] as string;
       if (hex === '') throw new Fail(at, 'empty \\u{} escape');
-      const cp = hex.length > 8 ? Infinity : parseInt(hex, 16);
+      // Leading zeros do not count against the range (`\u{000000041}` is "A").
+      const digits = hex.replace(/^0+(?=.)/, '');
+      const cp = digits.length > 8 ? Infinity : parseInt(digits, 16);
       if (cp > 0x10ffff) throw new Fail(at, `\\u{${hex}} is outside 0..10FFFF`);
       if (cp >= 0xd800 && cp <= 0xdfff) throw new Fail(at, `\\u{${hex}} is a surrogate`);
       out += String.fromCodePoint(cp);

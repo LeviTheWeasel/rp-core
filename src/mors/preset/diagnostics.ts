@@ -27,7 +27,7 @@ export type MorsDiagnostic = {
   data?: Record<string, unknown>;
 };
 
-/** The level §14 gives each code; codes not in §14 default to the level the caller passes. */
+/** The level §14 gives each code. Diagnostics.add uses the level the caller passes, else this one, else `warning`. */
 export const CODE_LEVELS: Readonly<Record<string, MorsLevel>> = {
   'preset.invalid': 'error',
   'logic.parse': 'error',

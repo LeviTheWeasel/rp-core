@@ -10,12 +10,13 @@
 //
 // A job is an ordered list of steps over one text: `replace` steps (a transform pipeline for one message and one
 // effect: each step works on the previous step's output) and `match` steps (captures: every match with its indices
-// and groups, always global; a match step reads the current text and does not change it). The parent arms one
-// timer per job, `steps × stepBudgetMs`. The child streams each step's outcome as it finishes and itself marks a
-// step `timed_out` when that step alone ran longer than the per-step budget (its output is discarded, the text
-// stays as it was). When the job timer fires the parent kills the child; the steps already reported stand; the step
-// that was running is `timed_out` at once if it had used a full step budget, and otherwise the remaining steps are
-// re-run one by one, each under its own per-step deadline, to find the one that times out. A step's result is
+// and groups, always global; a match step reads the current text and does not change it). The parent arms a timer
+// per step: `stepBudgetMs` plus a small slack for the report to arrive, re-armed each time a step reports. The child
+// streams each step's outcome as it finishes and itself marks a step `timed_out` when that step alone ran longer
+// than the per-step budget (its output is discarded, the text stays as it was). When the timer fires the parent
+// kills the child; the steps already reported stand; the step that was running is `timed_out` at once if it had
+// used a full step budget, and otherwise the remaining steps are re-run one by one, each under its own per-step
+// deadline, to find the one that times out. A step's result is
 // never used once its deadline passed (JavaScriptCore's hidden backtracking limit makes a runaway regex return a
 // wrong "no match" after ~0.6 s, so a late answer is not trustworthy). A child that dies mid-job is handled the
 // same way; a step that kills it twice is reported as `error`.
@@ -28,9 +29,11 @@
 // Measured on the development machine (Bun 1.4.4; see test/mors-preset/regex-runner.test.ts, which logs them):
 // cold start of the child ≈ 5–7 ms, warm round trip of a one-step job ≈ 0.05 ms (p90 ≈ 0.1 ms), SIGKILL to exit
 // 0.2–1.7 ms, `(a+)+$` on 30 characters under a 50 ms budget comes back `timed_out` in ≈ 50.3–50.9 ms, respawn plus
-// the next job ≈ 6 ms. A parent that calls process.exit() kills a busy child at once (exit hook); a parent killed
-// with SIGKILL leaves a busy child running until its regex returns (≈ 0.8 s for `(a|a)*$`), then it exits.
+// the next job ≈ 6 ms. A parent that calls process.exit() kills a busy child at once (exit hook); a parent that dies
+// any other way (a signal, SIGKILL included) is noticed by the child's watchdog thread (watchdog.ts) within
+// ≈ 100 ms, and the child kills itself even in the middle of a regex.
 
+import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 
 /** Default budget per step (one transform or one capture set on one message), in milliseconds. */
@@ -209,7 +212,14 @@ export function compileStep(step: RegexStep, cache?: Map<string, RegExp>): RegEx
   return re;
 }
 
-/** Runs one step on `text` in this process. Throws on a compile error. */
+/**
+ * The most UTF-16 units a replace step may output (rp-core reading; the spec sets no bound): 1 Mi, or the input's
+ * length when that is longer. A step that would grow its text past it fails (`error`, its output discarded), so a
+ * chain of amplifying patterns (`(?:)` → ten characters, six times) cannot blow a message up to megabytes.
+ */
+export const MAX_STEP_OUTPUT = 1 << 20;
+
+/** Runs one step on `text` in this process. Throws on a compile error or when the output would pass the cap. */
 export function executeStep(step: RegexStep, text: string, cache?: Map<string, RegExp>): { text?: string; replaced?: number; matches?: RegexMatch[] } {
   const re = compileStep(step, cache);
   if (step.kind === 'match') {
@@ -222,6 +232,8 @@ export function executeStep(step: RegexStep, text: string, cache?: Map<string, R
   }
   let replaced = 0;
   const parts = step.parts;
+  const limit = Math.max(MAX_STEP_OUTPUT, text.length);
+  let size = text.length;
   const out = text.replace(re, (...args: unknown[]) => {
     replaced++;
     let k = args.length - 1;
@@ -236,6 +248,8 @@ export function executeStep(step: RegexStep, text: string, cache?: Map<string, R
     const view: MatchView = { match, captures, groups };
     let s = '';
     for (const p of parts) s += p.t === 'lit' ? p.s : p.t === 'match' ? match : expandTemplate(p.s, view, 'transform');
+    size += s.length - (args[0] as string).length;
+    if (size > limit) throw new Error(`the output would be longer than ${limit} characters`);
     return s;
   });
   return { text: out, replaced };
@@ -254,7 +268,18 @@ export type ChildMessage =
 // ---------------------------------------------------------------------------------------------------------------
 // The parent side
 
-const CHILD_PATH = new URL('./child.ts', import.meta.url).pathname;
+// A file path, not a URL's pathname: a checkout path with a space or non-ASCII letters must not be percent-encoded.
+const CHILD_PATH = join(import.meta.dir, 'child.ts');
+
+/** The largest delay a timer takes (a larger one fires at once). */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * Slack added to the per-step budget before the parent kills the child: the step's outcome needs an IPC message to
+ * arrive, and a step that finished in time must not be killed on the way. The child itself reports a step that ran
+ * longer than the budget as timed out, so the slack never lets a slow step's result through.
+ */
+const KILL_SLACK_MS = 20;
 
 /** Children alive in this process; killed when the process exits so a busy one is never left running. */
 const live = new Set<Subprocess>();
@@ -376,6 +401,7 @@ export class RegexRunner {
     });
     this.proc = Bun.spawn([process.execPath, CHILD_PATH], {
       stdio: ['ignore', 'ignore', 'inherit'],
+      env: { ...process.env, RP_CORE_REGEX_PARENT: String(process.pid) },
       serialization: 'advanced',
       ipc: (msg: ChildMessage) => this.onMessage(gen, msg),
       onExit: () => this.onExit(gen),
@@ -410,8 +436,12 @@ export class RegexRunner {
     this.pending?.onExit();
   }
 
-  /** Sends `steps` over `text` and waits for the outcomes, the deadline or the child's death. */
-  private async attempt(text: string, steps: RegexStep[], budget: number, deadline: number): Promise<Attempt> {
+  /**
+   * Sends `steps` over `text` and waits for the outcomes, the deadline or the child's death. The deadline is per
+   * step: the timer is armed for the first step and re-armed each time a step reports, so no step runs much longer
+   * than `budget` (plus a small slack for the report to arrive) whatever the number of steps.
+   */
+  private async attempt(text: string, steps: RegexStep[], budget: number): Promise<Attempt> {
     await this.ensureChild();
     const proc = this.proc!;
     proc.ref();
@@ -428,17 +458,21 @@ export class RegexRunner {
         this.proc?.unref();
         resolve({ got, ...a });
       };
-      const timer = setTimeout(() => {
+      const onDeadline = () => {
         const runningMs = performance.now() - lastAt;
         this.counters.kills++;
         this.kill();
         finish({ finished: false, cause: 'timeout', runningMs });
-      }, deadline);
+      };
+      const stepDelay = Math.min(budget + KILL_SLACK_MS, MAX_TIMER_MS);
+      let timer = setTimeout(onDeadline, stepDelay);
       this.pending = {
         jobId,
         onStep: (_i, o) => {
           got.push(o);
           lastAt = performance.now();
+          clearTimeout(timer);
+          if (got.length < steps.length) timer = setTimeout(onDeadline, stepDelay);
         },
         onDone: () => finish({ finished: true, runningMs: 0 }),
         onExit: () => {
@@ -474,7 +508,7 @@ export class RegexRunner {
       out.push(full);
     };
     if (steps.length > 0) {
-      const first = await this.attempt(text, steps, budget, steps.length * budget);
+      const first = await this.attempt(text, steps, budget);
       first.got.forEach((o, i) => record(i, o, false));
       let i = first.got.length;
       if (!first.finished) {
@@ -485,10 +519,10 @@ export class RegexRunner {
         }
         // The rest, one step per attempt, each under its own deadline.
         for (; i < steps.length; i++) {
-          let a = await this.attempt(text, [steps[i]!], budget, budget);
+          let a = await this.attempt(text, [steps[i]!], budget);
           if (!a.finished && a.cause === 'exit') {
             kills++;
-            a = await this.attempt(text, [steps[i]!], budget, budget);
+            a = await this.attempt(text, [steps[i]!], budget);
           }
           if (a.finished && a.got[0]) record(i, a.got[0], true);
           else if (!a.finished && a.cause === 'timeout') {
@@ -502,6 +536,20 @@ export class RegexRunner {
       }
     }
     return { text, steps: out, ms: performance.now() - t0, timedOut: out.some((o) => o.status === 'timed_out'), kills };
+  }
+}
+
+/**
+ * Runs a job and never rejects: when the runner itself fails (the child process cannot start, the runner is
+ * closed), every step comes back `error` with the reason, the text unchanged, so callers report per-step outcomes.
+ */
+export async function runJobSafely(run: (job: RegexJob) => Promise<JobResult>, job: RegexJob): Promise<JobResult> {
+  try {
+    return await run(job);
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    const steps: StepOutcome[] = job.steps.map((st, index) => ({ index, kind: st.kind, status: 'error', ms: 0, error, ...(st.id !== undefined ? { id: st.id } : {}) }));
+    return { text: job.text, steps, ms: 0, timedOut: false, kills: 0 };
   }
 }
 

@@ -192,22 +192,28 @@ describe('§10.3 find tags are escaped literals', () => {
     expect((await displayText('cat cats catalog CAT', c)).text).toBe('* * catalog *');
   });
 
-  test('an empty value before a quantifier: the pattern does not compile, the transform is skipped (logic.type)', async () => {
+  test('an empty value before a quantifier: the group (?:) still compiles and matches the empty string (rp-core reading)', async () => {
     const l = clean([T('q', '{{ chat.word }}+', 'Q'), T('next', 'x', 'N')], { variables: VARS });
     const diags = new Diagnostics();
     const r = await displayText('xx', ctx(l, { diagnostics: diags }));
-    expect(r.text).toBe('NN');
-    expect(r.diagnostics.map((d) => [d.code, d.id, (d.data as { check: string }).check])).toEqual([['logic.type', 'q', 'find_pattern']]);
-    expect(diags.list).toEqual(r.diagnostics);
-    expect(r.transforms[0]).toEqual({ id: 'q', messages: [], replaced: 0, failed: ['#0'] });
-    // With a value the same transform runs: `y+`.
+    // `(?:)+` matches between every two characters: the value never changes the pattern's structure.
+    expect(r.text).toBe('QNQNQ');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.transforms[0]).toMatchObject({ id: 'q', messages: ['#0'], replaced: 3 });
+    // With a value the same transform runs: `(?:y)+`.
     expect((await displayText('xyyy', ctx(l, { state: { chat: { word: 'y' } } }))).text).toBe('NQ');
   });
 
-  test('a quantifier after a tag repeats the last character of the value, or the atom before an empty value', async () => {
+  test('a quantifier after a tag repeats the whole value (rp-core reading: the value is one atom)', async () => {
     const l = clean([T('q', 'x{{ chat.word }}+', '<$&>')], { variables: VARS });
-    expect((await displayText('xabbb', ctx(l, { state: { chat: { word: 'ab' } } }))).text).toBe('<xabbb>');
-    expect((await displayText('xxx', ctx(l, { state: { chat: { word: '' } } }))).text).toBe('<xxx>');
+    expect((await displayText('xabbb', ctx(l, { state: { chat: { word: 'ab' } } }))).text).toBe('<xab>bb');
+    expect((await displayText('xababx', ctx(l, { state: { chat: { word: 'ab' } } }))).text).toBe('<xabab>x');
+    expect((await displayText('xxx', ctx(l, { state: { chat: { word: '' } } }))).text).toBe('<x><x><x>');
+  });
+
+  test('a digit value after a backreference does not extend it (§10.3: a value never changes the structure)', async () => {
+    const l = clean([T('b', '(a)\\1{{ chat.word }}', '[X]')], { variables: VARS });
+    expect((await displayText('aa0 a\b', ctx(l, { state: { chat: { word: '0' } } }))).text).toBe('[X] a\b');
   });
 
   test('a tag inside a character class is a load error (rp-core reading)', () => {

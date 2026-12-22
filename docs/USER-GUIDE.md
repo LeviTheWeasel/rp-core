@@ -37,26 +37,28 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 7. [Editing messages and choosing an editor](#editing-messages-and-choosing-an-editor)
 8. [Presets and lorebooks](#presets-and-lorebooks)
 9. [Why did my lore entry not fire? (`rp-core explain`)](#why-did-my-lore-entry-not-fire-rp-core-explain)
-10. [Importing a SillyTavern chat](#importing-a-sillytavern-chat)
-11. [Continuing a RoleCall story](#continuing-a-rolecall-story): [exporting it](#exporting-the-story-from-rolecall),
+10. [MORS presets (draft standard)](#mors-presets-draft-standard): [checking a preset](#checking-a-preset),
+    [test cases](#test-cases), [running a case](#running-a-case), [a suite](#running-a-suite-of-cases)
+11. [Importing a SillyTavern chat](#importing-a-sillytavern-chat)
+12. [Continuing a RoleCall story](#continuing-a-rolecall-story): [exporting it](#exporting-the-story-from-rolecall),
     [what comes over](#what-comes-over), [when it does not fit](#when-the-story-does-not-fit)
-12. [Tools and search](#tools-and-search)
-13. [Notes](#notes)
-14. [The Compendium](#the-compendium): [its background agents](#the-background-agents), the
+13. [Tools and search](#tools-and-search)
+14. [Notes](#notes)
+15. [The Compendium](#the-compendium): [its background agents](#the-background-agents), the
     [`{{recap}}` slot](#the-recap-slot), [recall](#recall) and [its model](#the-recall-model),
     [the /memory commands](#the-memory-commands), [the keys](#the-compendium-keys)
-15. [The Story Director](#the-story-director)
-16. [Other servers: llama.cpp, LM Studio, OpenRouter and friends](#other-servers)
-17. [Local servers: speed and caching](#local-servers-speed-and-caching): [server setups](#server-setups),
+16. [The Story Director](#the-story-director)
+17. [Other servers: llama.cpp, LM Studio, OpenRouter and friends](#other-servers)
+18. [Local servers: speed and caching](#local-servers-speed-and-caching): [server setups](#server-setups),
     [the notices](#the-notices), [`bench ttft`](#rp-core-bench-ttft)
-18. [Active probes](#active-probes)
-19. [config.toml reference](#configtoml-reference)
-20. [One-shot commands and scripting](#one-shot-commands-and-scripting)
-21. [Recording and replaying a chat](#recording-and-replaying-a-chat)
-22. [Where your data lives](#where-your-data-lives)
-23. [Troubleshooting](#troubleshooting)
-24. [Command reference](#command-reference)
-25. [Development](#development)
+19. [Active probes](#active-probes)
+20. [config.toml reference](#configtoml-reference)
+21. [One-shot commands and scripting](#one-shot-commands-and-scripting)
+22. [Recording and replaying a chat](#recording-and-replaying-a-chat)
+23. [Where your data lives](#where-your-data-lives)
+24. [Troubleshooting](#troubleshooting)
+25. [Command reference](#command-reference)
+26. [Development](#development)
 
 ## What works today
 
@@ -84,6 +86,7 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 | Host API (M9) | For a program that embeds rp-core (TypeScript on Bun): hooks before the prompt is built and on the request and the reply, gates that let the host review or change a request before it is sent (over `--stdio` too), one-shot drafts that write nothing (a quiet prompt, or `/impersonate`), and session and record storage the host can plug in ([`docs/M9-HOST.md`](M9-HOST.md)) |
 | Safety | Ctrl+C stops an answer and keeps what arrived; after a crash or `kill -9` the answer comes back as `[interrupted]` |
 | Inspection | `/trace` shows what went into the prompt, which lore fired and why the rest did not, what recall picked, which Compendium entries were picked, what the `{{recap}}` slot held, and the tool rounds; `/preview` prints the exact request before it is sent; `--keep-requests` keeps every request of a turn as a file; `/lore test` explains every lore entry; `rp-core explain` says for every lore entry on every answer of a session, or of a SillyTavern chat export or RoleCall story, whether it reached the model and where it stopped, and over many answers prints a report for the card's author (room in the budget, suggestions, what changed from answer to answer); `--report` shows a saved trace again ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)); `/usage` shows tokens and cost; `rp-core probe --active` tests what a model can do |
+| MORS presets (draft standard) | `rp-core preset check`, `run` and `test` validate a MORS Preset v0 file and run its test cases: the prompt it builds, the state after a reply, the stored and shown text ([details](#mors-presets-draft-standard)) |
 | Scripting | One-shot commands with JSON events, a scripted fake model for tests, and recording and replaying real model calls; `rp-core compact` shrinks a session's journal |
 
 **Not yet:**
@@ -92,6 +95,7 @@ recovery, builds the prompt with SillyTavern semantics, and streams the answers.
 |---|---|
 | Group chats | A session has one character card. A SillyTavern group chat is refused on import ([details](#importing-a-sillytavern-chat)) |
 | Recall from plain lore | Recall picks typed Compendium entries only; a lorebook's plain entries still fire by their keys |
+| MORS presets in chats | rp-core checks MORS presets and runs their test cases, but a chat still takes the presets of [Presets and lorebooks](#presets-and-lorebooks) ([details](#mors-presets-draft-standard)) |
 | The TUI | No external editor and no images; the settings pane (F8) covers only the preset and the lorebooks ([Limits](#limits)) |
 
 ## Install
@@ -1380,6 +1384,279 @@ holds the machine's time zone (`run.settings.time_zone`).
 - Exit 5 with a refusal line when there is nothing to explain: no such session, answer or entry, a file
   that cannot be read or is not a 0.2 trace, a session and `--card` together or neither. A wrong flag
   is exit 64: `--turn` with `--all` or `--last`, a view flag with `--json`, `--timeline` on one answer.
+
+## MORS presets (draft standard)
+
+**MORS Preset v0** is a draft open standard (part of MORS, like the trace `explain` writes) for presets that
+build the same prompt in every app that implements it. A MORS preset is one JSON file with
+`"format": "mors.preset"`. It declares the options a player chooses from (with how many may be chosen), blocks
+written in a small closed template language, **MORS Logic** (`{{ … }}`: conditions, loops, variables, seeded
+dice), chat variables that the model's replies update through tags in their text (captures), and regex transforms
+for the stored, sent and shown text. The draft, its JSON Schema and the example preset **Lantern** (CC0) are in
+`test/fixtures/standards/` (`preset-v0-spec.md`, `preset-v0.schema.json`, `preset-lantern.json`).
+
+rp-core implements the draft as a library and three commands: check a preset file, run one generation of it from
+a test case, and run a folder of test cases. **Your chats do not use MORS presets yet.** `new --preset`,
+`/preset` and `import` take the presets described in [Presets and lorebooks](#presets-and-lorebooks), and a MORS
+file given to them is refused with a pointer to `rp-core preset check`:
+
+```
+$ rp-core import test/fixtures/standards/preset-lantern.json
+rp-core: import failed: preset-lantern.json: a MORS preset ("format": "mors.preset"), which rp-core does not import; check it with `rp-core preset check <file>`
+```
+
+Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays text, and the check warns about it
+(`foreign_template`).
+
+### What works
+
+| Part of the draft | In rp-core |
+|---|---|
+| The file (§3, §4, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options and form no cycle |
+| MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
+| Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), name substitution, generation types, the budget |
+| State (§9) | Chat variables, `pick`, captures, the commit of each reply, the state of any history replayed from its commits (swipes, `continue`, manual changes), reprocess |
+| Transforms (§10) | The stored, prompt and display effects, the portable-pattern check, a time limit on every regex step (100 ms by default), and a size limit: a step may not grow a text past about a million characters |
+| Not yet | Playing a MORS preset in a chat; reading a lorebook for the lore anchors (a test case gives their contents); converting other presets to MORS; checking `requires.profiles` and the fields the draft forbids (connection data) |
+
+rp-core never renders display text (HTML a transform makes for the screen). Where it prints it, it removes
+scripts, event handlers, `javascript:` links, frames and forms first, and anything a browser could read as markup
+a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); `--json` gives the raw text and
+marks it untrusted.
+
+Where the draft does not decide something, rp-core made a choice: these choices, and every place where rp-core
+and the draft's own sketch read the text differently, are listed for the draft's authors in
+[`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md).
+
+### Checking a preset
+
+```bash
+rp-core preset check my-preset.json
+```
+
+The check loads the file and validates it: the schema, the rules above, every template, condition and transform
+tag, and the regex rules. It evaluates nothing and writes nothing. It prints one line per diagnostic on stdout,
+`level code id path line:col message`, with `-` where a diagnostic has no id, path or position; the path is a
+JSON pointer into the file, and `line:col` a position inside that string. The counts go to stderr. While a file
+fails the schema, only the schema errors are listed (and stderr says so): the other checks need a valid shape and
+run once those are fixed. Lantern has nothing to report:
+
+```
+$ rp-core preset check test/fixtures/standards/preset-lantern.json
+test/fixtures/standards/preset-lantern.json: 0 errors, 0 warnings, 0 info
+```
+
+A warning does not make the preset invalid. This test preset has a transform whose pattern can be very slow on
+some text, so other apps may refuse it:
+
+```
+$ rp-core preset check test/fixtures/mors-preset/presets/signpost.json
+warning transform.not_portable laugh /transforms/3/find 1:1 Transform "laugh" is outside the portable profile (rule 2: a group with an unbounded quantifier inside is repeated by +); engines may refuse it.
+test/fixtures/mors-preset/presets/signpost.json: 0 errors, 1 warning, 0 info
+```
+
+And a preset with mistakes in it, `broken.json`:
+
+```json
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "example.broken",
+  "name": "Broken example",
+  "options": [
+    { "id": "tone", "type": "choice", "label": "Tone",
+      "choices": [{ "value": "dry", "label": "Dry" }, { "value": "warm", "label": "Warm" }] }
+  ],
+  "blocks": [
+    { "id": "intro", "content": "Tone: {{ opt.tone }}.\n{{#set chat.mood = 'calm'}}" },
+    { "id": "lore_before", "source": { "from": "lore", "anchor": "before_character" } },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "history", "source": { "from": "history" } },
+    { "id": "outro", "content": "Answer in a {{ upper(opt.tone }} voice." },
+    { "id": "tone", "content": "<% if (warm) { %>Be kind.<% } %>" }
+  ]
+}
+```
+
+```
+$ rp-core preset check broken.json
+error preset.invalid tone /blocks/5/id - The id "tone" is already used at /options/0; options, blocks, captures and transforms share one namespace.
+warning foreign_template tone /blocks/5/content 1:1 This text contains a "<% … %>" template, which MORS never evaluates; it stays literal text.
+error logic.parse intro /blocks/0/content 2:8 chat.mood is not a declared chat variable.
+error logic.parse outro /blocks/4/content 1:30 Expected ')' but found the end of the expression.
+broken.json: 3 errors, 1 warning, 0 info
+```
+
+A chat variable must be declared (in `variables`) before a template writes it; options and blocks share their
+ids, as do captures and transforms. `--json` prints the diagnostics as one JSON array of
+`{code, level, message, id?, path?, pos?, data?}` (`pos` is `{line, col, offset}`); for most static rules `data.check`
+names the rule (`duplicate_id` above).
+
+Exit 0 with no error, 1 with any error, 5 when the file cannot be read or is not a MORS preset (not UTF-8, not
+JSON, or no `"format": "mors.preset"`), 64 for a flag mistake.
+
+### Test cases
+
+A **test case** is a JSON file (`"format": "mors.preset.case"`, name it `*.case.json`) that holds everything one
+generation needs, so that anyone can run it and get the same prompt: the preset (a path relative to the case, or
+the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
+history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
+and what the run must produce (`expect`). The cases rp-core tests itself with are in
+`test/fixtures/mors-preset/cases/`: Lantern and six cases written for rp-core.
+
+| Field | What it holds |
+|---|---|
+| `preset` | `{"path": "…"}` relative to the case file, or `{"inline": {…}}` |
+| `engine` | `state_level` (`S0`, `S1` or `S2`), `allow_overrides`, `transform_timeout_ms` (default 100, at most 60 000) |
+| `options` | stored selections by option id, as a host would store them (invalid ones too: they test the fallback) |
+| `state` | optional: the chat variables and picks to start from, when the history cannot give them |
+| `card`, `persona`, `group` | the character card's fields (with `examples` as dialogues or as one string, and `depth_prompt`), the persona's name and description, the group (`null` outside one) |
+| `lore` | `anchors` (anchor → entries `{id, content, order?}`), `named` (outlet → entries), `at_depth` (entries with `depth`, `role`), `joiner` |
+| `channels`, `author_note`, `memory` | the texts of those sources |
+| `history` | the visible messages, oldest first: `{id, role, content}`, with `swipes` and `active`, `kind: "greeting"`, the reply's `commit` and `manual` changes, `raw` (the reply as the model wrote it) |
+| `model`, `gen` | the model's capabilities (`prefill`, `system_role`, …); the generation `type` and the `target` message of a regenerate, swipe or continue |
+| `seed`, `clock` | a decimal or `0x` string; `{instant, zone}`, the instant with its offset (`2026-12-22T19:30:00Z`), so a case gives the same time on every machine |
+| `budget` | `{limit_tokens, tokenizer: "codepoints/4"}` (optional) |
+| `reply` | `{text, includes_prefill, status}`: the model's reply, for the commit stage |
+| `expect` | what the run must produce: `messages`, `blocks`, `draws`, `writes`, `picks`, `removed`, `options`, `snapshot`, `staged`, `diagnostics`, `commit`, `state_after`, `stored`, `display`, `captures` |
+
+Only the fields `expect` lists are compared. Messages compare as a whole list, role and content; blocks by id,
+on the fields listed; other lists item by item on the fields each item lists, and they must have the same
+length; diagnostics as a set with no extra ones. A `reading` field on an expected item and a top-level
+`readings` map are notes for people and are never compared.
+
+When a case has no `state`, the state the generation starts from is worked out from the history: the preset's
+declared defaults, then each earlier reply's commit, as a reply on that branch left it. That is the draft's
+history-correct level, **S2**: a swipe, a regenerate or a branch never sees writes from a reply that is not on
+the path. Set `engine.state_level` to see what an app with less state support would build (`S0`: no chat
+variables at all; `S1`: kept, without that guarantee). This holds for the library and for test cases; it says
+nothing about rp-core's own chats, which do not run MORS presets.
+
+### Running a case
+
+```bash
+rp-core preset run test/fixtures/mors-preset/cases/lantern.case.json
+```
+
+`preset run` assembles the prompt (nothing is sent to a model) and prints every message with the block or
+history message it came from, then every block's decision, then the diagnostics. With a reply in the case it
+then runs the commit stage: the captures read the reply's tags, the state after the reply, and the text as
+stored and as shown. On Lantern (22 messages; the middle ones are left out here):
+
+```
+$ rp-core preset run test/fixtures/mors-preset/cases/lantern.case.json
+case lantern-normal-01: 22 messages
+#1 system [main]
+    You narrate a story set in the Lantern, a tavern at the edge of a harbour town. You write Mara, every other person, and the world. Ilya belongs to the user: never decide their words or choices.
+    The narration listens to The Cartographer and The Cook.
+#2 system [pov_third]
+    Narrate in third person, past tense, one point of view per scene.
+…
+#13 user [history:m1]
+    I shake off the rain and ask for a bowl.
+#14 system [lore:fog]
+    This week the ships are late because of fog.
+#15 assistant [history:m2]
+    Mara ladles stew without a word.
+    <sign>No credit after dark</sign>
+#16 user [history:m3]
+    Any news from the docks?
+…
+#20 system [greeting_rule]
+    The barkeep calls Ilya "friend".
+#21 system [style_end]
+    Write about 250 words. Keep Mara's lines short.
+#22 assistant [prefill]
+    Somewhere near the hearth,
+blocks:
+  setup             ran early empty
+  main              ran -> #1
+  pov_second        skipped when_false
+  pov_third         ran -> #2
+…
+  lore_after        ran empty
+…
+  summary           ran source_empty
+  chat_start        skipped when_false
+  history           ran -> #12,13,15,16
+…
+  greeting_rule     ran late -> #20
+  style_end         ran override applied -> #21
+  continue_nudge    skipped generation_type
+  impersonate       skipped generation_type
+  prefill           ran -> #22
+  raw_example       skipped toggle_off
+captures:
+  mood  1 match, 1 op
+  rumour  1 match, 2 ops
+state after:
+    {"chat":{"mood":"uneasy","rumours":["the harbourmaster owes money","the harbourmaster sold the lighthouse oil"],"visits":3},"picks":{"barkeep_name_for_user":"friend"}}
+stored:
+    Mara leans closer. "They say the harbourmaster sold the lighthouse oil."
+    <sign>Fog. Stay in.</sign>
+    She wipes the counter...
+display (sanitised):
+    Mara leans closer. "They say the harbourmaster sold the lighthouse oil."
+    <div class="sign" title="Mood: uneasy">Fog. Stay in.</div>
+    She wipes the counter...
+test/fixtures/mors-preset/cases/lantern.case.json: 0 errors, 0 warnings, 0 info
+```
+
+How to read it:
+
+- `#14 system [lore:fog]` is a lore entry placed at depth 2: two messages from the end of the history.
+- A block line says whether the block ran and in which pass (`early`, `late`; nothing for the normal pass),
+  why it gave no message (`empty`, `source_empty`: its source had no text) or did not run (`when_false`: its
+  condition, `toggle_off`: the player switched it off, `generation_type`: not for this kind of generation), and
+  the messages it made. `override applied` means the card's own text replaced the block's (here the card's
+  post-history instructions, with the block's text in place of `{{original}}`).
+- `state after` is the chat variables and picks once the reply is committed: `visits` went from 2 to 3 in the
+  `setup` block, the reply's `[MOOD: uneasy]` and `[RUMOUR: …]` tags set the mood and added a rumour, and the
+  barkeep's name for the player was drawn once and kept.
+- `captures` lists each capture of the preset with how many matches it found in the reply and how many changes
+  (`ops`) they made, or why it did not run.
+- `stored` is the reply as the chat keeps it: tags removed, the stored transforms applied. `display` is what an
+  app would show, after the display transforms, cleaned of anything that could run.
+
+`--json` prints the whole result as one JSON object: `messages`, `diagnostics`, `extensions["rp-core"]` (the
+effective options, the seed and clock, every block's decision, every variable read and write, every draw with its
+result, the picks, where each message came from, the starting and staged state; a read value over about a
+thousand characters is shown shortened, with its length) and `commit` (the captures with
+their matches, the commit, the state after, the raw, stored and display texts, the transforms applied).
+
+Exit 0 with no error, 1 with any error (a case whose run reports one, such as a block over a limit), 5 when the
+case cannot be read, is not a valid case or cannot run, 64 for a flag mistake.
+
+### Running a suite of cases
+
+```
+$ rp-core preset test test/fixtures/mors-preset/cases
+PASS test/fixtures/mors-preset/cases/ferry-options.case.json ferry-options-01
+PASS test/fixtures/mors-preset/cases/lantern.case.json lantern-normal-01
+PASS test/fixtures/mors-preset/cases/ledger-continue.case.json ledger-continue-01
+PASS test/fixtures/mors-preset/cases/ledger-state.case.json ledger-state-01
+PASS test/fixtures/mors-preset/cases/lighthouse-layout.case.json lighthouse-layout-01
+PASS test/fixtures/mors-preset/cases/signpost-transforms.case.json signpost-transforms-01
+PASS test/fixtures/mors-preset/cases/tinker-logic.case.json tinker-logic-01
+7 passed, 0 failed, 0 skipped
+```
+
+`preset test` takes case files and folders (searched for `*.case.json`, in name order) and compares each run with
+its `expect`. A failing case prints its first difference: the JSON pointer, then the expected and the actual
+value. Here a copy of the Lantern case expects one visit too many:
+
+```
+$ rp-core preset test lantern.case.json
+FAIL lantern.case.json lantern-normal-01: /state_after: state_after differs.
+    expected {"chat":{"mood":"uneasy","rumours":["the harbourmaster owes money","the harbourmaster sold the lighthouse oil"],"visits":4},"picks":{"barkeep_name_for_user":"friend"}}
+    actual   {"chat":{"mood":"uneasy","rumours":["the harbourmaster owes money","the harbourmaster sold the lighthouse oil"],"visits":3},"picks":{"barkeep_name_for_user":"friend"}}
+0 passed, 1 failed, 0 skipped
+```
+
+A case without `expect` is a `SKIP`; a case that cannot be read or run is a `FAIL` with its first error. `--json`
+prints one array of `{file, case, status, errors?, differences?}`. Exit 0 when every compared case passed, 1 when
+any failed, 5 when a path cannot be read, a folder holds no case file, or no case has `expect` (so an empty suite
+never looks green), 64 for a flag mistake.
 
 ## Importing a SillyTavern chat
 
@@ -3625,6 +3902,9 @@ redacted.
 | `explain <session> [--turn id \| --all \| --last N] [--entry book:id] [--timeline] [--ids] [--no-titles] [--changes all] [--json] [--with-text] [--provider …]` | For every lore entry on a session's answers: whether it reached the model and, if not, where and why it stopped; one answer's turn view, or with `--all` / `--last` the book report; reads the journal, writes nothing ([details](#why-did-my-lore-entry-not-fire-rp-core-explain)) |
 | `explain --card <file\|id> [--lore <file\|id>]… [--persona <file>] [--preset <file\|id>] --chat <st-chat.jsonl\|story.rolecall> [--turn N \| --all \| --last N] [--entry book:id] [--seed N] [--window N] [--source-engine name] [view flags] [--json] [--with-text]` | The same for a SillyTavern chat export or a RoleCall story replayed over the card and books given, without a session (view flags: `--timeline`, `--ids`, `--no-titles`, `--changes all`); writes nothing |
 | `explain --report <trace.json> [--turn N \| --all \| --last N] [--entry book:id] [view flags] [--json] [--with-text]` | Shows a trace saved with `--json` again, in any view, without the engine ([details](#saving-a-trace-and-showing-it-again---report)) |
+| `preset check <file> [--json]` | Validates a MORS preset file (draft standard): the schema, the rules it cannot express, every template and regex; prints one line per diagnostic, the counts on stderr. Exit 1 on an error, 5 when the file is not a MORS preset ([details](#checking-a-preset)) |
+| `preset run <case.json> [--json]` | Runs one MORS test case: the message list with where each message came from, every block's decision, and with a reply the state after it and the stored and shown text; sends nothing ([details](#running-a-case)) |
+| `preset test <case.json\|dir>… [--json]` | Runs test cases and compares each with its `expect`: `PASS`, `FAIL` with the first difference, or `SKIP`. Exit 1 on a failure, 5 when nothing was compared ([details](#running-a-suite-of-cases)) |
 | `probe [conn[:model]] [--active] [--write] [--json]` | The server's catalog: kind, models, windows, slots (advice only), on a local server what it said about itself and the [slot pinning](#rp-core-probe) a session would get, and the caps a model gets; `--active` also tries one model with a few tiny calls ([details](#active-probes)); `--write` stores what was learned |
 | `bench ttft [conn:model] [--rounds N] [--prompt-tokens N] [--tail-tokens N] [--agent-tokens N] [--agent-shared PCT] [--pin auto\|on\|off] [--json]` | Times the first token and checks that the server keeps the narrator's prompt cached across an agent's call; makes 3 real calls per round ([details](#rp-core-bench-ttft)). Exit 1 on a FAIL |
 | `models <conn> [--json]` | The connection's model ids |

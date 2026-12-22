@@ -287,6 +287,18 @@ const REASON_TEXT: Record<InvalidSelectionReason, string> = {
 
 // ---------------------------------------------------------------------------------------------------- MORS Logic
 
+/** The choice options by id, as `choice_label` / `choice_text` read them (§7.5). */
+export function choiceInfo(options: readonly OptionDecl[]): Record<string, ChoiceInfo> {
+  const out: Record<string, ChoiceInfo> = {};
+  for (const d of options) {
+    if (d.option.type !== 'choice') continue;
+    const info: ChoiceInfo = { choices: d.option.choices.map((c) => ({ value: c.value, label: c.label, ...(c.text !== undefined ? { text: c.text } : {}) })) };
+    if (d.option.separator !== undefined) info.separator = d.option.separator;
+    Object.defineProperty(out, d.id, { value: info, enumerable: true });
+  }
+  return out;
+}
+
 /** What the Logic evaluator needs from a loaded preset (a `LoadedPreset` satisfies it). */
 export type WhenSource = {
   options: readonly OptionDecl[];
@@ -302,13 +314,7 @@ export type WhenSource = {
  */
 export function logicWhenEvaluator(src: WhenSource, diags: Diagnostics): WhenEvaluator {
   const byId = new Map(src.options.map((d) => [d.id, d]));
-  const choices: Record<string, ChoiceInfo> = {};
-  for (const d of src.options) {
-    if (d.option.type !== 'choice') continue;
-    const info: ChoiceInfo = { choices: d.option.choices.map((c) => ({ value: c.value, label: c.label, ...(c.text !== undefined ? { text: c.text } : {}) })) };
-    if (d.option.separator !== undefined) info.separator = d.option.separator;
-    Object.defineProperty(choices, d.id, { value: info, enumerable: true });
-  }
+  const choices = choiceInfo(src.options);
   const cache = new Map<string, CompiledExpr | null>();
   const unitOf = (id: string, expr: string): CompiledExpr | null => {
     if (cache.has(id)) return cache.get(id)!;

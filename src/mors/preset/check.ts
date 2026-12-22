@@ -66,13 +66,6 @@ export function isPortableMatchPattern(pattern: string): boolean {
   return checkPortable(pattern, { kind: 'capture', flags: 'u' }).portable;
 }
 
-/**
- * `expr` preceded by blanks that keep every line break of `text` up to `offset`: compiling it gives positions (line,
- * column, offset) in `text` itself, at load and at run time.
- */
-function padded(text: string, offset: number, expr: string): string {
-  return text.slice(0, offset).replace(/[^\r\n]/g, ' ') + expr;
-}
 
 function tagError(e: TagScanError, text: string, id: string, path: string): MorsDiagnostic {
   return { code: 'logic.parse', level: 'error', message: e.message, id, path, pos: logicPosAt(lineStarts(text), e.offset), data: { check: e.check } };
@@ -158,8 +151,16 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
     for (const d of list) diags.add(d);
     return list.some((d) => d.level === 'error');
   };
-  const expr = (src: string, kind: StaticContext['kind'], id: string, path: string, extra: Partial<StaticContext> = {}): { unit: CompiledExpr; bad: boolean } => {
-    const r = compileExpr(src, { id, path, check: { kind, choiceOptions, isPortable: isPortableMatchPattern, ...(kind === 'condition' ? { wrapper: false } : {}), ...extra } });
+  // `at`: the expression is a tag inside a longer text (find, replace); positions are reported in that text.
+  const expr = (
+    src: string,
+    kind: StaticContext['kind'],
+    id: string,
+    path: string,
+    extra: Partial<StaticContext> = {},
+    at?: { offset: number; lineStarts: number[] },
+  ): { unit: CompiledExpr; bad: boolean } => {
+    const r = compileExpr(src, { id, path, ...(at ? { at } : {}), check: { kind, choiceOptions, isPortable: isPortableMatchPattern, ...(kind === 'condition' ? { wrapper: false } : {}), ...extra } });
     return { unit: r.expr, bad: report(r.diagnostics) };
   };
 
@@ -237,9 +238,10 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
     const findPath = `/transforms/${i}/find`;
     const scan = scanFindTags(t.find);
     for (const e of scan.errors) bad = report([tagError(e, t.find, t.id, findPath)]) || bad;
+    const findStarts = lineStarts(t.find);
     const findExprs: Array<CompiledExpr | undefined> = scan.tags.map((tag) => {
       if (tag.kind !== 'output') return undefined;
-      const r = expr(padded(t.find, tag.exprOffset, tag.expr), 'transform', t.id, findPath);
+      const r = expr(tag.expr, 'transform', t.id, findPath, {}, { offset: tag.exprOffset, lineStarts: findStarts });
       bad ||= r.bad;
       return r.unit;
     });
@@ -249,9 +251,10 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
     const rt = parseReplaceTemplate(replace);
     for (const e of rt.errors) bad = report([tagError(e, replace, t.id, replacePath)]) || bad;
     const replaceExprs: CompiledExpr[] = [];
+    const replaceStarts = lineStarts(replace);
     for (const part of rt.parts) {
       if (part.t !== 'expr') continue;
-      const r = expr(padded(replace, part.tag.exprOffset, part.tag.expr), 'transform', t.id, replacePath);
+      const r = expr(part.tag.expr, 'transform', t.id, replacePath, {}, { offset: part.tag.exprOffset, lineStarts: replaceStarts });
       bad ||= r.bad;
       replaceExprs.push(r.unit);
     }

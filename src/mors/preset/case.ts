@@ -26,7 +26,7 @@
 // at S2 and its state is replayed, else the assembly's snapshot (a pinned `state`, S0 and S1: the current state);
 // lore entries read the snapshot. The `stored` effect runs in the commit stage after the captures' strip and tidy,
 // and `display` on the stored text, reading the state after the reply's commit (state.ts `commitReply`). The case's
-// `engine.transform_timeout_ms` is the budget of every transform and capture step (default 100 ms).
+// `engine.transform_timeout_ms` is the budget of every transform and capture step (default 100 ms, at most 60 000).
 //
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
@@ -46,6 +46,7 @@ import {
   assemble,
   AssemblyInputError,
   generationHistory,
+  INSTANT,
   type AssemblyCard,
   type AssemblyHooks,
   type AssemblyLore,
@@ -62,9 +63,13 @@ import { countCodepointsQuarter } from './budget.ts';
 import type { MorsDiagnostic } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset } from './load.ts';
 import { parseSeed } from './logic/index.ts';
-import { commitCaseReply, replayCaseHistory, StateInputError, type StateHooks } from './state.ts';
+import { isObject, pointerToken } from './schema.ts';
+import { activeSwipeIndex, commitCaseReply, replayCaseHistory, StateInputError, type StateHooks } from './state.ts';
 import { createPromptTransforms, type PromptTransformOptions } from './transforms.ts';
-import { GENERATION_TYPES, ROLES, type GenerationType, type JsonValue, type Role, type StateLevel } from './types.ts';
+import { GENERATION_TYPES, LORE_ANCHORS, ROLES, type GenerationType, type JsonValue, type LoreAnchor, type Role, type StateLevel } from './types.ts';
+
+/** The largest per-step regex budget a case may ask for (one minute). */
+const MAX_TIMEOUT_MS = 60_000;
 
 // ---------------------------------------------------------------------------------------------------- types
 
@@ -175,14 +180,14 @@ export type CaseDifference = { path: string; message: string; expected?: unknown
 
 // ---------------------------------------------------------------------------------------------------- reading
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = isObject;
 const isStr = (v: unknown): v is string => typeof v === 'string';
 
 /** Validates a parsed case document. Returns the errors (empty when the document is a usable case). */
 export function validateCase(doc: unknown): CaseError[] {
   const errs: CaseError[] = [];
   const err = (path: string, message: string): void => void errs.push({ path, message });
-  if (!isObj(doc)) return [{ path: '', message: 'A case is a JSON object.' }];
+  if (!isObj(doc)) return [{ path: '', message: 'a case is a JSON object.' }];
   if (doc.format !== 'mors.preset.case') err('/format', 'format must be "mors.preset.case".');
   if (doc.version !== '0.1') err('/version', 'version must be "0.1".');
   if (!isStr(doc.id) || doc.id === '') err('/id', 'id must be a non-empty string.');
@@ -195,11 +200,13 @@ export function validateCase(doc: unknown): CaseError[] {
     else {
       if (engine.state_level !== undefined && !['S0', 'S1', 'S2'].includes(engine.state_level as string)) err('/engine/state_level', 'state_level must be S0, S1 or S2.');
       if (engine.allow_overrides !== undefined && typeof engine.allow_overrides !== 'boolean') err('/engine/allow_overrides', 'allow_overrides must be a boolean.');
-      if (engine.transform_timeout_ms !== undefined && !(typeof engine.transform_timeout_ms === 'number' && engine.transform_timeout_ms > 0)) err('/engine/transform_timeout_ms', 'transform_timeout_ms must be a positive number.');
+      if (engine.transform_timeout_ms !== undefined && !(typeof engine.transform_timeout_ms === 'number' && engine.transform_timeout_ms > 0 && engine.transform_timeout_ms <= MAX_TIMEOUT_MS)) {
+        err('/engine/transform_timeout_ms', `transform_timeout_ms must be a positive number of at most ${MAX_TIMEOUT_MS}.`);
+      }
     }
   }
   for (const k of ['options', 'global', 'channels'] as const) if (doc[k] !== undefined && !isObj(doc[k])) err(`/${k}`, `${k} must be an object.`);
-  if (isObj(doc.channels)) for (const [k, v] of Object.entries(doc.channels)) if (!isStr(v)) err(`/channels/${k}`, 'a channel text must be a string.');
+  if (isObj(doc.channels)) for (const [k, v] of Object.entries(doc.channels)) if (!isStr(v)) err(`/channels/${pointerToken(k)}`, 'a channel text must be a string.');
   for (const k of ['author_note', 'memory'] as const) if (doc[k] !== undefined && !isStr(doc[k])) err(`/${k}`, `${k} must be a string.`);
   if (doc.state !== undefined) {
     if (!isObj(doc.state)) err('/state', 'state must be {"chat": {…}, "picks": {…}}.');
@@ -207,7 +214,7 @@ export function validateCase(doc: unknown): CaseError[] {
   }
   // card
   const card = doc.card;
-  if (!isObj(card)) err('/card', 'card must be an object.');
+  if (!isObj(card)) err('/card', card === undefined ? 'card is missing.' : 'card must be an object.');
   else {
     if (!isStr(card.name)) err('/card/name', 'card.name must be a string.');
     for (const k of ['description', 'personality', 'scenario', 'system_prompt', 'post_history_instructions']) if (card[k] !== undefined && !isStr(card[k])) err(`/card/${k}`, `card.${k} must be a string.`);
@@ -223,7 +230,7 @@ export function validateCase(doc: unknown): CaseError[] {
     }
   }
   const persona = doc.persona;
-  if (!isObj(persona)) err('/persona', 'persona must be an object.');
+  if (!isObj(persona)) err('/persona', persona === undefined ? 'persona is missing.' : 'persona must be an object.');
   else {
     if (!isStr(persona.name)) err('/persona/name', 'persona.name must be a string.');
     if (persona.description !== undefined && !isStr(persona.description)) err('/persona/description', 'persona.description must be a string.');
@@ -244,10 +251,12 @@ export function validateCase(doc: unknown): CaseError[] {
         const v = lore[k];
         if (v === undefined) continue;
         if (!isObj(v)) err(`/lore/${k}`, `lore.${k} must be an object of entry lists.`);
-        else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${name}`, err, false);
+        else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${pointerToken(name)}`, err, false);
         if (k === 'anchors' && isObj(v)) {
           for (const name of Object.keys(v)) {
-            if (!ANCHORS.includes(name)) err(`/lore/anchors/${name}`, `"${name}" is not a lore anchor (named outlets go under lore.named).`);
+            if (name === 'named' || !LORE_ANCHORS.includes(name as LoreAnchor)) {
+              err(`/lore/anchors/${pointerToken(name)}`, `"${name}" is not a lore anchor (named outlets go under lore.named).`);
+            }
           }
         }
       }
@@ -289,9 +298,14 @@ export function validateCase(doc: unknown): CaseError[] {
       if (gen.target !== undefined && gen.target !== null && !(isStr(gen.target) && ids.has(gen.target))) err('/gen/target', 'gen.target must be the id of a history message.');
     }
   }
-  if (!isStr(doc.seed) || parseSeed(doc.seed) === undefined) err('/seed', 'seed must be a string: a decimal or 0x hex 64-bit unsigned integer.');
+  if (!isStr(doc.seed) || parseSeed(doc.seed) === undefined) {
+    err('/seed', `${doc.seed === undefined ? 'seed is missing; it' : 'seed'} must be a string: a decimal or 0x hex 64-bit unsigned integer.`);
+  }
   const clock = doc.clock;
-  if (clock !== undefined && !(isObj(clock) && isStr(clock.instant) && isStr(clock.zone))) err('/clock', 'clock must be {instant, zone}.');
+  if (clock !== undefined) {
+    if (!(isObj(clock) && isStr(clock.instant) && isStr(clock.zone))) err('/clock', 'clock must be {instant, zone}.');
+    else if (!INSTANT.test(clock.instant)) err('/clock/instant', 'clock.instant must be an ISO 8601 date-time with an offset (Z or ±HH:MM).');
+  }
   const budget = doc.budget;
   if (budget !== undefined) {
     if (!isObj(budget)) err('/budget', 'budget must be an object.');
@@ -309,8 +323,6 @@ export function validateCase(doc: unknown): CaseError[] {
   if (doc.readings !== undefined && !(isObj(doc.readings) && Object.values(doc.readings).every(isStr))) err('/readings', 'readings must be an object of strings (JSON pointer into expect → reading).');
   return errs;
 }
-
-const ANCHORS = ['before_character', 'after_character', 'before_examples', 'after_examples', 'before_scenario', 'after_scenario', 'author_note_top', 'author_note_bottom', 'prompt_top', 'prompt_bottom', 'before_chat'];
 
 function checkMessages(v: unknown, at: string, err: (p: string, m: string) => void): void {
   if (!Array.isArray(v) || !v.every((m) => isObj(m) && ROLES.includes(m.role as Role) && isStr(m.content))) err(at, 'a dialogue must be a list of {role, content}.');
@@ -331,7 +343,7 @@ function checkEntries(v: unknown, at: string, err: (p: string, m: string) => voi
 }
 
 /** Reads a case file: JSON, then validateCase. */
-export function readCaseFile(file: string): { doc?: CaseDocument; errors: CaseError[] } {
+export function readCaseFile(file: string): { doc?: CaseDocument; id?: string; errors: CaseError[] } {
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
@@ -340,12 +352,14 @@ export function readCaseFile(file: string): { doc?: CaseDocument; errors: CaseEr
   }
   let doc: unknown;
   try {
-    doc = JSON.parse(text.replace(/^﻿/, ''));
+    doc = JSON.parse(text);
   } catch (e) {
     return { errors: [{ path: '', message: `the case is not JSON: ${(e as Error).message}` }] };
   }
   const errors = validateCase(doc);
-  return errors.length > 0 ? { errors } : { doc: doc as CaseDocument, errors };
+  if (errors.length === 0) return { doc: doc as CaseDocument, errors };
+  // The id, when there is one, still names the case in reports.
+  return isObj(doc) && isStr(doc.id) ? { id: doc.id, errors } : { errors };
 }
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -354,7 +368,7 @@ export function readCaseFile(file: string): { doc?: CaseDocument; errors: CaseEr
 export function messageText(m: CaseHistoryMessage): string {
   if (m.content !== undefined) return m.content;
   const sw = m.swipes ?? [];
-  return sw[m.active ?? sw.length - 1]?.content ?? '';
+  return sw[activeSwipeIndex(m)]?.content ?? '';
 }
 
 /** A case history message as the assembler sees it. */
@@ -367,7 +381,7 @@ export function toHistoryMessage(m: CaseHistoryMessage): HistoryMessage {
 
 function carriesState(m: CaseHistoryMessage): boolean {
   if (m.commit !== undefined || m.manual !== undefined) return true;
-  const sw = m.swipes?.[m.active ?? (m.swipes?.length ?? 1) - 1];
+  const sw = m.swipes?.[activeSwipeIndex(m)];
   return sw?.commit !== undefined;
 }
 
@@ -381,7 +395,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
     const file = resolve(opts.baseDir ?? '.', doc.preset.path);
     let text: string;
     try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).replace(/^﻿/, '');
+      text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
     } catch (e) {
       out.errors.push({ path: '/preset/path', message: `cannot read the preset: ${e instanceof Error ? e.message : String(e)}` });
       return out;
@@ -474,7 +488,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   out.assembly = assembly;
   out.diagnostics.push(...assembly.diagnostics);
   const msgs = assembly.messages;
-  if (doc.model?.prefill === false && msgs.length > 0 && msgs[msgs.length - 1]!.role === 'assistant') {
+  if (doc.model?.prefill !== true && msgs.length > 0 && msgs[msgs.length - 1]!.role === 'assistant') {
     out.diagnostics.push({
       code: 'assembly.prefill_unsupported',
       level: 'warning',
@@ -492,9 +506,12 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
 }
 
 /** Reads, runs and compares one case file. */
-export async function runCaseFile(file: string, hooks?: CaseHooks): Promise<{ doc?: CaseDocument; run?: CaseRun; errors: CaseError[]; differences?: CaseDifference[] }> {
+export async function runCaseFile(
+  file: string,
+  hooks?: CaseHooks,
+): Promise<{ doc?: CaseDocument; id?: string; run?: CaseRun; errors: CaseError[]; differences?: CaseDifference[] }> {
   const r = readCaseFile(file);
-  if (!r.doc) return { errors: r.errors };
+  if (!r.doc) return r.id !== undefined ? { id: r.id, errors: r.errors } : { errors: r.errors };
   const run = await runCase(r.doc, { baseDir: dirname(file), ...(hooks ? { hooks } : {}) });
   if (!run.ran) return { doc: r.doc, run, errors: run.errors };
   return { doc: r.doc, run, errors: [], ...(r.doc.expect ? { differences: compareCase(r.doc.expect, run) } : {}) };

@@ -25,7 +25,7 @@ import { checkPatterns as checkPatternsImpl, checkTemplates as checkTemplatesImp
 import { Diagnostics, type MorsDiagnostic, type MorsPos } from './diagnostics.ts';
 import { lineStarts, posAt as logicPosAt } from './logic/eval.ts';
 import { checkOptionValue, choiceBounds, effectiveDefault, implicitDefault, optionDecls } from './options.ts';
-import { presetSchema, type SchemaError } from './schema.ts';
+import { pointerToken, presetSchema, type SchemaError } from './schema.ts';
 import type { Block, OptionDecl, Placement, PlacementSwitch, Preset, Variable, VariableScope, VariableType } from './types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
@@ -441,7 +441,7 @@ function foreignTemplates(preset: Preset, diags: Diagnostics): void {
       const ownId = typeof (v as Record<string, unknown>).id === 'string' && path.split('/').length === 3 ? ((v as Record<string, unknown>).id as string) : id;
       for (const [k, x] of Object.entries(v)) {
         if (path === '' && NOT_TEXT.has(k)) continue;
-        walk(x, `${path}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`, k, ownId);
+        walk(x, `${path}/${pointerToken(k)}`, k, ownId);
       }
     }
   };

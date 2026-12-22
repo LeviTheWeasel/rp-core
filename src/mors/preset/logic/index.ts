@@ -76,7 +76,16 @@ export type CompiledExpr = {
 };
 
 /** Where a unit sits and how it is used; `check` runs checkStatic as part of compiling. */
-export type CompileOptions = { id?: string; path?: string; check?: StaticContext };
+export type CompileOptions = {
+  id?: string;
+  path?: string;
+  check?: StaticContext;
+  /**
+   * compileExpr only: where `src` sits inside a longer text (a tag inside a transform's `find` or `replace`), so that
+   * positions are reported in that text: the offset of `src[0]` and the text's line starts (lineStarts()).
+   */
+  at?: { offset: number; lineStarts: number[] };
+};
 
 /**
  * What kind of unit is checked and what the preset declares.
@@ -210,8 +219,9 @@ function parseDiag(e: ParseError, starts: number[], opts: CompileOptions): MorsD
   return d;
 }
 
+/** One sentence: a capital first letter (not when it starts with a function name, `lower()`), a final full stop. */
 function sentence(s: string): string {
-  const t = s.charAt(0).toUpperCase() + s.slice(1);
+  const t = /^[a-z_][a-z0-9_]*\(/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
   return /[.!?]$/.test(t) ? t : t + '.';
 }
 
@@ -271,8 +281,8 @@ export function compileTemplate(src: string, opts: CompileOptions = {}): { ok: b
 
 /** Compiles one expression (a `when` condition). */
 export function compileExpr(src: string, opts: CompileOptions = {}): { ok: boolean; expr: CompiledExpr; diagnostics: MorsDiagnostic[] } {
-  const starts = lineStarts(src);
-  const r = parseExpression(src, 0, { locals: new Set() });
+  const starts = opts.at?.lineStarts ?? lineStarts(src);
+  const r = parseExpression(src, opts.at?.offset ?? 0, { locals: new Set() });
   const diagnostics = r.errors.sort((a, b) => a.offset - b.offset).map((e) => parseDiag(e, starts, opts));
   const node: Expr = r.expr ?? { k: 'lit', value: null, pos: 0 };
   const facts = emptyFacts();

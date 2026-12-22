@@ -5,9 +5,13 @@
 // D-275). Started by runner.ts with IPC; runs one job at a time, step by step, and sends each step's outcome as soon
 // as it is known, so the parent knows which step was running if it has to kill this process. A step that ran longer
 // than the per-step budget is reported `timed_out` and its output is discarded. Jobs are data only (patterns, flags,
-// replacement parts); nothing received here is ever evaluated as code. The process exits when the parent goes away.
+// replacement parts); nothing received here is ever evaluated as code. The process exits when the parent goes away:
+// on IPC disconnect between jobs, and through the watchdog thread (watchdog.ts) while a step is running.
 
+import { join } from 'node:path';
 import { executeStep, type ChildMessage, type ChildRequest, type StepOutcome } from './runner.ts';
+
+new Worker(join(import.meta.dir, 'watchdog.ts')).unref();
 
 const cache = new Map<string, RegExp>();
 

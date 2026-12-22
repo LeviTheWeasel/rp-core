@@ -254,7 +254,21 @@ describe('MORS Logic focused tests', () => {
     expect(translatePattern('(?<n>x)')).toEqual({ ok: true, re2: '(?P<n>x)' });
     expect(translatePattern('\\u{1F600}\\uD83D\\uDE00')).toEqual({ ok: true, re2: '\\x{1f600}\\x{1f600}' });
     expect(translatePattern('(?<!a)b')).toMatchObject({ ok: false, reason: 'needs_backtracking' });
-    expect(translatePattern('[\\S]')).toMatchObject({ ok: false, reason: 'unsupported' });
+    // \S inside a class is the spelled-out complement of the ECMAScript whitespace set.
+    expect(translatePattern('[\\S]')).toMatchObject({ ok: true });
+  });
+
+  test('matches(): [\\s\\S], [^\\S] and \\S in a class agree with ECMAScript (flag u)', () => {
+    const patterns = ['^[\\s\\S]*$', '^[^\\S]+$', '^[\\S]+$', '^[a\\S]$', '^[^a\\S]$', '[\\S\\d]', '^[\\S\\s]{2}$'];
+    const texts = ['abc', ' ', '\u00a0', '\t\n', 'a b', '\u{1F600}', '\ufeff', 'x', '', '\u2028', '\u3000a', '\u0008'];
+    for (const p of patterns) {
+      const c = compileTemplate(`{{ matches(chat.s, ${JSON.stringify(p)}) }}`).template;
+      for (const t of texts) {
+        const r = evalTemplate(c, { run: createRun(1n), roots: {}, turn: new MemoryStore(), chat: new MemoryStore({ s: t }), picks: new MemoryStore() });
+        expect([p, t, r.output]).toEqual([p, t, String(new RegExp(p, 'u').test(t))]);
+        expect(r.diagnostics).toEqual([]);
+      }
+    }
   });
 
   test('evaluation is deterministic: same template, inputs and seed give the same result', () => {

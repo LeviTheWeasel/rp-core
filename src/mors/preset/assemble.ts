@@ -55,7 +55,6 @@ import {
   MemoryStore,
   parseSeed,
   truthy,
-  type ChoiceInfo,
   type CompiledExpr,
   type CompiledTemplate,
   type LogicEnv,
@@ -65,8 +64,10 @@ import {
   type Value,
   type VarType,
 } from './logic/index.ts';
-import { resolvePresetOptions } from './options.ts';
+import { compareCodePoints } from './logic/values.ts';
+import { choiceInfo, resolvePresetOptions } from './options.ts';
 import { applyPromptTransforms } from './transforms.ts';
+import { LORE_ANCHORS, PLACEMENT_ORDER_DEFAULT } from './types.ts';
 import type {
   Block,
   EvaluatePhase,
@@ -357,10 +358,19 @@ export function generationHistory(history: readonly HistoryMessage[], gen: GenIn
   return { history: history.slice(0, index), target: { index, message: history[index]! } };
 }
 
+/**
+ * An ISO 8601 date-time with an explicit offset. Without one, the instant would be read in the host machine's zone,
+ * and the same case would give different `time.*` on different machines.
+ */
+export const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
 /** `time.*` (§7.3) from a declared clock: date `YYYY-MM-DD`, time `HH:MM` (24 h), weekday in English, zone. */
 export function clockFields(clock: Clock): { date: string; time: string; weekday: string; zone: string } {
+  if (!INSTANT.test(clock.instant)) {
+    throw new AssemblyInputError(`clock.instant "${clock.instant}" is not an ISO 8601 instant with an offset (Z or ±HH:MM).`);
+  }
   const at = new Date(clock.instant);
-  if (!/^\d{4}-\d{2}-\d{2}T/.test(clock.instant) || Number.isNaN(at.getTime())) throw new AssemblyInputError(`clock.instant "${clock.instant}" is not an ISO 8601 instant.`);
+  if (Number.isNaN(at.getTime())) throw new AssemblyInputError(`clock.instant "${clock.instant}" is not an ISO 8601 instant.`);
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat('en-US', {
@@ -537,13 +547,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     time: map(clock ? { date: clock.date, time: clock.time, weekday: clock.weekday, zone: clock.zone } : { date: null, time: null, weekday: null, zone: null }),
     group: map({ members: fromJson(input.group?.members ?? []), active: fromJson(input.group?.active ?? []) }),
   };
-  const choices: Record<string, ChoiceInfo> = {};
-  for (const d of loaded.options) {
-    if (d.option.type !== 'choice') continue;
-    const info: ChoiceInfo = { choices: d.option.choices.map((c) => ({ value: c.value, label: c.label, ...(c.text !== undefined ? { text: c.text } : {}) })) };
-    if (d.option.separator !== undefined) info.separator = d.option.separator;
-    Object.defineProperty(choices, d.id, { value: info, enumerable: true });
-  }
+  const choices = choiceInfo(loaded.options);
 
   // 3. Lore: anchors, fallbacks, prompt transforms.
   const lore = input.lore ?? {};
@@ -559,8 +563,15 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   });
   type LoreSlot = { anchor: AnchorName | 'named'; outlet?: string; entries: LoreEntry[] };
   const slots: LoreSlot[] = [];
-  for (const a of Object.keys(lore.anchors ?? {}) as AnchorName[]) slots.push({ anchor: a, entries: lore.anchors![a] ?? [] });
-  for (const o of Object.keys(lore.named ?? {})) slots.push({ anchor: 'named', outlet: o, entries: lore.named![o] ?? [] });
+  // Slots in a fixed order (anchors as §6.3 lists them, then named outlets by code point), never the order of the
+  // host's map keys, so equal lore decisions give equal prompts.
+  const anchorRank = (a: string): number => {
+    const r = LORE_ANCHORS.indexOf(a as LoreAnchor);
+    return r < 0 ? LORE_ANCHORS.length : r;
+  };
+  const anchorNames = (Object.keys(lore.anchors ?? {}) as AnchorName[]).sort((x, y) => anchorRank(x) - anchorRank(y) || compareCodePoints(x, y));
+  for (const a of anchorNames) slots.push({ anchor: a, entries: lore.anchors![a] ?? [] });
+  for (const o of Object.keys(lore.named ?? {}).sort(compareCodePoints)) slots.push({ anchor: 'named', outlet: o, entries: lore.named![o] ?? [] });
   // Every entry text (anchors, outlets, at depth) gets name substitution, then the prompt transforms.
   const loreTexts: Array<{ entry: LoreEntry; text: string }> = [];
   for (const s of slots) for (const e of s.entries) loreTexts.push({ entry: e, text: names(e.content) });
@@ -607,16 +618,19 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     slotText.set(slotKey(s.anchor, s.outlet), texts);
   }
   const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
-  // Unbound anchors fall back to after_character, then before_character, then are dropped (§6.3; D-273).
+  // Unbound anchors fall back to after_character, then before_character, then are dropped (§6.3; D-273). Own
+  // entries come first; fallen-back entries are appended after them, in slot order.
   const anchorTexts = new Map<string, string[]>();
+  const isPlaced = (s: LoreSlot): boolean => (s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor));
   for (const s of slots) {
+    if (!isPlaced(s)) continue;
+    const key = slotKey(s.anchor, s.outlet);
+    anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...slotText.get(key)!]);
+  }
+  for (const s of slots) {
+    if (isPlaced(s)) continue;
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
-    const placed = s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor);
-    if (placed) {
-      anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...texts]);
-      continue;
-    }
     if (texts.length === 0) continue;
     const to = placedAnchors.has('after_character') ? 'after_character' : placedAnchors.has('before_character') ? 'before_character' : null;
     diags.add({
@@ -662,6 +676,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     turn: turnStore,
     chat: chatStore,
     picks: pickStore,
+    chatReadOnly: level === 'S0',
     choices,
     chatTypes,
     turnTypes,
@@ -888,7 +903,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       const msgs = blockMessages(o);
       if (msgs.length === 0) return;
       if (o.placement.position === 'depth') {
-        inserts.push({ depth: o.placement.depth ?? 0, order: o.placement.order ?? 100, rank: 0, seq: i, messages: msgs, out: i });
+        inserts.push({ depth: o.placement.depth ?? 0, order: o.placement.order ?? PLACEMENT_ORDER_DEFAULT, rank: 0, seq: i, messages: msgs, out: i });
         return;
       }
       (seenHistory ? after : before).push(...msgs);
@@ -896,7 +911,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (hasDepthPrompt) {
       inserts.push({
         depth: depthPrompt.depth,
-        order: depthPrompt.order ?? 100,
+        order: depthPrompt.order ?? PLACEMENT_ORDER_DEFAULT,
         rank: 1,
         seq: 0,
         messages: [{ role: depthPrompt.role ?? 'system', content: names(depthPrompt.prompt), origin: { from: 'card.depth_prompt' } }],
@@ -905,7 +920,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     (lore.at_depth ?? []).forEach((e, k) => {
       const origin: MessageOrigin = { from: 'lore', index: k };
       if (e.id !== undefined) origin.entry = e.id;
-      inserts.push({ depth: e.depth, order: e.order ?? 100, rank: 2, seq: k, messages: [{ role: e.role ?? 'system', content: depthLoreTexts[k]!, origin }] });
+      inserts.push({ depth: e.depth, order: e.order ?? PLACEMENT_ORDER_DEFAULT, rank: 2, seq: k, messages: [{ role: e.role ?? 'system', content: depthLoreTexts[k]!, origin }] });
     });
     const hist = historyRuns ? historyMsgs.slice(trim.historyDropped) : [];
     const n = hist.length;

@@ -3,8 +3,10 @@
 //
 // Literal insertion into regex patterns and the scanners for `{{ … }}` tags in transform `find` and `replace`
 // (spec §10.3, §10.4; lead's note D-275, D-276). A value produced by an output tag in `find` is inserted escaped with
-// exactly `^ $ \ . * + ? ( ) [ ] { } | /`, which is valid both with and without the `u` flag, so a value can never
-// change the pattern's structure. A tag inside a character class is a load error (rp-core reading). `replace` is
+// exactly `^ $ \ . * + ? ( ) [ ] { } | /`, which is valid both with and without the `u` flag, inside a
+// non-capturing group `(?:…)` (rp-core reading, so that a value can never change the pattern's structure: escaping
+// alone lets a leading digit extend a backreference before it, and lets a quantifier after the tag bind to the
+// value's last character). A tag inside a character class is a load error (rp-core reading). `replace` is
 // split into author template text (interpreted later by runner.ts with the ECMAScript `$` rules), the whole-match
 // token `{{match}}`, the name tokens of §6.4 and output tags; output tags and name tokens are resolved by the caller
 // per message and handed to the runner as literal parts, so no code ever reaches the regex child process.
@@ -171,7 +173,9 @@ export function removeTags(find: string): { text: string; origin: number[] } {
 
 /**
  * Builds the final pattern from a scanned `find`: pattern text as written, each output tag replaced by its value
- * escaped for literal matching, comments removed. `values` maps a tag (by its index in `scan.tags`) to its output text.
+ * escaped for literal matching and wrapped in a non-capturing group `(?:…)`, comments removed. The group makes the
+ * value one atom whatever it holds: a digit after a backreference (`(a)\1{{ n }}`) stays a digit, a quantifier
+ * after the tag repeats the whole value, and an empty value before a quantifier still compiles. `values` maps a tag (by its index in `scan.tags`) to its output text.
  */
 export function buildFindPattern(scan: FindTemplate, values: readonly string[]): string {
   let out = '';
@@ -180,7 +184,7 @@ export function buildFindPattern(scan: FindTemplate, values: readonly string[]):
     if (p.t === 'text') out += p.s;
     else {
       const v = values[k++] ?? '';
-      if (p.tag.kind === 'output') out += escapeForPattern(v);
+      if (p.tag.kind === 'output') out += `(?:${escapeForPattern(v)})`;
     }
   }
   return out;

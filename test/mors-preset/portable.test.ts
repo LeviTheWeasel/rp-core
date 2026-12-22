@@ -225,14 +225,23 @@ describe('literal insertion (§10.3)', () => {
     });
   }
 
-  test('inserted values never add groups or quantifiers', () => {
+  test('inserted values never add groups or quantifiers: each is one non-capturing atom (rp-core reading)', () => {
     const scan = scanFindTags('(\\w+) said {{ chat.word }}+');
     expect(scan.errors).toEqual([]);
     const pat = buildFindPattern(scan, ['(a+)+']);
-    expect(pat).toBe('(\\w+) said \\(a\\+\\)\\++');
-    const m = new RegExp(pat).exec('Mira said (a+)+++');
-    expect(m?.[0]).toBe('Mira said (a+)+++');
+    expect(pat).toBe('(\\w+) said (?:\\(a\\+\\)\\+)+');
+    const m = new RegExp(pat).exec('Mira said (a+)+(a+)+!');
+    expect(m?.[0]).toBe('Mira said (a+)+(a+)+');
     expect(m?.length).toBe(2);
+  });
+
+  test('a digit value after a backreference stays a digit; an empty value before a quantifier compiles', () => {
+    const back = buildFindPattern(scanFindTags('(a)\\1{{ chat.n }}'), ['0']);
+    expect(back).toBe('(a)\\1(?:0)');
+    expect('aa0 a\b'.replace(new RegExp(back, 'g'), '[X]')).toBe('[X] a\b');
+    const empty = buildFindPattern(scanFindTags('x{{ chat.w }}+'), ['']);
+    expect(empty).toBe('x(?:)+');
+    expect(() => new RegExp(empty, 'u')).not.toThrow();
   });
 });
 

@@ -8,8 +8,10 @@
 // `rp-core preset run <case.json> [--json]` (D-277, D-279; spec §5, §6, §8): run one `mors.preset.case` file
 // (src/mors/preset/case.ts): the assembly, then the commit stage when the case has a reply and this build has it.
 // Text mode prints the message list (index, role, origin, content indented) and the block decisions, then the
-// diagnostics as in check; with a commit stage, the state after the reply (or why it was discarded) and the stored
-// text; display text, if any, is shown through the §11.4 floor (sanitize.ts). --json prints the
+// diagnostics as in check; with a commit stage, each capture (matches and ops, or why not), the state after the
+// reply (or why it was discarded) and the stored text; display text, if any, is shown through the §11.4 floor
+// (sanitize.ts). Every id and value from the case is shown terminal-safe. While a case runs, SIGINT, SIGTERM and
+// SIGHUP kill the regex child before the CLI exits. --json prints the
 // whole result; its display text is raw and listed under "untrusted". Exit 0 without error-level diagnostics, 1
 // with any, 5 when the case can't be read, is not a valid case or can't run (its preset unreadable or invalid in
 // shape, a history that needs replay), 64 for a flag mistake.
@@ -19,6 +21,8 @@
 // Control and bidirectional-override characters in those lines are shown escaped (`\n`, `\u001b`), since ids,
 // values and messages come from the file. --json prints the diagnostics as one JSON array on stdout (the
 // `MorsDiagnostic` shape: code, level, message, id?, path?, pos?, data?).
+// A file that fails the schema gets only its schema errors (the other checks need a valid shape), and a stderr line
+// says so.
 // Exit 0 with no error-level diagnostic, 1 with any (schema violations included), 5 when the file can't be read or
 // is not a `mors.preset` document (not UTF-8, not JSON, or no `"format": "mors.preset"`; --json still prints the
 // one diagnostic saying why), 64 for a flag mistake (main.ts).
@@ -39,6 +43,8 @@ import { checkPreset, type MorsDiagnostic } from '../mors/preset/index.ts';
 import { canonicalJson, runCaseFile, type CaseDifference, type CaseError, type CaseHooks } from '../mors/preset/case.ts';
 import type { MessageOrigin } from '../mors/preset/assemble.ts';
 import { sanitizeDisplay } from '../mors/preset/sanitize.ts';
+import { regexRunner } from '../mors/preset/regex/runner.ts';
+import type { CaptureTrace } from '../mors/preset/state.ts';
 import { CliError } from './commands.ts';
 import type { Io } from './io.ts';
 import { EXIT } from './oneshot.ts';
@@ -49,7 +55,7 @@ export interface PresetCheckArgs {
   io: Io;
 }
 
-const UNSAFE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
 
 /** A string from the file made safe for one terminal line. */
 export function terminalSafe(s: string): string {
@@ -65,21 +71,43 @@ export function diagnosticLine(d: MorsDiagnostic): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/**
+ * While a case runs, a signal (Ctrl-C, SIGTERM, SIGHUP) kills the regex child before this process exits with the
+ * usual 128 + signal number; without it, a child in the middle of a long regex would outlive the CLI for a moment
+ * (its watchdog notices within ≈ 100 ms). Returns the function that removes the handlers.
+ */
+function killRegexChildOnSignal(): () => void {
+  const codes = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
+  const handlers = Object.entries(codes).map(([sig, code]) => {
+    const h = () => {
+      regexRunner().close();
+      process.exit(code);
+    };
+    process.on(sig as NodeJS.Signals, h);
+    return [sig, h] as const;
+  });
+  return () => {
+    for (const [sig, h] of handlers) process.off(sig as NodeJS.Signals, h);
+  };
+}
+
 export function cmdPresetCheck(args: PresetCheckArgs): number {
   const { io, file, json } = args;
   let bytes: Uint8Array;
   try {
     bytes = readFileSync(file);
   } catch (e) {
-    throw new CliError(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`, EXIT.refused);
+    throw new CliError(`cannot read ${terminalSafe(file)}: ${terminalSafe(errText(e))}`, EXIT.refused);
   }
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
-    const message = 'The file is not UTF-8 text.';
-    if (json) io.out.write(`${JSON.stringify([{ code: 'preset.invalid', level: 'error', message, path: '', data: { check: 'json' } }])}\n`);
-    io.err.write(`rp-core: ${file}: ${message}\n`);
+    const message = 'the file is not UTF-8 text.';
+    if (json) io.out.write(`${JSON.stringify([{ code: 'preset.invalid', level: 'error', message, path: '', data: { check: 'utf8' } }])}\n`);
+    io.err.write(`rp-core: ${terminalSafe(file)}: ${message}\n`);
     return EXIT.refused;
   }
   const r = checkPreset(text);
@@ -91,6 +119,7 @@ export function cmdPresetCheck(args: PresetCheckArgs): number {
   if (!json) {
     for (const d of r.diagnostics) io.out.write(`${diagnosticLine(d)}\n`);
     const { error, warning, info } = r.counts;
+    if (r.status === 'invalid_shape') io.err.write('rp-core: schema errors are listed first; the other checks run once they are fixed\n');
     io.err.write(`${terminalSafe(file)}: ${plural(error, 'error', 'errors')}, ${plural(warning, 'warning', 'warnings')}, ${info} info\n`);
   }
   return r.ok ? EXIT.done : EXIT.error;
@@ -132,9 +161,15 @@ function indented(text: string, pad = '    '): string {
 
 export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
   const { io, file, json } = args;
-  const r = await runCaseFile(file, args.hooks);
+  const unhook = killRegexChildOnSignal();
+  let r: Awaited<ReturnType<typeof runCaseFile>>;
+  try {
+    r = await runCaseFile(file, args.hooks);
+  } finally {
+    unhook();
+  }
   if (r.errors.length > 0 || !r.run || !r.run.assembly) {
-    if (json) io.out.write(`${JSON.stringify({ case: r.doc?.id ?? null, errors: r.errors, diagnostics: r.run?.diagnostics ?? [] })}\n`);
+    if (json) io.out.write(`${JSON.stringify({ case: r.doc?.id ?? r.id ?? null, errors: r.errors, diagnostics: r.run?.diagnostics ?? [] })}\n`);
     for (const e of r.errors) io.err.write(`rp-core: ${terminalSafe(file)}: ${e.path === '' ? '' : `${terminalSafe(e.path)}: `}${terminalSafe(e.message)}\n`);
     return EXIT.refused;
   }
@@ -159,14 +194,33 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
   const width = Math.max(...ext.blocks.map((b) => b.id.length), 2);
   for (const b of ext.blocks) {
     const where = b.messages.length > 0 ? ` -> #${b.messages.map((n) => n + 1).join(',')}` : '';
-    const what = [b.ran ? 'ran' : 'skipped', b.phase !== 'normal' ? b.phase : '', b.reason ?? '', b.override ? `override ${b.override}` : ''].filter((x) => x !== '').join(' ');
-    io.out.write(`  ${b.id.padEnd(width)}  ${what}${where}\n`);
+    // `override_applied` with the override named says the same thing twice: name it once.
+    const reason = b.reason === 'override_applied' && b.override ? '' : (b.reason ?? '');
+    const what = [b.ran ? 'ran' : 'skipped', b.phase !== 'normal' ? b.phase : '', reason, b.override ? `override ${b.override}` : ''].filter((x) => x !== '').join(' ');
+    io.out.write(`  ${terminalSafe(b.id.padEnd(width))}  ${terminalSafe(what)}${where}\n`);
   }
   if (ext.removed && ext.removed.length > 0) {
     io.out.write('removed by the budget:\n');
-    for (const x of ext.removed) io.out.write(`  ${x.kind === 'history' ? `history ${x.message ?? `#${x.index}`}` : `examples ${x.block} dialogue ${x.dialogue + 1}`}\n`);
+    for (const x of ext.removed) {
+      const line = x.kind === 'history' ? `history ${x.message ?? `#${x.index}`}` : `examples ${x.block} dialogue ${x.dialogue + 1}`;
+      io.out.write(`  ${terminalSafe(line)}\n`);
+    }
   }
   if (run.commit) {
+    const caps = Array.isArray(run.commit.captures) ? (run.commit.captures as CaptureTrace[]) : [];
+    if (caps.length > 0) {
+      io.out.write('captures:\n');
+      for (const c of caps) {
+        const what = !c.ran
+          ? `skipped ${c.reason ?? ''}`.trim()
+          : c.regex !== undefined
+            ? c.regex.replace('_', ' ')
+            : c.no_match
+              ? 'no match'
+              : `${plural(c.matches.length, 'match', 'matches')}, ${plural(c.ops.length, 'op', 'ops')}`;
+        io.out.write(`  ${terminalSafe(c.id)}  ${what}\n`);
+      }
+    }
     if (typeof run.commit.discarded === 'string') io.out.write(`commit: discarded (${terminalSafe(run.commit.discarded)})\n`);
     else if (run.commit.state_after !== undefined) io.out.write(`state after:\n${indented(canonicalJson(run.commit.state_after))}\n`);
     if (run.commit.stored !== undefined) io.out.write(`stored:\n${indented(run.commit.stored)}\n`);
@@ -231,7 +285,7 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
     try {
       isDir = statSync(p).isDirectory();
     } catch (e) {
-      throw new CliError(`cannot read ${terminalSafe(p)}: ${e instanceof Error ? e.message : String(e)}`, EXIT.refused);
+      throw new CliError(`cannot read ${terminalSafe(p)}: ${terminalSafe(errText(e))}`, EXIT.refused);
     }
     if (!isDir) {
       files.push(p);
@@ -241,15 +295,17 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
     try {
       found = caseFilesUnder(p);
     } catch (e) {
-      throw new CliError(`cannot read ${terminalSafe(p)}: ${e instanceof Error ? e.message : String(e)}`, EXIT.refused);
+      throw new CliError(`cannot read ${terminalSafe(p)}: ${terminalSafe(errText(e))}`, EXIT.refused);
     }
     if (found.length === 0) throw new CliError(`${terminalSafe(p)} holds no ${CASE_SUFFIX} file`, EXIT.refused);
     files.push(...found);
   }
   const results: PresetTestResult[] = [];
+  const unhook = killRegexChildOnSignal();
+  try {
   for (const file of files) {
     const r = await runCaseFile(file, args.hooks);
-    const id = r.doc?.id ?? null;
+    const id = r.doc?.id ?? r.id ?? null;
     let res: PresetTestResult;
     if (r.errors.length > 0 || !r.run?.ran) res = { file, case: id, status: 'fail', errors: r.errors.length > 0 ? r.errors : [{ path: '', message: 'the case did not run.' }] };
     else if (!r.doc?.expect) res = { file, case: id, status: 'skip' };
@@ -273,6 +329,9 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
       if ('actual' in d) io.out.write(`    actual   ${shortJson(d.actual)}\n`);
       if (res.differences!.length > 1) io.out.write(`    (${plural(res.differences!.length - 1, 'more difference', 'more differences')})\n`);
     }
+  }
+  } finally {
+    unhook();
   }
   const count = (s: PresetTestResult['status']): number => results.filter((x) => x.status === s).length;
   const passed = count('pass');

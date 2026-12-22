@@ -238,7 +238,7 @@ describe('rp-core preset test', () => {
       expect(lines[2]).toStartWith('    actual   "Mara leans closer. \\"They say');
       expect(lines[3]).toBe('    (1 more difference)');
       expect(lines[4]).toBe(`SKIP ${skipped} no-expect: no expect`);
-      expect(lines[5]).toBe(`FAIL ${invalid} -: /seed: seed must be a string: a decimal or 0x hex 64-bit unsigned integer.`);
+      expect(lines[5]).toBe(`FAIL ${invalid} lantern-normal-01: /seed: seed must be a string: a decimal or 0x hex 64-bit unsigned integer.`);
       expect(lines[6]).toBe(`PASS ${LANTERN_CASE} lantern-normal-01`);
       expect(r.stderr).toBe('1 passed, 2 failed, 1 skipped\n');
 

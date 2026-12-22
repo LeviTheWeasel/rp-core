@@ -54,9 +54,13 @@ import { Diagnostics, type MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
 import { compileExpr, createRun, evalExpr, MemoryStore, type CompiledExpr } from './logic/index.ts';
 import { asNumber, define, equals, fitsType, fromJson, isMap, isNumericString, mapGet, mapWith, newMap, typeName, truthy, type Value, type ValueMap, type VarType } from './logic/values.ts';
-import { DEFAULT_STEP_BUDGET_MS, expandTemplate, regexRunner, type JobResult, type MatchStep, type RegexJob, type RegexMatch } from './regex/runner.ts';
+import { jsonEqual } from './schema.ts';
+import { DEFAULT_STEP_BUDGET_MS, expandTemplate, regexRunner, runJobSafely, type JobResult, type MatchStep, type RegexJob, type RegexMatch } from './regex/runner.ts';
 import { textEffect } from './transforms.ts';
 import type { Capture, CaptureConversion, CaptureOp, GenerationType, JsonValue, OptionValues, StateLevel } from './types.ts';
+
+/** Strict JSON equality (RFC 6902 `test`): the schema interpreter's `jsonEqual`, re-exported for the state API. */
+export { jsonEqual };
 
 // ---------------------------------------------------------------------------------------------------- types
 
@@ -323,19 +327,6 @@ function mergeList(target: ValueMap[], source: ValueMap[], key: string): Value[]
 
 // ---------------------------------------------------------------------------------------------------- RFC 6902
 
-/** Strict JSON equality (RFC 6902 `test`): same type, same value; arrays in order; objects as sets of members. */
-export function jsonEqual(a: Value, b: Value): boolean {
-  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a)) {
-    const bb = b as Value[];
-    return a.length === bb.length && a.every((x, i) => jsonEqual(x, bb[i] as Value));
-  }
-  const am = a as ValueMap;
-  const bm = b as ValueMap;
-  const ka = Object.keys(am);
-  return ka.length === Object.keys(bm).length && ka.every((k) => Object.hasOwn(bm, k) && jsonEqual(am[k] as Value, bm[k] as Value));
-}
 
 class PatchError extends Error {}
 
@@ -655,10 +646,15 @@ export function readManual(v: unknown, at = '', declared?: ReadonlySet<string>):
   return { manual: out, errors: errs };
 }
 
+/** The index of a message's active swipe: `active`, else the last swipe (-1 when it has none). */
+export function activeSwipeIndex(m: { swipes?: readonly unknown[]; active?: number }): number {
+  return m.active ?? (m.swipes?.length ?? 0) - 1;
+}
+
 /** The commit and manual commits that count for one message (§9.5: for swipes, the active swipe's). */
 function messageState(m: StateMessage, at: string): { commit?: unknown; manual?: unknown; at: string } {
   if (m.swipes !== undefined) {
-    const i = m.active ?? m.swipes.length - 1;
+    const i = activeSwipeIndex(m);
     const sw = m.swipes[i];
     return { commit: sw?.commit, manual: sw?.manual, at: `${at}/swipes/${i}` };
   }
@@ -788,10 +784,17 @@ export function stripAndTidy(text: string, ranges: ReadonlyArray<readonly [numbe
       pi++;
     }
     const body = out.slice(l.start, l.end);
-    tidied += (affected ? body.replace(/[ \t]+$/, '') : body) + l.brk;
+    tidied += (affected ? trimEndSpacesTabs(body) : body) + l.brk;
   }
   tidied = tidied.replace(/(?:\r\n|\r|\n){3,}/g, (run) => (run.match(BREAK) ?? []).slice(0, 2).join(''));
   return { text: tidied.trim(), removed: true };
+}
+
+/** `s` without trailing spaces and tabs, in linear time (a backtracking `/[ \t]+$/` is quadratic on long runs). */
+function trimEndSpacesTabs(s: string): string {
+  let e = s.length;
+  while (e > 0 && (s.charCodeAt(e - 1) === 32 || s.charCodeAt(e - 1) === 9)) e--;
+  return s.slice(0, e);
 }
 
 // ---------------------------------------------------------------------------------------------------- captures
@@ -873,7 +876,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
   if (active.length === 0) return out;
   // Matching: one job for the reply, one match step per capture.
   const steps: MatchStep[] = active.map((a) => ({ kind: 'match', id: a.capture.id, pattern: a.capture.pattern, flags: a.capture.flags ?? '' }));
-  const job = await (args.match ?? ((j) => regexRunner().run(j)))({ text, steps, stepBudgetMs: budget });
+  const job = await runJobSafely(args.match ?? ((j) => regexRunner().run(j)), { text, steps, stepBudgetMs: budget });
   const bad = job.steps.find((s) => s.status !== 'ok');
   if (bad) {
     const a = active[bad.index]!;
@@ -1137,7 +1140,7 @@ export function replayCaseHistory(loaded: LoadedPreset, history: readonly CaseHi
 /** The raw text of a case history message: `raw` (of the active swipe, for swipes), else its text. */
 function rawText(m: CaseHistoryMessage): string {
   if (m.swipes !== undefined) {
-    const sw = m.swipes[m.active ?? m.swipes.length - 1];
+    const sw = m.swipes[activeSwipeIndex(m)];
     const r = sw?.raw;
     return typeof r === 'string' ? r : (sw?.content ?? '');
   }

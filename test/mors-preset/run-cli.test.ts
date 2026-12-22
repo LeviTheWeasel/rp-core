@@ -174,7 +174,7 @@ describe('rp-core preset run', () => {
       expect(r.stdout).toMatch(/\n {2}setup +ran early empty\n/);
       expect(r.stdout).toMatch(/\n {2}history +ran -> #12,13,15,16\n/);
       expect(r.stdout).toMatch(/\n {2}greeting_rule +ran late -> #20\n/);
-      expect(r.stdout).toMatch(/\n {2}style_end +ran override_applied override applied -> #21\n/);
+      expect(r.stdout).toMatch(/\n {2}style_end +ran override applied -> #21\n/);
       expect(r.stdout).toMatch(/\n {2}raw_example +skipped toggle_off\n/);
       expect(r.stdout).toContain('stored:\n    Mara leans closer. "They say the harbourmaster sold the lighthouse oil."\n');
       expect(r.stderr).not.toContain('not available in this build');
