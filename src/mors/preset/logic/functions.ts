@@ -1,0 +1,543 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the rp-core authors
+//
+// The functions of MORS Logic (MORS Preset v0 spec §7.5 and §7.7; lead's note D-272). Every function is pure
+// except the random ones, which take draws from the shared stream through the context. A wrong number of
+// arguments is a load error (parse.ts checks FUNCTION_ARITY); a wrong argument type at run time returns null
+// and reports `logic.type`.
+//
+// Edge rules where §7.5 is silent (rp-core readings, each a feedback item): `round` is half away from zero and
+// `digits` may be negative; `split(s, '')` splits into code points; `slice` adds the length to negative
+// indices and then clamps; `lower`/`upper` are locale-independent; `trim` trims ECMAScript whitespace;
+// `replace(s, '', b)` returns `s`; `get(map, key, d)` returns `d` only when the key is absent and
+// `get(list, i, d)` indexes; `min`/`max` take numbers or one list and give null when empty; `choice_text`
+// skips choices without `text`; `len` of a number or bool is null. Degenerate random calls (`random()`,
+// `random([])`, `pick([], k)`, `weighted` with mismatched lengths, a negative weight or a zero total,
+// `randint` with lo > hi or non-integers, `roll` with bad notation, N > 100 or S > 1000) consume no draw and
+// return null with `logic.type`. A die maps u to 1 + floor(u·S).
+//
+// `matches(s, pattern)` is an ECMAScript test with the `u` flag. It must answer synchronously and never hang,
+// so it runs on re2js (linear time): the pattern is first checked with the ECMAScript parser, then translated
+// to RE2 syntax with ECMAScript's meaning (`.`, `\s`, `\u{…}`, `[^]`, named groups); for a yes/no test the
+// two engines agree on every pattern that translates. A pattern that needs backtracking (lookaround,
+// backreferences) returns false with `logic.type` and `data.reason: "needs_backtracking"` (a recorded
+// deviation; the time-budgeted runner of the transforms is asynchronous).
+
+import { RE2JS } from 're2js';
+import {
+  asNumber,
+  equals,
+  isList,
+  isMap,
+  keysByCodePoint,
+  mapGet,
+  OUTPUT_LIMIT_BYTES,
+  outputText,
+  truthy,
+  typeName,
+  weight,
+  type Value,
+} from './values.ts';
+
+/** The ECMAScript (flag `u`) compile error of a pattern, or undefined when it compiles. */
+export function compileError(pattern: string): string | undefined {
+  try {
+    new RegExp(pattern, 'u');
+    return undefined;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/** Arity of each function: `min` arguments, at most `max` (undefined = no upper bound). */
+export const FUNCTION_ARITY: Readonly<Record<string, { min: number; max?: number }>> = {
+  len: { min: 1, max: 1 },
+  has: { min: 1, max: 1 },
+  default: { min: 2, max: 2 },
+  lower: { min: 1, max: 1 },
+  upper: { min: 1, max: 1 },
+  trim: { min: 1, max: 1 },
+  contains: { min: 2, max: 2 },
+  starts_with: { min: 2, max: 2 },
+  ends_with: { min: 2, max: 2 },
+  replace: { min: 3, max: 3 },
+  matches: { min: 2, max: 2 },
+  split: { min: 2, max: 2 },
+  join: { min: 2, max: 2 },
+  number: { min: 1, max: 1 },
+  text: { min: 1, max: 1 },
+  round: { min: 1, max: 2 },
+  min: { min: 1 },
+  max: { min: 1 },
+  abs: { min: 1, max: 1 },
+  push: { min: 2, max: 2 },
+  remove: { min: 2, max: 2 },
+  slice: { min: 2, max: 3 },
+  keys: { min: 1, max: 1 },
+  get: { min: 2, max: 3 },
+  choice_label: { min: 2, max: 2 },
+  choice_text: { min: 1, max: 1 },
+  random: { min: 0 },
+  weighted: { min: 2, max: 2 },
+  randint: { min: 2, max: 2 },
+  roll: { min: 1, max: 1 },
+  pick: { min: 2, max: 2 },
+};
+
+/** A choice option as `choice_label` / `choice_text` need it. */
+export type ChoiceInfo = {
+  choices: ReadonlyArray<{ value: string; label: string; text?: string }>;
+  /** Joins `choice_text` of several selections; default "\n\n". */
+  separator?: string;
+};
+
+/** What a function call may use from the evaluator. */
+export interface FnContext {
+  /** Reports `logic.type` at `pos` (the call's offset). */
+  warn(pos: number, message: string, data?: Record<string, unknown>): void;
+  /** Takes the next draw (throws the evaluator's limit error past 10 000); `done` records the result. */
+  draw(fn: string, pos: number): { u: number; done(result: Value): void };
+  /** The value stored under a pick key (staged or committed), or undefined. */
+  pickGet(key: string): Value | undefined;
+  /** Stages a pick. */
+  pickSet(key: string, value: Value, pos: number): void;
+  /** The choice option with this id, or undefined. */
+  choice(id: string): ChoiceInfo | undefined;
+  /** The effective value of an option (`opt.<id>`). */
+  optValue(id: string): Value;
+  /** Optional portable-profile check (§10.4) for `matches` patterns. */
+  isPortable?: (pattern: string) => boolean;
+  /** Throws the evaluator's size limit error when a built value is too large. */
+  checkSize(v: Value): Value;
+}
+
+/** Arguments as the implementations see them; missing optional arguments are undefined at run time. */
+type Args = [Value, Value, Value, ...Value[]];
+type Fn = (args: Args, ctx: FnContext, pos: number) => Value;
+
+const bad = (ctx: FnContext, pos: number, fn: string, what: string): null => {
+  ctx.warn(pos, `${fn}(): ${what}`);
+  return null;
+};
+
+const str = (v: unknown): v is string => typeof v === 'string';
+
+/** Integer value of a number or numeric string, else undefined. */
+function asInt(v: Value): number | undefined {
+  const n = asNumber(v);
+  return n !== undefined && Number.isInteger(n) ? n : undefined;
+}
+
+function codePoints(s: string): string[] {
+  return Array.from(s);
+}
+
+function round(n: number, digits: number): number {
+  if (!Number.isFinite(n)) return n;
+  const sign = n < 0 ? -1 : 1;
+  const a = Math.abs(n);
+  if (digits >= 0) {
+    if (digits > 100 || a >= 1e21) return n;
+    // toFixed rounds the exact binary value and takes the larger candidate on a tie: half away from zero on |n|.
+    return sign * Number(a.toFixed(digits));
+  }
+  const f = 10 ** -digits;
+  if (!Number.isFinite(f)) return 0;
+  return sign * Math.round(a / f) * f || 0;
+}
+
+function sliceIndex(i: number, len: number): number {
+  const j = i < 0 ? i + len : i;
+  return Math.min(Math.max(j, 0), len);
+}
+
+const IMPL: Record<string, Fn> = {
+  len([x], ctx, pos) {
+    if (x === null) return 0;
+    if (str(x)) return codePoints(x).length;
+    if (isList(x)) return x.length;
+    if (isMap(x)) return Object.keys(x).length;
+    return bad(ctx, pos, 'len', `cannot measure a ${typeName(x)}`);
+  },
+  has([x]) {
+    return truthy(x as Value);
+  },
+  lower([s], ctx, pos) {
+    return str(s) ? s.toLowerCase() : bad(ctx, pos, 'lower', `expected a string, got ${typeName(s)}`);
+  },
+  upper([s], ctx, pos) {
+    return str(s) ? s.toUpperCase() : bad(ctx, pos, 'upper', `expected a string, got ${typeName(s)}`);
+  },
+  trim([s], ctx, pos) {
+    return str(s) ? s.trim() : bad(ctx, pos, 'trim', `expected a string, got ${typeName(s)}`);
+  },
+  contains([s, t], ctx, pos) {
+    return str(s) && str(t) ? s.includes(t) : bad(ctx, pos, 'contains', 'expected two strings');
+  },
+  starts_with([s, t], ctx, pos) {
+    return str(s) && str(t) ? s.startsWith(t) : bad(ctx, pos, 'starts_with', 'expected two strings');
+  },
+  ends_with([s, t], ctx, pos) {
+    return str(s) && str(t) ? s.endsWith(t) : bad(ctx, pos, 'ends_with', 'expected two strings');
+  },
+  replace([s, a, b], ctx, pos) {
+    if (!str(s) || !str(a) || !str(b)) return bad(ctx, pos, 'replace', 'expected three strings');
+    if (a === '') return s;
+    // Size first: the result must not be built when it would pass the limit.
+    let count = 0;
+    for (let i = s.indexOf(a); i !== -1; i = s.indexOf(a, i + a.length)) count++;
+    if (s.length + count * (b.length - a.length) > OUTPUT_LIMIT_BYTES) return ctx.checkSize('x'.repeat(OUTPUT_LIMIT_BYTES + 1));
+    return ctx.checkSize(s.split(a).join(b));
+  },
+  matches([s, p], ctx, pos) {
+    if (!str(s) || !str(p)) return bad(ctx, pos, 'matches', 'expected a string and a pattern string');
+    return testPattern(s, p, ctx, pos);
+  },
+  split([s, sep], ctx, pos) {
+    if (!str(s) || !str(sep)) return bad(ctx, pos, 'split', 'expected two strings');
+    return sep === '' ? codePoints(s) : s.split(sep);
+  },
+  join([list, sep], ctx, pos) {
+    if (!isList(list) || !str(sep)) return bad(ctx, pos, 'join', 'expected a list and a separator string');
+    let size = 0;
+    const parts = list.map((x) => {
+      const t = outputText(x);
+      size += t.length + sep.length;
+      if (size > OUTPUT_LIMIT_BYTES + sep.length) ctx.checkSize('x'.repeat(OUTPUT_LIMIT_BYTES + 1));
+      return t;
+    });
+    return ctx.checkSize(parts.join(sep));
+  },
+  number([x]) {
+    return asNumber(x as Value) ?? null;
+  },
+  text([x]) {
+    return outputText(x as Value);
+  },
+  round([n, d], ctx, pos) {
+    const v = asNumber(n as Value);
+    if (v === undefined) return bad(ctx, pos, 'round', `expected a number, got ${typeName(n)}`);
+    const digits = d === undefined ? 0 : asInt(d);
+    if (digits === undefined) return bad(ctx, pos, 'round', 'digits must be an integer');
+    return round(v, digits);
+  },
+  min(args, ctx, pos) {
+    return extreme(args, ctx, pos, 'min', (a, b) => a < b);
+  },
+  max(args, ctx, pos) {
+    return extreme(args, ctx, pos, 'max', (a, b) => a > b);
+  },
+  abs([n], ctx, pos) {
+    const v = asNumber(n as Value);
+    return v === undefined ? bad(ctx, pos, 'abs', `expected a number, got ${typeName(n)}`) : Math.abs(v);
+  },
+  push([list, x], ctx, pos) {
+    if (!isList(list)) return bad(ctx, pos, 'push', `expected a list, got ${typeName(list)}`);
+    return ctx.checkSize([...list, x as Value]);
+  },
+  remove([list, x], ctx, pos) {
+    if (!isList(list)) return bad(ctx, pos, 'remove', `expected a list, got ${typeName(list)}`);
+    return list.filter((y) => !equals(y, x as Value));
+  },
+  slice([list, start, end], ctx, pos) {
+    if (!isList(list)) return bad(ctx, pos, 'slice', `expected a list, got ${typeName(list)}`);
+    const s = asInt(start as Value);
+    const e = end === undefined || end === null ? list.length : asInt(end);
+    if (s === undefined || e === undefined) return bad(ctx, pos, 'slice', 'indices must be integers');
+    return list.slice(sliceIndex(s, list.length), sliceIndex(e, list.length));
+  },
+  keys([m], ctx, pos) {
+    return isMap(m) ? keysByCodePoint(m) : bad(ctx, pos, 'keys', `expected a map, got ${typeName(m)}`);
+  },
+  get([c, key, d], ctx, pos) {
+    const dflt = d === undefined ? null : d;
+    if (isMap(c)) {
+      if (!str(key)) return bad(ctx, pos, 'get', 'a map key must be a string');
+      const v = mapGet(c, key);
+      return v === undefined ? dflt : v;
+    }
+    if (isList(c)) {
+      const i = asInt(key as Value);
+      if (i === undefined) return bad(ctx, pos, 'get', 'a list index must be an integer');
+      const j = i < 0 ? i + c.length : i;
+      return j >= 0 && j < c.length ? (c[j] as Value) : dflt;
+    }
+    return bad(ctx, pos, 'get', `expected a map or a list, got ${typeName(c)}`);
+  },
+  choice_label([id, value], ctx, pos) {
+    const opt = str(id) ? ctx.choice(id) : undefined;
+    if (!opt) return bad(ctx, pos, 'choice_label', `no choice option ${JSON.stringify(id)}`);
+    const c = str(value) ? opt.choices.find((ch) => ch.value === value) : undefined;
+    return c ? c.label : bad(ctx, pos, 'choice_label', `option ${id} has no choice ${JSON.stringify(value)}`);
+  },
+  choice_text([id], ctx, pos) {
+    const opt = str(id) ? ctx.choice(id) : undefined;
+    if (!opt) return bad(ctx, pos, 'choice_text', `no choice option ${JSON.stringify(id)}`);
+    const v = ctx.optValue(id as string);
+    const selected = v === null ? [] : isList(v) ? v : [v];
+    const texts = opt.choices.filter((c) => selected.some((s) => s === c.value) && c.text !== undefined).map((c) => c.text as string);
+    return texts.join(opt.separator ?? '\n\n');
+  },
+  random(args, ctx, pos) {
+    const items = args.length === 1 && isList(args[0]) ? (args[0] as Value[]) : args;
+    if (items.length === 0) return bad(ctx, pos, 'random', 'nothing to choose from (no draw taken)');
+    const d = ctx.draw('random', pos);
+    const r = items[Math.floor(d.u * items.length)] as Value;
+    d.done(r);
+    return r;
+  },
+  weighted([list, ws], ctx, pos) {
+    if (!isList(list) || !isList(ws) || list.length !== ws.length || list.length === 0) {
+      return bad(ctx, pos, 'weighted', 'expected a list and a weight list of the same non-zero length (no draw taken)');
+    }
+    const weights = ws.map((w) => asNumber(w));
+    if (weights.some((w) => w === undefined || w < 0)) return bad(ctx, pos, 'weighted', 'weights must be non-negative numbers (no draw taken)');
+    const total = (weights as number[]).reduce((a, b) => a + b, 0);
+    if (!(total > 0) || !Number.isFinite(total)) return bad(ctx, pos, 'weighted', 'the weights sum to zero (no draw taken)');
+    const d = ctx.draw('weighted', pos);
+    const target = d.u * total;
+    let acc = 0;
+    let chosen = -1;
+    for (let i = 0; i < list.length; i++) {
+      acc += weights[i] as number;
+      if (acc > target) {
+        chosen = i;
+        break;
+      }
+    }
+    // Rounding can leave the running sum just under u·total: take the last element with a positive weight.
+    if (chosen < 0) for (let i = list.length - 1; i >= 0; i--) if ((weights[i] as number) > 0) { chosen = i; break; }
+    const r = list[chosen] as Value;
+    d.done(r);
+    return r;
+  },
+  randint([lo, hi], ctx, pos) {
+    const a = asInt(lo as Value);
+    const b = asInt(hi as Value);
+    if (a === undefined || b === undefined) return bad(ctx, pos, 'randint', 'bounds must be integers (no draw taken)');
+    if (a > b) return bad(ctx, pos, 'randint', 'lo is greater than hi (no draw taken)');
+    if (!Number.isSafeInteger(b - a + 1)) return bad(ctx, pos, 'randint', 'the range is too large (no draw taken)');
+    const d = ctx.draw('randint', pos);
+    const r = a + Math.floor(d.u * (b - a + 1));
+    d.done(r);
+    return r;
+  },
+  roll([dice], ctx, pos) {
+    const m = str(dice) ? /^([0-9]+)d([0-9]+)(?:([+-])([0-9]+))?$/.exec(dice) : null;
+    if (!m) return bad(ctx, pos, 'roll', `bad dice notation ${JSON.stringify(dice)} (no draw taken)`);
+    const n = Number(m[1]);
+    const s = Number(m[2]);
+    const mod = m[3] === undefined ? 0 : (m[3] === '-' ? -1 : 1) * Number(m[4]);
+    if (n < 1 || n > 100 || s < 1 || s > 1000 || !Number.isSafeInteger(mod)) {
+      return bad(ctx, pos, 'roll', `dice out of range in ${JSON.stringify(dice)}: 1 ≤ N ≤ 100, 1 ≤ S ≤ 1000 (no draw taken)`);
+    }
+    let total = mod;
+    for (let i = 0; i < n; i++) {
+      const d = ctx.draw('roll', pos);
+      const face = 1 + Math.floor(d.u * s);
+      d.done(face);
+      total += face;
+    }
+    return total;
+  },
+  pick([list, key], ctx, pos) {
+    if (!isList(list) || list.length === 0) return bad(ctx, pos, 'pick', 'expected a non-empty list (no draw taken)');
+    if (!str(key)) return bad(ctx, pos, 'pick', 'the key must be a string (no draw taken)');
+    const held = ctx.pickGet(key);
+    if (held !== undefined && list.some((x) => equals(x, held))) return held;
+    const d = ctx.draw('pick', pos);
+    const r = list[Math.floor(d.u * list.length)] as Value;
+    d.done(r);
+    ctx.pickSet(key, r, pos);
+    return r;
+  },
+};
+
+function extreme(args: Value[], ctx: FnContext, pos: number, fn: string, better: (a: number, b: number) => boolean): Value {
+  const items = args.length === 1 && isList(args[0]) ? (args[0] as Value[]) : args;
+  if (items.length === 0) return null;
+  let best: number | undefined;
+  for (const x of items) {
+    const n = asNumber(x);
+    if (n === undefined) return bad(ctx, pos, fn, `expected numbers, got ${typeName(x)}`);
+    if (best === undefined || better(n, best)) best = n;
+  }
+  return best as number;
+}
+
+/** Calls a (non-lazy) function with evaluated arguments. */
+export function callFunction(fn: string, args: Value[], ctx: FnContext, pos: number): Value {
+  const impl = Object.hasOwn(IMPL, fn) ? IMPL[fn] : undefined;
+  if (!impl) return bad(ctx, pos, fn, 'unknown function');
+  return impl(args as Args, ctx, pos);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// matches(): ECMAScript (u) patterns on re2js.
+
+const ES_SPACE = '\\t\\n\\x{b}\\f\\r \\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}';
+
+/** The outcome of translating an ECMAScript (flag `u`) pattern to RE2 syntax. */
+export type Translation = { ok: true; re2: string } | { ok: false; reason: 'needs_backtracking' | 'unsupported'; detail: string };
+
+/**
+ * Translates a pattern that already compiles as ECMAScript with the `u` flag into RE2 syntax with the same
+ * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking); `\S`
+ * inside a character class is not translated (unsupported).
+ */
+export function translatePattern(p: string): Translation {
+  let out = '';
+  let i = 0;
+  let inClass = false;
+  const hex = (cp: number): string => `\\x{${cp.toString(16)}}`;
+  while (i < p.length) {
+    const c = p[i] as string;
+    if (c === '\\') {
+      const e = p[i + 1] as string;
+      if (e === 'u') {
+        const braced = /^u\{([0-9A-Fa-f]+)\}/.exec(p.slice(i + 1));
+        if (braced) {
+          out += hex(parseInt(braced[1] as string, 16));
+          i += 1 + braced[0].length;
+          continue;
+        }
+        const four = /^u([0-9A-Fa-f]{4})(?:\\u([0-9A-Fa-f]{4}))?/.exec(p.slice(i + 1)) as RegExpExecArray;
+        const hi = parseInt(four[1] as string, 16);
+        const lo = four[2] === undefined ? -1 : parseInt(four[2], 16);
+        if (hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff) {
+          out += hex((hi - 0xd800) * 0x400 + (lo - 0xdc00) + 0x10000);
+          i += 1 + four[0].length;
+        } else {
+          out += hex(hi);
+          i += 6;
+        }
+        continue;
+      }
+      if (e === 'c') {
+        out += hex((p.charCodeAt(i + 2) as number) % 32);
+        i += 3;
+        continue;
+      }
+      if (e === '0') {
+        out += hex(0);
+        i += 2;
+        continue;
+      }
+      if (e >= '1' && e <= '9') return { ok: false, reason: 'needs_backtracking', detail: 'backreference' };
+      if (e === 'k') return { ok: false, reason: 'needs_backtracking', detail: 'named backreference' };
+      if (e === 's') {
+        out += inClass ? ES_SPACE : `[${ES_SPACE}]`;
+        i += 2;
+        continue;
+      }
+      if (e === 'S') {
+        if (inClass) return { ok: false, reason: 'unsupported', detail: '\\S inside a character class' };
+        out += `[^${ES_SPACE}]`;
+        i += 2;
+        continue;
+      }
+      if (e === 'b' && inClass) {
+        out += hex(8);
+        i += 2;
+        continue;
+      }
+      if (e === 'p' || e === 'P') {
+        const m = /^[pP]\{([^}]*)\}/.exec(p.slice(i + 1)) as RegExpExecArray;
+        const value = (m[1] as string).replace(/^(?:Script|sc|General_Category|gc)=/, '');
+        out += `\\${e}{${value}}`;
+        i += 1 + m[0].length;
+        continue;
+      }
+      out += c + e;
+      i += 2;
+      continue;
+    }
+    if (inClass) {
+      if (c === ']') inClass = false;
+      out += c === '[' ? '\\[' : c;
+      i++;
+      continue;
+    }
+    if (c === '[') {
+      if (p.startsWith('[^]', i)) {
+        out += '[\\x{0}-\\x{10ffff}]';
+        i += 3;
+        continue;
+      }
+      if (p.startsWith('[]', i)) {
+        out += '[^\\x{0}-\\x{10ffff}]';
+        i += 2;
+        continue;
+      }
+      inClass = true;
+      out += c;
+      i++;
+      if (p[i] === '^') {
+        out += '^';
+        i++;
+      }
+      // A `]` right after `[` or `[^` closes an empty class in ECMAScript (handled above for the bare forms).
+      continue;
+    }
+    if (c === '(' && p[i + 1] === '?') {
+      if (p.startsWith('(?=', i) || p.startsWith('(?!', i) || p.startsWith('(?<=', i) || p.startsWith('(?<!', i)) {
+        return { ok: false, reason: 'needs_backtracking', detail: 'lookaround' };
+      }
+      if (p.startsWith('(?<', i)) {
+        out += '(?P<';
+        i += 3;
+        continue;
+      }
+    }
+    if (c === '.') {
+      out += '[^\\n\\r\\x{2028}\\x{2029}]';
+      i++;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return { ok: true, re2: out };
+}
+
+const cache = new Map<string, RE2JS | { reason: string; detail: string }>();
+
+function compiled(p: string): RE2JS | { reason: string; detail: string } {
+  const hit = cache.get(p);
+  if (hit) return hit;
+  let r: RE2JS | { reason: string; detail: string };
+  const err = compileError(p);
+  if (err) r = { reason: 'invalid', detail: err };
+  else {
+    const t = translatePattern(p);
+    if (!t.ok) r = { reason: t.reason, detail: t.detail };
+    else {
+      try {
+        r = RE2JS.compile(t.re2);
+      } catch (e) {
+        r = { reason: 'unsupported', detail: (e as Error).message };
+      }
+    }
+  }
+  if (cache.size > 512) cache.clear();
+  cache.set(p, r);
+  return r;
+}
+
+function testPattern(s: string, p: string, ctx: FnContext, pos: number): Value {
+  const c = compiled(p);
+  if (!(c instanceof RE2JS)) {
+    ctx.warn(pos, `matches(): pattern ${c.reason === 'invalid' ? 'does not compile' : 'cannot be run'} (${c.detail})`, { reason: c.reason });
+    return false;
+  }
+  if (ctx.isPortable && !ctx.isPortable(p)) {
+    ctx.warn(pos, 'matches(): the pattern is not portable (§10.4)', { reason: 'not_portable' });
+    return false;
+  }
+  return c.test(s);
+}
+
+/** Whether a weight is above the size limit (used for lists built by templates). */
+export function tooHeavy(v: Value): boolean {
+  return weight(v) > OUTPUT_LIMIT_BYTES;
+}
