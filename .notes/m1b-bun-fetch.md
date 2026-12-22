@@ -58,3 +58,8 @@ The long-pause file is marked `[slow]`; `RP_CORE_SKIP_SLOW=1` skips it.
 
 Re-check when Bun is upgraded: if a later Bun honours a numeric `timeout`, nothing breaks (`false`
 still disables the timer), but the 5-minute default would then only matter for hosts' own fetches.
+
+Re-checked on Bun 1.4.4 (2026-12-22): fetch has no idle timer any more. A plain fetch survived a 310 s
+pause before the first byte and mid-body, and `BUN_CONFIG_HTTP_IDLE_TIMEOUT=2` no longer ends it
+(1.3.14 still ends it after ~2-4 s). `timeout: false` stays for 1.3; the long-pause test now expects
+the timer on 1.3 and its absence on 1.4, so it fails if a later Bun brings it back.

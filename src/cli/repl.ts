@@ -446,7 +446,9 @@ function readlineInput(interactive: boolean | undefined, terminal?: ReplOptions[
       if (!closed && text !== '') rl.write(text);
     },
     suspend(): () => void {
-      rl.pause();
+      // Piped input can end (and readline close) before an editor runs; since Bun 1.4, as in Node,
+      // pause() and resume() on a closed interface throw "readline was closed".
+      if (!closed) rl.pause();
       const raw = tty && stdin.isRaw === true;
       if (raw) stdin.setRawMode?.(false);
       return () => {

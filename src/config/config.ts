@@ -18,6 +18,8 @@
 //   number fields still check their type and range instead of trusting the parse;
 // - a multi-line basic string keeps the newline right after its opening """ (TOML trims it).
 //   Left as is: it only adds a leading newline to free text.
+// Bun 1.4 also stopped saying where a syntax error is (a SyntaxError with no TOML position) and puts
+// "TOML Parse error: " before the message, so tomlError finds the line by re-parsing prefixes.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -454,7 +456,7 @@ function parseToml(text: string): Table {
   try {
     parsed = Bun.TOML.parse(src);
   } catch (err) {
-    throw tomlError(err);
+    throw tomlError(err, src);
   }
   if (!isTable(parsed)) throw new ConfigError('toml', 'the file is not a TOML table');
   return parsed;
@@ -549,14 +551,46 @@ function codeLines(src: string): string[] {
   return lines;
 }
 
-function tomlError(err: unknown): ConfigError {
-  // Bun throws a BuildMessage {message, position:{line (1-based), column, lineText}} for one error and
-  // an AggregateError whose `errors` are BuildMessages for several. The line text is not echoed.
+function tomlError(err: unknown, src: string): ConfigError {
+  // Bun 1.3 throws a BuildMessage {message, position:{line (1-based), column, lineText}} for one error
+  // and an AggregateError whose `errors` are BuildMessages for several. Bun 1.4 throws a SyntaxError
+  // with no TOML position at all (its line/column are the caller's JS frame), so on either version the
+  // line is found by re-parsing prefixes of the text, and 1.3's position is only the fallback. The line
+  // text is not echoed.
   const first = err instanceof AggregateError && err.errors.length > 0 ? err.errors[0] : err;
-  const message = String((first as { message?: unknown } | null)?.message ?? 'invalid TOML');
+  const message = tomlMessage(first);
   const pos = (first as { position?: TomlPosition } | null)?.position;
-  const at = typeof pos?.line === 'number' ? `line ${pos.line}` : 'toml';
-  return new ConfigError(at, `invalid TOML: ${message}`);
+  const line = tomlErrorLine(src, message) ?? (typeof pos?.line === 'number' ? pos.line : null);
+  return new ConfigError(line === null ? 'toml' : `line ${line}`, `invalid TOML: ${message}`);
+}
+
+/** The parser's message; Bun 1.4's own "TOML Parse error: " lead-in is dropped (ours says invalid TOML). */
+const tomlMessage = (err: unknown): string =>
+  String((err as { message?: unknown } | null)?.message ?? 'invalid TOML').replace(/^TOML Parse error:\s*/, '');
+
+/** Longer than any config.toml; past it the error names no line rather than re-parse that often. */
+const TOML_LOCATE_MAX_LINES = 5000;
+
+/**
+ * The 1-based line where a parse error with `message` starts: the shortest prefix of whole lines from
+ * which every longer prefix fails with that same message. Walking down from the full text and stopping
+ * at the first prefix that does not fail that way keeps an earlier multi-line array or string, cut in
+ * half by a shorter prefix, from being blamed for an error further down.
+ */
+function tomlErrorLine(src: string, message: string): number | null {
+  const lines = src.split('\n');
+  if (lines.length > TOML_LOCATE_MAX_LINES) return null;
+  const failsTheSame = (k: number): boolean => {
+    try {
+      Bun.TOML.parse(`${lines.slice(0, k).join('\n')}\n`);
+      return false;
+    } catch (e) {
+      const first = e instanceof AggregateError && e.errors.length > 0 ? e.errors[0] : e;
+      return tomlMessage(first) === message;
+    }
+  };
+  for (let k = lines.length - 1; k >= 0; k--) if (!failsTheSame(k)) return k + 1;
+  return null;
 }
 
 // ---- secrets never live in the file (§13, D-73) ----------------------------------------------------

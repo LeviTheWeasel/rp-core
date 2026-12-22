@@ -484,6 +484,13 @@ describe('validation errors', () => {
     expect(errorOf('a = 1\na = 2\n').message).toContain("line 2: invalid TOML: Cannot redefine key 'a'");
   });
 
+  test('the line is right after a multi-line array and a multi-line string (Bun 1.4 gives no position)', () => {
+    const before = ['[director]', 'list = [', '  "a",', '  "b",', ']', 'instructions = """', 'one', 'two', '"""'];
+    expect(errorOf([...before, 'style = ', ''].join('\n')).message).toMatch(/^line 10: invalid TOML: /);
+    // An array left open at line 10 is blamed there, not on the earlier array a shorter text cuts in half.
+    expect(errorOf([...before, 'more = [', '  "c",', ''].join('\n')).message).toMatch(/^line 10: invalid TOML: /);
+  });
+
   test('a byte-order mark does not swallow the first key', () => {
     const cfg = parseConfig(`﻿[connections.local]\nbase_url = "http://127.0.0.1:8080"\n`, null);
     expect(Object.keys(cfg.connections)).toEqual(['local']);

@@ -176,7 +176,8 @@ export async function guardedFetch(
         ...(current.body !== undefined ? { body: current.body } : {}),
         signal,
         redirect: 'manual',
-        // Bun extension: false disables the socket idle timer (default 5 min, BUN_CONFIG_HTTP_IDLE_TIMEOUT).
+        // Bun extension: false disables the socket idle timer (Bun 1.3: default 5 min,
+        // BUN_CONFIG_HTTP_IDLE_TIMEOUT; Bun 1.4 has no idle timer on fetch, the option is harmless there).
         // On Bun 1.3.14 a positive number is NOT honoured as a deadline, only false/0 change anything.
         timeout: false,
       });
