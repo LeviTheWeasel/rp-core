@@ -1,0 +1,410 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "lantern-normal-01",
+  "description": "The Lantern example (CC0) for a normal generation, converted by hand from the sketch's harness input (preset-lantern.input.json). The snapshot is pinned with \"state\" because the input state (visits 2, mood busy, one rumour) is not derivable from the four history messages. Expected messages, writes, picks and draws are the golden's. Block reasons follow the spec text: lore_after has a source and no content, so its empty output is \"empty\" (§5.2); the golden says \"source_empty\", which §6.1 defines for wrappers only.",
+  "preset": {
+    "path": "../../standards/preset-lantern.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true
+  },
+  "options": {
+    "muses": [
+      "cartographer",
+      "cook"
+    ],
+    "plan_place": "last_user",
+    "planning": true,
+    "language": " "
+  },
+  "global": {},
+  "state": {
+    "chat": {
+      "mood": "busy",
+      "rumours": [
+        "the harbourmaster owes money"
+      ],
+      "visits": 2
+    },
+    "picks": {}
+  },
+  "card": {
+    "name": "Mara",
+    "description": "{{char}} runs the Lantern. She remembers every face and forgets every name on purpose.",
+    "personality": "Dry, patient, generous with soup and stingy with words.",
+    "scenario": "A wet evening. {{user}} comes in from the rain.",
+    "tags": [
+      "tavern",
+      "slice of life"
+    ],
+    "system_prompt": "",
+    "post_history_instructions": "{{original}} Keep {{char}}'s lines short.",
+    "examples": [
+      [
+        {
+          "role": "user",
+          "content": "{{user}}: Is the stew any good?"
+        },
+        {
+          "role": "assistant",
+          "content": "{{char}}: Better than the weather."
+        }
+      ]
+    ]
+  },
+  "persona": {
+    "name": "Ilya",
+    "description": "A courier who never stays anywhere long.",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "before_character": [
+        {
+          "id": "sallow_point",
+          "content": "The harbour town is called Sallow Point. <USER> has been here twice before."
+        }
+      ],
+      "after_character": []
+    },
+    "named": {},
+    "at_depth": [
+      {
+        "id": "fog",
+        "depth": 2,
+        "role": "system",
+        "content": "This week the ships are late because of fog."
+      }
+    ],
+    "joiner": "\n"
+  },
+  "channels": {
+    "summary": ""
+  },
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The door of the Lantern bangs open. Mara looks up from the bar.\n<sign>Stew: 2 coins</sign>"
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "I shake off the rain and ask for a bowl."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Mara ladles stew without a word.\n<sign>No credit after dark</sign>"
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Any news from the docks?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Mara",
+    "target": null
+  },
+  "seed": "42",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\" [RUMOUR: the harbourmaster sold the lighthouse oil]\n<sign>Fog. Stay in.</sign>\nShe wipes the counter.......\n[MOOD: uneasy]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You narrate a story set in the Lantern, a tavern at the edge of a harbour town. You write Mara, every other person, and the world. Ilya belongs to the user: never decide their words or choices.\nThe narration listens to The Cartographer and The Cook."
+      },
+      {
+        "role": "system",
+        "content": "Narrate in third person, past tense, one point of view per scene."
+      },
+      {
+        "role": "system",
+        "content": "<muses>\nThe Cartographer cares where things are, how far, and how long the walk takes.\nThe Cook notices smells, hunger, and who eats first.\n</muses>"
+      },
+      {
+        "role": "system",
+        "content": "The harbour town is called Sallow Point. Ilya has been here twice before."
+      },
+      {
+        "role": "system",
+        "content": "<character name=\"Mara\">\nMara runs the Lantern. She remembers every face and forgets every name on purpose.\n</character>"
+      },
+      {
+        "role": "system",
+        "content": "Mara's personality: Dry, patient, generous with soup and stingy with words."
+      },
+      {
+        "role": "system",
+        "content": "About Ilya: A courier who never stays anywhere long."
+      },
+      {
+        "role": "system",
+        "content": "<scenario>\nA wet evening. Ilya comes in from the rain.\n</scenario>"
+      },
+      {
+        "role": "system",
+        "content": "[Example of the style]"
+      },
+      {
+        "role": "user",
+        "content": "Ilya: Is the stew any good?"
+      },
+      {
+        "role": "assistant",
+        "content": "Mara: Better than the weather."
+      },
+      {
+        "role": "assistant",
+        "content": "The door of the Lantern bangs open. Mara looks up from the bar."
+      },
+      {
+        "role": "user",
+        "content": "I shake off the rain and ask for a bowl."
+      },
+      {
+        "role": "system",
+        "content": "This week the ships are late because of fog."
+      },
+      {
+        "role": "assistant",
+        "content": "Mara ladles stew without a word.\n<sign>No credit after dark</sign>"
+      },
+      {
+        "role": "user",
+        "content": "Any news from the docks?"
+      },
+      {
+        "role": "system",
+        "content": "The tavern's mood is busy. Rumours going round: the harbourmaster owes money.\nEnd every reply with [MOOD: one word]. If someone lets slip a rumour, add [RUMOUR: the rumour]."
+      },
+      {
+        "role": "system",
+        "content": "When the barkeep chalks something new on the board, write it as <sign>text</sign> on its own line."
+      },
+      {
+        "role": "user",
+        "content": "Before writing, decide in one sentence what changes in this scene, then write the scene."
+      },
+      {
+        "role": "system",
+        "content": "The barkeep calls Ilya \"friend\"."
+      },
+      {
+        "role": "system",
+        "content": "Write about 250 words. Keep Mara's lines short."
+      },
+      {
+        "role": "assistant",
+        "content": "Somewhere near the hearth,"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "setup",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "pov_second",
+        "ran": false,
+        "reason": "when_false"
+      },
+      {
+        "id": "pov_third",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "muse_notes",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_before",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "char_description",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "char_personality",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "persona",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "scenario",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "examples",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "summary",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "chat_start",
+        "ran": false,
+        "reason": "when_false"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "mood_state",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "signboard_rule",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "planning",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "greeting_rule",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "style_end",
+        "ran": true,
+        "reason": "override_applied"
+      },
+      {
+        "id": "continue_nudge",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "impersonate",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "prefill",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "raw_example",
+        "ran": false,
+        "reason": "toggle_off"
+      }
+    ],
+    "options": {
+      "pov": "third_past",
+      "muses": [
+        "cartographer",
+        "cook"
+      ],
+      "mood_tracker": true,
+      "signboard": true,
+      "language": " ",
+      "length": 250,
+      "plan_place": "last_user",
+      "planning": true,
+      "raw_example": false
+    },
+    "writes": [
+      {
+        "block": "setup",
+        "target": "turn.muse_line",
+        "value": "The Cartographer and The Cook",
+        "staged": false
+      },
+      {
+        "block": "setup",
+        "target": "chat.visits",
+        "value": 3,
+        "staged": true
+      }
+    ],
+    "picks": [
+      {
+        "block": "greeting_rule",
+        "key": "barkeep_name_for_user",
+        "value": "friend"
+      }
+    ],
+    "draws": [
+      {
+        "index": 0,
+        "fn": "random",
+        "block": "prefill",
+        "u": 0.7415648787718233,
+        "result": "Somewhere near the hearth,"
+      },
+      {
+        "index": 1,
+        "fn": "pick",
+        "block": "greeting_rule",
+        "u": 0.1599103928769201,
+        "result": "friend"
+      }
+    ],
+    "staged": {
+      "chat": {
+        "visits": 3
+      },
+      "picks": {
+        "barkeep_name_for_user": "friend"
+      }
+    },
+    "diagnostics": []
+  }
+}

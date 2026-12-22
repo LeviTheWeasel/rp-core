@@ -1,0 +1,1015 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the rp-core authors
+//
+// Assembly of one generation from a loaded MORS preset (MORS Preset v0 spec §5, §6, §8; lead's note
+// .notes/preset-v0-decisions.md D-273, D-278). The steps of §8.1, in order:
+//
+// 1. Options (§4): stored selection → effective default → validation → `when` (options.ts, MORS Logic).
+// 2. State snapshot: the chat state for the assembly's history, given by the caller (`snapshot`: the replayed
+//    state, or the baseline of the message being replaced for regenerate / swipe / continue); declared defaults
+//    under it. Turn variables start at their declared default or null.
+// 3. Lore: pre-decided by the caller (anchor entries, named outlets, at-depth entries). Anchors the preset does not
+//    place fall back to after_character, then before_character, then are dropped (`lore.unbound_anchor` each).
+// 4. Run decisions (§5.1), before anything is evaluated: `on` (`generation_type`), the block toggle (`toggle_off`),
+//    `when` (`when_false`), read against the snapshot only. Invalid blocks (§7.8) never run (`invalid`).
+// 5. Evaluation in three passes (early, normal, late), document order inside a pass, one draw stream. Sources are
+//    resolved and wrappers evaluated in the same order; a wrapper whose source text is the empty string is skipped
+//    without evaluating its content (`source_empty`, unless `keep_empty`). The output is trimmed; empty output gives
+//    no message (`empty`, unless `keep_empty`). Overrides (§5.3) apply to every block that ran and completed (also
+//    with empty output or an empty wrapper source; rp-core reading): the card field, when non-empty, gets name
+//    substitution, then every exact `{{original}}` is replaced by the block's trimmed output, then it is trimmed and
+//    checked as in §5.2.
+// 6. Layout in document order: sequence blocks where they stand, history at the history block, depth insertions per
+//    §5.4 (ordered by slot, then declared depth deeper first for insertions clamped to the top, then `order`, then
+//    preset blocks before the card's depth prompt before lore entries, then document / lore order), sequence blocks
+//    after the history block after every depth-0 insertion. Without a history block the insertions go to the end of
+//    the sequence with `block.depth_without_history`; a history block that does not run takes them where it stands
+//    (rp-core reading, also reported). A placement switch takes the case of its option's value, else its default,
+//    else `sequence`.
+// 7. Budget (§8.3, budget.ts), when the caller gives a limit.
+// For `continue`, the partial text of the message being extended is appended after layout as a trailing assistant
+// message (rp-core reading). A trailing assistant message is a prefill; the list is never changed for models
+// without prefill (the adapter's `assembly.prefill_unsupported`, reported by the case runner).
+//
+// Name substitution (§6.4) is applied exactly to card fields, the persona description, examples, lore entry text and
+// card override fields: `{{char}}` / `{{user}}` (no inner whitespace, ASCII case-insensitive) and `<BOT>`, `<CHAR>`,
+// `<USER>` (case-sensitive). Never to the author's note, memory, channel text, option text, separators or history.
+// Prompt transforms (§10.1) run through a hook (`applyPromptTransforms`, identity unless the caller passes one) on
+// history messages and lore entry text before they are laid out; the history `names` prefix comes after them.
+//
+// The result is the canonical message list plus everything the run decided, under `extensions["rp-core"]`
+// (D-278): effective options, seed, clock, blocks in document order, reads, writes, draws, picks, removals.
+// Nothing here evaluates anything but MORS Logic; data is never parsed.
+
+import { budgetPolicy, trimToBudget, type TokenCounter, type TrimState } from './budget.ts';
+import { isPortableMatchPattern } from './check.ts';
+import { Diagnostics, type MorsDiagnostic, type MorsPos } from './diagnostics.ts';
+import type { LoadedPreset } from './load.ts';
+import {
+  compileExpr,
+  compileTemplate,
+  createRun,
+  evalExpr,
+  evalTemplate,
+  fromJson,
+  MemoryStore,
+  parseSeed,
+  truthy,
+  type ChoiceInfo,
+  type CompiledExpr,
+  type CompiledTemplate,
+  type LogicEnv,
+  type LogicRun,
+  type RootName,
+  type Store,
+  type Value,
+  type VarType,
+} from './logic/index.ts';
+import { resolvePresetOptions } from './options.ts';
+import type {
+  Block,
+  EvaluatePhase,
+  GenerationType,
+  JsonValue,
+  LoreAnchor,
+  Names,
+  OptionValue,
+  OptionValues,
+  Placement,
+  PlacementSwitch,
+  Role,
+  Selections,
+  StateLevel,
+  TransformInput,
+} from './types.ts';
+
+// ---------------------------------------------------------------------------------------------------- inputs
+
+export type CanonicalMessage = { role: Role; content: string };
+
+/** One example dialogue: messages with roles (a speaker's name prefix, if any, is part of the content). */
+export type ExampleDialogue = CanonicalMessage[];
+
+export type AssemblyCard = {
+  name: string;
+  description?: string;
+  personality?: string;
+  scenario?: string;
+  tags?: string[];
+  /** Character Card V2/V3 `system_prompt` (§5.3). */
+  system_prompt?: string;
+  /** Character Card V2/V3 `post_history_instructions` (§5.3). */
+  post_history_instructions?: string;
+  /** V2 extension `depth_prompt` (§6.2): inserted into history by the engine. `order` default 100, `role` system. */
+  depth_prompt?: { depth: number; prompt: string; role?: Role; order?: number };
+  /** Pre-split dialogues, or one example string split by splitExamples. */
+  examples?: ExampleDialogue[] | string;
+};
+
+export type AssemblyPersona = {
+  name: string;
+  description?: string;
+  pronouns?: { subject: string; object: string; possessive: string } | null;
+};
+
+/** A lore entry the lore engine assigned to an anchor or outlet (pre-decided by the caller). */
+export type LoreEntry = { id?: string; content: string; order?: number };
+/** A lore entry with at-depth placement; `order` default 100, `role` system. */
+export type LoreDepthEntry = LoreEntry & { depth: number; role?: Role };
+
+export type AnchorName = Exclude<LoreAnchor, 'named'>;
+
+export type AssemblyLore = {
+  anchors?: Partial<Record<AnchorName, LoreEntry[]>>;
+  named?: Record<string, LoreEntry[]>;
+  at_depth?: LoreDepthEntry[];
+  /** Joins the entries of one anchor; default "\n". */
+  joiner?: string;
+};
+
+/** A message of the visible branch. `name` is the speaker shown by `names` prefixes (default: persona / card). */
+export type HistoryMessage = { id?: string; role: Role; content: string; name?: string; kind?: string };
+
+export type ModelInfo = { id?: string; context?: number; prefill?: boolean; system_role?: boolean; reasoning?: boolean };
+
+/** `target`: the id of the message replaced (regenerate, swipe) or extended (continue); default the last message when it is an assistant message. */
+export type GenInfo = { type: GenerationType; group?: boolean; speaker?: string; target?: string | null };
+
+/** An instant (ISO 8601 with offset or Z) and an IANA zone; the engine derives `time.*` from them. */
+export type Clock = { instant: string; zone: string };
+
+/** Chat state for a history: variables and the reserved pick entries (§7.7, §9.6). */
+export type Snapshot = { chat: Record<string, JsonValue>; picks: Record<string, JsonValue> };
+
+// ---------------------------------------------------------------------------------------------------- hooks
+
+/** One text a prompt transform may change: a history message (by distance from the end) or a lore entry. */
+export type PromptTransformTarget = {
+  kind: 'history' | 'lore';
+  /** The transform input it matches (§10.1); null for system / narrator history messages (rp-core reading). */
+  input: TransformInput | null;
+  text: string;
+  /** History: 0 = the latest message of this assembly's history. Lore: null. */
+  distance: number | null;
+  /** Index into `ctx.history` (history) or into the lore entry list in anchor order (lore). */
+  index: number;
+  id?: string;
+};
+
+export type PromptTransformContext = {
+  loaded: LoadedPreset;
+  options: OptionValues;
+  char: string;
+  user: string;
+  global: Record<string, JsonValue>;
+  /** This assembly's history (the target of regenerate / swipe / continue excluded). */
+  history: readonly HistoryMessage[];
+  snapshot: Snapshot;
+  diagnostics: Diagnostics;
+};
+
+/** The prompt effect of §10 on history and lore text; returns one text per target, in order. */
+export type ApplyPromptTransforms = (targets: readonly PromptTransformTarget[], ctx: PromptTransformContext) => readonly string[] | Promise<readonly string[]>;
+
+/** Until transforms.ts lands: every text unchanged. */
+export const identityPromptTransforms: ApplyPromptTransforms = (targets) => targets.map((t) => t.text);
+
+export type AssemblyHooks = { applyPromptTransforms?: ApplyPromptTransforms };
+
+export type AssemblyInput = {
+  loaded: LoadedPreset;
+  /** Stored option selections by id (block toggles included). */
+  selections?: Selections;
+  /** Chat state for this assembly's history (the baseline for regenerate / swipe / continue). Absent: declared defaults. */
+  snapshot?: Snapshot;
+  global?: Record<string, JsonValue>;
+  card: AssemblyCard;
+  persona: AssemblyPersona;
+  group?: { members: string[]; active: string[] } | null;
+  lore?: AssemblyLore;
+  channels?: Record<string, string>;
+  author_note?: string;
+  memory?: string;
+  /** The visible branch, oldest first, including the message a regenerate / swipe / continue targets. */
+  history: HistoryMessage[];
+  model: ModelInfo;
+  gen: GenInfo;
+  /** 64-bit seed: a bigint, a safe integer, or a decimal / `0x` string. */
+  seed: bigint | number | string;
+  clock?: Clock;
+  engine?: { state_level?: StateLevel; allow_overrides?: boolean };
+  /** The host's limit for the list; without `limit_tokens` nothing is trimmed. */
+  budget?: { limit_tokens?: number | null; count?: TokenCounter };
+  hooks?: AssemblyHooks;
+};
+
+/** Thrown for an input the assembler can't use (bad seed or clock, unknown target). */
+export class AssemblyInputError extends Error {}
+
+// ---------------------------------------------------------------------------------------------------- result
+
+export type BlockReason =
+  | 'generation_type'
+  | 'toggle_off'
+  | 'when_false'
+  | 'invalid'
+  | 'source_empty'
+  | 'empty'
+  | 'override_applied'
+  | 'limit'
+  | 'trimmed';
+
+export type BlockRecord = {
+  id: string;
+  ran: boolean;
+  /** Why the block did not run, or what came of it when it gave no plain message. */
+  reason?: BlockReason;
+  phase: EvaluatePhase;
+  placement?: Placement;
+  /** Indices into `messages`. */
+  messages: number[];
+  override?: 'applied' | 'blocked';
+};
+
+export type AssemblyRead = { block: string; unit: 'when' | 'content'; pos: MorsPos; path: string; value: JsonValue };
+export type AssemblyWrite = { block: string; pos: MorsPos; target: string; value: JsonValue; staged: boolean };
+export type AssemblyDraw = { index: number; fn: string; block: string; pos: MorsPos; u: number; result: JsonValue };
+export type AssemblyPick = { block: string; pos: MorsPos; key: string; value: JsonValue; drawn: true };
+
+/** Where a message of the list came from. */
+export type MessageOrigin =
+  | { from: 'block'; block: string }
+  | { from: 'history'; block?: string; index: number; message?: string }
+  | { from: 'card.depth_prompt' }
+  | { from: 'lore'; index: number; entry?: string }
+  | { from: 'continue'; message?: string };
+
+export type AssemblyRemoval =
+  | { kind: 'history'; index: number; message?: string }
+  | { kind: 'examples'; block: string; dialogue: number };
+
+export type RpCoreAssembly = {
+  options: Record<string, OptionValue>;
+  seed: string;
+  clock?: Clock & { date: string; time: string; weekday: string };
+  blocks: BlockRecord[];
+  reads: AssemblyRead[];
+  writes: AssemblyWrite[];
+  draws: AssemblyDraw[];
+  picks: AssemblyPick[];
+  removed?: AssemblyRemoval[];
+  /** One per message. */
+  origins: MessageOrigin[];
+  /** The message regenerate / swipe / continue replaces or extends, left out of the history. */
+  target?: { id?: string; index: number };
+  /** The state the assembly started from. */
+  snapshot: Snapshot;
+  /** Values of the chat variables and pick keys written during this assembly (to be committed with the reply). */
+  staged: Snapshot;
+  /** Tokens of the final list, when a budget was applied. */
+  tokens?: number;
+};
+
+export type AssemblyResult = {
+  messages: CanonicalMessage[];
+  /** Diagnostics of this run (load diagnostics are the loader's). */
+  diagnostics: MorsDiagnostic[];
+  extensions: { 'rp-core': RpCoreAssembly };
+};
+
+// ---------------------------------------------------------------------------------------------------- names
+
+const NAME_TOKEN = /\{\{([cC][hH][aA][rR]|[uU][sS][eE][rR])\}\}|<(BOT|CHAR|USER)>/g;
+
+/** Name substitution in data (§6.4): `{{char}}`, `{{user}}` (ASCII case-insensitive, no inner whitespace), `<BOT>`, `<CHAR>`, `<USER>`. */
+export function substituteNames(text: string, char: string, user: string): string {
+  return text.replace(NAME_TOKEN, (_m, brace: string | undefined, legacy: string | undefined) => {
+    const which = brace !== undefined ? brace.toLowerCase() : legacy === 'USER' ? 'user' : 'char';
+    return which === 'user' ? user : char;
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------- examples
+
+const START_LINE = /^[ \t]*<start>[ \t]*$/i;
+
+/**
+ * Splits a card's example string into dialogues (rp-core reading of §6.2): a line holding only `<START>`
+ * (ASCII case-insensitive) separates dialogues; a line starting with `{{user}}:` / `<USER>:` / `<user name>:`
+ * starts a user message, `{{char}}:` / `<BOT>:` / `<CHAR>:` / `<char name>:` an assistant message; other lines
+ * continue the current message (lines before the first speaker form a system message). Messages keep their line
+ * text (the speaker prefix included) and are trimmed; empty messages and dialogues are dropped. Line breaks are
+ * read as LF, CRLF or CR and written as LF. Name substitution is applied later, like any example text.
+ */
+export function splitExamples(text: string, char: string, user: string): ExampleDialogue[] {
+  const lines = text.split(/\r\n|\n|\r/);
+  const starts = (line: string, prefixes: string[]): boolean => {
+    const l = line.trimStart().toLowerCase();
+    return prefixes.some((p) => p !== ':' && l.startsWith(p.toLowerCase()));
+  };
+  const userPrefixes = ['{{user}}:', '<USER>:', `${user}:`];
+  const charPrefixes = ['{{char}}:', '<BOT>:', '<CHAR>:', `${char}:`];
+  const dialogues: ExampleDialogue[] = [];
+  let current: ExampleDialogue = [];
+  let msg: { role: Role; lines: string[] } | undefined;
+  const flushMsg = (): void => {
+    if (msg) {
+      const content = msg.lines.join('\n').trim();
+      if (content !== '') current.push({ role: msg.role, content });
+    }
+    msg = undefined;
+  };
+  const flushDialogue = (): void => {
+    flushMsg();
+    if (current.length > 0) dialogues.push(current);
+    current = [];
+  };
+  for (const line of lines) {
+    if (START_LINE.test(line)) {
+      flushDialogue();
+      continue;
+    }
+    const role: Role | undefined = starts(line, userPrefixes) ? 'user' : starts(line, charPrefixes) ? 'assistant' : undefined;
+    if (role !== undefined) {
+      flushMsg();
+      msg = { role, lines: [line] };
+    } else if (msg) msg.lines.push(line);
+    else msg = { role: 'system', lines: [line] };
+  }
+  flushDialogue();
+  return dialogues;
+}
+
+// ---------------------------------------------------------------------------------------------------- helpers
+
+/** The history this generation sees and the message it replaces or extends (§8.2). */
+export function generationHistory(history: readonly HistoryMessage[], gen: GenInfo): { history: HistoryMessage[]; target?: { index: number; message: HistoryMessage } } {
+  if (gen.type !== 'regenerate' && gen.type !== 'swipe' && gen.type !== 'continue') return { history: [...history] };
+  let index: number;
+  if (gen.target !== undefined && gen.target !== null) {
+    index = history.findIndex((m) => m.id === gen.target);
+    if (index < 0) throw new AssemblyInputError(`gen.target "${gen.target}" is not a message of the history.`);
+  } else {
+    index = history.length - 1;
+    if (index < 0 || history[index]!.role !== 'assistant') return { history: [...history] };
+  }
+  return { history: history.slice(0, index), target: { index, message: history[index]! } };
+}
+
+/** `time.*` (§7.3) from a declared clock: date `YYYY-MM-DD`, time `HH:MM` (24 h), weekday in English, zone. */
+export function clockFields(clock: Clock): { date: string; time: string; weekday: string; zone: string } {
+  const at = new Date(clock.instant);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(clock.instant) || Number.isNaN(at.getTime())) throw new AssemblyInputError(`clock.instant "${clock.instant}" is not an ISO 8601 instant.`);
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: clock.zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      weekday: 'long',
+    }).formatToParts(at);
+  } catch {
+    throw new AssemblyInputError(`clock.zone "${clock.zone}" is not a time zone.`);
+  }
+  const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? '';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}`, weekday: get('weekday'), zone: clock.zone };
+}
+
+function toJson(v: Value | undefined): JsonValue {
+  return v === undefined ? null : (v as JsonValue);
+}
+
+/** A map value with own properties (keys like `__proto__` stay plain keys). */
+function map(entries: Record<string, Value>): Value {
+  return fromJson(entries);
+}
+
+const LEVELS: Record<StateLevel, number> = { S0: 0, S1: 1, S2: 2 };
+
+/** A store whose writes are ignored (state level S0): reads give what it started with. */
+class ReadOnlyStore implements Store {
+  wrote = false;
+  constructor(private readonly base: Store) {}
+  get(name: string): Value | undefined {
+    return this.base.get(name);
+  }
+  set(): void {
+    this.wrote = true;
+  }
+  names(): string[] {
+    return this.base.names();
+  }
+}
+
+/** Resolves a block's placement (§5.4): a switch takes its option's case, else its default, else sequence. */
+function resolvePlacement(p: Placement | PlacementSwitch | undefined, options: OptionValues): Placement {
+  if (p === undefined) return { position: 'sequence' };
+  if ('by' in p) {
+    const v = options[p.by];
+    if (typeof v === 'string' && Object.hasOwn(p.cases, v)) return p.cases[v]!;
+    return p.default ?? { position: 'sequence' };
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------------------------------------------- internal
+
+type Laid = CanonicalMessage & { origin: MessageOrigin };
+
+/** A block's outcome after evaluation. */
+type BlockOut = {
+  index: number;
+  block: Block;
+  record: BlockRecord;
+  placement: Placement;
+  role: Role;
+  /** Text blocks: the message text (undefined: no message). */
+  text?: string;
+  /** Examples blocks (not wrappers): dialogues, each with its separator message. */
+  units?: CanonicalMessage[][];
+  isHistory: boolean;
+};
+
+type Insertion = {
+  depth: number;
+  order: number;
+  rank: number;
+  seq: number;
+  messages: Laid[];
+  /** Index into `outs` for a block insertion. */
+  out?: number;
+};
+
+const PHASES: EvaluatePhase[] = ['early', 'normal', 'late'];
+
+function namePrefix(names: Names | undefined, group: boolean): boolean {
+  const n = names ?? 'group';
+  return n === 'always' || (n === 'group' && group);
+}
+
+// ---------------------------------------------------------------------------------------------------- assemble
+
+/** Assembles one generation (§8.1). */
+export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
+  const { loaded } = input;
+  const { preset } = loaded;
+  const diags = new Diagnostics();
+  const seed = parseSeed(input.seed);
+  if (seed === undefined) throw new AssemblyInputError(`seed ${JSON.stringify(String(input.seed))} is not a 64-bit unsigned integer.`);
+  const clock = input.clock ? { ...input.clock, ...clockFields(input.clock) } : undefined;
+  const charName = input.card.name;
+  const userName = input.persona.name;
+  const names = (s: string): string => substituteNames(s, charName, userName);
+  const groupChat = input.gen.group === true;
+  const level: StateLevel = input.engine?.state_level ?? 'S2';
+  const allowOverrides = input.engine?.allow_overrides !== false;
+
+  if (preset.requires?.state !== undefined && LEVELS[level] < LEVELS[preset.requires.state]) {
+    diags.add({
+      code: 'state.level',
+      message: `The preset asks for state level ${preset.requires.state}; this engine runs it at ${level}.`,
+      data: { required: preset.requires.state, engine: level },
+    });
+  }
+
+  // 1. Options.
+  const resolution = resolvePresetOptions(loaded, input.selections ?? {}, diags);
+  const options = resolution.values;
+
+  // 2. Snapshot and turn variables.
+  const { history, target } = generationHistory(input.history, input.gen);
+  const chatTypes: Record<string, VarType> = {};
+  const turnTypes: Record<string, VarType> = {};
+  const defaults: Record<string, JsonValue> = {};
+  for (const [name, v] of loaded.variables.chat) {
+    chatTypes[name] = v.type ?? 'any';
+    defaults[name] = v.default ?? null;
+  }
+  for (const [name, v] of loaded.variables.turn) turnTypes[name] = v.type ?? 'any';
+  const snapIn = input.snapshot ?? { chat: {}, picks: {} };
+  const snapshot: Snapshot = {
+    chat: level === 'S0' ? { ...defaults } : { ...defaults, ...snapIn.chat },
+    picks: level === 'S0' ? {} : { ...snapIn.picks },
+  };
+  const chatBase = new MemoryStore(Object.entries(snapshot.chat).map(([k, v]) => [k, fromJson(v)] as [string, Value]));
+  const pickBase = new MemoryStore(Object.entries(snapshot.picks).map(([k, v]) => [k, fromJson(v)] as [string, Value]));
+  const chatStore: Store = level === 'S0' ? new ReadOnlyStore(chatBase) : chatBase;
+  const pickStore: Store = level === 'S0' ? new ReadOnlyStore(pickBase) : pickBase;
+  const turnStore = new MemoryStore();
+  for (const [name, v] of loaded.variables.turn) turnStore.set(name, fromJson(v.default ?? null));
+
+  // Read-only roots (§7.3).
+  const card = input.card;
+  const persona = input.persona;
+  const roots: Partial<Record<RootName, Value>> = {
+    opt: fromJson(options),
+    global: fromJson(input.global ?? {}),
+    char: charName,
+    user: userName,
+    card: map({
+      name: charName,
+      description: names(card.description ?? ''),
+      personality: names(card.personality ?? ''),
+      scenario: names(card.scenario ?? ''),
+      tags: fromJson(card.tags ?? []),
+    }),
+    persona: map({ name: userName, description: names(persona.description ?? ''), pronouns: fromJson(persona.pronouns ?? null) }),
+    gen: map({ type: input.gen.type, group: groupChat, speaker: input.gen.speaker ?? charName }),
+    model: map({
+      id: input.model.id ?? null,
+      context: input.model.context ?? null,
+      prefill: input.model.prefill === true,
+      system_role: input.model.system_role !== false,
+      reasoning: input.model.reasoning === true,
+    }),
+    history: map({
+      count: history.length,
+      user_count: history.filter((m) => m.role === 'user').length,
+      assistant_count: history.filter((m) => m.role === 'assistant').length,
+      last_user: [...history].reverse().find((m) => m.role === 'user')?.content ?? null,
+      last_assistant: [...history].reverse().find((m) => m.role === 'assistant')?.content ?? null,
+    }),
+    time: map(clock ? { date: clock.date, time: clock.time, weekday: clock.weekday, zone: clock.zone } : { date: null, time: null, weekday: null, zone: null }),
+    group: map({ members: fromJson(input.group?.members ?? []), active: fromJson(input.group?.active ?? []) }),
+  };
+  const choices: Record<string, ChoiceInfo> = {};
+  for (const d of loaded.options) {
+    if (d.option.type !== 'choice') continue;
+    const info: ChoiceInfo = { choices: d.option.choices.map((c) => ({ value: c.value, label: c.label, ...(c.text !== undefined ? { text: c.text } : {}) })) };
+    if (d.option.separator !== undefined) info.separator = d.option.separator;
+    Object.defineProperty(choices, d.id, { value: info, enumerable: true });
+  }
+
+  // 3. Lore: anchors, fallbacks, prompt transforms.
+  const lore = input.lore ?? {};
+  const joiner = lore.joiner ?? '\n';
+  const validBlocks = preset.blocks.map((_, i) => !loaded.invalid.blocks.has(i));
+  const placedAnchors = new Set<string>();
+  const placedOutlets = new Set<string>();
+  preset.blocks.forEach((b, i) => {
+    if (!validBlocks[i] || b.source?.from !== 'lore') return;
+    if (b.source.anchor === 'named') {
+      if (b.source.outlet !== undefined) placedOutlets.add(b.source.outlet);
+    } else placedAnchors.add(b.source.anchor);
+  });
+  type LoreSlot = { anchor: AnchorName | 'named'; outlet?: string; entries: LoreEntry[] };
+  const slots: LoreSlot[] = [];
+  for (const a of Object.keys(lore.anchors ?? {}) as AnchorName[]) slots.push({ anchor: a, entries: lore.anchors![a] ?? [] });
+  for (const o of Object.keys(lore.named ?? {})) slots.push({ anchor: 'named', outlet: o, entries: lore.named![o] ?? [] });
+  // Every entry text (anchors, outlets, at depth) gets name substitution, then the prompt transforms.
+  const loreTexts: Array<{ entry: LoreEntry; text: string }> = [];
+  for (const s of slots) for (const e of s.entries) loreTexts.push({ entry: e, text: names(e.content) });
+  for (const e of lore.at_depth ?? []) loreTexts.push({ entry: e, text: names(e.content) });
+
+  // Prompt transforms on history and lore (one batch).
+  const transform = input.hooks?.applyPromptTransforms ?? identityPromptTransforms;
+  const targets: PromptTransformTarget[] = [];
+  history.forEach((m, i) => {
+    const t: PromptTransformTarget = {
+      kind: 'history',
+      input: m.role === 'user' ? 'user' : m.role === 'assistant' ? 'assistant' : null,
+      text: m.content,
+      distance: history.length - 1 - i,
+      index: i,
+    };
+    if (m.id !== undefined) t.id = m.id;
+    targets.push(t);
+  });
+  loreTexts.forEach((l, i) => {
+    const t: PromptTransformTarget = { kind: 'lore', input: 'lore', text: l.text, distance: null, index: i };
+    if (l.entry.id !== undefined) t.id = l.entry.id;
+    targets.push(t);
+  });
+  const transformed = await transform(targets, {
+    loaded,
+    options,
+    char: charName,
+    user: userName,
+    global: input.global ?? {},
+    history,
+    snapshot,
+    diagnostics: diags,
+  });
+  if (transformed.length !== targets.length) throw new AssemblyInputError('applyPromptTransforms returned a different number of texts.');
+  const historyTexts = transformed.slice(0, history.length);
+  const loreOut = transformed.slice(history.length);
+  let li = 0;
+  const slotText = new Map<string, string[]>();
+  const slotKey = (anchor: string, outlet?: string): string => (anchor === 'named' ? `named:${outlet}` : anchor);
+  for (const s of slots) {
+    const texts = s.entries.map(() => loreOut[li++]!);
+    slotText.set(slotKey(s.anchor, s.outlet), texts);
+  }
+  const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
+  // Unbound anchors fall back to after_character, then before_character, then are dropped (§6.3; D-273).
+  const anchorTexts = new Map<string, string[]>();
+  for (const s of slots) {
+    const key = slotKey(s.anchor, s.outlet);
+    const texts = slotText.get(key)!;
+    const placed = s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor);
+    if (placed) {
+      anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...texts]);
+      continue;
+    }
+    if (texts.length === 0) continue;
+    const to = placedAnchors.has('after_character') ? 'after_character' : placedAnchors.has('before_character') ? 'before_character' : null;
+    diags.add({
+      code: 'lore.unbound_anchor',
+      message:
+        to === null
+          ? `The preset places no lore at ${key} and no character anchor; its ${texts.length} ${texts.length === 1 ? 'entry is' : 'entries are'} dropped.`
+          : `The preset places no lore at ${key}; its ${texts.length === 1 ? 'entry goes' : 'entries go'} to ${to}.`,
+      data: { anchor: s.anchor, ...(s.outlet !== undefined ? { outlet: s.outlet } : {}), fallback: to, entries: texts.length },
+    });
+    if (to !== null) anchorTexts.set(to, [...(anchorTexts.get(to) ?? []), ...texts]);
+  }
+
+  // History messages (after prompt transforms).
+  const historyBlock = loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? loaded.historyBlock : undefined;
+  const historyNames = historyBlock !== undefined ? (preset.blocks[historyBlock]!.source as { names?: Names }).names : undefined;
+  const historyMsgs: Laid[] = history.map((m, i) => {
+    let content = historyTexts[i]!;
+    if (m.role !== 'system' && namePrefix(historyNames, groupChat)) {
+      const who = m.name ?? (m.role === 'user' ? userName : charName);
+      content = `${who}: ${content}`;
+    }
+    const origin: MessageOrigin = { from: 'history', index: i };
+    if (historyBlock !== undefined) origin.block = preset.blocks[historyBlock]!.id;
+    if (m.id !== undefined) origin.message = m.id;
+    return { role: m.role, content, origin };
+  });
+
+  // Example dialogues.
+  const dialogues: ExampleDialogue[] =
+    card.examples === undefined ? [] : typeof card.examples === 'string' ? splitExamples(card.examples, charName, userName) : card.examples;
+
+  // 4. Run decisions.
+  const run: LogicRun = createRun(seed);
+  const reads: AssemblyRead[] = [];
+  const writes: AssemblyWrite[] = [];
+  const draws: AssemblyDraw[] = [];
+  const picks: AssemblyPick[] = [];
+  const compiledBlocks = loaded.compiled?.blocks ?? [];
+  const baseEnv = (id: string, path: string): LogicEnv => ({
+    run,
+    roots,
+    turn: turnStore,
+    chat: chatStore,
+    picks: pickStore,
+    choices,
+    chatTypes,
+    turnTypes,
+    isPortable: isPortableMatchPattern,
+    id,
+    path,
+  });
+  const whenUnit = (i: number, b: Block): CompiledExpr | undefined => {
+    const c = compiledBlocks[i]?.when;
+    if (c && c.src === b.when) return c;
+    return b.when === undefined ? undefined : compileExpr(b.when, { id: b.id, path: `/blocks/${i}/when` }).expr;
+  };
+  const contentUnit = (i: number, b: Block): CompiledTemplate | undefined => {
+    const c = compiledBlocks[i]?.content;
+    if (c && c.src === b.content) return c;
+    return b.content === undefined ? undefined : compileTemplate(b.content, { id: b.id, path: `/blocks/${i}/content` }).template;
+  };
+  const logReads = (block: string, unit: 'when' | 'content', list: ReadonlyArray<{ pos: MorsPos; path: string; value: Value }>): void => {
+    for (const r of list) reads.push({ block, unit, pos: r.pos, path: r.path, value: toJson(r.value) });
+  };
+
+  const records: BlockRecord[] = preset.blocks.map((b) => ({ id: b.id, ran: false, phase: b.evaluate ?? 'normal', messages: [] }));
+  const runs: boolean[] = preset.blocks.map((b, i) => {
+    const rec = records[i]!;
+    if (!validBlocks[i]) {
+      rec.reason = 'invalid';
+      return false;
+    }
+    if (b.on !== undefined && !b.on.includes(input.gen.type)) {
+      rec.reason = 'generation_type';
+      return false;
+    }
+    if (b.toggle !== undefined && options[b.id] !== true) {
+      rec.reason = 'toggle_off';
+      return false;
+    }
+    if (b.when !== undefined) {
+      const unit = whenUnit(i, b)!;
+      const path = `/blocks/${i}/when`;
+      // Conditions are decided before evaluation (§8.1 step 4): a separate draw stream, never `turn` or `source`.
+      const r = evalExpr(unit, { ...baseEnv(b.id, path), run: createRun(seed), roots: { ...roots } });
+      for (const d of r.diagnostics) diags.add(d);
+      logReads(b.id, 'when', r.reads);
+      if (!truthy(r.value)) {
+        rec.reason = 'when_false';
+        return false;
+      }
+    }
+    rec.ran = true;
+    return true;
+  });
+
+  // 5. Evaluation.
+  const outs: Array<BlockOut | undefined> = [];
+  const sourceString = (b: Block, i: number): string => {
+    const s = b.source!;
+    switch (s.from) {
+      case 'card.description':
+        return names(card.description ?? '');
+      case 'card.personality':
+        return names(card.personality ?? '');
+      case 'card.scenario':
+        return names(card.scenario ?? '');
+      case 'persona.description':
+        return names(persona.description ?? '');
+      case 'author_note':
+        return input.author_note ?? '';
+      case 'memory':
+        return input.memory ?? '';
+      case 'lore':
+        return (anchorTexts.get(slotKey(s.anchor, s.outlet)) ?? []).join(joiner);
+      case 'channel': {
+        const ch = input.channels;
+        if (ch && Object.hasOwn(ch, s.name) && typeof ch[s.name] === 'string') return ch[s.name]!;
+        diags.add({
+          code: 'source.unknown_channel',
+          message: `The host provides no channel "${s.name}"; the source is empty.`,
+          id: b.id,
+          path: `/blocks/${i}/source/name`,
+          data: { channel: s.name },
+        });
+        return '';
+      }
+      case 'examples':
+        return exampleUnits(s.separator, s.names)
+          .map((u) => u.map((m) => m.content).join('\n'))
+          .join('\n');
+      case 'history':
+        return historyMsgs.map((m) => m.content).join('\n');
+    }
+  };
+  const exampleUnits = (separator: string | undefined, nm: Names | undefined): CanonicalMessage[][] =>
+    dialogues.map((d) => {
+      const unit: CanonicalMessage[] = [];
+      if (separator !== undefined && separator !== '') unit.push({ role: 'system', content: separator });
+      for (const m of d) {
+        let content = names(m.content);
+        if (m.role !== 'system' && namePrefix(nm, groupChat)) content = `${m.role === 'user' ? userName : charName}: ${content}`;
+        unit.push({ role: m.role, content });
+      }
+      return unit;
+    });
+
+  const evaluate = (i: number): void => {
+    const b = preset.blocks[i]!;
+    const rec = records[i]!;
+    const placement = resolvePlacement(b.placement, options);
+    const role: Role = placement.role ?? b.role ?? 'system';
+    const out: BlockOut = { index: i, block: b, record: rec, placement, role, isHistory: i === historyBlock };
+    outs[i] = out;
+    if (out.isHistory) return;
+    const keepEmpty = b.keep_empty === true;
+    // Examples without content: a list of dialogues.
+    if (b.source?.from === 'examples' && b.content === undefined) {
+      out.units = exampleUnits(b.source.separator, b.source.names);
+      if (applyOverride(b, out, out.units.map((u) => u.map((m) => m.content).join('\n')).join('\n'), keepEmpty)) return;
+      if (out.units.length === 0) {
+        out.units = undefined;
+        if (keepEmpty) out.text = '';
+        else rec.reason = 'empty';
+      }
+      return;
+    }
+    let output: string;
+    if (b.content !== undefined) {
+      const wrapper = b.source !== undefined;
+      const src = wrapper ? sourceString(b, i) : undefined;
+      if (wrapper && src === '' && !keepEmpty) {
+        rec.reason = 'source_empty';
+        output = '';
+      } else {
+        const path = `/blocks/${i}/content`;
+        const env = baseEnv(b.id, path);
+        if (wrapper) env.roots = { ...roots, source: src! };
+        const r = evalTemplate(contentUnit(i, b)!, env);
+        for (const d of r.diagnostics) diags.add(d);
+        logReads(b.id, 'content', r.reads);
+        for (const w of r.writes) writes.push({ block: b.id, pos: w.pos, target: w.target, value: toJson(w.value), staged: w.staged });
+        for (const d of r.draws) draws.push({ index: d.index, fn: d.fn, block: b.id, pos: d.pos, u: d.u, result: toJson(d.result) });
+        for (const p of r.picks) picks.push({ block: b.id, pos: p.pos, key: p.key, value: toJson(p.value), drawn: true });
+        if ((r.writes.some((w) => w.scope === 'chat') || r.picks.length > 0) && level === 'S0') {
+          diags.add({
+            code: 'state.unsupported',
+            message: 'This engine runs without chat state (S0): the block\'s chat writes and picks are ignored.',
+            id: b.id,
+            path,
+          });
+        }
+        if (r.limitHit) {
+          rec.reason = 'limit';
+          return;
+        }
+        output = r.output;
+      }
+    } else output = sourceString(b, i);
+    const trimmed = output.trim();
+    if (applyOverride(b, out, trimmed, keepEmpty)) return;
+    if (trimmed === '' && !keepEmpty) {
+      rec.reason ??= 'empty';
+      return;
+    }
+    out.text = trimmed;
+  };
+
+  /** §5.3. Returns true when the card field replaced the block's output. */
+  const applyOverride = (b: Block, out: BlockOut, original: string, keepEmpty: boolean): boolean => {
+    if (b.override === undefined) return false;
+    const field = b.override === 'card.system_prompt' ? card.system_prompt : card.post_history_instructions;
+    if (field === undefined || field.length === 0) return false;
+    if (!allowOverrides) {
+      out.record.override = 'blocked';
+      return false;
+    }
+    out.record.override = 'applied';
+    const text = names(field).split('{{original}}').join(original).trim();
+    out.units = undefined;
+    if (text === '' && !keepEmpty) {
+      out.record.reason = 'empty';
+      return true;
+    }
+    out.record.reason = 'override_applied';
+    out.text = text;
+    return true;
+  };
+
+  for (const phase of PHASES) {
+    preset.blocks.forEach((b, i) => {
+      if (runs[i] && (b.evaluate ?? 'normal') === phase) evaluate(i);
+    });
+  }
+
+  // 6. Layout.
+  const depthPrompt = card.depth_prompt;
+  const hasDepthPrompt = depthPrompt !== undefined && depthPrompt.prompt !== '';
+  const exampleUnitIndex: Array<{ out: number; dialogue: number }> = [];
+  for (const o of outs) if (o?.units) o.units.forEach((_, d) => exampleUnitIndex.push({ out: o.index, dialogue: d }));
+  const unitIdOf = new Map<string, number>(exampleUnitIndex.map((u, k) => [`${u.out}:${u.dialogue}`, k]));
+  const historyRuns = historyBlock !== undefined && runs[historyBlock] === true;
+
+  const render = (trim: TrimState): Laid[] => {
+    const blockMessages = (o: BlockOut): Laid[] => {
+      const origin: MessageOrigin = { from: 'block', block: o.block.id };
+      if (o.units) {
+        const msgs: Laid[] = [];
+        o.units.forEach((u, d) => {
+          if (trim.examplesDropped.has(unitIdOf.get(`${o.index}:${d}`)!)) return;
+          for (const m of u) msgs.push({ ...m, origin });
+        });
+        return msgs;
+      }
+      return o.text === undefined ? [] : [{ role: o.role, content: o.text, origin }];
+    };
+    const inserts: Insertion[] = [];
+    const before: Laid[] = [];
+    const after: Laid[] = [];
+    let seenHistory = false;
+    preset.blocks.forEach((_, i) => {
+      if (i === loaded.historyBlock && validBlocks[i]) {
+        seenHistory = true;
+        return;
+      }
+      const o = outs[i];
+      if (!o) return;
+      const msgs = blockMessages(o);
+      if (msgs.length === 0) return;
+      if (o.placement.position === 'depth') {
+        inserts.push({ depth: o.placement.depth ?? 0, order: o.placement.order ?? 100, rank: 0, seq: i, messages: msgs, out: i });
+        return;
+      }
+      (seenHistory ? after : before).push(...msgs);
+    });
+    if (hasDepthPrompt) {
+      inserts.push({
+        depth: depthPrompt.depth,
+        order: depthPrompt.order ?? 100,
+        rank: 1,
+        seq: 0,
+        messages: [{ role: depthPrompt.role ?? 'system', content: names(depthPrompt.prompt), origin: { from: 'card.depth_prompt' } }],
+      });
+    }
+    (lore.at_depth ?? []).forEach((e, k) => {
+      const origin: MessageOrigin = { from: 'lore', index: k };
+      if (e.id !== undefined) origin.entry = e.id;
+      inserts.push({ depth: e.depth, order: e.order ?? 100, rank: 2, seq: k, messages: [{ role: e.role ?? 'system', content: depthLoreTexts[k]!, origin }] });
+    });
+    const hist = historyRuns ? historyMsgs.slice(trim.historyDropped) : [];
+    const n = hist.length;
+    const slot = (x: Insertion): number => Math.max(0, n - x.depth);
+    inserts.sort((a, b) => slot(a) - slot(b) || b.depth - a.depth || a.order - b.order || a.rank - b.rank || a.seq - b.seq);
+    const region: Laid[] = [];
+    let k = 0;
+    for (let s = 0; s <= n; s++) {
+      while (k < inserts.length && slot(inserts[k]!) === s) region.push(...inserts[k++]!.messages);
+      if (s < n) region.push(hist[s]!);
+    }
+    return loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? [...before, ...region, ...after] : [...before, ...after, ...region];
+  };
+
+  // Depth insertions without a (running) history block.
+  const anyDepth = outs.some((o) => o !== undefined && o.placement.position === 'depth' && !o.isHistory && (o.text !== undefined || (o.units?.length ?? 0) > 0)) || hasDepthPrompt || (lore.at_depth ?? []).length > 0;
+  if (anyDepth && !historyRuns) {
+    const none = historyBlock === undefined;
+    diags.add({
+      code: 'block.depth_without_history',
+      message: none
+        ? 'Depth placement needs a history block; the insertions go to the end of the sequence.'
+        : 'The history block does not run; the depth insertions go where it stands.',
+      ...(none ? {} : { id: preset.blocks[historyBlock]!.id, path: `/blocks/${historyBlock}` }),
+      data: { check: none ? 'no_history_block' : 'history_not_run' },
+    });
+  }
+
+  // 7. Budget.
+  let laid: Laid[];
+  let removed: AssemblyRemoval[] | undefined;
+  let tokens: number | undefined;
+  const limit = input.budget?.limit_tokens;
+  const partial: Laid | undefined =
+    input.gen.type === 'continue' && target !== undefined
+      ? { role: 'assistant', content: target.message.content, origin: target.message.id !== undefined ? { from: 'continue', message: target.message.id } : { from: 'continue' } }
+      : undefined;
+  if (limit !== undefined && limit !== null) {
+    const policy = budgetPolicy(preset.budget, limit, input.budget?.count);
+    const res = trimToBudget({
+      policy,
+      historyCount: historyRuns ? historyMsgs.length : 0,
+      exampleUnits: exampleUnitIndex.length,
+      render: (s) => [...render(s), ...(partial ? [partial] : [])],
+    });
+    laid = res.messages;
+    tokens = res.tokens;
+    removed = res.removed.map((r): AssemblyRemoval => {
+      if (r.kind === 'history') {
+        const m = history[r.index]!;
+        return m.id !== undefined ? { kind: 'history', index: r.index, message: m.id } : { kind: 'history', index: r.index };
+      }
+      const u = exampleUnitIndex[r.unit]!;
+      return { kind: 'examples', block: preset.blocks[u.out]!.id, dialogue: u.dialogue };
+    });
+    if (res.overflow) {
+      diags.add({
+        code: 'budget.overflow',
+        message: `The prompt is ${res.tokens} tokens after trimming, over the limit of ${limit}.`,
+        data: { tokens: res.tokens, limit },
+      });
+    }
+  } else {
+    laid = [...render({ historyDropped: 0, examplesDropped: new Set() }), ...(partial ? [partial] : [])];
+  }
+
+  // Block records: placement, message indices, trimmed.
+  laid.forEach((m, idx) => {
+    const o = m.origin;
+    const id = o.from === 'block' ? o.block : o.from === 'history' ? o.block : undefined;
+    if (id === undefined) return;
+    const i = preset.blocks.findIndex((b, j) => b.id === id && outs[j] !== undefined);
+    if (i >= 0) records[i]!.messages.push(idx);
+  });
+  outs.forEach((o) => {
+    if (!o) return;
+    if (o.isHistory || o.text !== undefined || o.units !== undefined) o.record.placement = o.isHistory ? { position: 'sequence' } : o.placement;
+    if (!o.isHistory && o.record.messages.length === 0 && ((o.units?.length ?? 0) > 0 || o.text !== undefined)) o.record.reason = 'trimmed';
+  });
+
+  // Staged values.
+  const staged: Snapshot = { chat: {}, picks: {} };
+  if (level !== 'S0') {
+    for (const w of writes) if (w.staged) staged.chat[w.target.split('.')[1]!] = toJson(chatBase.get(w.target.split('.')[1]!));
+    for (const p of picks) staged.picks[p.key] = toJson(pickBase.get(p.key));
+  }
+
+  const ext: RpCoreAssembly = {
+    options: { ...options },
+    seed: seed.toString(),
+    blocks: records,
+    reads,
+    writes,
+    draws,
+    picks,
+    origins: laid.map((m) => m.origin),
+    snapshot,
+    staged,
+  };
+  if (clock) ext.clock = { instant: clock.instant, zone: clock.zone, date: clock.date, time: clock.time, weekday: clock.weekday };
+  if (target) ext.target = target.message.id !== undefined ? { id: target.message.id, index: target.index } : { index: target.index };
+  if (removed !== undefined) ext.removed = removed;
+  if (tokens !== undefined) ext.tokens = tokens;
+  return {
+    messages: laid.map((m) => ({ role: m.role, content: m.content })),
+    diagnostics: diags.list,
+    extensions: { 'rp-core': ext },
+  };
+}

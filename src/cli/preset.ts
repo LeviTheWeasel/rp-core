@@ -5,6 +5,14 @@
 // §4, §7.8, §10.4, §14): load a MORS preset file, validate it (schema, static checks, MORS Logic and regex checks;
 // src/mors/preset) and print its diagnostics. Nothing in the preset is evaluated or written anywhere.
 //
+// `rp-core preset run <case.json> [--json]` (D-277, D-279; spec §5, §6, §8): run one `mors.preset.case` file
+// (src/mors/preset/case.ts): the assembly, then the commit stage when the case has a reply and this build has it.
+// Text mode prints the message list (index, role, origin, content indented) and the block decisions, then the
+// diagnostics as in check; display text, if any, is shown through the §11.4 floor (sanitize.ts). --json prints the
+// whole result; its display text is raw and listed under "untrusted". Exit 0 without error-level diagnostics, 1
+// with any, 5 when the case can't be read, is not a valid case or can't run (its preset unreadable or invalid in
+// shape, a history that needs replay), 64 for a flag mistake.
+//
 // Output: text mode prints one line per diagnostic on stdout, `level code id path line:col message`, with `-` for
 // a field the diagnostic does not have, and a summary line on stderr (`<file>: N errors, N warnings, N info`).
 // Control and bidirectional-override characters in those lines are shown escaped (`\n`, `\u001b`), since ids,
@@ -16,6 +24,9 @@
 
 import { readFileSync } from 'node:fs';
 import { checkPreset, type MorsDiagnostic } from '../mors/preset/index.ts';
+import { runCaseFile, type CaseHooks } from '../mors/preset/case.ts';
+import type { MessageOrigin } from '../mors/preset/assemble.ts';
+import { sanitizeDisplay } from '../mors/preset/sanitize.ts';
 import { CliError } from './commands.ts';
 import type { Io } from './io.ts';
 import { EXIT } from './oneshot.ts';
@@ -71,4 +82,86 @@ export function cmdPresetCheck(args: PresetCheckArgs): number {
     io.err.write(`${terminalSafe(file)}: ${plural(error, 'error', 'errors')}, ${plural(warning, 'warning', 'warnings')}, ${info} info\n`);
   }
   return r.ok ? EXIT.done : EXIT.error;
+}
+
+// ---------------------------------------------------------------------------------------------------- run
+
+export interface PresetRunArgs {
+  file: string;
+  json: boolean;
+  io: Io;
+  /** Hooks for the state and transform stages (tests; the default is the case runner's). */
+  hooks?: CaseHooks;
+}
+
+function originLabel(o: MessageOrigin | undefined): string {
+  if (!o) return '-';
+  switch (o.from) {
+    case 'block':
+      return o.block;
+    case 'history':
+      return `history${o.message !== undefined ? `:${o.message}` : `#${o.index}`}`;
+    case 'card.depth_prompt':
+      return 'card.depth_prompt';
+    case 'lore':
+      return `lore${o.entry !== undefined ? `:${o.entry}` : `#${o.index}`}`;
+    case 'continue':
+      return 'continue';
+  }
+}
+
+/** Text shown indented, one terminal-safe line per line of the text. */
+function indented(text: string, pad = '    '): string {
+  return text
+    .split(/\r\n|\n|\r/)
+    .map((l) => `${pad}${terminalSafe(l)}`)
+    .join('\n');
+}
+
+export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
+  const { io, file, json } = args;
+  const r = await runCaseFile(file, args.hooks);
+  if (r.errors.length > 0 || !r.run || !r.run.assembly) {
+    if (json) io.out.write(`${JSON.stringify({ case: r.doc?.id ?? null, errors: r.errors, diagnostics: r.run?.diagnostics ?? [] })}\n`);
+    for (const e of r.errors) io.err.write(`rp-core: ${terminalSafe(file)}: ${e.path === '' ? '' : `${terminalSafe(e.path)}: `}${terminalSafe(e.message)}\n`);
+    return EXIT.refused;
+  }
+  const run = r.run;
+  const a = run.assembly!;
+  const ext = a.extensions['rp-core'];
+  const errors = run.diagnostics.filter((d) => d.level === 'error').length;
+  if (json) {
+    const out: Record<string, unknown> = { case: r.doc!.id, messages: a.messages, diagnostics: run.diagnostics, extensions: a.extensions, not_run: run.notRun };
+    if (run.commit) {
+      out.commit = run.commit;
+      if (run.commit.display !== undefined) out.untrusted = ['commit.display'];
+    }
+    io.out.write(`${JSON.stringify(out)}\n`);
+    return errors > 0 ? EXIT.error : EXIT.done;
+  }
+  io.out.write(`case ${terminalSafe(r.doc!.id)}: ${a.messages.length} ${a.messages.length === 1 ? 'message' : 'messages'}\n`);
+  a.messages.forEach((m, i) => {
+    io.out.write(`#${i + 1} ${m.role} [${terminalSafe(originLabel(ext.origins[i]))}]\n${indented(m.content)}\n`);
+  });
+  io.out.write('blocks:\n');
+  const width = Math.max(...ext.blocks.map((b) => b.id.length), 2);
+  for (const b of ext.blocks) {
+    const where = b.messages.length > 0 ? ` -> #${b.messages.map((n) => n + 1).join(',')}` : '';
+    const what = [b.ran ? 'ran' : 'skipped', b.phase !== 'normal' ? b.phase : '', b.reason ?? '', b.override ? `override ${b.override}` : ''].filter((x) => x !== '').join(' ');
+    io.out.write(`  ${b.id.padEnd(width)}  ${what}${where}\n`);
+  }
+  if (ext.removed && ext.removed.length > 0) {
+    io.out.write('removed by the budget:\n');
+    for (const x of ext.removed) io.out.write(`  ${x.kind === 'history' ? `history ${x.message ?? `#${x.index}`}` : `examples ${x.block} dialogue ${x.dialogue + 1}`}\n`);
+  }
+  if (run.commit) {
+    if (run.commit.stored !== undefined) io.out.write(`stored:\n${indented(run.commit.stored)}\n`);
+    if (run.commit.display !== undefined) io.out.write(`display (sanitised):\n${indented(sanitizeDisplay(run.commit.display))}\n`);
+  }
+  for (const d of run.diagnostics) io.out.write(`${diagnosticLine(d)}\n`);
+  for (const s of run.notRun) io.err.write(`rp-core: ${terminalSafe(file)}: the ${s} stage is not available in this build\n`);
+  const counts = { error: 0, warning: 0, info: 0 };
+  for (const d of run.diagnostics) counts[d.level]++;
+  io.err.write(`${terminalSafe(file)}: ${plural(counts.error, 'error', 'errors')}, ${plural(counts.warning, 'warning', 'warnings')}, ${counts.info} info\n`);
+  return errors > 0 ? EXIT.error : EXIT.done;
 }

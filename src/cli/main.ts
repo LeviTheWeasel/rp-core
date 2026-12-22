@@ -13,7 +13,7 @@
 // M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
 // MORS Trace 0.2 and a report a card creator can read, for a session's answers, a replayed chat or
 // a saved trace (explain.ts). `preset check` (D-279): validate a MORS Preset v0 file and print its diagnostics
-// (preset.ts).
+// (preset.ts). `preset run` (D-279): run one MORS preset conformance case and print the assembled messages.
 //
 // main() returns the exit code instead of exiting, so the entry point at the bottom can wait for
 // stdout/stderr to drain first (see io.ts).
@@ -363,8 +363,8 @@ flag mistake (--turn with --all or --last, a view flag with --json, --timeline o
   },
   preset: {
     flags: { json: 'bool' },
-    usage: 'rp-core preset check <file> [--json]',
-    summary: 'validate a MORS preset file (draft standard) and print its diagnostics',
+    usage: 'rp-core preset check <file> [--json]\n       rp-core preset run <case.json> [--json]',
+    summary: 'validate a MORS preset file (draft standard) or run one of its test cases',
     help: `check loads a MORS Preset v0 file ("format": "mors.preset") and validates it: the schema, the rules
 the schema can't express (one id namespace, option defaults, placement switches, one history block,
 declared chat variables), every template, condition and transform tag (MORS Logic load errors) and the
@@ -375,7 +375,15 @@ or position; path is a JSON pointer into the file, line:col a position inside th
 go to stderr.
   --json  print the diagnostics as one JSON array: {code, level, message, id?, path?, pos?, data?}
 Exit 0 with no error, 1 with any error, 5 when the file cannot be read or is not a MORS preset (not
-UTF-8, not JSON, or no "format": "mors.preset"), 64 for a flag mistake.`,
+UTF-8, not JSON, or no "format": "mors.preset"), 64 for a flag mistake.
+run reads a conformance case ("format": "mors.preset.case": a preset path or inline preset, options,
+state, card, persona, lore, history, model, generation type, seed and clock) and assembles the prompt:
+the message list with where each message came from, then every block's decision (ran or skipped, and
+why), then the diagnostics. Nothing is sent to a model; display text, when a case produces it, is
+shown sanitised.
+  --json  print the whole result as one JSON object (messages, diagnostics, extensions)
+Exit 0 with no error, 1 with any error, 5 when the case cannot be read, is not a valid case or cannot
+run, 64 for a flag mistake.`,
   },
   probe: {
     flags: { write: 'bool', json: 'bool', active: 'bool' },
@@ -833,9 +841,13 @@ async function runCommand(name: string, p: Parsed, home: Home, deps: MainDeps): 
     case 'preset': {
       noPositionals(p, name, 2);
       const [what, file] = p.positionals;
-      if (what === undefined) throw new UsageError('which preset command? rp-core preset check <file>', name);
-      if (what !== 'check') throw new UsageError(`unknown preset command ${JSON.stringify(what)}; there is check`, name);
-      if (file === undefined) throw new UsageError('preset check needs a file', name);
+      if (what === undefined) throw new UsageError('which preset command? rp-core preset check <file> or rp-core preset run <case.json>', name);
+      if (what !== 'check' && what !== 'run') throw new UsageError(`unknown preset command ${JSON.stringify(what)}; there are check and run`, name);
+      if (file === undefined) throw new UsageError(what === 'check' ? 'preset check needs a file' : 'preset run needs a case file', name);
+      if (what === 'run') {
+        const { cmdPresetRun } = await import('./preset.ts');
+        return cmdPresetRun({ io, file, json });
+      }
       const { cmdPresetCheck } = await import('./preset.ts');
       return cmdPresetCheck({ io, file, json });
     }

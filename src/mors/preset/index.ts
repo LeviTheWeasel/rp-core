@@ -10,7 +10,11 @@
 //   `mors.preset` document or any diagnostic is an error (§7.8: validators MUST reject such a preset).
 // - resolvePresetOptions(loaded, selections, diags): §4 option resolution with MORS Logic deciding `when`.
 //
-// Assembly, state, transforms and the conformance cases add their entry points here as they land.
+// - assemble(input): one generation (§5, §6, §8) → AssemblyResult (assemble.ts; D-273, D-278), with budget.ts (§8.3).
+// - runCase / runCaseFile / compareCase: the conformance case format `mors.preset.case` 0.1 (case.ts; D-277).
+// - sanitizeDisplay: the §11.4 floor for any view that shows display text (sanitize.ts).
+//
+// State and transforms add their entry points here as they land.
 
 import type { MorsDiagnostic, MorsLevel } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset, type LoadHooks, type PresetLoad } from './load.ts';
@@ -30,6 +34,54 @@ export {
   type WhenEvaluator,
 } from './options.ts';
 export type * from './types.ts';
+export {
+  assemble,
+  AssemblyInputError,
+  clockFields,
+  generationHistory,
+  identityPromptTransforms,
+  splitExamples,
+  substituteNames,
+  type ApplyPromptTransforms,
+  type AssemblyCard,
+  type AssemblyHooks,
+  type AssemblyInput,
+  type AssemblyLore,
+  type AssemblyPersona,
+  type AssemblyResult,
+  type BlockReason,
+  type BlockRecord,
+  type CanonicalMessage,
+  type Clock,
+  type ExampleDialogue,
+  type GenInfo,
+  type HistoryMessage,
+  type MessageOrigin,
+  type ModelInfo,
+  type PromptTransformContext,
+  type PromptTransformTarget,
+  type RpCoreAssembly,
+  type Snapshot,
+} from './assemble.ts';
+export { budgetPolicy, countCodepointsQuarter, countTokens, trimToBudget, type BudgetPolicy, type TokenCounter } from './budget.ts';
+export {
+  canonicalJson,
+  compareCase,
+  defaultCaseHooks,
+  readCaseFile,
+  runCase,
+  runCaseFile,
+  validateCase,
+  type CaseDifference,
+  type CaseDocument,
+  type CaseError,
+  type CaseExpect,
+  type CaseHistoryMessage,
+  type CaseHooks,
+  type CaseRun,
+  type CommitStage,
+} from './case.ts';
+export { sanitizeDisplay } from './sanitize.ts';
 
 /**
  * Loads a preset. A string is JSON text; anything else is taken as the parsed document (to load a document that

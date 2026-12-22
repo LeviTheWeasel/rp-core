@@ -1,0 +1,538 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the rp-core authors
+//
+// The conformance case format `mors.preset.case` 0.1 (lead's note .notes/preset-v0-decisions.md D-277; MORS Preset
+// v0 spec §4–§10, §14): one JSON file holds a preset reference, every input of one generation and, optionally,
+// what the run must produce. This file reads and validates a case, maps it to assembly inputs (assemble.ts), runs
+// it, and compares the run with `expect`, field by field, only for the fields `expect` lists.
+//
+// Shape (see CaseDocument): format, version, id, description?, preset {path} (relative to the case file) or
+// {inline}, engine {state_level, allow_overrides, transform_timeout_ms}, options (stored selections), global, state?
+// (a pinned snapshot {chat, picks} that replaces the replayed one), card, persona, group, lore {anchors, named,
+// at_depth, joiner}, channels, author_note, memory, history [{id, role, kind?, name?, content | swipes + active,
+// commit?, manual?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
+// budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
+//
+// The snapshot comes from `state` when the case pins it, else from the `replay` hook (state.ts, §9.6) over the
+// history up to the baseline (§8.2), else from the declared defaults when no message carries a commit. The commit
+// stage (§9.4–§9.5, captures, stored and display text) runs through the `commit` hook when the case has a reply.
+// Until those modules land, a case that needs them reports so instead of guessing.
+//
+// Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
+// each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
+// the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
+// extra diagnostics; `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
+// `stored`, `display`) by JSON equality. A field listed as null in an item means "absent". The diagnostics of a
+// run are the load's, then the assembly's, then the commit stage's.
+
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import {
+  assemble,
+  AssemblyInputError,
+  generationHistory,
+  type AssemblyCard,
+  type AssemblyHooks,
+  type AssemblyLore,
+  type AssemblyPersona,
+  type AssemblyResult,
+  type Clock,
+  type ExampleDialogue,
+  type GenInfo,
+  type HistoryMessage,
+  type ModelInfo,
+  type Snapshot,
+} from './assemble.ts';
+import { countCodepointsQuarter } from './budget.ts';
+import type { MorsDiagnostic } from './diagnostics.ts';
+import { loadPresetText, loadPresetValue, type LoadedPreset } from './load.ts';
+import { parseSeed } from './logic/index.ts';
+import { GENERATION_TYPES, ROLES, type GenerationType, type JsonValue, type Role, type StateLevel } from './types.ts';
+
+// ---------------------------------------------------------------------------------------------------- types
+
+export type CaseHistoryMessage = {
+  id: string;
+  role: Role;
+  kind?: string;
+  name?: string;
+  content?: string;
+  swipes?: Array<{ content: string; commit?: unknown; [k: string]: unknown }>;
+  active?: number;
+  commit?: unknown;
+  manual?: unknown;
+  reasoning?: string;
+  [k: string]: unknown;
+};
+
+export type CaseReply = { text: string; includes_prefill?: boolean; status?: 'completed' | 'stopped' | 'failed'; reasoning?: string | null };
+
+export type CaseExpect = {
+  messages?: Array<{ role: Role; content: string }>;
+  blocks?: Array<Record<string, unknown> & { id: string }>;
+  draws?: Array<Record<string, unknown>>;
+  writes?: Array<Record<string, unknown>>;
+  picks?: Array<Record<string, unknown>>;
+  removed?: Array<Record<string, unknown>>;
+  options?: Record<string, JsonValue>;
+  snapshot?: JsonValue;
+  staged?: JsonValue;
+  diagnostics?: Array<Record<string, unknown>>;
+  commit?: JsonValue;
+  state_after?: JsonValue;
+  stored?: string;
+  display?: string;
+  [k: string]: unknown;
+};
+
+export type CaseDocument = {
+  format: 'mors.preset.case';
+  version: '0.1';
+  id: string;
+  description?: string;
+  preset: { path: string } | { inline: unknown };
+  engine?: { state_level?: StateLevel; allow_overrides?: boolean; transform_timeout_ms?: number };
+  options?: Record<string, unknown>;
+  global?: Record<string, JsonValue>;
+  state?: { chat?: Record<string, JsonValue>; picks?: Record<string, JsonValue> };
+  card: AssemblyCard;
+  persona: AssemblyPersona;
+  group?: { members: string[]; active: string[] } | null;
+  lore?: AssemblyLore;
+  channels?: Record<string, string>;
+  author_note?: string;
+  memory?: string;
+  history?: CaseHistoryMessage[];
+  model?: ModelInfo;
+  gen?: GenInfo;
+  seed: string;
+  clock?: Clock;
+  budget?: { limit_tokens?: number | null; tokenizer?: 'codepoints/4' };
+  reply?: CaseReply;
+  expect?: CaseExpect;
+};
+
+/** A problem with the case itself (not a MORS diagnostic). */
+export type CaseError = { path: string; message: string };
+
+/** What the commit stage hook returns (state.ts / transforms.ts). */
+export type CommitStage = {
+  commit?: JsonValue;
+  state_after?: JsonValue;
+  stored?: string;
+  display?: string;
+  diagnostics: MorsDiagnostic[];
+  [k: string]: unknown;
+};
+
+export type CaseHooks = AssemblyHooks & {
+  /** §9.6: the snapshot for a history (declared defaults, then each message's commit in order). */
+  replay?: (loaded: LoadedPreset, history: readonly CaseHistoryMessage[], doc: CaseDocument) => Snapshot | Promise<Snapshot>;
+  /** §9.4–§9.5 and the stored / display effects for the case's reply. */
+  commit?: (args: { loaded: LoadedPreset; doc: CaseDocument; assembly: AssemblyResult; history: readonly CaseHistoryMessage[] }) => CommitStage | Promise<CommitStage>;
+};
+
+/** The hooks a case runs with unless the caller passes others. State and transforms register theirs here as they land. */
+export function defaultCaseHooks(): CaseHooks {
+  return {};
+}
+
+export type CaseRun = {
+  /** False when the case could not run (errors say why). */
+  ran: boolean;
+  errors: CaseError[];
+  loaded?: LoadedPreset;
+  assembly?: AssemblyResult;
+  commit?: CommitStage;
+  /** Load, assembly and commit-stage diagnostics, plus `assembly.prefill_unsupported` for a model without prefill. */
+  diagnostics: MorsDiagnostic[];
+  /** Stages the case asked for that this build can't run. */
+  notRun: string[];
+};
+
+export type CaseDifference = { path: string; message: string; expected?: unknown; actual?: unknown };
+
+// ---------------------------------------------------------------------------------------------------- reading
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === 'string';
+
+/** Validates a parsed case document. Returns the errors (empty when the document is a usable case). */
+export function validateCase(doc: unknown): CaseError[] {
+  const errs: CaseError[] = [];
+  const err = (path: string, message: string): void => void errs.push({ path, message });
+  if (!isObj(doc)) return [{ path: '', message: 'A case is a JSON object.' }];
+  if (doc.format !== 'mors.preset.case') err('/format', 'format must be "mors.preset.case".');
+  if (doc.version !== '0.1') err('/version', 'version must be "0.1".');
+  if (!isStr(doc.id) || doc.id === '') err('/id', 'id must be a non-empty string.');
+  if (doc.description !== undefined && !isStr(doc.description)) err('/description', 'description must be a string.');
+  const p = doc.preset;
+  if (!isObj(p) || (isStr(p.path) ? 'inline' in p : !('inline' in p))) err('/preset', 'preset must be {"path": "<file>"} or {"inline": {…}}.');
+  const engine = doc.engine;
+  if (engine !== undefined) {
+    if (!isObj(engine)) err('/engine', 'engine must be an object.');
+    else {
+      if (engine.state_level !== undefined && !['S0', 'S1', 'S2'].includes(engine.state_level as string)) err('/engine/state_level', 'state_level must be S0, S1 or S2.');
+      if (engine.allow_overrides !== undefined && typeof engine.allow_overrides !== 'boolean') err('/engine/allow_overrides', 'allow_overrides must be a boolean.');
+      if (engine.transform_timeout_ms !== undefined && !(typeof engine.transform_timeout_ms === 'number' && engine.transform_timeout_ms > 0)) err('/engine/transform_timeout_ms', 'transform_timeout_ms must be a positive number.');
+    }
+  }
+  for (const k of ['options', 'global', 'channels'] as const) if (doc[k] !== undefined && !isObj(doc[k])) err(`/${k}`, `${k} must be an object.`);
+  if (isObj(doc.channels)) for (const [k, v] of Object.entries(doc.channels)) if (!isStr(v)) err(`/channels/${k}`, 'a channel text must be a string.');
+  for (const k of ['author_note', 'memory'] as const) if (doc[k] !== undefined && !isStr(doc[k])) err(`/${k}`, `${k} must be a string.`);
+  if (doc.state !== undefined) {
+    if (!isObj(doc.state)) err('/state', 'state must be {"chat": {…}, "picks": {…}}.');
+    else for (const k of ['chat', 'picks']) if (doc.state[k] !== undefined && !isObj(doc.state[k])) err(`/state/${k}`, `state.${k} must be an object.`);
+  }
+  // card
+  const card = doc.card;
+  if (!isObj(card)) err('/card', 'card must be an object.');
+  else {
+    if (!isStr(card.name)) err('/card/name', 'card.name must be a string.');
+    for (const k of ['description', 'personality', 'scenario', 'system_prompt', 'post_history_instructions']) if (card[k] !== undefined && !isStr(card[k])) err(`/card/${k}`, `card.${k} must be a string.`);
+    if (card.tags !== undefined && !(Array.isArray(card.tags) && card.tags.every(isStr))) err('/card/tags', 'card.tags must be a list of strings.');
+    const dp = card.depth_prompt;
+    if (dp !== undefined && !(isObj(dp) && Number.isInteger(dp.depth) && (dp.depth as number) >= 0 && isStr(dp.prompt) && (dp.role === undefined || ROLES.includes(dp.role as Role)) && (dp.order === undefined || typeof dp.order === 'number'))) {
+      err('/card/depth_prompt', 'card.depth_prompt must be {depth: integer ≥ 0, prompt: string, role?, order?}.');
+    }
+    const ex = card.examples;
+    if (ex !== undefined && !isStr(ex)) {
+      if (!Array.isArray(ex)) err('/card/examples', 'card.examples must be a string or a list of dialogues.');
+      else ex.forEach((d, i) => checkMessages(d, `/card/examples/${i}`, err));
+    }
+  }
+  const persona = doc.persona;
+  if (!isObj(persona)) err('/persona', 'persona must be an object.');
+  else {
+    if (!isStr(persona.name)) err('/persona/name', 'persona.name must be a string.');
+    if (persona.description !== undefined && !isStr(persona.description)) err('/persona/description', 'persona.description must be a string.');
+    const pr = persona.pronouns;
+    if (pr !== undefined && pr !== null && !(isObj(pr) && isStr(pr.subject) && isStr(pr.object) && isStr(pr.possessive))) err('/persona/pronouns', 'persona.pronouns must be {subject, object, possessive} or null.');
+  }
+  const group = doc.group;
+  if (group !== undefined && group !== null && !(isObj(group) && Array.isArray(group.members) && group.members.every(isStr) && Array.isArray(group.active) && group.active.every(isStr))) {
+    err('/group', 'group must be {members: [names], active: [names]} or null.');
+  }
+  // lore
+  const lore = doc.lore;
+  if (lore !== undefined) {
+    if (!isObj(lore)) err('/lore', 'lore must be an object.');
+    else {
+      if (lore.joiner !== undefined && !isStr(lore.joiner)) err('/lore/joiner', 'lore.joiner must be a string.');
+      for (const k of ['anchors', 'named'] as const) {
+        const v = lore[k];
+        if (v === undefined) continue;
+        if (!isObj(v)) err(`/lore/${k}`, `lore.${k} must be an object of entry lists.`);
+        else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${name}`, err, false);
+        if (k === 'anchors' && isObj(v)) {
+          for (const name of Object.keys(v)) {
+            if (!ANCHORS.includes(name)) err(`/lore/anchors/${name}`, `"${name}" is not a lore anchor (named outlets go under lore.named).`);
+          }
+        }
+      }
+      if (lore.at_depth !== undefined) checkEntries(lore.at_depth, '/lore/at_depth', err, true);
+    }
+  }
+  // history
+  const ids = new Set<string>();
+  if (doc.history !== undefined) {
+    if (!Array.isArray(doc.history)) err('/history', 'history must be a list of messages.');
+    else
+      doc.history.forEach((m, i) => {
+        const at = `/history/${i}`;
+        if (!isObj(m)) return err(at, 'a history message must be an object.');
+        if (!isStr(m.id) || m.id === '') err(`${at}/id`, 'a history message needs an id.');
+        else if (ids.has(m.id)) err(`${at}/id`, `duplicate message id "${m.id}".`);
+        else ids.add(m.id);
+        if (!ROLES.includes(m.role as Role)) err(`${at}/role`, 'role must be system, user or assistant.');
+        if (m.name !== undefined && !isStr(m.name)) err(`${at}/name`, 'name must be a string.');
+        const hasContent = m.content !== undefined;
+        const hasSwipes = m.swipes !== undefined;
+        if (hasContent === hasSwipes) err(at, 'a history message has either content or swipes.');
+        if (hasContent && !isStr(m.content)) err(`${at}/content`, 'content must be a string.');
+        if (hasSwipes) {
+          if (!Array.isArray(m.swipes) || m.swipes.length === 0 || !m.swipes.every((s) => isObj(s) && isStr(s.content))) err(`${at}/swipes`, 'swipes must be a non-empty list of {content}.');
+          else if (m.active !== undefined && !(Number.isInteger(m.active) && (m.active as number) >= 0 && (m.active as number) < m.swipes.length)) err(`${at}/active`, 'active must index a swipe.');
+        }
+      });
+  }
+  // model, gen, seed, clock
+  if (doc.model !== undefined && !isObj(doc.model)) err('/model', 'model must be an object.');
+  const gen = doc.gen;
+  if (gen !== undefined) {
+    if (!isObj(gen)) err('/gen', 'gen must be an object.');
+    else {
+      if (!GENERATION_TYPES.includes(gen.type as GenerationType)) err('/gen/type', `gen.type must be one of ${GENERATION_TYPES.join(', ')}.`);
+      if (gen.group !== undefined && typeof gen.group !== 'boolean') err('/gen/group', 'gen.group must be a boolean.');
+      if (gen.speaker !== undefined && !isStr(gen.speaker)) err('/gen/speaker', 'gen.speaker must be a string.');
+      if (gen.target !== undefined && gen.target !== null && !(isStr(gen.target) && ids.has(gen.target))) err('/gen/target', 'gen.target must be the id of a history message.');
+    }
+  }
+  if (!isStr(doc.seed) || parseSeed(doc.seed) === undefined) err('/seed', 'seed must be a string: a decimal or 0x hex 64-bit unsigned integer.');
+  const clock = doc.clock;
+  if (clock !== undefined && !(isObj(clock) && isStr(clock.instant) && isStr(clock.zone))) err('/clock', 'clock must be {instant, zone}.');
+  const budget = doc.budget;
+  if (budget !== undefined) {
+    if (!isObj(budget)) err('/budget', 'budget must be an object.');
+    else {
+      if (budget.limit_tokens !== undefined && budget.limit_tokens !== null && !(Number.isInteger(budget.limit_tokens) && (budget.limit_tokens as number) >= 0)) err('/budget/limit_tokens', 'limit_tokens must be an integer ≥ 0 or null.');
+      if (budget.tokenizer !== undefined && budget.tokenizer !== 'codepoints/4') err('/budget/tokenizer', 'the only case tokenizer is "codepoints/4".');
+    }
+  }
+  const reply = doc.reply;
+  if (reply !== undefined) {
+    if (!isObj(reply) || !isStr(reply.text)) err('/reply', 'reply must be {text, includes_prefill?, status?, reasoning?}.');
+    else if (reply.status !== undefined && !['completed', 'stopped', 'failed'].includes(reply.status as string)) err('/reply/status', 'reply.status must be completed, stopped or failed.');
+  }
+  if (doc.expect !== undefined && !isObj(doc.expect)) err('/expect', 'expect must be an object.');
+  return errs;
+}
+
+const ANCHORS = ['before_character', 'after_character', 'before_examples', 'after_examples', 'before_scenario', 'after_scenario', 'author_note_top', 'author_note_bottom', 'prompt_top', 'prompt_bottom', 'before_chat'];
+
+function checkMessages(v: unknown, at: string, err: (p: string, m: string) => void): void {
+  if (!Array.isArray(v) || !v.every((m) => isObj(m) && ROLES.includes(m.role as Role) && isStr(m.content))) err(at, 'a dialogue must be a list of {role, content}.');
+}
+
+function checkEntries(v: unknown, at: string, err: (p: string, m: string) => void, depth: boolean): void {
+  if (!Array.isArray(v)) return err(at, 'must be a list of lore entries.');
+  v.forEach((e, i) => {
+    const p = `${at}/${i}`;
+    if (!isObj(e) || !isStr(e.content)) return err(p, 'a lore entry needs content (a string).');
+    if (e.id !== undefined && !isStr(e.id)) err(`${p}/id`, 'id must be a string.');
+    if (e.order !== undefined && typeof e.order !== 'number') err(`${p}/order`, 'order must be a number.');
+    if (depth) {
+      if (!(Number.isInteger(e.depth) && (e.depth as number) >= 0)) err(`${p}/depth`, 'depth must be an integer ≥ 0.');
+      if (e.role !== undefined && !ROLES.includes(e.role as Role)) err(`${p}/role`, 'role must be system, user or assistant.');
+    }
+  });
+}
+
+/** Reads a case file: JSON, then validateCase. */
+export function readCaseFile(file: string): { doc?: CaseDocument; errors: CaseError[] } {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
+  } catch (e) {
+    return { errors: [{ path: '', message: `cannot read the case: ${e instanceof Error ? e.message : String(e)}` }] };
+  }
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text.replace(/^﻿/, ''));
+  } catch (e) {
+    return { errors: [{ path: '', message: `the case is not JSON: ${(e as Error).message}` }] };
+  }
+  const errors = validateCase(doc);
+  return errors.length > 0 ? { errors } : { doc: doc as CaseDocument, errors };
+}
+
+// ---------------------------------------------------------------------------------------------------- running
+
+/** The text of a history message: its content, or the active swipe (default the last). */
+export function messageText(m: CaseHistoryMessage): string {
+  if (m.content !== undefined) return m.content;
+  const sw = m.swipes ?? [];
+  return sw[m.active ?? sw.length - 1]?.content ?? '';
+}
+
+/** A case history message as the assembler sees it. */
+export function toHistoryMessage(m: CaseHistoryMessage): HistoryMessage {
+  const h: HistoryMessage = { id: m.id, role: m.role, content: messageText(m) };
+  if (m.name !== undefined) h.name = m.name;
+  if (m.kind !== undefined) h.kind = m.kind;
+  return h;
+}
+
+function carriesState(m: CaseHistoryMessage): boolean {
+  if (m.commit !== undefined || m.manual !== undefined) return true;
+  const sw = m.swipes?.[m.active ?? (m.swipes?.length ?? 1) - 1];
+  return sw?.commit !== undefined;
+}
+
+/** Runs a case: load the preset, decide the snapshot, assemble, and (with a reply and a commit hook) commit. */
+export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks?: CaseHooks } = {}): Promise<CaseRun> {
+  const hooks = opts.hooks ?? defaultCaseHooks();
+  const out: CaseRun = { ran: false, errors: [], diagnostics: [], notRun: [] };
+  // The preset.
+  let load;
+  if ('path' in doc.preset) {
+    const file = resolve(opts.baseDir ?? '.', doc.preset.path);
+    let text: string;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).replace(/^﻿/, '');
+    } catch (e) {
+      out.errors.push({ path: '/preset/path', message: `cannot read the preset: ${e instanceof Error ? e.message : String(e)}` });
+      return out;
+    }
+    load = loadPresetText(text);
+  } else load = loadPresetValue(doc.preset.inline);
+  out.diagnostics.push(...load.diagnostics);
+  if (load.status !== 'loaded') {
+    out.errors.push({ path: '/preset', message: load.status === 'invalid_shape' ? 'the preset fails the schema.' : load.message });
+    return out;
+  }
+  const loaded = load.loaded;
+  out.loaded = loaded;
+  const gen: GenInfo = doc.gen ?? { type: 'normal' };
+  const caseHistory = doc.history ?? [];
+  const history = caseHistory.map(toHistoryMessage);
+  // The snapshot: pinned, replayed, or the defaults.
+  let snapshot: Snapshot | undefined;
+  try {
+    const { history: before } = generationHistory(history, gen);
+    const baseline = caseHistory.slice(0, before.length);
+    if (doc.state !== undefined) snapshot = { chat: doc.state.chat ?? {}, picks: doc.state.picks ?? {} };
+    else if (hooks.replay) snapshot = await hooks.replay(loaded, baseline, doc);
+    else if (baseline.some(carriesState)) {
+      out.errors.push({ path: '/history', message: 'the history carries commits, and replaying them (§9.6) is not available in this build; pin the snapshot with "state".' });
+      out.notRun.push('replay');
+      return out;
+    }
+  } catch (e) {
+    if (!(e instanceof AssemblyInputError)) throw e;
+    out.errors.push({ path: '/gen/target', message: e.message });
+    return out;
+  }
+  const limit = doc.budget?.limit_tokens;
+  let assembly: AssemblyResult;
+  try {
+    assembly = await assemble({
+      loaded,
+      selections: doc.options ?? {},
+      ...(snapshot !== undefined ? { snapshot } : {}),
+      global: doc.global ?? {},
+      card: doc.card,
+      persona: doc.persona,
+      group: doc.group ?? null,
+      lore: doc.lore ?? {},
+      channels: doc.channels ?? {},
+      author_note: doc.author_note ?? '',
+      memory: doc.memory ?? '',
+      history,
+      model: doc.model ?? {},
+      gen,
+      seed: doc.seed,
+      ...(doc.clock ? { clock: doc.clock } : {}),
+      engine: { state_level: doc.engine?.state_level ?? 'S2', allow_overrides: doc.engine?.allow_overrides !== false },
+      ...(limit !== undefined && limit !== null ? { budget: { limit_tokens: limit, count: countCodepointsQuarter } } : {}),
+      hooks,
+    });
+  } catch (e) {
+    if (!(e instanceof AssemblyInputError)) throw e;
+    out.errors.push({ path: '', message: e.message });
+    return out;
+  }
+  out.ran = true;
+  out.assembly = assembly;
+  out.diagnostics.push(...assembly.diagnostics);
+  const msgs = assembly.messages;
+  if (doc.model?.prefill === false && msgs.length > 0 && msgs[msgs.length - 1]!.role === 'assistant') {
+    out.diagnostics.push({
+      code: 'assembly.prefill_unsupported',
+      level: 'warning',
+      message: 'The list ends with an assistant message (a prefill), and the model has no prefill support; the adapter decides what to do with it.',
+    });
+  }
+  if (doc.reply !== undefined) {
+    if (hooks.commit) {
+      const stage = await hooks.commit({ loaded, doc, assembly, history: caseHistory });
+      out.commit = stage;
+      out.diagnostics.push(...stage.diagnostics);
+    } else out.notRun.push('commit');
+  }
+  return out;
+}
+
+/** Reads, runs and compares one case file. */
+export async function runCaseFile(file: string, hooks?: CaseHooks): Promise<{ doc?: CaseDocument; run?: CaseRun; errors: CaseError[]; differences?: CaseDifference[] }> {
+  const r = readCaseFile(file);
+  if (!r.doc) return { errors: r.errors };
+  const run = await runCase(r.doc, { baseDir: dirname(file), ...(hooks ? { hooks } : {}) });
+  if (!run.ran) return { doc: r.doc, run, errors: run.errors };
+  return { doc: r.doc, run, errors: [], ...(r.doc.expect ? { differences: compareCase(r.doc.expect, run) } : {}) };
+}
+
+// ---------------------------------------------------------------------------------------------------- comparing
+
+/** JSON with object keys sorted, for equality. */
+export function canonicalJson(v: unknown): string {
+  if (v === undefined) return 'null';
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (isObj(v)) {
+    return `{${Object.keys(v)
+      .filter((k) => v[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+const same = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
+
+/** Compares the fields an expected item lists with the actual item; returns the differing field names. */
+function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, unknown> | undefined): string[] {
+  const out: string[] = [];
+  for (const k of Object.keys(expected)) if (!same(expected[k], actual?.[k])) out.push(k);
+  return out;
+}
+
+function compareItems(name: string, expected: Array<Record<string, unknown>>, actual: ReadonlyArray<object>, diffs: CaseDifference[]): void {
+  if (expected.length !== actual.length) diffs.push({ path: `/${name}`, message: `${actual.length} ${name}, expected ${expected.length}.`, expected: expected.length, actual: actual.length });
+  expected.forEach((e, i) => {
+    const a = actual[i] as Record<string, unknown> | undefined;
+    for (const k of fieldDiffs(e, a)) diffs.push({ path: `/${name}/${i}/${k}`, message: `${name}[${i}].${k} differs.`, expected: e[k], actual: a?.[k] });
+  });
+}
+
+/** Compares a run with `expect` (see the header); an empty list means the case passes. */
+export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] {
+  const diffs: CaseDifference[] = [];
+  const a = run.assembly;
+  if (!a) return [{ path: '', message: 'the case did not run.' }];
+  const ext = a.extensions['rp-core'];
+  if (expect.messages) {
+    const exp = expect.messages;
+    if (exp.length !== a.messages.length) diffs.push({ path: '/messages', message: `${a.messages.length} messages, expected ${exp.length}.`, expected: exp.length, actual: a.messages.length });
+    exp.forEach((m, i) => {
+      const got = a.messages[i];
+      if (!got || got.role !== m.role || got.content !== m.content) diffs.push({ path: `/messages/${i}`, message: `message ${i} differs.`, expected: { role: m.role, content: m.content }, actual: got });
+    });
+  }
+  if (expect.blocks) {
+    for (const e of expect.blocks) {
+      const got = ext.blocks.find((b) => b.id === e.id);
+      if (!got) {
+        diffs.push({ path: `/blocks/${e.id}`, message: `no block "${e.id}".` });
+        continue;
+      }
+      for (const k of fieldDiffs(e, got as unknown as Record<string, unknown>)) diffs.push({ path: `/blocks/${e.id}/${k}`, message: `block ${e.id}: ${k} differs.`, expected: e[k], actual: (got as unknown as Record<string, unknown>)[k] });
+    }
+  }
+  if (expect.draws) compareItems('draws', expect.draws, ext.draws, diffs);
+  if (expect.writes) compareItems('writes', expect.writes, ext.writes, diffs);
+  if (expect.picks) compareItems('picks', expect.picks, ext.picks, diffs);
+  if (expect.removed) compareItems('removed', expect.removed, ext.removed ?? [], diffs);
+  if (expect.options) {
+    for (const [k, v] of Object.entries(expect.options)) if (!same(v, ext.options[k])) diffs.push({ path: `/options/${k}`, message: `option ${k} differs.`, expected: v, actual: ext.options[k] });
+  }
+  if (expect.snapshot !== undefined && !same(expect.snapshot, ext.snapshot)) diffs.push({ path: '/snapshot', message: 'the snapshot differs.', expected: expect.snapshot, actual: ext.snapshot });
+  if (expect.staged !== undefined && !same(expect.staged, ext.staged)) diffs.push({ path: '/staged', message: 'the staged writes differ.', expected: expect.staged, actual: ext.staged });
+  if (expect.diagnostics) {
+    const left = [...run.diagnostics] as unknown as Array<Record<string, unknown>>;
+    for (const e of expect.diagnostics) {
+      const i = left.findIndex((d) => fieldDiffs(e, d).length === 0);
+      if (i < 0) diffs.push({ path: '/diagnostics', message: `no diagnostic matches ${canonicalJson(e)}.`, expected: e });
+      else left.splice(i, 1);
+    }
+    for (const d of left) diffs.push({ path: '/diagnostics', message: `unexpected diagnostic ${String(d.code)}${d.id !== undefined ? ` (${String(d.id)})` : ''}: ${String(d.message)}`, actual: d });
+  }
+  for (const k of ['commit', 'state_after', 'stored', 'display'] as const) {
+    if (expect[k] === undefined) continue;
+    if (!run.commit) diffs.push({ path: `/${k}`, message: `${k}: the commit stage did not run${run.notRun.includes('commit') ? ' (not available in this build)' : ''}.`, expected: expect[k] });
+    else if (!same(expect[k], run.commit[k])) diffs.push({ path: `/${k}`, message: `${k} differs.`, expected: expect[k], actual: run.commit[k] });
+  }
+  return diffs;
+}
+
+export type { ExampleDialogue };
