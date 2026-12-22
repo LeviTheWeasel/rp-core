@@ -1,0 +1,42 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.rp-core.fixtures.ledger",
+  "name": "Ledger (conformance fixture)",
+  "description": "A trader's ledger kept in chat state: a template counter, two stable picks, and captures that set, add, push, merge, patch and write a nested key. Written for the MORS Preset v0 conformance cases; free to copy (CC0).",
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": { "state": "S2", "transforms": "portable" },
+  "variables": [
+    { "name": "visits", "scope": "chat", "type": "number", "default": 0, "description": "Counted by the template, once per normal, regenerated or swiped reply." },
+    { "name": "coins", "scope": "chat", "type": "number", "default": 10 },
+    { "name": "mood", "scope": "chat", "type": "text", "default": "calm" },
+    { "name": "bag", "scope": "chat", "type": "any", "default": [], "description": "A list in normal use; a manual edit may leave something else here." },
+    { "name": "inv", "scope": "chat", "type": "map", "default": { "items": [{ "id": "rope", "n": 1 }], "cart": "small" } },
+    { "name": "quest", "scope": "chat", "type": "map", "default": { "stage": 1, "log": [] } },
+    { "name": "ledger", "scope": "chat", "type": "map", "default": {} }
+  ],
+  "blocks": [
+    { "id": "counter", "evaluate": "early", "on": ["normal", "regenerate", "swipe"], "content": "{{#set chat.visits = chat.visits + 1}}" },
+    {
+      "id": "main",
+      "content": "Ledger of {{ char }}'s stall. Clerk: {{ pick(['Bram', 'Odile', 'Sef'], 'clerk') }}. Weather: {{ pick(['rain', 'fog', 'wind'], 'weather') }}.\nCoins: {{ chat.coins }}. Mood: {{ chat.mood }}. Bag: [{{ chat.bag }}]. Visit {{ chat.visits }}."
+    },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "history", "source": { "from": "history" } },
+    {
+      "id": "status",
+      "placement": { "position": "depth", "depth": 0 },
+      "content": "Stock: {{ chat.inv }}\nQuest: {{ chat.quest }}\nDebts: {{ chat.ledger }}\nMark changes with [MOOD: word], [COINS n], <stock>{json}</stock>, <quest>[json patch]</quest> or [BRAM OWES n]."
+    },
+    { "id": "continue_nudge", "on": ["continue"], "content": "Continue {{ char }}'s last reply from where it stops." }
+  ],
+  "captures": [
+    { "id": "mood", "pattern": "\\[MOOD: ?([a-z]{1,20})\\]", "ops": [{ "op": "set", "var": "chat.mood", "value": "$1" }] },
+    { "id": "coins", "pattern": "\\[COINS (-?[0-9]{1,4})\\]", "ops": [{ "op": "add", "var": "chat.coins", "value": "$1" }] },
+    { "id": "trade", "pattern": "(-?[0-9]{1,4})\\] for (?:a|an|the) ([a-z]{1,20})", "ops": [{ "op": "push", "var": "chat.bag", "value": "$2" }] },
+    { "id": "stock", "pattern": "<stock>(\\{[^<>\\n]{1,200}\\})</stock>", "ops": [{ "op": "merge", "var": "chat.inv", "value": "$1", "key": "id" }] },
+    { "id": "quest", "pattern": "<quest>(\\[[^<>\\n]{1,300}\\])</quest>", "ops": [{ "op": "patch", "var": "chat.quest", "value": "$1" }] },
+    { "id": "debt", "pattern": "\\[BRAM OWES ([0-9]{1,3})\\]", "ops": [{ "op": "set", "var": "chat.ledger.debts.bram", "value": "$1", "as": "number" }] }
+  ]
+}

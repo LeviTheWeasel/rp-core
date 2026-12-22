@@ -1,0 +1,40 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "example.rp-core.fixtures.tinker-logic",
+  "name": "Tinker's cart (logic fixture)",
+  "description": "A conformance fixture written for rp-core: MORS Logic inside assembly. #each over a map, standalone lines next to ~ trimming in one block (a block #set line is not standalone), #raw, evaluation phases that move draw indices, and a block that hits the loop limit (its writes are rolled back, its draw stays consumed). Free to copy (CC0).",
+  "authors": ["rp-core fixtures"],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "variables": [
+    { "name": "rounds", "scope": "chat", "type": "number", "default": 0 },
+    { "name": "flag", "scope": "chat", "type": "text", "default": "unset" },
+    { "name": "inventory", "scope": "chat", "type": "map", "default": { "rope": 2, "lamp": 1, "Apple": 3 } },
+    { "name": "note", "scope": "turn", "type": "text" },
+    { "name": "tag", "scope": "turn", "type": "text" },
+    { "name": "ticks", "scope": "turn", "type": "list", "default": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100] }
+  ],
+  "blocks": [
+    {
+      "id": "late_roll",
+      "evaluate": "late",
+      "content": "Weather: {{ weighted(['calm', 'squall', 'storm'], [2, 2, 1]) }}; flag {{ chat.flag }}; tag [{{ turn.tag }}]."
+    },
+    { "id": "lore_before", "source": { "from": "lore", "anchor": "before_character" } },
+    {
+      "id": "ledger",
+      "content": "Ledger:\n{{#each v in chat.inventory}}\n- {{ v }}\n{{/each}}\n{{#set turn.note}}\n  noted {{ len(chat.inventory) }}\n{{/set}}\nKeys: {{#each k in keys(chat.inventory)}}{{ k }}={{ chat.inventory[k] }}{{ loop.last ? '' : ', ' }}{{/each}}\n{{~// joined to the line above }}\nTotal:   {{~ ' ' ~}}   {{ len(chat.inventory) }} items\n{{#set turn.tag = 'ok'}}\nNote: {{ turn.note }}"
+    },
+    { "id": "raw_note", "content": "Literal: {{#raw}}{{ chat.flag }} {{#if}}{{/raw}}.\n{{#raw}}{{/raw}}\nEnd." },
+    { "id": "early_roll", "evaluate": "early", "content": "{{#set chat.rounds = chat.rounds + 1}}Die: {{ randint(1, 20) }}." },
+    { "id": "dice", "content": "Roll: {{ roll('2d6+1') }}." },
+    {
+      "id": "limit_hit",
+      "content": "{{#set chat.flag = 'raised'}}{{#set turn.tag = 'lost'}}Wood: {{ random('ash', 'oak', 'elm') }}.{{#each a in turn.ticks}}{{#each b in turn.ticks}}{{/each}}{{/each}}"
+    },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "history", "source": { "from": "history" } },
+    { "id": "tail", "content": "Rounds {{ chat.rounds }}, note {{ turn.note }}." }
+  ]
+}

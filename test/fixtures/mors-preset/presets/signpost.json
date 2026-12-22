@@ -1,0 +1,84 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.rp-core.fixtures.signpost",
+  "name": "Signpost (conformance fixture)",
+  "description": "Transforms on every effect: a prompt mask whose find interpolates an option value full of regex metacharacters, depth windows, replacement tokens, a trim, a non-portable pattern, and a display badge that reads the state after the reply's commit. Written for the MORS Preset v0 conformance cases; free to copy (CC0).",
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": { "state": "S2", "transforms": "native" },
+  "options": [
+    { "id": "secret", "type": "text", "label": "Words the model should not see in older messages", "default": "1+1=2 (maybe)?", "max_length": 40 }
+  ],
+  "variables": [
+    { "name": "sky", "scope": "chat", "type": "text", "default": "clear" }
+  ],
+  "blocks": [
+    { "id": "main", "content": "You voice {{ char }} at the signpost. The sky is {{ chat.sky }}. End each reply with [SKY: word]." },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "history", "source": { "from": "history" } }
+  ],
+  "captures": [
+    { "id": "sky", "pattern": "\\[SKY: ?([a-z]{1,12})\\]", "ops": [{ "op": "set", "var": "chat.sky", "value": "$1" }] }
+  ],
+  "transforms": [
+    {
+      "id": "mask",
+      "find": "{{ opt.secret }}",
+      "flags": "g",
+      "replace": "[hidden while {{ chat.sky }}]",
+      "inputs": ["user", "assistant"],
+      "effects": ["prompt"],
+      "depth": { "min": 1, "max": 2 },
+      "profile": "portable"
+    },
+    {
+      "id": "gold",
+      "find": "(?<amt>[0-9]{1,4}) gold\\b",
+      "flags": "g",
+      "replace": "$$$<amt> ($1g)",
+      "inputs": ["assistant", "user"],
+      "effects": ["stored"],
+      "depth": { "min": 5 },
+      "profile": "portable"
+    },
+    {
+      "id": "aside",
+      "find": "\\(\\(([^()\\n]{1,200})\\)\\)",
+      "flags": "g",
+      "replace": "<i>{{match}}</i>",
+      "trim": ["((", "))"],
+      "inputs": ["assistant"],
+      "effects": ["display", "prompt"],
+      "profile": "portable"
+    },
+    {
+      "id": "laugh",
+      "find": "(?:ha+)+",
+      "flags": "g",
+      "replace": "(laughs)",
+      "inputs": ["assistant"],
+      "effects": ["display"],
+      "profile": "native"
+    },
+    {
+      "id": "old_only",
+      "find": "lamp",
+      "flags": "g",
+      "replace": "LAMP",
+      "inputs": ["assistant"],
+      "effects": ["display"],
+      "depth": { "min": 1 }
+    },
+    {
+      "id": "badge",
+      "find": "^",
+      "flags": "",
+      "replace": "<b>{{ chat.sky }}</b> ",
+      "inputs": ["assistant"],
+      "effects": ["display"],
+      "depth": { "max": 0 },
+      "profile": "portable"
+    }
+  ]
+}

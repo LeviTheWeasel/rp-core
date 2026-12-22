@@ -1,0 +1,204 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "global": {},
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "id": "signpost-transforms-01",
+  "description": "Transforms on the prompt, stored and display effects. Prompt: `mask` finds the option value \"1+1=2 (maybe)?\" as literal text (its regex metacharacters escaped, so the decoy \"11=2 maybe\" is untouched), only at distance 1..2, and its replacement reads each message's own state (S2: \"clear\" before m2's commit, \"grey\" after it); `aside` (display + prompt, no depth) trims \"((\" and \"))\" from the match; the stored-only `gold` does not touch history. Commit: the capture sets sky \"red\" and is stripped; `gold` ignores its depth window on the stored effect and writes \"$12 (12g)\" from $$, $<amt> and $1. Display: `aside`, then the non-portable `laugh` (transform.not_portable, still runs), `old_only` (depth min 1) skips the new reply at distance 0, and `badge` (depth max 0) reads the state after the reply's commit. Expectations derived by hand from the spec text. Expectations that rest on a reading of the decisions note have an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "preset": {
+    "path": "../presets/signpost.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "card": {
+    "name": "Pell",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "A wooden signpost creaks. ((It points nowhere.)) 1+1=2 (maybe)?"
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is 1+1=2 (maybe)? And 11=2 maybe."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "It costs 3 gold. ((She winks.)) 1+1=2 (maybe)?",
+      "commit": {
+        "template": [],
+        "picks": {},
+        "captures": [
+          {
+            "op": "set",
+            "var": "chat.sky",
+            "value": "grey"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Tell me 1+1=2 (maybe)? again."
+    }
+  ],
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Pell",
+    "target": null
+  },
+  "seed": "1",
+  "reply": {
+    "text": "Pell laughs, hahaa, and taps the sign. ((Quietly.)) A lamp costs 12 gold here. [SKY: red]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "readings": {
+    "/expect/messages": "D-276: prompt output tags read the state for the history that ends at that message, including its commit (S2); D-275: values in find are escaped with ^ $ \\ . * + ? ( ) [ ] { } | /.",
+    "/expect/display": "D-276: the reply being committed has distance 0 for display, and display reads the state after its commit.",
+    "/expect/diagnostics": "D-275: a native / non-portable transform runs under the budget and is reported once with transform.not_portable (warning)."
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "sky": "grey"
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "You voice Pell at the signpost. The sky is grey. End each reply with [SKY: word]."
+      },
+      {
+        "role": "assistant",
+        "content": "A wooden signpost creaks. <i>It points nowhere.</i> 1+1=2 (maybe)?"
+      },
+      {
+        "role": "user",
+        "content": "Is [hidden while clear] And 11=2 maybe."
+      },
+      {
+        "role": "assistant",
+        "content": "It costs 3 gold. <i>She winks.</i> [hidden while grey]"
+      },
+      {
+        "role": "user",
+        "content": "Tell me 1+1=2 (maybe)? again."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [],
+    "draws": [],
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "sky",
+        "matches": [
+          "[SKY: red]"
+        ],
+        "ranges": [
+          [
+            79,
+            89
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sky",
+            "value": "red"
+          }
+        ]
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.sky",
+          "value": "red"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "sky": "red"
+      },
+      "picks": {}
+    },
+    "stored": "Pell laughs, hahaa, and taps the sign. ((Quietly.)) A lamp costs $12 (12g) here.",
+    "display": "<b>red</b> Pell laughs, (laughs), and taps the sign. <i>Quietly.</i> A lamp costs $12 (12g) here.",
+    "diagnostics": [
+      {
+        "code": "transform.not_portable",
+        "id": "laugh",
+        "level": "warning"
+      }
+    ]
+  }
+}

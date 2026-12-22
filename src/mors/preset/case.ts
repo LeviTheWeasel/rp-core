@@ -32,10 +32,13 @@
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
 // extra diagnostics; `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
-// `stored`, `display`) by JSON equality, and `captures` (the commit stage's capture trace, D-278: id, ran, matches,
+// `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
+// lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the commit stage's capture trace, D-278: id, ran, matches,
 // ranges, ops, no_match, regex) the listed fields of each item, in document order, the lists having the same length.
 // A field listed as null in an item means "absent". The diagnostics of a
-// run are the load's, then the assembly's, then the commit stage's.
+// run are the load's, then the assembly's, then the commit stage's. Annotations are never compared: a `reading`
+// field on an expected item (messages, blocks, draws, writes, picks, removed, diagnostics, captures) and a top-level
+// `readings` map (JSON pointer into `expect` → the reading an expectation rests on) are for people.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -125,6 +128,8 @@ export type CaseDocument = {
   budget?: { limit_tokens?: number | null; tokenizer?: 'codepoints/4' };
   reply?: CaseReply;
   expect?: CaseExpect;
+  /** Annotations, never compared: JSON pointer into `expect` → the reading of the spec or note it rests on. */
+  readings?: Record<string, string>;
 };
 
 /** A problem with the case itself (not a MORS diagnostic). */
@@ -301,6 +306,7 @@ export function validateCase(doc: unknown): CaseError[] {
     else if (reply.status !== undefined && !['completed', 'stopped', 'failed'].includes(reply.status as string)) err('/reply/status', 'reply.status must be completed, stopped or failed.');
   }
   if (doc.expect !== undefined && !isObj(doc.expect)) err('/expect', 'expect must be an object.');
+  if (doc.readings !== undefined && !(isObj(doc.readings) && Object.values(doc.readings).every(isStr))) err('/readings', 'readings must be an object of strings (JSON pointer into expect → reading).');
   return errs;
 }
 
@@ -510,12 +516,16 @@ export function canonicalJson(v: unknown): string {
   return JSON.stringify(v);
 }
 
+/** An item's annotation: the reading of the spec or note an expectation rests on. Not compared. */
+const READING = 'reading';
+
 const same = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
-/** Compares the fields an expected item lists with the actual item; returns the differing field names. */
+/** Compares the fields an expected item lists with the actual item; returns the differing field names. The
+ * annotation field `reading` (why the case author expects this item) is never compared. */
 function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, unknown> | undefined): string[] {
   const out: string[] = [];
-  for (const k of Object.keys(expected)) if (!same(expected[k], actual?.[k])) out.push(k);
+  for (const k of Object.keys(expected)) if (k !== READING && !same(expected[k], actual?.[k])) out.push(k);
   return out;
 }
 
@@ -575,6 +585,13 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
     else if (k === 'captures') {
       const got = run.commit.captures;
       compareItems('captures', expect.captures!, Array.isArray(got) ? (got as object[]) : [], diffs);
+    } else if (k === 'commit' && isObj(expect.commit) && isObj(expect.commit.capture_error)) {
+      // The commit by JSON equality, except `capture_error`, compared on the fields the expectation lists (its
+      // `message` is the engine's prose, like a diagnostic's).
+      const { capture_error: expErr, ...expRest } = expect.commit as Record<string, unknown>;
+      const { capture_error: gotErr, ...gotRest } = run.commit.commit as unknown as Record<string, unknown>;
+      if (!same(expRest, gotRest)) diffs.push({ path: '/commit', message: 'commit differs.', expected: expect.commit, actual: run.commit.commit });
+      else for (const f of fieldDiffs(expErr as Record<string, unknown>, isObj(gotErr) ? gotErr : undefined)) diffs.push({ path: `/commit/capture_error/${f}`, message: `commit.capture_error.${f} differs.`, expected: (expErr as Record<string, unknown>)[f], actual: isObj(gotErr) ? gotErr[f] : undefined });
     } else if (!same(expect[k], run.commit[k])) diffs.push({ path: `/${k}`, message: `${k} differs.`, expected: expect[k], actual: run.commit[k] });
   }
   return diffs;

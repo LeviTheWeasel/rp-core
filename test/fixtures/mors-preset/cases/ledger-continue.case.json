@@ -1,0 +1,486 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "global": {},
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "id": "ledger-continue-01",
+  "description": "A continue of m2, whose original normal assembly counted a visit (block `counter`, which does not run on continue), picked clerk Sef and weather fog, and captured [COINS -2] from its raw text. Taken literally (spec §8.2, §9.4, §9.5; D-274): the continue assembly starts from m2's baseline (the defaults), so `visits` reads 0 and both picks draw again; the partial text is a trailing assistant message after the depth-0 status and the continue-only block (D-273); captures re-run over the raw original plus the raw continuation, so [COINS -2] is applied once, not twice; the new commit replaces m2's, so the original visit is lost (visits stays 0) and the picks change. Captures exercise add twice, push, merge by key, a JSON Patch with a passing test, and a nested var with a created intermediate map. Expectations derived by hand from the spec text. Expectations that rest on a reading of the decisions note have an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "preset": {
+    "path": "../presets/ledger.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "card": {
+    "name": "Tamsin",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Tamsin unrolls the ledger on the counter."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything for a traveller?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Tamsin opens the strongbox and",
+      "raw": "[COINS -2] Tamsin opens the strongbox and",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.visits",
+            "value": 1
+          }
+        ],
+        "picks": {
+          "clerk": "Sef",
+          "weather": "fog"
+        },
+        "captures": [
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -2
+          }
+        ]
+      }
+    }
+  ],
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Tamsin",
+    "target": "m2"
+  },
+  "seed": "99",
+  "reply": {
+    "text": " counts out a lamp. [COINS -3] for a lamp\n<stock>{\"items\":[{\"id\":\"lamp\",\"n\":1},{\"id\":\"rope\",\"n\":0}],\"cart\":\"big\"}</stock>\n<quest>[{\"op\":\"add\",\"path\":\"/log/-\",\"value\":\"lamp bought\"},{\"op\":\"test\",\"path\":\"/stage\",\"value\":1},{\"op\":\"replace\",\"path\":\"/stage\",\"value\":2}]</quest>\n[BRAM OWES 4] [MOOD: glad]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "readings": {
+    "/expect/messages/5": "D-273: for continue, the stored text of the target is appended after layout as a trailing assistant message (the spec says only that history excludes it).",
+    "/expect/state_after": "D-274 literal continue: the continue commit replaces the message's commit, so the original assembly's template write (visits 1, from a block that does not run on continue) and its picks are lost.",
+    "/expect/draws": "D-274: pick reads the baseline (§8.2), which has no stored pick, so it draws again.",
+    "/expect/captures/4": "D-274 merge: a list of objects merged by `key` keeps existing elements in place and appends new ones in source order.",
+    "/expect/commit": "D-274 commit shape; capture ops carry converted values (add: a number, merge/patch: parsed JSON, `as: number`: a number)."
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "visits": 0,
+        "coins": 10,
+        "mood": "calm",
+        "bag": [],
+        "inv": {
+          "cart": "small",
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ]
+        },
+        "quest": {
+          "log": [],
+          "stage": 1
+        },
+        "ledger": {}
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Ledger of Tamsin's stall. Clerk: Bram. Weather: rain.\nCoins: 10. Mood: calm. Bag: []. Visit 0."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin unrolls the ledger on the counter."
+      },
+      {
+        "role": "user",
+        "content": "Anything for a traveller?"
+      },
+      {
+        "role": "system",
+        "content": "Stock: {\"cart\":\"small\",\"items\":[{\"id\":\"rope\",\"n\":1}]}\nQuest: {\"log\":[],\"stage\":1}\nDebts: {}\nMark changes with [MOOD: word], [COINS n], <stock>{json}</stock>, <quest>[json patch]</quest> or [BRAM OWES n]."
+      },
+      {
+        "role": "system",
+        "content": "Continue Tamsin's last reply from where it stops."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin opens the strongbox and"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "counter",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "status",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "continue_nudge",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [],
+    "draws": [
+      {
+        "index": 0,
+        "fn": "pick",
+        "block": "main",
+        "u": 0.2615304715693846,
+        "result": "Bram"
+      },
+      {
+        "index": 1,
+        "fn": "pick",
+        "block": "main",
+        "u": 0.0316577610861849,
+        "result": "rain"
+      }
+    ],
+    "staged": {
+      "chat": {},
+      "picks": {
+        "clerk": "Bram",
+        "weather": "rain"
+      }
+    },
+    "captures": [
+      {
+        "id": "mood",
+        "matches": [
+          "[MOOD: glad]"
+        ],
+        "ranges": [
+          [
+            328,
+            340
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "glad"
+          }
+        ]
+      },
+      {
+        "id": "coins",
+        "matches": [
+          "[COINS -2]",
+          "[COINS -3]"
+        ],
+        "ranges": [
+          [
+            0,
+            10
+          ],
+          [
+            61,
+            71
+          ]
+        ],
+        "ops": [
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -2
+          },
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -3
+          }
+        ]
+      },
+      {
+        "id": "trade",
+        "matches": [
+          "-3] for a lamp"
+        ],
+        "ranges": [
+          [
+            68,
+            82
+          ]
+        ],
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.bag",
+            "value": "lamp"
+          }
+        ]
+      },
+      {
+        "id": "stock",
+        "matches": [
+          "<stock>{\"items\":[{\"id\":\"lamp\",\"n\":1},{\"id\":\"rope\",\"n\":0}],\"cart\":\"big\"}</stock>"
+        ],
+        "ranges": [
+          [
+            83,
+            162
+          ]
+        ],
+        "ops": [
+          {
+            "op": "merge",
+            "var": "chat.inv",
+            "value": {
+              "items": [
+                {
+                  "id": "lamp",
+                  "n": 1
+                },
+                {
+                  "id": "rope",
+                  "n": 0
+                }
+              ],
+              "cart": "big"
+            },
+            "key": "id"
+          }
+        ]
+      },
+      {
+        "id": "quest",
+        "matches": [
+          "<quest>[{\"op\":\"add\",\"path\":\"/log/-\",\"value\":\"lamp bought\"},{\"op\":\"test\",\"path\":\"/stage\",\"value\":1},{\"op\":\"replace\",\"path\":\"/stage\",\"value\":2}]</quest>"
+        ],
+        "ranges": [
+          [
+            163,
+            313
+          ]
+        ],
+        "ops": [
+          {
+            "op": "patch",
+            "var": "chat.quest",
+            "value": [
+              {
+                "op": "add",
+                "path": "/log/-",
+                "value": "lamp bought"
+              },
+              {
+                "op": "test",
+                "path": "/stage",
+                "value": 1
+              },
+              {
+                "op": "replace",
+                "path": "/stage",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debt",
+        "matches": [
+          "[BRAM OWES 4]"
+        ],
+        "ranges": [
+          [
+            314,
+            327
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.ledger.debts.bram",
+            "value": 4
+          }
+        ]
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {
+        "clerk": "Bram",
+        "weather": "rain"
+      },
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.mood",
+          "value": "glad"
+        },
+        {
+          "op": "add",
+          "var": "chat.coins",
+          "value": -2
+        },
+        {
+          "op": "add",
+          "var": "chat.coins",
+          "value": -3
+        },
+        {
+          "op": "push",
+          "var": "chat.bag",
+          "value": "lamp"
+        },
+        {
+          "op": "merge",
+          "var": "chat.inv",
+          "value": {
+            "items": [
+              {
+                "id": "lamp",
+                "n": 1
+              },
+              {
+                "id": "rope",
+                "n": 0
+              }
+            ],
+            "cart": "big"
+          },
+          "key": "id"
+        },
+        {
+          "op": "patch",
+          "var": "chat.quest",
+          "value": [
+            {
+              "op": "add",
+              "path": "/log/-",
+              "value": "lamp bought"
+            },
+            {
+              "op": "test",
+              "path": "/stage",
+              "value": 1
+            },
+            {
+              "op": "replace",
+              "path": "/stage",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "op": "set",
+          "var": "chat.ledger.debts.bram",
+          "value": 4
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "visits": 0,
+        "coins": 5,
+        "mood": "glad",
+        "bag": [
+          "lamp"
+        ],
+        "inv": {
+          "cart": "big",
+          "items": [
+            {
+              "id": "rope",
+              "n": 0
+            },
+            {
+              "id": "lamp",
+              "n": 1
+            }
+          ]
+        },
+        "quest": {
+          "log": [
+            "lamp bought"
+          ],
+          "stage": 2
+        },
+        "ledger": {
+          "debts": {
+            "bram": 4
+          }
+        }
+      },
+      "picks": {
+        "clerk": "Bram",
+        "weather": "rain"
+      }
+    },
+    "stored": "Tamsin opens the strongbox and counts out a lamp.",
+    "diagnostics": []
+  }
+}

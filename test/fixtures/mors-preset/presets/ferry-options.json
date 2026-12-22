@@ -1,0 +1,108 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "example.rp-core.fixtures.ferry-options",
+  "name": "Ferry (options fixture)",
+  "description": "A conformance fixture written for rp-core: option resolution (multi-select with min 1 / max 2, invalid stored selections, an inactive option chain, implicit number and text defaults, block toggles) and choice_text / choice_label. Free to copy (CC0).",
+  "authors": ["rp-core fixtures"],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "options": [
+    {
+      "id": "crew",
+      "type": "choice",
+      "label": "Crew on deck",
+      "min": 1,
+      "max": 2,
+      "choices": [
+        { "value": "pilot", "label": "Pilot", "text": "The pilot reads the river." },
+        { "value": "cook", "label": "Cook", "text": "The cook keeps the stove lit." },
+        { "value": "bosun", "label": "Bosun" },
+        { "value": "deckhand", "label": "Deckhand", "text": "The deckhand sings off-key." }
+      ],
+      "default": ["pilot"],
+      "separator": " / "
+    },
+    {
+      "id": "cargo",
+      "type": "choice",
+      "label": "Cargo",
+      "min": 1,
+      "max": 2,
+      "choices": [
+        { "value": "salt", "label": "Salt" },
+        { "value": "wool", "label": "Wool" },
+        { "value": "iron", "label": "Iron" }
+      ]
+    },
+    {
+      "id": "weather",
+      "type": "choice",
+      "label": "Weather",
+      "min": 1,
+      "max": 2,
+      "choices": [
+        { "value": "fog", "label": "Fog", "text": "Fog hides the banks." },
+        { "value": "rain", "label": "Rain", "text": "Rain drums on the roof." },
+        { "value": "wind", "label": "Wind" }
+      ],
+      "default": ["rain", "wind"]
+    },
+    {
+      "id": "sounds",
+      "type": "choice",
+      "label": "Sounds",
+      "min": 1,
+      "max": 2,
+      "choices": [
+        { "value": "bells", "label": "Bells" },
+        { "value": "gulls", "label": "Gulls" }
+      ],
+      "default": ["gulls"]
+    },
+    {
+      "id": "tone",
+      "type": "choice",
+      "label": "Tone",
+      "choices": [
+        { "value": "dry", "label": "Dry", "text": "Keep it dry." },
+        { "value": "warm", "label": "Warm", "text": "Keep it warm." }
+      ],
+      "default": "warm"
+    },
+    { "id": "night", "type": "toggle", "label": "Night crossing" },
+    {
+      "id": "lanterns",
+      "type": "choice",
+      "label": "Lanterns",
+      "when": "opt.night",
+      "choices": [
+        { "value": "few", "label": "A few", "text": "A few lanterns swing at the rail." },
+        { "value": "many", "label": "Many", "text": "Lanterns hang from every hook." }
+      ],
+      "default": "few"
+    },
+    { "id": "lantern_count", "type": "number", "label": "Lantern count", "when": "opt.lanterns == 'many'", "default": 12, "minimum": 1 },
+    { "id": "pace", "type": "number", "label": "Pace", "minimum": 3, "maximum": 10, "integer": true },
+    { "id": "knots", "type": "number", "label": "Knots" },
+    { "id": "motto", "type": "text", "label": "Flag motto", "max_length": 12 },
+    { "id": "captain", "type": "text", "label": "Captain", "default": "Oduya" }
+  ],
+  "blocks": [
+    { "id": "lore_before", "source": { "from": "lore", "anchor": "before_character" } },
+    { "id": "crew_note", "content": "Crew: {{ choice_text('crew') }} (no {{ choice_label('crew', 'bosun') }} today)" },
+    { "id": "crew_labels", "content": "{{#each m in opt.crew}}{{ choice_label('crew', m) }}{{ loop.last ? '' : ', ' }}{{/each}} aboard ({{ len(opt.crew) }})." },
+    { "id": "cargo_note", "content": "Cargo: {{ opt.cargo }}; weather: {{ opt.weather }}; sounds: {{ opt.sounds }}." },
+    { "id": "weather_note", "content": "Weather: {{ choice_text('weather') }} (end of weather)." },
+    { "id": "tone_note", "content": "Tone: {{ choice_label('tone', opt.tone) }}. {{ choice_text('tone') }}" },
+    { "id": "night_note", "when": "opt.night", "content": "It is a night crossing." },
+    { "id": "lantern_note", "content": "Lanterns: {{ default(opt.lanterns, 'none') }}, count {{ opt.lantern_count == null ? 'unset' : opt.lantern_count }}; text [{{ choice_text('lanterns') }}]." },
+    { "id": "numbers_note", "content": "Pace {{ opt.pace }}, knots {{ opt.knots }}, motto [{{ opt.motto }}], captain {{ opt.captain }}, night {{ opt.night }}." },
+    { "id": "aside", "toggle": { "default": true, "label": "Aside" }, "content": "An aside from the ferry." },
+    { "id": "coda", "toggle": { "default": false }, "content": "A coda nobody asked for." },
+    { "id": "manifest", "toggle": { "default": false, "label": "Read the manifest" }, "content": "Manifest on; aside {{ opt.aside }}, coda {{ opt.coda }}." },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "history", "source": { "from": "history", "names": "group" } },
+    { "id": "crew_check", "when": "'deckhand' in opt.crew and 'bosun' not in opt.crew", "content": "The deckhand is on watch." }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "example.rp-core.fixtures.lighthouse-layout",
+  "name": "Lighthouse (layout fixture)",
+  "description": "A conformance fixture written for rp-core: layout. Depth-0 ties between preset blocks (with order), the card depth prompt and lore entries at depth; depths larger than the history; a sequence block after the history; a wrapper over a whitespace-only source next to one over an empty source; an override whose block output is empty, with {{original}}; a placement switch without default whose value has no case; a lore anchor the preset does not place; an unknown channel; an EJS-looking literal. Free to copy (CC0).",
+  "authors": ["rp-core fixtures"],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "options": [
+    { "id": "verbose", "type": "toggle", "label": "Verbose keeper", "default": false },
+    {
+      "id": "note_place",
+      "type": "choice",
+      "label": "Where the lens note goes",
+      "choices": [
+        { "value": "top", "label": "At the top" },
+        { "value": "bottom", "label": "Near the reply" },
+        { "value": "aside", "label": "As an aside" }
+      ],
+      "default": "top"
+    }
+  ],
+  "blocks": [
+    { "id": "main", "override": "card.system_prompt", "content": "{{#if opt.verbose}}Be verbose.{{/if}}" },
+    {
+      "id": "switch_note",
+      "placement": {
+        "by": "note_place",
+        "cases": {
+          "top": { "position": "sequence" },
+          "bottom": { "position": "depth", "depth": 1 }
+        }
+      },
+      "content": "Check the lens before dusk."
+    },
+    { "id": "lore_before", "source": { "from": "lore", "anchor": "before_character" } },
+    { "id": "lore_after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "memory_wrap", "source": { "from": "memory" }, "content": "Memory: [{{ source }}]" },
+    { "id": "author_note_wrap", "source": { "from": "author_note" }, "content": "Note: {{ source }}" },
+    { "id": "ticker", "source": { "from": "channel", "name": "tides_feed" }, "content": "Feed: {{ source }}" },
+    { "id": "ejs_note", "content": "Keep <% if (storm) { %>the shutters closed<% } %> tonight." },
+    { "id": "top_far", "placement": { "position": "depth", "depth": 6 }, "content": "Far above the history." },
+    { "id": "d0_default", "placement": { "position": "depth", "depth": 0 }, "content": "Depth zero, default order." },
+    { "id": "history", "source": { "from": "history", "names": "none" } },
+    { "id": "d0_early", "placement": { "position": "depth", "depth": 0, "order": 50, "role": "user" }, "content": "Answer as the keeper would." },
+    { "id": "after_hist", "content": "After the history." },
+    { "id": "top_four", "placement": { "position": "depth", "depth": 4, "order": 100 }, "content": "Four back." },
+    { "id": "d0_late_doc", "placement": { "position": "depth", "depth": 0, "order": 100 }, "content": "Depth zero, later in the document." }
+  ]
+}
