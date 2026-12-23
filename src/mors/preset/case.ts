@@ -1,44 +1,54 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The conformance case format `mors.preset.case` 0.1 (lead's note .notes/preset-v0-decisions.md D-277; MORS Preset
-// v0 spec §4–§10, §14): one JSON file holds a preset reference, every input of one generation and, optionally,
-// what the run must produce. This file reads and validates a case, maps it to assembly inputs (assemble.ts), runs
-// it, and compares the run with `expect`, field by field, only for the fields `expect` lists.
+// The conformance case format `mors.preset.case` 0.1 (tests/FORMAT.md, vendored at test/fixtures/mors/tests/FORMAT.md,
+// MORS 7d8c3aa; lead's note .notes/preset-v0-decisions.md D-277; MORS Preset 0.1 spec §4–§10, §14, §15; rev2 items
+// IN1, ST8, ST10, ST12, N-9.4-5, N-15-2): one JSON file holds a preset reference, every input of one generation
+// and, optionally, what the run must produce. This file reads and validates a case, maps it to assembly inputs
+// (assemble.ts), runs it, and compares the run with `expect`, field by field, only for the fields `expect` lists.
 //
 // Shape (see CaseDocument): format, version, id, description?, preset {path} (relative to the case file) or
 // {inline}, engine {state_level, allow_overrides, transform_timeout_ms}, options (stored selections), global, state?
-// (a pinned snapshot {chat, picks} that replaces the replayed one), card, persona, group, lore {anchors, named,
-// at_depth, joiner}, channels, author_note, memory, history [{id, role, kind?, name?, content | swipes + active,
-// commit?, manual?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
+// (the state before the first history message, {chat, picks}), card, persona, group, lore {anchors, named, at_depth,
+// joiner}, channels, author_note, memory, history [{id, role, kind?, name?, content | swipes + active, commit?,
+// manual?, raw?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
 // budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
 //
-// The snapshot comes from `state` when the case pins it, else from the `replay` hook (state.ts, §9.6) over the
-// history up to the baseline (§8.2): declared defaults, then each message's commit (the active swipe's, for swipes)
-// and manual commits in order; a malformed or non-applying commit is a case error. The commit stage (§9.3–§9.5:
-// captures, strip, stored and display text) runs through the `commit` hook when the case has a reply. A history
-// message may carry `raw`, its raw reply text, which a `continue` re-reads (§9.4); without it the content is used.
-// The default hooks (defaultCaseHooks) are state.ts's; a caller passing hooks replaces them all.
+// The snapshot comes from the `replay` hook (state.ts, §9.6) over the history up to the baseline (§8.2): the case's
+// `state` when it has one (IN1; a partial `state.chat` is completed from the declared defaults), else the declared
+// defaults, then each message's commit (the active swipe's, for swipes) and manual commits in order. A malformed
+// commit is a case error; an op that no longer applies is skipped and reported as `state.replay` (ST10), and those
+// diagnostics come between the load's and the assembly's. For `continue` the snapshot also holds the target's own
+// template part and picks (ST8, state.ts continueSnapshot), and the commit hook gets the target's baseline and commit
+// (`continued`). The commit stage (§9.3–§9.5: captures, strip, stored and display text) runs through the `commit`
+// hook when the case has a reply: a `stopped` reply is kept (stored, no commit: `commit` null, `state_after` the
+// unchanged state; ST12), and with `includes_prefill` the assembled prefill is removed from the reply's start before
+// captures (N-9.4-5; a reply that does not start with it is a case error). A history message may carry `raw`, its
+// raw reply text, which a `continue` re-reads (§9.4); without it the content is used. The default hooks
+// (defaultCaseHooks) are state.ts's; a caller passing hooks replaces them all.
 //
 // Transforms (§10, D-276) are wired the same way for every case: the prompt effect runs inside the assembly
 // (transforms.ts `createPromptTransforms`, unless the hooks carry their own `applyPromptTransforms`), each history
-// message reading the state for the history that ends at it (the `replay` hook over that prefix) when the case is
-// at S2 and its state is replayed, else the assembly's snapshot (a pinned `state`, S0 and S1: the current state);
-// lore entries read the snapshot. The `stored` effect runs in the commit stage after the captures' strip and tidy,
-// and `display` on the stored text, reading the state after the reply's commit (state.ts `commitReply`). The case's
-// `engine.transform_timeout_ms` is the budget of every transform and capture step (default 100 ms, at most 60 000).
+// message reading the state for the history that ends at it (the `replay` hook over that prefix, from the case's
+// `state`) when the case is at S2 and has a replay hook, else the assembly's snapshot (S0 and S1: the current
+// state); lore entries read the snapshot. The `stored` effect runs in the commit stage after the captures' strip and
+// tidy, and `display` on the stored text, reading the state after the reply's commit (state.ts `commitReply`). The
+// case's `engine.transform_timeout_ms` is the budget of every transform and capture step (default 100 ms, at most
+// 60 000). With that wiring, the prompt effect's transform records (§15, N-15-2) are put in the result under
+// `assembly.extensions["rp-core"].transforms.prompt` when any transform applied (CaseAssemblyExtension).
 //
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
 // extra diagnostics; `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
-// lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the commit stage's capture trace, D-278: id, ran, matches,
-// ranges, ops, no_match, regex) the listed fields of each item, in document order, the lists having the same length.
-// A field listed as null in an item means "absent". The diagnostics of a
-// run are the load's, then the assembly's, then the commit stage's. Annotations are never compared: a `reading`
-// field on an expected item (messages, blocks, draws, writes, picks, removed, diagnostics, captures) and a top-level
-// `readings` map (JSON pointer into `expect` → the reading an expectation rests on) are for people.
+// lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
+// commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex) the listed fields of each
+// item, in document order, the lists having the same length. A field listed as null in an item means "absent". The
+// diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. Annotations
+// are never compared: a `reading` field on an expected item (messages, blocks, draws, writes, picks, removed,
+// diagnostics, captures) and a top-level `readings` map (JSON pointer into `expect` → the reading an expectation
+// rests on) are for people.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -64,8 +74,8 @@ import type { MorsDiagnostic } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset } from './load.ts';
 import { parseSeed } from './logic/index.ts';
 import { isObject, pointerToken } from './schema.ts';
-import { activeSwipeIndex, commitCaseReply, replayCaseHistory, StateInputError, type StateHooks } from './state.ts';
-import { createPromptTransforms, type PromptTransformOptions } from './transforms.ts';
+import { activeSwipeIndex, caseStartState, commitCaseReply, continueSnapshot, initialSnapshot, replayCaseHistory, StateInputError, type CaseReplay, type ContinueTarget, type StateHooks } from './state.ts';
+import { createPromptTransforms, type PromptTransformOptions, type TransformRecord } from './transforms.ts';
 import { GENERATION_TYPES, LORE_ANCHORS, ROLES, type GenerationType, type JsonValue, type LoreAnchor, type Role, type StateLevel } from './types.ts';
 
 /** The largest per-step regex budget a case may ask for (one minute). */
@@ -137,6 +147,13 @@ export type CaseDocument = {
   readings?: Record<string, string>;
 };
 
+/**
+ * The assembly's rp-core extension as a case run fills it: with the case's own prompt-effect wiring, the prompt
+ * transform records (§15, N-15-2: per transform, the history ids and `lore:<id>` it ran on), present when any
+ * transform applied.
+ */
+export type CaseAssemblyExtension = AssemblyResult['extensions']['rp-core'];
+
 /** A problem with the case itself (not a MORS diagnostic). */
 export type CaseError = { path: string; message: string };
 
@@ -152,10 +169,23 @@ export type CommitStage = {
 
 export type CaseHooks = AssemblyHooks &
   StateHooks & {
-    /** §9.6: the snapshot for a history (declared defaults, then each message's commit in order). May throw StateInputError. */
-    replay?: (loaded: LoadedPreset, history: readonly CaseHistoryMessage[], doc: CaseDocument) => Snapshot | Promise<Snapshot>;
-    /** §9.4–§9.5 and the stored / display effects for the case's reply; `hooks` are the case's hooks (applyStored, applyDisplay, match). */
-    commit?: (args: { loaded: LoadedPreset; doc: CaseDocument; assembly: AssemblyResult; history: readonly CaseHistoryMessage[]; hooks: CaseHooks }) => CommitStage | Promise<CommitStage>;
+    /**
+     * §9.6: the snapshot for a history (the case's `state`, else the declared defaults, then each message's commit in
+     * order), alone or with the replay's diagnostics (`state.replay`, ST10). May throw StateInputError.
+     */
+    replay?: (loaded: LoadedPreset, history: readonly CaseHistoryMessage[], doc: CaseDocument) => Snapshot | CaseReplay | Promise<Snapshot | CaseReplay>;
+    /**
+     * §9.4–§9.5 and the stored / display effects for the case's reply; `hooks` are the case's hooks (applyStored,
+     * applyDisplay, match); `continued` is the extended message's baseline and commit for a `continue` (ST8).
+     */
+    commit?: (args: {
+      loaded: LoadedPreset;
+      doc: CaseDocument;
+      assembly: AssemblyResult;
+      history: readonly CaseHistoryMessage[];
+      hooks: CaseHooks;
+      continued?: ContinueTarget;
+    }) => CommitStage | Promise<CommitStage>;
   };
 
 /** The hooks a case runs with unless the caller passes others: state.ts replay and commit stage. */
@@ -164,13 +194,13 @@ export function defaultCaseHooks(): CaseHooks {
 }
 
 export type CaseRun = {
-  /** False when the case could not run (errors say why). */
+  /** False when the case could not run, or its reply could not be committed (errors say why). */
   ran: boolean;
   errors: CaseError[];
   loaded?: LoadedPreset;
   assembly?: AssemblyResult;
   commit?: CommitStage;
-  /** Load, assembly and commit-stage diagnostics, plus `assembly.prefill_unsupported` for a model without prefill. */
+  /** Load, replay (`state.replay`), assembly and commit-stage diagnostics, plus `assembly.prefill_unsupported` for a model without prefill. */
   diagnostics: MorsDiagnostic[];
   /** Stages the case asked for that this build can't run. */
   notRun: string[];
@@ -379,6 +409,11 @@ export function toHistoryMessage(m: CaseHistoryMessage): HistoryMessage {
   return h;
 }
 
+/** A replay hook's result as {snapshot, diagnostics}. */
+function replayResult(r: Snapshot | CaseReplay): CaseReplay {
+  return isObj(r) && 'snapshot' in r ? { snapshot: r.snapshot, diagnostics: r.diagnostics ?? [] } : { snapshot: r as Snapshot, diagnostics: [] };
+}
+
 function carriesState(m: CaseHistoryMessage): boolean {
   if (m.commit !== undefined || m.manual !== undefined) return true;
   const sw = m.swipes?.[activeSwipeIndex(m)];
@@ -412,19 +447,31 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   const gen: GenInfo = doc.gen ?? { type: 'normal' };
   const caseHistory = doc.history ?? [];
   const history = caseHistory.map(toHistoryMessage);
-  // The snapshot: pinned, replayed, or the defaults.
+  // The snapshot: the history's commits replayed from the case's `state` (IN1) or the defaults.
   let snapshot: Snapshot | undefined;
   let baseline: CaseHistoryMessage[] = [];
+  let continued: ContinueTarget | undefined;
   try {
-    const { history: before } = generationHistory(history, gen);
+    const { history: before, target } = generationHistory(history, gen);
     baseline = caseHistory.slice(0, before.length);
-    if (doc.state !== undefined) snapshot = { chat: doc.state.chat ?? {}, picks: doc.state.picks ?? {} };
-    else if (hooks.replay) snapshot = await hooks.replay(loaded, baseline, doc);
-    else if (baseline.some(carriesState)) {
-      out.errors.push({ path: '/history', message: 'the history carries commits, and replaying them (§9.6) is not available in this build; pin the snapshot with "state".' });
+    const continuing = gen.type === 'continue' && target !== undefined ? caseHistory[target.index]! : undefined;
+    if (hooks.replay) {
+      const r = replayResult(await hooks.replay(loaded, baseline, doc));
+      snapshot = r.snapshot;
+      out.diagnostics.push(...r.diagnostics);
+      // ST8 (§8.2): a continue's snapshot also holds the target's own template part and picks.
+      if (continuing) {
+        const base = snapshot ?? initialSnapshot(loaded);
+        const c = continueSnapshot(loaded, base, continuing, `/history/${target!.index}`);
+        snapshot = c.snapshot;
+        out.diagnostics.push(...c.diagnostics);
+        continued = { baseline: base, commit: c.commit };
+      }
+    } else if (baseline.some(carriesState) || (continuing && carriesState(continuing))) {
+      out.errors.push({ path: '/history', message: 'the history carries commits, and replaying them (§9.6) is not available in this build.' });
       out.notRun.push('replay');
       return out;
-    }
+    } else snapshot = caseStartState(loaded, doc);
   } catch (e) {
     if (e instanceof StateInputError) {
       out.errors.push({ path: e.path, message: e.message });
@@ -436,24 +483,30 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   }
   const limit = doc.budget?.limit_tokens;
   const level = doc.engine?.state_level ?? 'S2';
-  // The prompt effect (§10, D-276): per-message states at S2 when the state is replayed, else the snapshot.
+  // The prompt effect (§10, D-276): per-message states at S2 when the state is replayed (from the case's `state`,
+  // IN1), else the snapshot. Their replay diagnostics repeat the snapshot's and are dropped.
   let applyPromptTransforms = hooks.applyPromptTransforms;
+  let promptRecords: TransformRecord[] = [];
   if (applyPromptTransforms === undefined) {
     const popts: PromptTransformOptions = {};
     const replay = hooks.replay;
-    if (replay && doc.state === undefined && level === 'S2') {
+    if (replay && level === 'S2') {
       const states = new Map<number, Promise<Snapshot>>();
       popts.stateFor = (t) => {
         if (t.index >= baseline.length) return undefined;
         let s = states.get(t.index);
         if (s === undefined) {
-          s = Promise.resolve(replay(loaded, baseline.slice(0, t.index + 1), doc));
+          s = Promise.resolve(replay(loaded, baseline.slice(0, t.index + 1), doc)).then((r) => replayResult(r).snapshot);
           states.set(t.index, s);
         }
         return s;
       };
     }
     if (doc.engine?.transform_timeout_ms !== undefined) popts.timeoutMs = doc.engine.transform_timeout_ms;
+    // N-15-2 (§15): the prompt-effect transform records go into the result.
+    popts.onRecords = (records) => {
+      promptRecords = records;
+    };
     applyPromptTransforms = createPromptTransforms(popts);
   }
   let assembly: AssemblyResult;
@@ -484,6 +537,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
     out.errors.push({ path: '', message: e.message });
     return out;
   }
+  if (promptRecords.length > 0) assembly.extensions['rp-core'].transforms = { prompt: promptRecords };
   out.ran = true;
   out.assembly = assembly;
   out.diagnostics.push(...assembly.diagnostics);
@@ -497,7 +551,16 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   }
   if (doc.reply !== undefined) {
     if (hooks.commit) {
-      const stage = await hooks.commit({ loaded, doc, assembly, history: caseHistory, hooks });
+      let stage: CommitStage;
+      try {
+        stage = await hooks.commit({ loaded, doc, assembly, history: caseHistory, hooks, ...(continued ? { continued } : {}) });
+      } catch (e) {
+        // A reply the commit stage can't use (N-9.4-5: it does not start with the prefill it claims to include).
+        if (!(e instanceof StateInputError)) throw e;
+        out.ran = false;
+        out.errors.push({ path: e.path, message: e.message });
+        return out;
+      }
       out.commit = stage;
       out.diagnostics.push(...stage.diagnostics);
     } else out.notRun.push('commit');

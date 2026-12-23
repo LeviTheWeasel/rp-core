@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// `rp-core preset run <case.json> [--json]` (lead's note D-277, D-279; MORS Preset v0 spec §8, §11.4, §14): the
-// conformance case reader and comparer (case.ts), the CLI as a process (text view, JSON, exit codes 0 / 1 / 5 / 64),
-// and the §11.4 display floor (sanitize.ts) the text view passes display text through. Presets and cases are Lantern
-// (CC0) and small ones written for this test.
+// `rp-core preset run <case.json> [--json]` (lead's note D-277, D-279; MORS Preset 0.1 spec §8, §11.4, §14;
+// tests/FORMAT.md; rev2 items IN1, ST10, ST12, N-5.3-1): the conformance case reader and comparer (case.ts; history
+// commits replay also under a case `state`, malformed ones are case errors), the CLI as a process (text view, JSON,
+// exit codes 0 / 1 / 5 / 64; a kept stopped reply shows its stored text), and the §11.4 display floor (sanitize.ts) the
+// text view passes display text through. Presets and cases are Lantern (CC0) and small ones written for this test.
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -96,7 +97,7 @@ describe('mors.preset.case', () => {
     ]);
   });
 
-  test('runCase: swipes give the active text; a history with commits and no pinned state needs replay (malformed commits are case errors)', async () => {
+  test('runCase: swipes give the active text; a history with commits needs replay, also under a pinned state (IN1; malformed commits are case errors)', async () => {
     const doc = caseDoc({ history: [{ id: 'm0', role: 'assistant', swipes: [{ content: 'one' }, { content: 'two' }], active: 0 }] }) as unknown as CaseDocument;
     const r = await runCase(doc);
     expect(r.assembly!.messages).toEqual([
@@ -109,8 +110,12 @@ describe('mors.preset.case', () => {
     expect(r2.notRun).toEqual(['replay']);
     const r3 = await runCase(withCommit);
     expect([r3.ran, r3.errors.map((e) => e.path)]).toEqual([false, ['/history/0/commit']]);
+    // IN1: a pinned state is where replay starts, so the history's commits are still read (and a malformed one is
+    // still a case error, ST10).
     const pinned = await runCase({ ...withCommit, state: { chat: {} } });
-    expect(pinned.ran).toBe(true);
+    expect([pinned.ran, pinned.errors.map((e) => e.path)]).toEqual([false, ['/history/0/commit']]);
+    const pinnedNoReplay = await runCase({ ...withCommit, state: { chat: {} } }, { hooks: {} });
+    expect([pinnedNoReplay.ran, pinnedNoReplay.notRun]).toEqual([false, ['replay']]);
     const replayed = await runCase(withCommit, { hooks: { replay: () => ({ chat: {}, picks: {} }) } });
     expect(replayed.ran).toBe(true);
   });
@@ -242,6 +247,18 @@ describe('rp-core preset run', () => {
     const j = JSON.parse(io2.stdout());
     expect(j.commit.display).toContain('<script>');
     expect(j.untrusted).toEqual(['commit.display']);
+  });
+
+  test('N-5.3-1: a blocked override is named once in the block line (override blocked)', async () => {
+    const doc = caseDoc({
+      preset: { inline: preset([{ id: 'main', override: 'card.system_prompt', content: 'Hello.' }, { id: 'history', source: { from: 'history' } }]) },
+      card: { name: 'Mara', system_prompt: 'Keep watch.' },
+      engine: { allow_overrides: false },
+    });
+    const io = memIo();
+    expect(await cmdPresetRun({ io, file: file('o.case.json', JSON.stringify(doc)), json: false })).toBe(0);
+    expect(io.stdout()).toMatch(/\n {2}main +ran override blocked -> #1\n/);
+    expect(io.stdout()).not.toContain('override_blocked');
   });
 });
 

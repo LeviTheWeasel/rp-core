@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Chat state of MORS Preset v0 (spec §9.2–§9.7, §7.7 `pick`; lead's note D-274, D-275): replay of commits over a
-// history (swipes, continue, manual commits), every capture op and its failure rules, conversions, nested `var`
-// paths, RFC 6902 patches, capture templates, the commit stage (atomic captures, the strip union, tidy, zero-length
-// matches, discarded generations, S0), `continue` replacing a commit (and losing a template write), reprocess and
-// manual commits, and the case integration (a case without `state` derives its snapshot from history commits).
-// Every preset here is written for this test, except Lantern (CC0).
+// Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; tests/FORMAT.md `state`;
+// lead's note D-274, D-275; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5): replay of commits
+// over a history (swipes, continue, manual commits) and `state.replay` for ops that no longer apply, every capture op
+// and its failure rules (null as 0, {}, [] and ""), conversions (`bool` as truthiness), nested `var` paths, RFC 6902
+// patches, capture templates, the commit stage (atomic captures that strip nothing on failure, the strip union,
+// tidy, zero-length matches, discarded generations, a kept stopped reply, S0), `continue` keeping the target's
+// template part and picks, reprocess and manual commits, and the case integration (the snapshot replayed from the
+// case's `state` or the defaults, replay diagnostics, a continue's snapshot, the prefill removed from R). Every
+// preset here is written for this test, except Lantern (CC0).
 
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
@@ -28,6 +31,8 @@ import {
   reprocess,
   resolveCaptureOp,
   stripAndTidy,
+  continueSnapshot,
+  StateInputError,
   type Commit,
   type CommitOp,
   type CommitReplyArgs,
@@ -188,12 +193,53 @@ describe('§9.6 replay', () => {
   });
 
   test('malformed commits are errors with JSON pointers; ops that do not apply are problems (capture part all or nothing)', () => {
-    const bad = replaySnapshot(loaded, [{ id: 'a', commit: { template: [{ op: 'jump', var: 'chat.mood' }], extra: 1 } }, { id: 'b', commit: [] }, { id: 'c', commit: { captures: [{ op: 'set', var: 'chat.undeclared', value: 1 }] } }]);
+    const bad = replaySnapshot(loaded, [{ id: 'a', commit: { template: [{ op: 'jump', var: 'chat.mood' }], extra: 1 } }, { id: 'b', commit: [] }, { id: 'c', commit: { captures: [{ op: 'set', var: 'chat.Bad-name', value: 1 }] } }]);
     expect(bad.errors.map((e) => e.path)).toEqual(['/history/0/commit/template/0/op', '/history/0/commit/extra', '/history/1/commit', '/history/2/commit/captures/0/var']);
     const prob = replaySnapshot(loaded, [{ id: 'a', commit: c([], [{ op: 'set', var: 'chat.mood', value: 'x' }, { op: 'push', var: 'chat.mood', value: 'y' }]) }]);
     expect(prob.errors).toEqual([]);
     expect(prob.problems).toHaveLength(1);
     expect(prob.snapshot.chat.mood).toBe('calm');
+  });
+
+  test('ST10: a commit op that no longer applies is skipped and reported as state.replay (capture part and manual commit whole)', () => {
+    // §9.6 "A commit operation that can no longer be applied on replay (the preset changed, or the history was
+    // edited by hand) is skipped and reported as `state.replay`; a capture part or manual commit that doesn't apply
+    // is skipped whole." An op on a variable the preset no longer declares is such an op, not a malformed commit.
+    const r = replaySnapshot(loaded, [
+      {
+        id: 'a',
+        commit: c(
+          [
+            { op: 'set', var: 'chat.visits', value: 1 },
+            { op: 'set', var: 'chat.gone', value: 1 },
+            { op: 'set', var: 'chat.hp', value: 4 },
+          ],
+          [
+            { op: 'set', var: 'chat.mood', value: 'x' },
+            { op: 'push', var: 'chat.mood', value: 'y' },
+          ],
+          { who: 'friend' },
+        ),
+      },
+      { id: 'b', manual: [{ ops: [{ op: 'set', var: 'chat.notes', value: 'kept' }] }, { ops: [{ op: 'set', var: 'chat.hp', value: 9 }, { op: 'add', var: 'chat.removed', value: 1 }] }] },
+    ]);
+    expect(r.errors).toEqual([]);
+    // Template ops one by one; the capture part and the second manual commit as a whole.
+    expect(r.snapshot.chat).toMatchObject({ visits: 1, hp: 4, mood: 'calm', notes: 'kept' });
+    expect(r.snapshot.chat).not.toHaveProperty('gone');
+    expect(r.snapshot.picks).toEqual({ who: 'friend' });
+    expect(r.diagnostics.map((d) => [d.code, d.level, d.id, d.path, d.data])).toEqual([
+      ['state.replay', 'warning', 'a', '/history/0/commit/template/1', { part: 'template', op: 1, reason: 'undeclared' }],
+      ['state.replay', 'warning', 'a', '/history/0/commit/captures/1', { part: 'captures', op: 1, reason: 'not_a_list' }],
+      ['state.replay', 'warning', 'b', '/history/1/manual/1/ops/1', { part: 'manual', op: 1, reason: 'undeclared' }],
+    ]);
+    expect(r.problems).toHaveLength(3);
+    // On a swipe the path names the swipe.
+    const sw = replaySnapshot(loaded, [{ id: 's', active: 0, swipes: [{ content: 'x', commit: c([{ op: 'push', var: 'chat.hp', value: 1 }]) }] }]);
+    expect(sw.diagnostics.map((d) => d.path)).toEqual(['/history/0/swipes/0/commit/template/0']);
+    // replayStates reports them once, at the message's own index.
+    const states = replayStates(loaded, [{ id: 'a' }, { id: 'b', commit: c([{ op: 'set', var: 'chat.gone', value: 1 }]) }]);
+    expect(states.diagnostics.map((d) => d.path)).toEqual(['/history/1/commit/template/0']);
   });
 
   test('replayStates gives the state after each message', () => {
@@ -221,18 +267,21 @@ describe('§9.4 ops: semantics and failure rules', () => {
     expect(Object.getPrototypeOf(r.world)).toBe(Object.prototype);
   });
 
-  test('push / remove / pop / shift: null is an empty list; a non-list fails; empty lists do nothing', () => {
+  test('push / remove / pop / shift: null is an empty list (N-9.4-1: the result is a list); a non-list fails; empty lists do nothing', () => {
     expect(ok({ items: null }, { op: 'push', var: 'chat.items', value: 'a' })).toEqual({ items: ['a'] });
     expect(failReason({ items: 'a' }, { op: 'push', var: 'chat.items', value: 'b' })).toBe('not_a_list');
     expect(ok({ items: ['a', 'b', 'a', 2, '2'] }, { op: 'remove', var: 'chat.items', value: 'a' })).toEqual({ items: ['b', 2, '2'] });
     // §7.4 equality: a numeric string equals the number.
     expect(ok({ items: [2, '2', '02', 'x'] }, { op: 'remove', var: 'chat.items', value: '2' })).toEqual({ items: ['x'] });
-    expect(ok({ items: null }, { op: 'remove', var: 'chat.items', value: 'a' })).toEqual({ items: null });
+    // N-9.4-1 (§9.4 "null counts as … [] for list operations"): the op runs on [], so null becomes [].
+    expect(ok({ items: null }, { op: 'remove', var: 'chat.items', value: 'a' })).toEqual({ items: [] });
     expect(failReason({ items: {} }, { op: 'remove', var: 'chat.items', value: 'a' })).toBe('not_a_list');
     expect(ok({ items: [1, 2, 3] }, { op: 'pop', var: 'chat.items' })).toEqual({ items: [1, 2] });
     expect(ok({ items: [1, 2, 3] }, { op: 'shift', var: 'chat.items' })).toEqual({ items: [2, 3] });
     expect(ok({ items: [] }, { op: 'pop', var: 'chat.items' })).toEqual({ items: [] });
-    expect(ok({ items: null }, { op: 'shift', var: 'chat.items' })).toEqual({ items: null });
+    expect(ok({ items: null }, { op: 'shift', var: 'chat.items' })).toEqual({ items: [] });
+    expect(ok({ items: null }, { op: 'pop', var: 'chat.items' })).toEqual({ items: [] });
+    expect(ok({ world: {} }, { op: 'pop', var: 'chat.world.missing' })).toEqual({ world: { missing: [] } });
     expect(failReason({ items: 'abc' }, { op: 'pop', var: 'chat.items' })).toBe('not_a_list');
     expect(failReason({ items: 3 }, { op: 'shift', var: 'chat.items' })).toBe('not_a_list');
   });
@@ -244,21 +293,25 @@ describe('§9.4 ops: semantics and failure rules', () => {
     expect(failReason({ notes: 'a' }, { op: 'append', var: 'chat.notes', value: 5 as unknown as string })).toBe('not_text');
   });
 
-  test('add: numbers and numeric strings; null and non-numeric text fail', () => {
+  test('add: numbers and numeric strings; null counts as 0 (ST5); non-numeric text fails', () => {
     expect(ok({ hp: 10 }, { op: 'add', var: 'chat.hp', value: -3 })).toEqual({ hp: 7 });
     expect(ok({ hp: '10' }, { op: 'add', var: 'chat.hp', value: 0.5 })).toEqual({ hp: 10.5 });
-    expect(failReason({ hp: null }, { op: 'add', var: 'chat.hp', value: 1 })).toBe('not_numeric');
+    // ST5 (§9.4 "null counts as 0 for add"): a variable without a default can be counted.
+    expect(ok({ hp: null }, { op: 'add', var: 'chat.hp', value: 1 })).toEqual({ hp: 1 });
+    expect(ok({ world: {} }, { op: 'add', var: 'chat.world.count', value: -2 })).toEqual({ world: { count: -2 } });
     expect(failReason({ hp: 'ten' }, { op: 'add', var: 'chat.hp', value: 1 })).toBe('not_numeric');
     expect(failReason({ hp: 1 }, { op: 'add', var: 'chat.hp', value: 'x' as unknown as number })).toBe('not_numeric');
   });
 
-  test('merge: deep for maps, lists of maps by key, other lists replaced; non-objects fail (null included)', () => {
+  test('merge: deep for maps, lists of maps by key, other lists replaced; null counts as {} (ST5); non-objects fail', () => {
     const start = { world: { a: { b: 1, c: [1, 2] }, npcs: [{ id: 'x', hp: 1, tags: ['a'] }, { id: 'y', hp: 2 }], keep: 'k' } };
     const r = ok(start, { op: 'merge', var: 'chat.world', value: { a: { c: [3], d: true }, npcs: [{ id: 'y', hp: 5 }, { id: 'z' }, { hp: 0 }] }, key: 'id' });
     expect(r).toEqual({ world: { a: { b: 1, c: [3], d: true }, npcs: [{ id: 'x', hp: 1, tags: ['a'] }, { id: 'y', hp: 5 }, { id: 'z' }, { hp: 0 }], keep: 'k' } });
     // Without key, lists are replaced.
     expect(ok(start, { op: 'merge', var: 'chat.world', value: { npcs: [] } })).toMatchObject({ world: { npcs: [] } });
-    expect(failReason({ world: null }, { op: 'merge', var: 'chat.world', value: { a: 1 } })).toBe('not_an_object');
+    // ST5 (§9.4 "null counts as … {} for merge").
+    expect(ok({ world: null }, { op: 'merge', var: 'chat.world', value: { a: { b: 1 } } })).toEqual({ world: { a: { b: 1 } } });
+    expect(ok({ world: {} }, { op: 'merge', var: 'chat.world.town', value: { pop: 3 } })).toEqual({ world: { town: { pop: 3 } } });
     expect(failReason({ world: [] }, { op: 'merge', var: 'chat.world', value: { a: 1 } })).toBe('not_an_object');
     expect(failReason({ world: {} }, { op: 'merge', var: 'chat.world', value: [1] })).toBe('not_an_object');
     expect(deepMerge({ a: 1 } as ValueMap, { a: null } as ValueMap)).toEqual({ a: null });
@@ -320,7 +373,7 @@ describe('§9.4 capture templates and conversions', () => {
     expect(noGroups.ok && (noGroups.op as { value: unknown }).value).toBe('!');
   });
 
-  test('as: number (numeric strings only), bool (true/false/1/0, case-insensitive), json (must parse), text', () => {
+  test('as: number (numeric strings only), bool (the text\'s truthiness, N-9.4-2), json (must parse), text', () => {
     const conv = (as: string, text: string) => {
       const r = resolveCaptureOp(op({ value: '$1', as }), match(text, [text]));
       return r.ok ? (r.op as { value: unknown }).value : `fail:${r.reason}`;
@@ -328,9 +381,16 @@ describe('§9.4 capture templates and conversions', () => {
     expect(conv('number', '-12.5')).toBe(-12.5);
     expect(conv('number', ' 12')).toBe('fail:as_number');
     expect(conv('number', '1e3')).toBe('fail:as_number');
+    // N-9.4-2 (§9.4 "`bool` is the text's truthiness", §7.4): "", "0" and "false" (any case) are false, every other
+    // text is true, so the conversion never fails and "no" is true.
     expect(conv('bool', 'TRUE')).toBe(true);
     expect(conv('bool', '0')).toBe(false);
-    expect(conv('bool', 'yes')).toBe('fail:as_bool');
+    expect(conv('bool', 'FaLsE')).toBe(false);
+    expect(conv('bool', '')).toBe(false);
+    expect(conv('bool', 'yes')).toBe(true);
+    expect(conv('bool', 'no')).toBe(true);
+    expect(conv('bool', '00')).toBe(true);
+    expect(conv('bool', '1')).toBe(true);
     expect(conv('json', '{"a":[1,null]}')).toEqual({ a: [1, null] });
     expect(conv('json', '{a:1}')).toBe('fail:as_json');
     expect(conv('text', '42')).toBe('42');
@@ -410,7 +470,7 @@ describe('commit stage (§9.3–§9.5)', () => {
     expect(r.diagnostics).toEqual([]);
   });
 
-  test('atomic: one failing op cancels every capture op; template writes and picks still commit; strip still happens', async () => {
+  test('atomic: one failing op cancels every capture op; template writes and picks still commit; nothing is stripped (ST4b)', async () => {
     const loaded = load({ captures: [...CAPTURES, { id: 'bad', pattern: '\\[NOTE:([a-z]{1,9})\\]', ops: [{ op: 'push', var: 'chat.mood', value: '$1' }] }] }, COUNTER);
     const r = await commitText(loaded, '[MOOD:glad] [ITEM:rope] [NOTE:oops] [HP:2]');
     expect(r.commit!.captures).toBeNull();
@@ -419,8 +479,10 @@ describe('commit stage (§9.3–§9.5)', () => {
     expect(r.state_after.chat).toMatchObject({ visits: 1, mood: 'calm', items: [], hp: 10 });
     expect(Object.keys(r.state_after.picks)).toEqual(['who']);
     expect(r.diagnostics.map((d) => [d.code, d.level, d.id, d.path])).toEqual([['capture.error', 'error', 'bad', '/captures/3/ops/0']]);
-    // Strip is unconditional (step 4): the tags are gone though the state did not change.
-    expect(r.stored).toBe('[HP:2]');
+    // ST4b (§9.4 step 3 "no capture operation of this reply is applied and no text is stripped"): the tags stay
+    // visible, and with nothing removed there is no tidy either.
+    expect(r.stored).toBe('[MOOD:glad] [ITEM:rope] [NOTE:oops] [HP:2]');
+    expect(r.stripped).toEqual([]);
   });
 
   test('every capture reads the same R; strip of one never hides text from another; overlapping strips remove the union', async () => {
@@ -489,8 +551,38 @@ describe('commit stage (§9.3–§9.5)', () => {
       expect([r.status, r.discarded, r.commit]).toEqual(['discarded', why, null]);
       expect(r.state_after).toEqual(r.state_before);
       expect(r.state_after.chat.visits).toBe(0);
-      expect(r.stored).toBeUndefined();
+      expect(r.captures).toEqual([]);
+      // ST12: only a stopped reply is kept (stored); the others have no stored text.
+      if (why !== 'stopped') expect(r.stored).toBeUndefined();
     }
+  });
+
+  test('ST12: a stopped reply the host keeps is stored after `stored` transforms, with no captures and no commit', async () => {
+    // §9.3 "a stopped reply that the host keeps is stored after `stored` transforms, with no captures and no commit".
+    const loaded = load(
+      {
+        captures: CAPTURES,
+        transforms: [{ id: 'show_mood', find: 'mood=calm', replace: 'mood={{ chat.mood }}!', inputs: ['assistant'], effects: ['stored'], profile: 'portable' }],
+      },
+      COUNTER,
+    );
+    const seen: unknown[] = [];
+    const hooks: StateHooks = { ...NO_TEXT_HOOKS, applyStored: (t, ctx) => (seen.push(ctx.state.chat), `${t}|stored`), applyDisplay: (t) => `<${t}>` };
+    const r = await commitText(loaded, '', { reply: { text: 'Cut off [MOOD:glad] mid', status: 'stopped' }, hooks });
+    expect([r.status, r.discarded, r.commit]).toEqual(['discarded', 'stopped', null]);
+    // No capture ran: the tag is neither applied nor stripped, and the trace has no capture.
+    expect(r.captures).toEqual([]);
+    expect(r.stripped).toEqual([]);
+    expect(r.raw).toBe('Cut off [MOOD:glad] mid');
+    expect(r.stored).toBe('Cut off [MOOD:glad] mid|stored');
+    // rp-core reading: the kept message is shown like any other, so it gets display text too.
+    expect(r.display).toBe('<Cut off [MOOD:glad] mid|stored>');
+    // The transforms read the baseline: no staged write (visits) and no capture (mood) reached it.
+    expect(seen).toEqual([expect.objectContaining({ visits: 0, mood: 'calm' })]);
+    expect(r.state_after).toEqual(r.state_before);
+    // With the preset's own transforms (default hooks): the `stored` transform runs on the text.
+    const real = await commitText(loaded, '', { reply: { text: 'x mood=calm [MOOD:glad]', status: 'stopped' }, hooks: { match: inProcess } });
+    expect(real.stored).toBe('x mood=calm! [MOOD:glad]');
   });
 
   test('S0: no template writes, no capture ops, no picks; tags are still stripped; state.unsupported', async () => {
@@ -542,34 +634,111 @@ describe('commit stage (§9.3–§9.5)', () => {
 
 // ---------------------------------------------------------------------------------------------------- continue
 
-describe('continue (§8.2, §9.4, §9.5)', () => {
-  test('captures re-run over the raw original plus the raw continuation from the baseline; the commit replaces the old one', async () => {
-    const loaded = load({ captures: CAPTURES }, COUNTER);
-    // The original reply: a normal generation from the defaults.
-    const first = await commitText(loaded, 'Start [ITEM:rope] and');
-    expect(first.state_after.chat).toMatchObject({ visits: 1, items: ['rope'] });
+describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
+  // ST8: "A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to the
+  // template part; captures re-run over the target's raw reply followed by the raw continuation, from the target's
+  // baseline plus that template part, and their result replaces the target's capture part."
+  const CONT_BLOCKS = [
+    ...COUNTER,
+    { id: 'cont', on: ['continue'], content: '{{#set chat.mood = "cont"}}{{ pick(["friend", "stranger"], "who") }} {{ pick(["p", "q"], "extra") }}' },
+  ];
+  const CONT_CAPTURES = [...CAPTURES, { id: 'v', pattern: '\\[V\\]', ops: [{ op: 'add', var: 'chat.visits', value: '10' }] }];
+
+  test('continueSnapshot: the baseline plus the target\'s template part and picks, without its capture part', () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    const baseline = initialSnapshot(loaded);
+    const target = { id: 'a1', commit: { template: [{ op: 'set', var: 'chat.visits', value: 1 }], picks: { who: 'friend' }, captures: [{ op: 'push', var: 'chat.items', value: 'rope' }] } as Commit };
+    const r = continueSnapshot(loaded, baseline, target, '/history/1');
+    expect(r.snapshot.chat).toMatchObject({ visits: 1, items: [] });
+    expect(r.snapshot.picks).toEqual({ who: 'friend' });
+    expect(r.commit).toEqual(target.commit);
+    expect(r.diagnostics).toEqual([]);
+    // A target without a commit adds nothing; a template op that no longer applies is a state.replay warning.
+    expect(continueSnapshot(loaded, baseline, { id: 'a1' }, '/history/1')).toEqual({ snapshot: baseline, commit: null, diagnostics: [] });
+    const gone = continueSnapshot(loaded, baseline, { id: 'a1', commit: { template: [{ op: 'set', var: 'chat.gone', value: 1 }] } }, '/history/1');
+    expect(gone.diagnostics.map((d) => [d.code, d.path])).toEqual([['state.replay', '/history/1/commit/template/0']]);
+    // A malformed commit is an input error; on swipes the active swipe's commit counts.
+    expect(() => continueSnapshot(loaded, baseline, { id: 'a1', commit: { template: 'x' } }, '/history/1')).toThrow(StateInputError);
+    const sw = continueSnapshot(loaded, baseline, { id: 'a1', active: 0, swipes: [{ content: 'a', commit: { picks: { who: 'stranger' } } }, { content: 'b' }] }, '/history/1');
+    expect(sw.snapshot.picks).toEqual({ who: 'stranger' });
+  });
+
+  test('the target\'s template part and picks are kept, its own writes appended; captures re-run from the baseline plus that template part', async () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    // The original reply: a normal generation from the defaults (count: visits 1, pick who; [V] adds 10).
+    const raw = 'Start [ITEM:rope] [V] and';
+    const first = await commitText(loaded, raw);
+    expect(first.state_after.chat).toMatchObject({ visits: 11, items: ['rope'] });
+    const who = first.commit!.picks.who!;
     const history: HistoryMessage[] = [
       { id: 'u1', role: 'user', content: 'hi' },
       { id: 'a1', role: 'assistant', content: first.stored! },
     ];
-    // The continue assembly starts from the message's baseline (the state before it).
-    const baseline = replaySnapshot(loaded, []).snapshot;
-    const asm = await assembleFor(loaded, { snapshot: baseline, history, gen: { type: 'continue', target: 'a1' } });
-    const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more [ITEM:lamp]' }, original: 'Start [ITEM:rope] and', char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
-    expect(r.raw).toBe('Start [ITEM:rope] and more [ITEM:lamp]');
+    const baseline = initialSnapshot(loaded);
+    const cs = continueSnapshot(loaded, baseline, { id: 'a1', commit: first.commit }, '/history/1');
+    // §8.2: the continue assembly's snapshot includes the target's template part and picks.
+    const asm = await assembleFor(loaded, { snapshot: cs.snapshot, history, gen: { type: 'continue', target: 'a1' } });
+    const ext = asm.extensions['rp-core'];
+    expect(ext.snapshot.chat.visits).toBe(1);
+    // `who` is kept (no draw); `extra` is new to this assembly and is staged.
+    expect(ext.draws.map((d) => d.fn)).toEqual(['pick']);
+    expect(Object.keys(ext.staged.picks)).toEqual(['extra']);
+    const r = await commitReply({
+      loaded,
+      assembly: asm,
+      gen: { type: 'continue' },
+      reply: { text: ' more [ITEM:lamp]' },
+      original: raw,
+      continued: { baseline, commit: first.commit },
+      char: 'Mara',
+      user: 'Ilya',
+      hooks: NO_TEXT_HOOKS,
+    });
+    expect(r.raw).toBe('Start [ITEM:rope] [V] and more [ITEM:lamp]');
     expect(r.replaces).toBe('a1');
-    expect(r.commit!.captures).toEqual([
-      { op: 'push', var: 'chat.items', value: 'rope' },
-      { op: 'push', var: 'chat.items', value: 'lamp' },
-    ]);
-    // Nothing applied twice: rope once.
-    expect(r.state_after.chat.items).toEqual(['rope', 'lamp']);
-    // The literal reading loses the original assembly's template write and pick: `count` does not run on continue.
-    expect(r.commit!.template).toEqual([]);
-    expect(r.commit!.picks).toEqual({});
-    expect(r.state_after.chat.visits).toBe(0);
-    expect(r.state_after.picks).toEqual({});
-    expect(r.stored).toBe('Start  and more');
+    expect(r.commit).toEqual({
+      template: [
+        { op: 'set', var: 'chat.visits', value: 1 },
+        { op: 'set', var: 'chat.mood', value: 'cont' },
+      ],
+      // rp-core reading (the text is silent on picks the continue assembly stages itself): they join the kept picks.
+      picks: { who, extra: ext.staged.picks.extra! },
+      captures: [
+        { op: 'push', var: 'chat.items', value: 'rope' },
+        { op: 'push', var: 'chat.items', value: 'lamp' },
+        { op: 'add', var: 'chat.visits', value: 10 },
+      ],
+    });
+    // Nothing applied twice: the template write once, [V] once, rope once.
+    expect(r.state_before).toEqual(baseline);
+    expect(r.state_after.chat).toMatchObject({ visits: 11, items: ['rope', 'lamp'], mood: 'cont' });
+    expect(r.state_after.picks).toEqual({ who, extra: ext.staged.picks.extra! });
+    expect(r.stored).toBe('Start   and more');
+  });
+
+  test('without `continued`, the assembly snapshot is taken as the baseline and the target as having an empty commit', async () => {
+    const loaded = load({ captures: CAPTURES }, COUNTER);
+    const history: HistoryMessage[] = [
+      { id: 'u1', role: 'user', content: 'hi' },
+      { id: 'a1', role: 'assistant', content: 'Start and' },
+    ];
+    const asm = await assembleFor(loaded, { snapshot: initialSnapshot(loaded), history, gen: { type: 'continue', target: 'a1' } });
+    const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more [ITEM:lamp]' }, original: 'Start [ITEM:rope] and', char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
+    expect(r.commit).toEqual({ template: [], picks: {}, captures: [{ op: 'push', var: 'chat.items', value: 'rope' }, { op: 'push', var: 'chat.items', value: 'lamp' }] });
+  });
+
+  test('a discarded continue leaves the target as it was: the state is the baseline plus the target\'s commit', async () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    const commit: Commit = { template: [{ op: 'set', var: 'chat.visits', value: 1 }], picks: { who: 'friend' }, captures: [{ op: 'push', var: 'chat.items', value: 'rope' }] };
+    const baseline = initialSnapshot(loaded);
+    const history: HistoryMessage[] = [{ id: 'a1', role: 'assistant', content: 'Start and' }];
+    const asm = await assembleFor(loaded, { snapshot: continueSnapshot(loaded, baseline, { id: 'a1', commit }, '/history/0').snapshot, history, gen: { type: 'continue', target: 'a1' } });
+    const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' cut [ITEM:x]', status: 'stopped' }, original: 'Start [ITEM:rope] and', continued: { baseline, commit }, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
+    expect([r.status, r.discarded, r.commit, r.replaces]).toEqual(['discarded', 'stopped', null, undefined]);
+    expect(r.state_after.chat).toMatchObject({ visits: 1, items: ['rope'] });
+    expect(r.state_after).toEqual(r.state_before);
+    // ST12 for a stopped continue (rp-core reading): the continuation alone is stored; the target keeps its text.
+    expect(r.stored).toBe(' cut [ITEM:x]');
   });
 });
 
@@ -674,6 +843,44 @@ describe('case integration', () => {
     expect(r.assembly!.messages[0]!.content).toBe('mood=two items=x,y who=c');
   });
 
+  test('IN1: a case `state` is the state before the first history message; the history\'s commits replay on top of it', async () => {
+    // tests/FORMAT.md: "`state` is the state before the first history message; the runner replays the history's
+    // commits on top of it." A partial `state.chat` is completed from the declared defaults (rp-core reading).
+    const r = await runCase(
+      caseDoc({
+        state: { chat: { mood: 'pinned', items: ['p'], visits: 5 }, picks: { who: 'b' } },
+        history: [
+          { id: 'm0', role: 'assistant', content: 'a', commit: { template: [], picks: {}, captures: [{ op: 'push', var: 'chat.items', value: 'x' }] } },
+          { id: 'm1', role: 'user', content: 'b' },
+        ],
+      }),
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.assembly!.extensions['rp-core'].snapshot).toEqual({ chat: { mood: 'pinned', items: ['p', 'x'], hp: 10, notes: null, world: {}, flag: false, blob: null, visits: 5 }, picks: { who: 'b' } });
+    expect(r.assembly!.messages[0]!.content).toBe('mood=pinned items=p,x who=b');
+  });
+
+  test('ST10: in a case, a commit op that no longer applies is a state.replay warning, not a case error; malformed commits still are', async () => {
+    const r = await runCase(
+      caseDoc({
+        history: [
+          { id: 'm0', role: 'assistant', content: 'a', commit: { template: [{ op: 'set', var: 'chat.retired', value: 1 }], picks: {}, captures: [{ op: 'set', var: 'chat.mood', value: 'one' }] } },
+          { id: 'm1', role: 'user', content: 'b', manual: { ops: [{ op: 'push', var: 'chat.mood', value: 'x' }] } },
+        ],
+      }),
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.ran).toBe(true);
+    expect(r.assembly!.extensions['rp-core'].snapshot.chat.mood).toBe('one');
+    // The replay's diagnostics come after the load's and before the assembly's.
+    expect(r.diagnostics.filter((d) => d.code === 'state.replay').map((d) => [d.id, d.path, (d.data as { part: string }).part])).toEqual([
+      ['m0', '/history/0/commit/template/0', 'template'],
+      ['m1', '/history/1/manual/ops/0', 'manual'],
+    ]);
+    // Per-message states for the prompt effect replay prefixes of the same history: no duplicate reports.
+    expect(r.diagnostics.filter((d) => d.code === 'state.replay')).toHaveLength(2);
+  });
+
   test('regenerate: the snapshot is the baseline before the replaced message; a malformed commit is a case error', async () => {
     const history = [
       { id: 'm0', role: 'assistant', content: 'a', commit: commitOf('one') },
@@ -687,7 +894,7 @@ describe('case integration', () => {
     expect(bad.errors).toEqual([{ path: '/history/0/commit/template', message: expect.stringContaining('list of ops') }]);
   });
 
-  test('continue in a case: the raw original (`raw`) plus the continuation; the commit replaces the message\'s', async () => {
+  test('continue in a case (ST8): the target\'s template part and picks are kept; captures re-run over `raw` plus the continuation', async () => {
     const r = await runCase(
       caseDoc({
         history: [
@@ -699,22 +906,45 @@ describe('case integration', () => {
       }),
     );
     expect(r.errors).toEqual([]);
+    // The snapshot holds the target's template write and pick (not its capture part), so `state` reads who=a.
+    const ext = r.assembly!.extensions['rp-core'];
+    expect(ext.snapshot).toMatchObject({ chat: { visits: 1, items: [] }, picks: { who: 'a' } });
+    expect(ext.draws).toEqual([]);
+    expect(r.assembly!.messages[0]!.content).toBe('mood=calm items= who=a');
     const c = r.commit!;
     expect(c.replaces).toBe('m1');
-    // `state` runs on continue and its pick draws again from the baseline (which has no pick): the stored pick may change.
-    const commit = c.commit as unknown as Commit;
-    expect(commit.template).toEqual([]);
-    expect(Object.keys(commit.picks)).toEqual(['who']);
-    expect(commit.captures).toEqual([{ op: 'push', var: 'chat.items', value: 'rope' }, { op: 'push', var: 'chat.items', value: 'lamp' }]);
-    expect(c.state_after).toMatchObject({ chat: { visits: 0, items: ['rope', 'lamp'] } });
+    expect(c.commit).toEqual({ template: [{ op: 'set', var: 'chat.visits', value: 1 }], picks: { who: 'a' }, captures: [{ op: 'push', var: 'chat.items', value: 'rope' }, { op: 'push', var: 'chat.items', value: 'lamp' }] });
+    expect(c.state_after).toEqual(expect.objectContaining({ chat: expect.objectContaining({ visits: 1, items: ['rope', 'lamp'] }), picks: { who: 'a' } }));
     expect(c.stored).toBe('Go  and on');
+    // A malformed target commit is a case error.
+    const bad = await runCase(caseDoc({ history: [{ id: 'm1', role: 'assistant', content: 'Go', commit: { template: 'x' } }], gen: { type: 'continue', target: 'm1' } }));
+    expect([bad.ran, bad.errors.map((e) => e.path)]).toEqual([false, ['/history/0/commit/template']]);
+  });
+
+  test('N-9.4-5: with reply.includes_prefill, the assembled prefill is removed from the reply before captures (R is without it)', async () => {
+    // §9.4 "`R` is the text the model returned, without the prefill".
+    const withPrefill = { ...presetDoc, blocks: [...presetDoc.blocks, { id: 'prefill', role: 'assistant', content: 'Mara:' }] };
+    const doc = (reply: Record<string, unknown>) => caseDoc({ preset: { inline: withPrefill }, history: [{ id: 'm0', role: 'user', content: 'hi' }], reply });
+    const r = await runCase(doc({ text: 'Mara: [MOOD:glad] hello', includes_prefill: true }));
+    expect(r.errors).toEqual([]);
+    expect(r.assembly!.messages.at(-1)).toEqual({ role: 'assistant', content: 'Mara:' });
+    expect(r.commit!.raw).toBe(' [MOOD:glad] hello');
+    // Ranges are counted in R, not in the text with the prefill.
+    expect((r.commit!.captures as Array<{ id: string; ranges: unknown }>).find((c) => c.id === 'mood')!.ranges).toEqual([[1, 12]]);
+    // rp-core reading: the stored message is made from R, so it does not carry the prefill either.
+    expect(r.commit!.stored).toBe('hello');
+    // Without includes_prefill the text is R as given.
+    const plain = await runCase(doc({ text: 'Mara: [MOOD:glad] hello', includes_prefill: false }));
+    expect(plain.commit!.raw).toBe('Mara: [MOOD:glad] hello');
+    // A reply that claims to include the prefill but does not start with it is a case error.
+    const bad = await runCase(doc({ text: 'Someone: hello', includes_prefill: true }));
+    expect([bad.ran, bad.errors.map((e) => e.path)]).toEqual([false, ['/reply/text']]);
   });
 
   test('Lantern with the default hooks: messages, commit, state after, stored and display equal the expectations', async () => {
     const r = await runCaseFile(join(ROOT, 'test', 'fixtures', 'mors', 'tests', 'preset', 'cases', 'lantern.case.json'));
     expect(r.errors).toEqual([]);
-    // AS1-PENDING: lore_after is `source_empty` in the vendored case; drop the filter once rp-core's AS1 change lands.
-    expect((r.differences ?? []).filter((d) => d.path !== '/blocks/lore_after/reason')).toEqual([]);
+    expect(r.differences ?? []).toEqual([]);
     expect(r.run!.notRun).toEqual([]);
   });
 });

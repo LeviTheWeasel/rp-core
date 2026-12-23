@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Public entry points of the MORS Preset v0 module (spec §3, §4, §7.8, §14; lead's note D-269, D-271, D-279).
+// Public entry points of the MORS Preset 0.1 module (spec §3, §4, §7.8, §9, §14, vendored at
+// test/fixtures/mors/spec/preset/0.1/spec.md; lead's note D-269, D-271, D-279; rev2 items ST8, ST10, IN1).
 //
 // - loadPreset(source): JSON text (a string) or a parsed document (anything else) → schema → static checks →
 //   MORS Logic and regex checks (check.ts) → a PresetLoad. The loaded preset carries every compiled unit
@@ -13,8 +14,10 @@
 // - assemble(input): one generation (§5, §6, §8) → AssemblyResult (assemble.ts; D-273, D-278), with budget.ts (§8.3).
 // - runCase / runCaseFile / compareCase: the conformance case format `mors.preset.case` 0.1 (case.ts; D-277).
 // - sanitizeDisplay: the §11.4 floor for any view that shows display text (sanitize.ts).
-// - State (state.ts; §9, D-274): replaySnapshot / replayStates (§9.6), commitReply (§9.3–§9.5: captures, strip,
-//   tidy, stored and display), reprocess and manualCommit (§9.7), and the ops, conversions and RFC 6902 patch.
+// - State (state.ts; §9, D-274): replaySnapshot / replayStates (§9.6, with `state.replay` diagnostics, ST10),
+//   continueSnapshot (§8.2, ST8), commitReply (§9.3–§9.5: captures, strip, tidy, stored and display), reprocess and
+//   manualCommit (§9.7), the case hooks (replayCaseHistory from a case's `state`, IN1; commitCaseReply), and the
+//   ops, conversions and RFC 6902 patch.
 // - Transforms (transforms.ts; §10, D-275, D-276): applyEffect over targets, applyStored / displayText on one text,
 //   textEffect (the commit stage's stored / display hook), the assembly's prompt hook (applyPromptTransforms,
 //   createPromptTransforms with per-message states) and listTransforms.
@@ -75,6 +78,7 @@ export {
   runCase,
   runCaseFile,
   validateCase,
+  type CaseAssemblyExtension,
   type CaseDifference,
   type CaseDocument,
   type CaseError,
@@ -106,8 +110,10 @@ export {
   applyCommitOp,
   applyCommitOps,
   applyManual,
+  caseStartState,
   commitCaseReply,
   commitReply,
+  continueSnapshot,
   convertCaptured,
   deepMerge,
   defaultChatState,
@@ -132,12 +138,16 @@ export {
   type CaptureError,
   type CaptureRun,
   type CaptureTrace,
+  type CaseReplay,
   type Commit,
   type CommitOp,
   type CommitOutcome,
   type CommitReplyArgs,
+  type ContinueTarget,
   type ManualCommit,
   type RegexMatcher,
+  type ReplayFailure,
+  type ReplayResult,
   type ReplyStatus,
   type ReprocessArgs,
   type ReprocessOutcome,

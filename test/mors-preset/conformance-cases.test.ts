@@ -7,17 +7,12 @@
 // pinned here too: `reading` annotations on expected items and the top-level `readings` map are never compared, and
 // an expected `commit.capture_error` is compared on the fields it lists (§9.4 step 3, D-274).
 //
-// KNOWN lists case pointers whose result is known to differ from the vendored expectation after the 2026-12-23
-// revision. A difference is "covered" by an entry when its path equals the entry's pointer or lies under it; any
-// uncovered difference fails. Each entry names the decision and a state:
-// - 'stale': the vendored expectation is stale (MORS tests/README.md "Status: expectations partly stale", plus the
-//   pointers the rev2 findings add); the case must differ under the pointer (the test asserts it), so one that starts
-//   passing is noticed;
-// - 'pending-behaviour': stale too, but rp-core's behaviour change for that decision has not landed yet, so the old
-//   expectation may still pass; either result is accepted until the entry is re-checked and set to 'stale';
-// - 'rp-core-behind': the vendored expectation is current (MORS already updated it) and rp-core has not caught up
-//   yet; either result is accepted, and the entry is deleted once the case passes there.
-// The list is emptied when the regenerated tests are re-vendored from MORS (branch tests-rev2).
+// KNOWN lists the case pointers whose vendored expectation the 2026-12-23 revision (MORS 7d8c3aa) decided
+// differently: the cases MORS tests/README.md lists as stale ("Status: expectations partly stale"), at the pointers
+// rp-core now differs. A difference is "covered" by an entry when its path equals the entry's pointer or lies under
+// it; any uncovered difference fails, and every entry must still differ (the test asserts it), so one that starts
+// passing is noticed. Each entry names the decision and why the expectation is stale. The list is emptied when the
+// regenerated tests are re-vendored from MORS (branch tests-rev2).
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -29,30 +24,20 @@ const FILES = readdirSync(CASES)
   .filter((f) => f.endsWith('.case.json'))
   .sort();
 
-type Known = { file: string; pointer: string; decision: string; state: 'stale' | 'pending-behaviour' | 'rp-core-behind' };
+type Known = { file: string; pointer: string; decision: string; why: string };
 
 /** Case pointers known to differ from the vendored expectation (see the header). */
 const KNOWN: Known[] = [
-  // AS1: a source block with empty text is `source_empty`; MORS updated these, rp-core still says `empty`.
-  { file: 'ferry-options.case.json', pointer: '/blocks/lore_before/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'ferry-options.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'lantern.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'ledger-continue.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'ledger-state.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'signpost-transforms.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'tinker-logic.case.json', pointer: '/blocks/lore_before/reason', decision: 'AS1', state: 'rp-core-behind' },
-  { file: 'tinker-logic.case.json', pointer: '/blocks/lore_after/reason', decision: 'AS1', state: 'rp-core-behind' },
-  // Stale expectations.
-  { file: 'tinker-logic.case.json', pointer: '/messages/1', decision: 'G1', state: 'pending-behaviour' },
-  { file: 'lighthouse-layout.case.json', pointer: '/messages', decision: 'AS2', state: 'pending-behaviour' },
-  { file: 'lighthouse-layout.case.json', pointer: '/blocks/memory_wrap', decision: 'AS2', state: 'pending-behaviour' },
-  { file: 'ledger-state.case.json', pointer: '/stored', decision: 'ST4b', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/snapshot', decision: 'ST8', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/messages/0', decision: 'ST8', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/draws', decision: 'ST8', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/staged', decision: 'ST8', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/commit', decision: 'ST8', state: 'pending-behaviour' },
-  { file: 'ledger-continue.case.json', pointer: '/state_after', decision: 'ST8', state: 'pending-behaviour' },
+  { file: 'tinker-logic.case.json', pointer: '/messages/1', decision: 'G1', why: '§7.1: the block {{/set}} line is standalone, so the blank line after "- 2" goes' },
+  { file: 'lighthouse-layout.case.json', pointer: '/messages', decision: 'AS2', why: '§6.1: the whitespace-only memory source is empty, so message 4 "Memory: [   ]" goes (20 → 19)' },
+  { file: 'lighthouse-layout.case.json', pointer: '/blocks/memory_wrap', decision: 'AS2', why: '§6.1: memory_wrap is `source_empty`, not a laid-out block' },
+  { file: 'ledger-state.case.json', pointer: '/stored', decision: 'ST4b', why: '§9.4: a failed capture set strips nothing; stored is the stored transforms over raw R' },
+  { file: 'ledger-continue.case.json', pointer: '/snapshot', decision: 'ST8', why: '§9.4: the continue snapshot is baseline + the target\'s template part and picks' },
+  { file: 'ledger-continue.case.json', pointer: '/messages/0', decision: 'ST8', why: '§9.4: the kept picks (Sef, fog) and visit 1 show in the main block' },
+  { file: 'ledger-continue.case.json', pointer: '/draws', decision: 'ST8', why: '§9.4: the target\'s picks are kept, so pick() draws nothing' },
+  { file: 'ledger-continue.case.json', pointer: '/staged', decision: 'ST8', why: '§9.4: nothing new is staged when the picks are kept' },
+  { file: 'ledger-continue.case.json', pointer: '/commit', decision: 'ST8', why: '§9.4: the commit keeps the target\'s template part and picks; captures re-run' },
+  { file: 'ledger-continue.case.json', pointer: '/state_after', decision: 'ST8', why: '§9.4: state after follows the kept template part and picks' },
 ];
 
 const covers = (k: Known, path: string): boolean => path === k.pointer || path.startsWith(`${k.pointer}/`);
@@ -78,8 +63,8 @@ describe('conformance cases', () => {
       const paths = (r.differences ?? []).map((d) => d.path);
       expect(uncovered(f, paths)).toEqual([]);
       expect(r.run!.notRun).toEqual([]);
-      // A 'stale' entry must still differ: one that starts passing is noticed.
-      const passing = KNOWN.filter((k) => k.file === f && k.state === 'stale' && !paths.some((p) => covers(k, p)));
+      // Every entry must still differ: one that starts passing is noticed.
+      const passing = KNOWN.filter((k) => k.file === f && !paths.some((p) => covers(k, p)));
       expect(passing.map((k) => `${k.pointer} (${k.decision})`)).toEqual([]);
     });
 

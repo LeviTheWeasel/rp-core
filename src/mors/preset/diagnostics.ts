@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Diagnostics of the MORS Preset v0 module (spec §14; lead's note .notes/preset-v0-decisions.md D-271). Every
-// stage (load, Logic, assembly, state, transforms) reports through one collector, so a run's diagnostics come out
-// in the order they were found. A diagnostic names the item it is about (block, option, capture, transform or
-// variable id), a JSON pointer into the preset file, and for templates a source position.
+// Diagnostics of the MORS Preset 0.1 module (spec §14, MORS 7d8c3aa; lead's note .notes/preset-v0-decisions.md D-271;
+// rev2 items TR6 `transform.error`, ST10 `state.replay`). Every stage (load, Logic, assembly, state, transforms)
+// reports through one collector, so a run's diagnostics come out in the order they were found. A diagnostic names the
+// item it is about (block, option, capture, transform or variable id), a JSON pointer into the preset file, and for
+// templates a source position.
 
 /** Severity, as §14 gives it per code. */
 export type MorsLevel = 'error' | 'warning' | 'info';
@@ -41,6 +42,7 @@ export const CODE_LEVELS: Readonly<Record<string, MorsLevel>> = {
   'budget.overflow': 'warning',
   'state.unsupported': 'warning',
   'state.level': 'warning',
+  'state.replay': 'warning',
   'capture.error': 'error',
   'transform.timeout': 'warning',
   'transform.not_portable': 'warning',

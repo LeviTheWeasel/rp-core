@@ -6,16 +6,20 @@
 // validate it (schema, static checks, MORS Logic and regex checks; src/mors/preset) and print its diagnostics.
 // Nothing in the preset is evaluated or written anywhere.
 //
-// `rp-core preset run <case.json> [--json]` (D-277, D-279; spec §5, §6, §8): run one `mors.preset.case` file
-// (src/mors/preset/case.ts): the assembly, then the commit stage when the case has a reply and this build has it.
-// Text mode prints the message list (index, role, origin, content indented) and the block decisions, then the
+// `rp-core preset run <case.json> [--json]` (D-277, D-279; spec §5, §6, §8, §9.3, §9.6; tests/FORMAT.md; rev2 items
+// IN1, ST10, ST12, N-9.4-5, N-5.3-1): run one `mors.preset.case` file (src/mors/preset/case.ts): the history's commits
+// replayed from the case's `state` or the defaults (ops that no longer apply are `state.replay` diagnostics), the
+// assembly, then the commit stage when the case has a reply and this build has it.
+// Text mode prints the message list (index, role, origin, content indented) and the block decisions (an
+// `override_applied` / `override_blocked` reason is named once, as `override applied|blocked`; N-5.3-1), then the
 // diagnostics as in check; with a commit stage, each capture (matches and ops, or why not), the state after the
-// reply (or why it was discarded) and the stored text; display text, if any, is shown through the §11.4 floor
-// (sanitize.ts). Every id and value from the case is shown terminal-safe. While a case runs, SIGINT, SIGTERM and
-// SIGHUP kill the regex child before the CLI exits. --json prints the
+// reply (or why it was discarded) and the stored text (a kept stopped reply has one too); display text, if any, is
+// shown through the §11.4 floor (sanitize.ts). Every id and value from the case is shown terminal-safe. While a case
+// runs, SIGINT, SIGTERM and SIGHUP kill the regex child before the CLI exits. --json prints the
 // whole result; its display text is raw and listed under "untrusted". Exit 0 without error-level diagnostics, 1
 // with any, 5 when the case can't be read, is not a valid case or can't run (its preset unreadable or invalid in
-// shape, a history that needs replay), 64 for a flag mistake.
+// shape, a malformed history commit, a history that needs replay, a reply that does not start with the prefill it
+// says it includes), 64 for a flag mistake.
 //
 // Output: text mode prints one line per diagnostic on stdout, `level code id path line:col message`, with `-` for
 // a field the diagnostic does not have, and a summary line on stderr (`<file>: N errors, N warnings, N info`, then
@@ -201,8 +205,8 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
   const width = Math.max(...ext.blocks.map((b) => b.id.length), 2);
   for (const b of ext.blocks) {
     const where = b.messages.length > 0 ? ` -> #${b.messages.map((n) => n + 1).join(',')}` : '';
-    // `override_applied` with the override named says the same thing twice: name it once.
-    const reason = b.reason === 'override_applied' && b.override ? '' : (b.reason ?? '');
+    // `override_applied` / `override_blocked` with the override named says the same thing twice: name it once.
+    const reason = (b.reason === 'override_applied' || b.reason === 'override_blocked') && b.override ? '' : (b.reason ?? '');
     const what = [b.ran ? 'ran' : 'skipped', b.phase !== 'normal' ? b.phase : '', reason, b.override ? `override ${b.override}` : ''].filter((x) => x !== '').join(' ');
     io.out.write(`  ${terminalSafe(b.id.padEnd(width))}  ${terminalSafe(what)}${where}\n`);
   }

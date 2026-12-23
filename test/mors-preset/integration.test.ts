@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The state and transform stages wired together through the conformance case runner (MORS Preset v0 spec §9.4,
-// §9.6, §10.1–§10.3; lead's note D-274, D-276, D-277, D-279): the prompt effect inside the assembly reads, per
-// history message, the state for the history that ends at it (S2, replayed) or the snapshot (pinned state, S1);
-// the case's transform budget reaches the prompt effect; the stored effect runs after the captures' strip and
-// the display effect reads the state after the reply's commit; `expect.captures` is compared item by item; the
-// `preset run` text view shows the state after the reply; and `rp-core preset test <case.json|dir>...` prints pass / fail per case with the first difference and its exit
-// codes. Presets and cases are Lantern (CC0) and small ones written for this test.
+// The state and transform stages wired together through the conformance case runner (MORS Preset 0.1 spec §9.4, §9.6,
+// §10.1–§10.3; tests/FORMAT.md; lead's note D-274, D-276, D-277, D-279; rev2 items IN1, ST12): the prompt effect inside
+// the assembly reads, per history message, the state for the history that ends at it (S2, replayed from the case's
+// `state` or the defaults) or the snapshot (S1); the case's transform budget reaches the prompt effect; the stored
+// effect runs after the captures' strip and the display effect reads the state after the reply's commit; a stopped
+// reply is kept (stored, no commit); `expect.captures` is compared item by item; the `preset run` text view shows the
+// state after the reply; and `rp-core preset test <case.json|dir>...` prints pass / fail per case with the first
+// difference and its exit codes. Presets and cases are Lantern (CC0) and small ones written for this test.
 
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -95,9 +96,23 @@ describe('the prompt effect in a case', () => {
     expect(contents(r)).toEqual(['Narrate.', '[n=1] one', 'go on', '[n=2] two', 'and?']);
   });
 
-  test('a pinned state and S1 read the snapshot for every message; S0 reads the declared default', async () => {
-    const pinned = await runCase(caseDoc({ state: { chat: { n: 9 }, picks: {} } }));
-    expect(contents(pinned)).toEqual(['Narrate.', '[n=9] one', 'go on', '[n=9] two', 'and?', '[n=9] three', 'more']);
+  test('a pinned state is the start the commits replay on (IN1); S1 reads the snapshot for every message; S0 reads the declared default', async () => {
+    // IN1 (tests/FORMAT.md): `state` is the state before the first history message, so the commits still replay on
+    // top of it and each message reads its own state.
+    const pinned = await runCase(caseDoc({ state: { chat: { n: 9, tag: 'none' }, picks: {} } }));
+    expect(contents(pinned)).toEqual(['Narrate.', '[n=1] one', 'go on', '[n=2] two', 'and?', '[n=3] three', 'more']);
+    const start = await runCase(
+      caseDoc({
+        state: { chat: { n: 9, tag: 'none' }, picks: {} },
+        history: [
+          { id: 'a0', role: 'assistant', content: 'one' },
+          { id: 'u1', role: 'user', content: 'go on' },
+          { id: 'a2', role: 'assistant', content: 'two', commit: { template: [], picks: {}, captures: [{ op: 'add', var: 'chat.n', value: 1 }] } },
+        ],
+      }),
+    );
+    expect(contents(start)).toEqual(['Narrate.', '[n=9] one', 'go on', '[n=10] two']);
+    expect(start.assembly!.extensions['rp-core'].snapshot.chat.n).toBe(10);
     const s1 = await runCase(caseDoc({ engine: { state_level: 'S1' } }));
     expect(contents(s1)).toEqual(['Narrate.', '[n=3] one', 'go on', '[n=3] two', 'and?', '[n=3] three', 'more']);
     const s0 = await runCase(caseDoc({ engine: { state_level: 'S0' } }));
@@ -107,6 +122,17 @@ describe('the prompt effect in a case', () => {
   test('a caller-supplied prompt hook replaces the case wiring', async () => {
     const r = await runCase(caseDoc(), { hooks: { ...defaultCaseHooks(), applyPromptTransforms: (ts) => ts.map((t) => t.text.toUpperCase()) } });
     expect(contents(r)).toEqual(['Narrate.', 'ONE', 'GO ON', 'TWO', 'AND?', 'THREE', 'MORE']);
+    // Its records are its own business: the case result carries none.
+    expect(r.assembly!.extensions['rp-core']).not.toHaveProperty('transforms');
+  });
+
+  test('N-15-2: the prompt-effect transform records go into the result under extensions["rp-core"].transforms.prompt', async () => {
+    // §15: the assembly stage records "the prompt-effect transform records (history ids, `lore:<id>` for lore entries)".
+    const r = await runCase(caseDoc());
+    expect((r.assembly!.extensions['rp-core'] as { transforms?: unknown }).transforms).toEqual({ prompt: [{ id: 'stamp', messages: ['a0', 'a2', 'a4'], replaced: 3 }] });
+    // Without prompt transforms there are no records and no field.
+    const none = await runCase(caseDoc({ preset: { inline: preset() } }));
+    expect(none.assembly!.extensions['rp-core']).not.toHaveProperty('transforms');
   });
 
   test(
@@ -170,6 +196,24 @@ describe('the commit stage in a case', () => {
     expect(await cmdPresetRun({ io: io2, file: quiet, json: false })).toBe(0);
     expect(io2.stdout()).toContain('commit: discarded (quiet)\n');
     expect(io2.stdout()).not.toContain('state after:');
+    // ST12: a stopped reply is kept; the view says the commit was discarded and still shows its stored text.
+    const stopped = join(tmpHome('rp-core-preset-int-'), 's.case.json');
+    writeFileSync(stopped, JSON.stringify({ ...doc(), reply: { text: 'Cut [N:4]', status: 'stopped' } }));
+    const io3 = memIo();
+    expect(await cmdPresetRun({ io: io3, file: stopped, json: false })).toBe(0);
+    expect(io3.stdout()).toContain('commit: discarded (stopped)\nstored:\n    Cut (tag seen) 4]\n');
+  });
+
+  test('ST12: a stopped reply is stored after the stored transforms, with no captures and no commit; display reads the unchanged state', async () => {
+    const r = await runCase(caseDoc({ ...doc(), reply: { text: 'Four. [N:4]  \nDone.', status: 'stopped' } }));
+    expect(r.errors).toEqual([]);
+    expect(r.commit?.commit).toBeNull();
+    expect(r.commit?.discarded).toBe('stopped');
+    // No capture ran: the tag is neither applied nor stripped, so the stored transform sees it.
+    expect(r.commit?.captures).toEqual([]);
+    expect(r.commit?.stored).toBe('Four. (tag seen) 4]  \nDone.');
+    expect(r.commit?.display).toBe('Four. (tag seen) 4]  \nDone. <i>n=3</i>');
+    expect(r.commit?.state_after).toEqual({ chat: { n: 3, tag: 'none' }, picks: {} });
   });
 
   test('without a reply, a commit-stage expectation is a difference', async () => {
@@ -190,18 +234,13 @@ describe('rp-core preset test', () => {
   const lantern = (): Record<string, unknown> => {
     const d = JSON.parse(readFileSync(LANTERN_CASE, 'utf8')) as Record<string, unknown>;
     d.preset = { path: join(ROOT, 'test', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json') };
-    // AS1-PENDING: the vendored case expects lore_after `source_empty` (AS1); until rp-core's AS1 change lands, the
-    // copies leave that one field unlisted. Drop this and use LANTERN_CASE directly once it passes.
-    const blocks = (d.expect as { blocks: Array<Record<string, unknown>> }).blocks;
-    delete blocks.find((b) => b.id === 'lore_after')!.reason;
     return d;
   };
-  const lanternCopy = (): string => write(dir(), 'lantern.case.json', lantern());
 
   test(
     'Lantern passes; a directory is searched recursively in path order; exit 0',
     async () => {
-      const lanternCase = lanternCopy();
+      const lanternCase = LANTERN_CASE;
       const r = await run(['preset', 'test', lanternCase]);
       expect(r.code).toBe(0);
       expect(r.stdout).toBe(`PASS ${lanternCase} lantern-normal-01\n`);
@@ -236,7 +275,7 @@ describe('rp-core preset test', () => {
       const skipped = write(d, 'skip.case.json', noExpect);
       const invalid = write(d, 'invalid.case.json', { ...lantern(), seed: 3 });
 
-      const lanternCase = lanternCopy();
+      const lanternCase = LANTERN_CASE;
       const r = await run(['preset', 'test', failing, skipped, invalid, lanternCase]);
       expect(r.code).toBe(1);
       const lines = r.stdout.split('\n');
