@@ -1,0 +1,116 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-exempt-01",
+  "description": "Step 8 `budget_exempt`: the merged budget is tokens 100, max_entries 2; an exempt entry (cost 30) and three non-exempt entries of cost 20 at priorities 2, 1, 0. The exempt entry always fits and does not count toward max_entries. The costs were chosen so that admission is the same whether or not the exempt entry's cost is subtracted from the room left (LS-56): only the expected `budget_used` (and any `cost.left`) depends on it. Open points touched: LS-56 (affects budget_used only), LS-61 (reason name for a max_entries cut). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-exempt.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The harbour office smells of ink."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And of fish."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Everything here smells of fish."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Ask the chandler about the beacon, the pilot and the mooring fees."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "town/beacon-law": 30,
+      "town/pilots": 20,
+      "town/moorings": 20,
+      "town/chandlery": 20
+    }
+  },
+  "budget": {
+    "tokens": 100,
+    "max_entries": 2
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/beacon-law",
+        "town/moorings",
+        "town/pilots"
+      ]
+    },
+    "texts": {
+      "after_character": "The beacon must be lit whenever a ship is expected, by law.\nMooring fees are paid weekly, in advance.\nPilots are required for any ship over forty tons."
+    },
+    "decisions": [
+      {
+        "entry": "town/beacon-law",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 30
+        }
+      },
+      {
+        "entry": "town/pilots",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 20
+        }
+      },
+      {
+        "entry": "town/moorings",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 20
+        }
+      },
+      {
+        "entry": "town/chandlery",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 20,
+          "left": 30
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 70,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/budget_used": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text): 30 + 20 + 20 = 70 (40 under the other reading)",
+    "/expect/decisions/3": "LS-61: a max_entries cut is reported as budget_cut and the walk continues (step 8 'skipped (budget_cut) and the walk continues'); cost.left is the token room when the entry was tried; left 30 rests on LS-56 (60 under the other reading)",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
+  }
+}

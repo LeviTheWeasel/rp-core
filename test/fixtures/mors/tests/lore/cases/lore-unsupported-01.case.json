@@ -1,0 +1,150 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-unsupported-01",
+  "description": "§4.2 with the Keyword profile. Every entry's keyword is in the buffer except `harbour-gossip`'s (it has only a tag trigger). `weather-luck` uses `probability` and `ferry-rota` uses `group` (Extended): the entry is suppressed, never activated as if the condition were absent. `harbour-gossip` uses a tag trigger (also suppressed). `town-crier` has `emits`, which a Keyword engine simply does not follow. `top-notice` asks for `prompt_top`, a slot outside the Keyword profile: an unsupported ordinary slot falls back to `after_character`. `harbour` is the control. Open points touched: LS-50 (all conditions have non-default values), LS-52 (diagnostic and level for the slot fallback are not named), LS-42 (no level for `lore.unsupported`), LS-54 (Trace makes `unsupported_condition` optional). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/unsupported.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Noon already."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is that the crier?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "It is."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Any notice from the crier about the weather, the ferry or the harbour?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/harbour",
+        "town/town-crier",
+        "town/top-notice"
+      ],
+      "prompt_top": []
+    },
+    "texts": {
+      "after_character": "The harbour is the heart of Brindlemouth.\nThe town crier reads notices at noon on the market steps.\nNotices are nailed to the door of the harbour office.",
+      "prompt_top": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/weather-luck",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "town/ferry-rota",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "town/harbour-gossip",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "town/town-crier",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "crier"
+        ]
+      },
+      {
+        "entry": "town/top-notice",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "notice"
+        ]
+      },
+      {
+        "entry": "town/harbour",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "harbour"
+        ]
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "prob",
+          "town",
+          "weather-luck",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.unsupported",
+        "ref": "town/weather-luck",
+        "feature": "probability"
+      },
+      {
+        "code": "lore.unsupported",
+        "ref": "town/ferry-rota",
+        "feature": "group"
+      },
+      {
+        "code": "lore.unsupported",
+        "ref": "town/harbour-gossip",
+        "feature": "tag"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "prompt_top",
+        "fallback": "after_character"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/by_slot/after_character": "LS-52 + new spec problem `fallback position`: the 4.2 slot exception falls back '(5.1)', and 5.1/Preset 6.3 append fallen-back entries after the target slot's own sorted entries. Other reading (re-slotted before sorting): [town/harbour, town/top-notice, town/town-crier]",
+    "/expect/decisions/0": "4.2: suppressed and reported; LS-54: Trace eligibility/unsupported_condition",
+    "/expect/decisions/1": "4.2: suppressed and reported; LS-54: Trace eligibility/unsupported_condition",
+    "/expect/decisions/2": "4.2: suppressed and reported; LS-54: Trace eligibility/unsupported_condition",
+    "/expect/diagnostics": "LS-42: no level for lore.unsupported (level not compared); 4.2: emits a Keyword engine cannot chain 'are simply not followed', with no diagnostic",
+    "/expect/diagnostics/3": "LS-52: 4.2 sends an unsupported ordinary slot to after_character by reference to 5.1, whose fallback comes 'with lore.unbound_anchor'; level warning from Preset section 14. Other reading: lore.unsupported with feature slot:prompt_top",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)",
+    "/expect/rolls/0": "LS-1: the pass part of the address is 0 for the direct scan, written in decimal",
+    "/expect/texts/after_character": "LS-52 + `fallback position`, as /expect/by_slot/after_character"
+  }
+}

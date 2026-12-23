@@ -1,0 +1,110 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "st-wi-keys-01",
+  "description": "Native snapshot: key matching. Whole words (Latin and Cyrillic), case sensitivity, a regex key, secondary logic, per-entry scan depth, the speaker name in the scan text; every entry blocks recursion. Pins word boundaries and tie order.",
+  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "world",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/wi-keys.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*Mira looks up from the logbook.* You came through that weather? Sit down and dry off."
+    },
+    {
+      "id": "m1",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I tie the boat to the anchor ring outside."
+    },
+    {
+      "id": "m2",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "Good. The old ferry rope rots in this weather."
+    },
+    {
+      "id": "m3",
+      "name": "Traveler",
+      "role": "user",
+      "text": "Мирный вечер, правда? Маяк горит. I set the kettle by the lamppost."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "codepoints/4"
+  },
+  "budget": {
+    "tokens": 949
+  },
+  "expect": {
+    "by_slot": {
+      "before_character": [
+        "world/14",
+        "world/12",
+        "world/10",
+        "world/9",
+        "world/8",
+        "world/7",
+        "world/6",
+        "world/5",
+        "world/4",
+        "world/3",
+        "world/1"
+      ]
+    },
+    "texts": {
+      "before_character": "DEPTH anchor with scanDepth 4.\nSEC and_all (kettle + [lamppost, ferry]).\nSEC not_all (kettle + [lamppost, nope]).\nSEC and_any (kettle + [nope, lamppost]).\nKEY Traveler (only as the speaker name).\nKEY \"old ferry\" (several words).\nKEY маяк (whole word, present).\nKEY мир (whole word; text has мирный).\nKEY /ket+le/i regex.\nKEY KETTLE (case-insensitive).\nKEY lamp (substring allowed)."
+    },
+    "decisions": [
+      {
+        "entry": "world/0",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/2",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/11",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "secondary_logic",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/13",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/5",
+        "result": "delivered",
+        "via": "key",
+        "reading": "captured: the text is delivered although the chat has the key only inside a longer Cyrillic word (Annex A, word boundaries); via is inferred"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/by_slot/before_character": "captured: all entries have order 100; the request lists them in reverse activation order (Annex A, ties in insertion)"
+  }
+}

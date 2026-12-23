@@ -1,0 +1,68 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour signals",
+    "description": "Timed effects for lore-timers-swipe-01 and -02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "lamp",
+      "content": "The harbour lamp is trimmed at dusk and at midnight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ],
+        "timing": {
+          "cooldown": 1
+        }
+      }
+    },
+    {
+      "id": "bell",
+      "content": "The harbour bell is rung once for a ship in, twice for a ship lost.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bell"
+            ]
+          }
+        ],
+        "probability": 0.5,
+        "timing": {
+          "sticky": 1
+        }
+      }
+    },
+    {
+      "id": "ferry",
+      "content": "The ferry sounds its horn three times before it casts off.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferry"
+            ]
+          }
+        ],
+        "probability": 0.5,
+        "timing": {
+          "cooldown": 2
+        }
+      }
+    }
+  ]
+}

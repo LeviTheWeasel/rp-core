@@ -1,0 +1,103 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-window-01",
+  "description": "Step 4 window filter at the bounds: the message count is 5 (given explicitly and equal to the chat length); entries with min_messages 5 and 6, max_messages 5 and 4, and both bounds 3..7. All `always`. Probes that [min_messages, max_messages] is inclusive. Open points touched: LS-22 (which messages count; sidestepped by an explicit message_count equal to the chat length), LS-34 (Trace reason `window` vs `delay`). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/window.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Come in out of the rain."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Thank you. Is there room by the fire?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Always. Sit."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What is the dog's name?"
+    },
+    {
+      "id": "m4",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "She has three, and answers to none."
+    }
+  ],
+  "greeting": 0,
+  "message_count": 5,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/both-bounds",
+        "town/max-at-count",
+        "town/min-at-count"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "By now the dog has decided you are a friend.\nNewcomers are offered the bench by the fire.\nVisitors who stay a while learn the tide by ear.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/min-at-count",
+        "result": "delivered",
+        "via": "constant"
+      },
+      {
+        "entry": "town/min-above-count",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "window",
+        "reading": "LS-34: the portable policy reports a failed min_messages as `window`, not the native `delay`"
+      },
+      {
+        "entry": "town/max-at-count",
+        "result": "delivered",
+        "via": "constant"
+      },
+      {
+        "entry": "town/max-below-count",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "window"
+      },
+      {
+        "entry": "town/both-bounds",
+        "result": "delivered",
+        "via": "constant"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/decisions": "LS-22 sidestepped (message_count given, equal to the chat length); LS-33: a failed `window` is reported at eligibility, the only Trace stage that has the reason",
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Kestrel deck",
+    "description": "Candidates for lore-candidates-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "tide-tables",
+      "content": "The Kestrel sails on the morning ebb and returns on the evening flood.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "canal-locks",
+      "content": "Brindlemouth has seven canal locks; the third leaks and everyone knows it.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "locks"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hold",
+      "content": "The hold is kept dry with tarred canvas and stubbornness.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "sail"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stove",
+      "content": "The galley stove only lights after a kick on its left side.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "stove"
+            ]
+          }
+        ]
+      },
+      "enabled": false
+    },
+    {
+      "id": "low-beam",
+      "content": "Newcomers hit their heads on the low beam by the companionway."
+    },
+    {
+      "id": "cook",
+      "content": "The cook, Old Hessa, was a smuggler before she was a cook.",
+      "activation": {
+        "mode": "manual",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cook"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

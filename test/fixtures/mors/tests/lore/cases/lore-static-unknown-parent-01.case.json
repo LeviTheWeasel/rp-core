@@ -1,0 +1,91 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-unknown-parent-01",
+  "description": "§3.1 `unknown_parent`: `salt-cellar` names the parent `pantry`, which no entry has; its key is in the buffer. `spice-rack` has a valid parent (`kitchen`, an entry without activation) and is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-46 (whether parent checks should only warn). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-unknown-parent.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Hungry?"
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Starving."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Then season it yourself."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Pass the salt and the spice, please."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/spice-rack"
+      ]
+    },
+    "texts": {
+      "after_character": "The spice rack holds pepper from the southern traders."
+    },
+    "decisions": [
+      {
+        "entry": "town/salt-cellar",
+        "result": "stopped",
+        "stage": "eligibility"
+      },
+      {
+        "entry": "town/spice-rack",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "spice"
+        ]
+      },
+      {
+        "entry": "town/kitchen",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "ref": "town/salt-cellar",
+        "check": "unknown_parent"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
+    "/expect/decisions/2": "LS-35: an entry without `activation` is never a candidate in Keyword/Extended; reported at match with no_key_match",
+    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
+  }
+}

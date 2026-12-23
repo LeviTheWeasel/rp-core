@@ -1,0 +1,65 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Patterns",
+    "description": "Regex triggers outside the allowed rules for lore-static-regex-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "old-mill",
+      "content": "The old mill burned before anyone now living was born.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(?<=old )mill"
+          }
+        ]
+      }
+    },
+    {
+      "id": "broken-lamp",
+      "content": "The broken lamp at the end of the pier was never replaced.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "lamp("
+          }
+        ]
+      }
+    },
+    {
+      "id": "gull-echo",
+      "content": "Gulls answer each other across the harbour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(gull)\\s\\1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ferry-times",
+      "content": "Ferries leave on the hour from the south pier.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "ferr(y|ies)",
+            "flags": "i"
+          }
+        ]
+      }
+    }
+  ]
+}

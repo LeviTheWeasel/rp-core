@@ -1,0 +1,90 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-greetings-01",
+  "description": "Step 4 greetings filter with selected greeting 1 (m0 is that alternate greeting). Entries list [1], [0, 2], [1, 2], and a `triggered` entry whose key is present lists [0]. Open points touched: LS-32 (index meaning and the no-greeting case; the case selects a greeting and compares indices only). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/greetings.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The storm drove you into the harbour half-drowned. Sit, drink, and stop shaking."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I have never seen waves like that."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The gulls have. They went inland an hour before you came."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Smart gulls."
+    }
+  ],
+  "greeting": 1,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/any-rough-arrival",
+        "town/storm-arrival"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "Arrivals in rough weather are offered dry socks.\nYou arrived in the storm; the harbour still talks about it.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/storm-arrival",
+        "result": "delivered",
+        "via": "constant"
+      },
+      {
+        "entry": "town/calm-arrival",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "greeting"
+      },
+      {
+        "entry": "town/any-rough-arrival",
+        "result": "delivered",
+        "via": "constant"
+      },
+      {
+        "entry": "town/calm-gulls",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "greeting",
+        "reading": "LS-33: 'gulls' matches (m2), so it is a candidate and is removed by the greetings filter; reported with the Trace reason `greeting` (eligibility)"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/decisions": "LS-32 sidestepped: a greeting is selected and only indices are compared",
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

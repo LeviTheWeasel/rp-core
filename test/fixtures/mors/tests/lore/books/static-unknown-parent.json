@@ -1,0 +1,48 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Kitchen",
+    "description": "Unknown parent for lore-static-unknown-parent-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "kitchen",
+      "content": "Kitchen chapter."
+    },
+    {
+      "id": "spice-rack",
+      "content": "The spice rack holds pepper from the southern traders.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "spice"
+            ]
+          }
+        ]
+      },
+      "parent": "kitchen"
+    },
+    {
+      "id": "salt-cellar",
+      "content": "The salt cellar is never allowed to run empty.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "salt"
+            ]
+          }
+        ]
+      },
+      "parent": "pantry"
+    }
+  ]
+}

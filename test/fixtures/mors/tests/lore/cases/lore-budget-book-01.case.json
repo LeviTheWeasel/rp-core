@@ -1,0 +1,154 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-book-01",
+  "description": "Step 8 per-book budgets, no merged budget. Fixed costs. Book `town` (tokens 100, max_entries 3): an `always` entry (40), two priority-5 entries (70 at order 100, 30 at order 50) and two priority-0 entries (20 at order 10, 5 at order 20). The walk meets an entry that does not fit, then a cheaper one that does (skip and continue), and the last entry would fit the tokens but not max_entries. Book `sea` (tokens 50): two entries of 30 at the same priority and order, ordered by id; town's unused room does not carry over. No cost equals the room left at any step (LS-61 sidestepped). Open points touched: LS-61 (reason name for a max_entries cut). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-book-town.json"
+      }
+    },
+    {
+      "binding": "sea",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/budget-book-sea.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "You wanted the grand tour."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I did."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Then pick a place."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Tell me about the guild, the chapel, the market, the toll, the current and the reef."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "town/harbour-law": 40,
+      "town/guild-hall": 70,
+      "town/chapel": 30,
+      "town/fish-market": 20,
+      "town/toll-gate": 5,
+      "sea/current": 30,
+      "sea/reef": 30
+    }
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/fish-market",
+        "town/chapel",
+        "town/harbour-law",
+        "sea/current"
+      ]
+    },
+    "texts": {
+      "after_character": "The fish market is sluiced clean at noon.\nThe chapel bell was cast from a ship's bell.\nHarbour law forbids open flame on the quay after dark.\nThe current along the harbour wall runs east on the ebb."
+    },
+    "decisions": [
+      {
+        "entry": "town/harbour-law",
+        "result": "delivered",
+        "via": "constant",
+        "cost": {
+          "units": 40
+        }
+      },
+      {
+        "entry": "town/chapel",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 30
+        }
+      },
+      {
+        "entry": "town/guild-hall",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 70,
+          "left": 30
+        }
+      },
+      {
+        "entry": "town/fish-market",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 20
+        }
+      },
+      {
+        "entry": "town/toll-gate",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 5,
+          "left": 10
+        }
+      },
+      {
+        "entry": "sea/current",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 30
+        }
+      },
+      {
+        "entry": "sea/reef",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 30,
+          "left": 20
+        }
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect": "No merged budget, so budget_used is not listed (FORMAT: the cost charged to the run's merged budget; undefined without one)",
+    "/expect/by_slot/after_character": "LS-68: lower rank is placed first (section 5 'then binding rank'); the explicit ranks also follow the default kind order of 6.5",
+    "/expect/decisions/4": "LS-61: a max_entries cut is reported as budget_cut and the walk continues (step 8 'skipped (budget_cut) and the walk continues'); cost.left is the token room when the entry was tried",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
+  }
+}

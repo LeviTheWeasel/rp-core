@@ -1,0 +1,125 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-scan-01",
+  "description": "Step 1 scan buffer. Book depth 2 (m2, m3). `stairs` is keyed on a word in m2. `loft` is keyed on a word that appears only in m1 (outside depth 2); `loft-deep` has the same key with a per-entry depth of 4. `speaker-named` is keyed on the assistant's name, which appears only as the `Name: ` prefix (include_names default true); `speaker-unnamed` has the same key with include_names false. `compass-sourced` lists the `character` source, whose text holds its key; `compass-chat` has the same key with default sources. Open points touched: LS-22 (whether depth counts the greeting; the design keeps every key out of m0), LS-23 (names are given on every message), LS-25 (the character source text is given directly by the case), LS-51 (no profile row lists extra `sources`; the case assumes a Keyword engine reads them, as the §6 step 1 text does). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/scan.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The ropewalk is quiet on feast days."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I came for the net-loft, actually."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Up the stairs, then. Watch the ninth step."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Lead on."
+    }
+  ],
+  "greeting": 0,
+  "sources": {
+    "character": "Maren keeps a brass compass on a cord around her neck.",
+    "persona": "",
+    "scenario": ""
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/compass-sourced",
+        "town/loft-deep",
+        "town/speaker-named",
+        "town/stairs"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "The brass compass points a little east of north; Maren never corrects it.\nThe loft was a sail store before the fire.\nMaren knows every rope in the walk by the feel of it.\nThe ropewalk stairs creak on the ninth step, never on the eighth.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/stairs",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "stairs"
+        ]
+      },
+      {
+        "entry": "town/loft",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/loft-deep",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "loft"
+        ]
+      },
+      {
+        "entry": "town/speaker-named",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "Maren"
+        ]
+      },
+      {
+        "entry": "town/speaker-unnamed",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/compass-sourced",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "compass"
+        ],
+        "reading": "LS-51/LS-24: the character source is appended on its own line after the chat messages and read by a Keyword engine (step 1 text); LS-25 sidestepped (text given)"
+      },
+      {
+        "entry": "town/compass-chat",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/by_slot/after_character": "LS-22 sidestepped (no key in the greeting m0); LS-23 sidestepped (every message has a name); a per-entry `scan` overrides only the members it lists (§3 `scan?: Partial<ScanSettings>`)",
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Net loft",
+    "description": "Text recursion off for lore-recursion-0-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0,
+    "sources": [
+      "chat",
+      "lore"
+    ]
+  },
+  "entries": [
+    {
+      "id": "net-loft",
+      "content": "The net-loft smells of tar and old rope.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tar-pot",
+      "content": "The tar pot is kept warm over a brazier all winter.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tar"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

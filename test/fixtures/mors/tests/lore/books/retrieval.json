@@ -1,0 +1,54 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour archive",
+    "description": "Retrieval evidence for lore-retrieval-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "wreck-of-the-heron",
+      "content": "The Heron went down off the north rocks with a cargo of slate.",
+      "activation": {
+        "mode": "triggered",
+        "retrieval": true
+      }
+    },
+    {
+      "id": "old-charter",
+      "content": "The town charter grants fishing rights to every household with a boat.",
+      "activation": {
+        "mode": "triggered",
+        "retrieval": true,
+        "window": {
+          "min_messages": 10
+        }
+      }
+    },
+    {
+      "id": "toll-rates",
+      "content": "Harbour tolls were last raised in the year of the long frost.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tolls"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lost-bell",
+      "content": "The old chapel bell was lost in the flood and never found.",
+      "activation": {
+        "mode": "triggered",
+        "retrieval": true
+      }
+    }
+  ]
+}

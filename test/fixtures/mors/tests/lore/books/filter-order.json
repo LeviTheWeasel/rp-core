@@ -1,0 +1,88 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lantern rules",
+    "description": "Filter order for lore-filter-order-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "secondary-then-cooldown",
+      "content": "Near the moored boats every flame must be shuttered.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_all",
+          "keys": [
+            "anchor"
+          ]
+        },
+        "timing": {
+          "cooldown": 2
+        }
+      }
+    },
+    {
+      "id": "window-then-greetings",
+      "content": "Old hands find the quay steps in the dark without looking.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "min_messages": 9
+        },
+        "greetings": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "window-then-cooldown",
+      "content": "An open flame left burning on the quay costs a fine of one copper.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "window": {
+          "max_messages": 3
+        },
+        "timing": {
+          "cooldown": 2
+        }
+      }
+    },
+    {
+      "id": "cooldown-only",
+      "content": "Lamp oil comes from the whalers twice a year.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "timing": {
+          "cooldown": 2
+        }
+      }
+    }
+  ]
+}

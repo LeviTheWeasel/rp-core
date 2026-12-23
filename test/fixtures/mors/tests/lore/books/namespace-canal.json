@@ -1,0 +1,26 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Canal",
+    "description": "Shares the namespace with the river book, for lore-namespace-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "namespace": "brindle"
+  },
+  "entries": [
+    {
+      "id": "lock-keeper",
+      "content": "At high water the lock keeper closes the upper gates.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "high-water"
+          }
+        ]
+      }
+    }
+  ]
+}

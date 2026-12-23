@@ -1,0 +1,128 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "st-wi-positions-01",
+  "description": "Native snapshot: one entry per engine position 0-7, orders inside a slot, an outlet the prompt places and one it does not, a disabled entry, the Author's Note on.",
+  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "world",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/wi-positions.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*Mira looks up from the logbook.* You came through that weather? Sit down and dry off."
+    },
+    {
+      "id": "m1",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I shake the rain off and set my satchel down. The ferry nearly turned back."
+    },
+    {
+      "id": "m2",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*She pours tea without asking.* It should have. Nobody crosses on a night like this."
+    },
+    {
+      "id": "m3",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I lift the lantern and look toward the harbor."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "codepoints/4"
+  },
+  "budget": {
+    "tokens": 949
+  },
+  "placed": {
+    "outlets": [
+      "scene"
+    ]
+  },
+  "author_note": true,
+  "expect": {
+    "by_slot": {
+      "before_character": [
+        "world/1",
+        "world/0"
+      ],
+      "after_character": [
+        "world/2"
+      ],
+      "author_note_top": [
+        "world/3"
+      ],
+      "author_note_bottom": [
+        "world/4"
+      ],
+      "at_depth:0:system": [
+        "world/6",
+        "world/5"
+      ],
+      "at_depth:1:user": [
+        "world/7"
+      ],
+      "at_depth:9:assistant": [
+        "world/8"
+      ],
+      "before_examples": [
+        "world/9"
+      ],
+      "after_examples": [
+        "world/10"
+      ],
+      "named:scene": [
+        "world/11"
+      ],
+      "named:nowhere": []
+    },
+    "texts": {
+      "before_character": "WI before, keyed lantern, order 50.\nWI before, constant, order 100.",
+      "after_character": "WI after, keyed lantern.",
+      "author_note_top": "WI AN top, keyed harbor.",
+      "author_note_bottom": "WI AN bottom, keyed harbor.",
+      "at_depth:0:system": "WI depth 0 system, order 50.\nWI depth 0 system, order 100.",
+      "at_depth:1:user": "WI depth 1 user.",
+      "at_depth:9:assistant": "WI depth 9 assistant (past the chat).",
+      "named:scene": "WI outlet scene, keyed lantern."
+    },
+    "decisions": [
+      {
+        "entry": "world/12",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_outlet",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/13",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/by_slot/before_examples": "inferred from the captured request: the engine parses example-slot text as example dialogue and drops plain lines, leaving only an extra example marker before and after the card examples; the entry text itself is not observable, so no texts are given for the two example slots",
+    "/expect/by_slot/after_examples": "as /expect/by_slot/before_examples",
+    "/expect/texts/author_note_top": "the capture merges the slot with the Author's Note text (top, note, bottom joined by a line break); the entry part is unambiguous",
+    "/expect/texts/author_note_bottom": "as /expect/texts/author_note_top",
+    "/expect/texts/named:scene": "the capture shows the outlet inside the prompt text \"Scene notes: {{outlet::scene}}\"; the slot text is what follows the prompt's own words",
+    "/expect/texts/at_depth:9:assistant": "depth 9 is above the start of a 4-message chat; the capture places it before the first message (delivery, not lore)"
+  }
+}

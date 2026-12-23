@@ -1,0 +1,59 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Storm rules",
+    "description": "Budget-exempt entry whose cost matters, for lore-budget-exempt-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "storm-law",
+      "content": "In a storm every boat must be double-moored, by order of the harbourmaster.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "storm"
+            ]
+          }
+        ],
+        "budget_exempt": true
+      }
+    },
+    {
+      "id": "ropes",
+      "content": "Storm ropes are kept in the red locker.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ]
+      },
+      "priority": 1
+    },
+    {
+      "id": "nets",
+      "content": "Nets are taken in before the first gust.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "net"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

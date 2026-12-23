@@ -1,0 +1,119 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-boundary-cyrillic-01",
+  "description": "§6.1 with Cyrillic text. Buffer (m2, m3): `мост` only inside `мостовой`; `мельница` followed by a comma; `Маяк` capitalised against the lowercase key `маяк` (case folding) and against a case_sensitive copy; `мир` only inside `мирный`; the key `берёза` written with precomposed U+0451 against `берёза` written in the chat as U+0435 + U+0308 (NFC makes them equal); `причал` as a prefix key against `причала`. Each key occurs once. Open points touched: LS-36 only nominally (simple and full case folding agree for these letters). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/boundary-cyrillic.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Добро пожаловать на набережную."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Куда идти?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "За мостовой стоит старая мельница, а у причала растёт бере\u0308за."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "А где Маяк? И что за мирный шум у воды?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/bereza",
+        "town/mayak",
+        "town/melnitsa",
+        "town/prichal-prefix"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "Берёза у причала — единственное дерево на набережной.\nМаяк зажигают на закате, даже в штиль.\nМельница на мысе мелет кость для полей.\nПричалы нумеруют от устья гавани.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/most",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/melnitsa",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "мельница"
+        ]
+      },
+      {
+        "entry": "town/mayak",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "маяк"
+        ]
+      },
+      {
+        "entry": "town/mayak-exact-case",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/mir",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/bereza",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "берёза"
+        ]
+      },
+      {
+        "entry": "town/prichal-prefix",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "причал"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/decisions": "LS-36 only nominally: simple and full case folding agree for these letters",
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

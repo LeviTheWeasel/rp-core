@@ -1,0 +1,399 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "golden",
+    "description": "Native SillyTavern snapshot input (wi-positions): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2,
+    "include_names": true,
+    "whole_words": true,
+    "max_recursion": "unlimited"
+  },
+  "entries": [
+    {
+      "id": "0",
+      "title": "before constant",
+      "content": "WI before, constant, order 100.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 0,
+          "displayIndex": 0
+        }
+      }
+    },
+    {
+      "id": "1",
+      "title": "before keyed",
+      "content": "WI before, keyed lantern, order 50.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 50,
+      "extensions": {
+        "x-st": {
+          "uid": 1,
+          "displayIndex": 1
+        }
+      }
+    },
+    {
+      "id": "2",
+      "title": "after",
+      "content": "WI after, keyed lantern.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "after_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 2,
+          "displayIndex": 2
+        }
+      }
+    },
+    {
+      "id": "3",
+      "title": "AN top",
+      "content": "WI AN top, keyed harbor.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "author_note_top"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 3,
+          "displayIndex": 3
+        }
+      }
+    },
+    {
+      "id": "4",
+      "title": "AN bottom",
+      "content": "WI AN bottom, keyed harbor.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "author_note_bottom"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 4,
+          "displayIndex": 4
+        }
+      }
+    },
+    {
+      "id": "5",
+      "title": "depth 0 system",
+      "content": "WI depth 0 system, order 100.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 5,
+          "displayIndex": 5
+        }
+      }
+    },
+    {
+      "id": "6",
+      "title": "depth 0 system early",
+      "content": "WI depth 0 system, order 50.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
+      },
+      "order": 50,
+      "extensions": {
+        "x-st": {
+          "uid": 6,
+          "displayIndex": 6
+        }
+      }
+    },
+    {
+      "id": "7",
+      "title": "depth 1 user",
+      "content": "WI depth 1 user.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 1,
+        "role": "user"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 7,
+          "displayIndex": 7
+        }
+      }
+    },
+    {
+      "id": "8",
+      "title": "depth 9 assistant",
+      "content": "WI depth 9 assistant (past the chat).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 9,
+        "role": "assistant"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 8,
+          "displayIndex": 8
+        }
+      }
+    },
+    {
+      "id": "9",
+      "title": "EM top",
+      "content": "WI examples top, keyed harbor.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_examples"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 9,
+          "displayIndex": 9
+        }
+      }
+    },
+    {
+      "id": "10",
+      "title": "EM bottom",
+      "content": "WI examples bottom, keyed harbor.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "after_examples"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 10,
+          "displayIndex": 10
+        }
+      }
+    },
+    {
+      "id": "11",
+      "title": "outlet",
+      "content": "WI outlet scene, keyed lantern.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "named",
+        "name": "scene"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 11,
+          "displayIndex": 11
+        }
+      }
+    },
+    {
+      "id": "12",
+      "title": "outlet unused",
+      "content": "WI outlet nowhere, keyed lantern.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "named",
+        "name": "nowhere"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 12,
+          "displayIndex": 12
+        }
+      }
+    },
+    {
+      "id": "13",
+      "title": "disabled",
+      "content": "WI disabled entry.",
+      "enabled": false,
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 13,
+          "displayIndex": 13
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "x-st": {
+      "settings": {
+        "world_info_depth": 2,
+        "world_info_budget": 25,
+        "world_info_include_names": true,
+        "world_info_recursive": true,
+        "world_info_case_sensitive": false,
+        "world_info_match_whole_words": true,
+        "world_info_character_strategy": 1,
+        "world_info_max_recursion_steps": 0
+      }
+    }
+  }
+}

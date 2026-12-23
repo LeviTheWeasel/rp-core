@@ -1,0 +1,52 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.wharf",
+  "name": "Wharf office (lore slot fixture)",
+  "description": "A conformance fixture: lore slots of §6.3 that are not ordinary anchors. A personality block and a scenario block read the card fields (the scenario block also has a condition on card.scenario), one lore block places after_character, and an Author's Note block comes after the history. The preset places no named outlet and no other anchor. Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "main",
+      "content": "You are {{ char }}, who keeps the wharf office."
+    },
+    {
+      "id": "personality",
+      "source": {
+        "from": "card.personality"
+      },
+      "content": "Personality:\n{{ source }}"
+    },
+    {
+      "id": "scenario",
+      "when": "card.scenario != ''",
+      "source": {
+        "from": "card.scenario"
+      },
+      "content": "Scenario: {{ source }}"
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "note",
+      "source": {
+        "from": "author_note"
+      }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-multi-01",
+  "description": "Step 6 with an entry in two groups: `captain` is in `harbour-watch` and `night-watch`; `cadet` only in `harbour-watch`; `sentry` only in `night-watch`; all `select: order`, so no roll is involved. Groups are resolved in (namespace, name) code-point order (`harbour-watch` before `night-watch`, one book, no namespace), and an entry that wins one group is removed from the others. Open points touched: LS-2 only nominally (both groups belong to the same book, so any scope reading orders them by name), LS-13 (not reached: the entry in two groups wins the first). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-multi.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The bells have rung eleven."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is out there?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Ask the rota."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is on watch tonight?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/sentry",
+        "town/captain"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "The sentry at the boom chain is relieved at midnight.\nThe captain answers to the harbourmaster and to nobody else.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/captain",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "watch"
+        ]
+      },
+      {
+        "entry": "town/cadet",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "group": {
+          "name": "harbour-watch",
+          "winner": "town/captain"
+        }
+      },
+      {
+        "entry": "town/sentry",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "watch"
+        ]
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "group",
+          "",
+          "harbour-watch",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "group",
+          "",
+          "night-watch",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
+    "/expect/by_slot/after_character": "§5: order ascending, sentry (20) before captain (50)",
+    "/expect/decisions": "§6 step 6: groups resolved in (namespace, name) code-point order, harbour-watch before night-watch (one book, so LS-2 does not change the order); captain wins harbour-watch (order 50 > 10) and is removed from night-watch, where sentry is the only member left; LS-13 not reached; Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`",
+    "/expect/rolls": "`select: order` draws nothing; the addresses are written with the empty namespace (LS-2) and pass 0 (LS-1), but no address of these groups may be drawn under any reading"
+  }
+}

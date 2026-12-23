@@ -1,0 +1,220 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "golden",
+    "description": "Native SillyTavern snapshot input (wi-recursion): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2,
+    "include_names": true,
+    "whole_words": true,
+    "max_recursion": "unlimited"
+  },
+  "entries": [
+    {
+      "id": "0",
+      "title": "root",
+      "content": "ROOT: the lantern was a gift from the tidewatch.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 0,
+          "displayIndex": 0
+        }
+      }
+    },
+    {
+      "id": "1",
+      "title": "level 1",
+      "content": "LEVEL1: the tidewatch keeps a signal horn.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tidewatch"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 1,
+          "displayIndex": 1
+        }
+      }
+    },
+    {
+      "id": "2",
+      "title": "level 2",
+      "content": "LEVEL2: the signal horn wakes the keeper.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "signal horn"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 2,
+          "displayIndex": 2
+        }
+      }
+    },
+    {
+      "id": "3",
+      "title": "level 3",
+      "content": "LEVEL3: the keeper remembers.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "keeper"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 3,
+          "displayIndex": 3
+        }
+      }
+    },
+    {
+      "id": "4",
+      "title": "excluded",
+      "content": "EXCLUDED: tidewatch entry that recursion may not wake.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tidewatch"
+            ]
+          }
+        ],
+        "recursion": {
+          "triggerable_by_lore": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 4,
+          "displayIndex": 4
+        }
+      }
+    },
+    {
+      "id": "5",
+      "title": "prevent",
+      "content": "PREVENT: mentions the beacon but starts no recursion.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 5,
+          "displayIndex": 5
+        }
+      }
+    },
+    {
+      "id": "6",
+      "title": "beacon",
+      "content": "BEACON: only reachable through PREVENT, so it stays silent.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "beacon"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 6,
+          "displayIndex": 6
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "x-st": {
+      "settings": {
+        "world_info_depth": 2,
+        "world_info_budget": 25,
+        "world_info_include_names": true,
+        "world_info_recursive": true,
+        "world_info_case_sensitive": false,
+        "world_info_match_whole_words": true,
+        "world_info_character_strategy": 1,
+        "world_info_max_recursion_steps": 0
+      }
+    }
+  }
+}

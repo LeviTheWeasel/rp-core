@@ -1,0 +1,55 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lighthouse watch",
+    "description": "Lighthouse half of the shared group for lore-group-weight-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "namespace": "brindle"
+  },
+  "entries": [
+    {
+      "id": "keeper",
+      "content": "The keeper climbs to the lamp room every two hours.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lookout"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "lookout"
+          ],
+          "weight": 30
+        }
+      }
+    },
+    {
+      "id": "lens",
+      "content": "The great lens can be seen from thirty miles on a clear night.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lookout"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "lookout"
+          ],
+          "weight": 20
+        }
+      }
+    }
+  ]
+}

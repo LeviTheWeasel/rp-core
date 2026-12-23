@@ -1,0 +1,78 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Tide bells",
+    "description": "Group selection by order for lore-group-order-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "ebb-bell",
+      "content": "The ebb signal is cracked and sounds like a cough.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bell"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "tide-bell"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 10
+    },
+    {
+      "id": "flood-bell",
+      "content": "The flood signal is the loudest sound in the harbour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bell"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "tide-bell"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 30
+    },
+    {
+      "id": "slack-bell",
+      "content": "At slack water the signal is struck by hand, three strokes.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bell"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "tide-bell"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 20
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Town crier",
+    "description": "Conditions a Keyword engine does not implement, for lore-unsupported-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "weather-luck",
+      "content": "Fair weather is said to follow a red sky at dawn.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "weather"
+            ]
+          }
+        ],
+        "probability": 0.5
+      }
+    },
+    {
+      "id": "ferry-rota",
+      "content": "The ferry runs on the odd days this month.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferry"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "rota"
+          ]
+        }
+      }
+    },
+    {
+      "id": "harbour-gossip",
+      "content": "Gossip says the harbourmaster is selling his boat.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "gossip"
+          }
+        ]
+      }
+    },
+    {
+      "id": "town-crier",
+      "content": "The town crier reads notices at noon on the market steps.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crier"
+            ]
+          }
+        ],
+        "emits": [
+          "gossip"
+        ]
+      }
+    },
+    {
+      "id": "top-notice",
+      "content": "Notices are nailed to the door of the harbour office.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "notice"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "prompt_top"
+      }
+    },
+    {
+      "id": "harbour",
+      "content": "The harbour is the heart of Brindlemouth.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbour"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

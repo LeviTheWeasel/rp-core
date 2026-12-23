@@ -1,0 +1,64 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "st-depth-sources-01",
+  "description": "Native snapshot: one entry at depth 1 with the system role, next to other depth-1 insertions of the prompt.",
+  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "world",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/depth-sources.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*Mira looks up from the logbook.* You came through that weather? Sit down and dry off."
+    },
+    {
+      "id": "m1",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I shake the rain off and set my satchel down. The ferry nearly turned back."
+    },
+    {
+      "id": "m2",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*She pours tea without asking.* It should have. Nobody crosses on a night like this."
+    },
+    {
+      "id": "m3",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I lift the lantern and look toward the harbor."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "codepoints/4"
+  },
+  "budget": {
+    "tokens": 949
+  },
+  "expect": {
+    "by_slot": {
+      "at_depth:1:system": [
+        "world/0"
+      ]
+    },
+    "texts": {
+      "at_depth:1:system": "WI depth 1 system."
+    }
+  },
+  "readings": {
+    "/expect/texts/at_depth:1:system": "the capture merges insertions of one depth and role into one message (Author's Note, card depth note, then lore); the entry part is unambiguous"
+  }
+}

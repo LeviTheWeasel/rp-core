@@ -1,0 +1,116 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "st-wi-budget-01",
+  "description": "Native snapshot: the lore budget. A probability-0 entry costs nothing, a higher order is admitted first, the first entry that does not fit stops the walk, a budget-exempt entry is still admitted.",
+  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "world",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/wi-budget.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*Mira looks up from the logbook.* You came through that weather? Sit down and dry off."
+    },
+    {
+      "id": "m1",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I shake the rain off and set my satchel down. The ferry nearly turned back."
+    },
+    {
+      "id": "m2",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*She pours tea without asking.* It should have. Nobody crosses on a night like this."
+    },
+    {
+      "id": "m3",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I lift the lantern and look toward the harbor."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "world/0": 106,
+      "world/1": 100,
+      "world/2": 100,
+      "world/3": 105,
+      "world/4": 14,
+      "world/5": 103
+    }
+  },
+  "budget": {
+    "tokens": 250
+  },
+  "expect": {
+    "by_slot": {
+      "before_character": [
+        "world/5",
+        "world/2",
+        "world/1"
+      ]
+    },
+    "texts": {
+      "before_character": "IGNORE (ignoreBudget, order 50). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.\nSECOND (order 300). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.\nFIRST (order 400). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull."
+    },
+    "decisions": [
+      {
+        "entry": "world/0",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "chance",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model); probability 0 draws no roll"
+      },
+      {
+        "entry": "world/1",
+        "result": "delivered",
+        "cost": {
+          "units": 100
+        }
+      },
+      {
+        "entry": "world/2",
+        "result": "delivered",
+        "cost": {
+          "units": 100
+        }
+      },
+      {
+        "entry": "world/3",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model); it is the first entry that does not fit (Annex A, budget overflow)"
+      },
+      {
+        "entry": "world/4",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_overflowed",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model); it would fit, but the walk stopped at world/3 (Annex A, budget overflow)"
+      },
+      {
+        "entry": "world/5",
+        "result": "delivered"
+      }
+    ]
+  },
+  "readings": {
+    "/cost": "o200k token counts of each entry's content, measured once; the engine counts the joined text (one more unit per line break), which the margins of 50 units on either side of the budget line make irrelevant",
+    "/budget": "the engine's budget is 25 % of (context 1200 - reply 200) = 250 tokens"
+  }
+}

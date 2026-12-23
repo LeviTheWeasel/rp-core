@@ -1,0 +1,33 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Inn watch",
+    "description": "A book without namespace whose group has the same name, for lore-group-weight-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "tap-room",
+      "content": "Someone in the tap-room always claims to have seen a sail.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lookout"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "lookout"
+          ],
+          "weight": 100
+        }
+      }
+    }
+  ]
+}

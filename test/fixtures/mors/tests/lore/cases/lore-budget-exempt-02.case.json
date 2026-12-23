@@ -1,0 +1,108 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-exempt-02",
+  "description": "HELD on LS-56. Step 8 with an exempt entry whose cost decides another entry: merged tokens 100; the exempt entry costs 80, then a priority-1 entry of 30 and a priority-0 entry of 15. If exempt costs are subtracted from the room left, the 30 does not fit and the 15 does; if not, both fit. The expectation needs a reading of LS-56. Open points touched: LS-56 (decides the outcome). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-exempt-held.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Wind is rising."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "How bad?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Bad enough to tie everything down."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is a storm coming? Should I fetch a rope or a net?"
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "town/storm-law": 80,
+      "town/ropes": 30,
+      "town/nets": 15
+    }
+  },
+  "budget": {
+    "tokens": 100
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/nets",
+        "town/storm-law"
+      ]
+    },
+    "texts": {
+      "after_character": "Nets are taken in before the first gust.\nIn a storm every boat must be double-moored, by order of the harbourmaster."
+    },
+    "decisions": [
+      {
+        "entry": "town/storm-law",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 80
+        }
+      },
+      {
+        "entry": "town/ropes",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 30,
+          "left": 20
+        }
+      },
+      {
+        "entry": "town/nets",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 15
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 95,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/budget_used": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text)",
+    "/expect/by_slot/after_character": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text). Under the other reading ropes also fits: [town/nets, town/ropes, town/storm-law], budget_used 45",
+    "/expect/decisions/1": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text): room 100 - 80 = 20 < 30",
+    "/expect/decisions/2": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text)",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)",
+    "/expect/texts/after_character": "LS-56, as /expect/by_slot/after_character"
+  }
+}

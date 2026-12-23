@@ -1,0 +1,76 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "This chat",
+    "description": "Chat book without its own budget for lore-budget-merged-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "promise",
+      "content": "Tobin promised to carry a letter to the far shore.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "promise"
+            ]
+          }
+        ]
+      },
+      "priority": 3
+    },
+    {
+      "id": "debt",
+      "content": "Tobin owes the ferryman two coppers.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "debt"
+            ]
+          }
+        ]
+      },
+      "order": 50
+    },
+    {
+      "id": "map",
+      "content": "Tobin's map shows a cove that is not on the harbour charts.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "map"
+            ]
+          }
+        ]
+      },
+      "order": 60
+    },
+    {
+      "id": "letter",
+      "content": "The letter is sealed with green wax.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "letter"
+            ]
+          }
+        ]
+      },
+      "order": 90
+    }
+  ]
+}

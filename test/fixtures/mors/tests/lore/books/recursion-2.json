@@ -1,0 +1,79 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Trades of the lower town",
+    "description": "A text chain of three steps for lore-recursion-2-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 2,
+    "sources": [
+      "chat",
+      "lore"
+    ]
+  },
+  "entries": [
+    {
+      "id": "anchor-inn",
+      "content": "The Anchor Inn buys its casks from the cooper next door.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "inn"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "cooper",
+      "content": "The cooper bends staves over a fire fed from the kiln.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cooper"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "kiln",
+      "content": "The kiln's spare heat goes to the glassblower across the lane.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kiln"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "glassblower",
+      "content": "The glassblower makes floats for the fishing nets.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "glassblower"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

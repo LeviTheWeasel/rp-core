@@ -1,0 +1,107 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-boundary-cjk-01",
+  "description": "§6.1 scripts without spaces. Buffer (m2, m3): the Han key `灯台` between Hiragana `の` and `は`; the Han key `港` after the space of the name prefix and before Hiragana `の`; the Latin key `lighthouse` between Han letters (neighbours from Han never block); the Latin key `beacon` followed by Latin `s` and then Han (the `s` blocks); the Latin key `ferry` followed by Lao `ເ` (Lao never blocks). Each key occurs once. CJK keys have no Latin or digit neighbour, which keeps LS-37 (Script vs Script_Extensions, Unicode version) out of the case. Open points touched: LS-37 nominally (every neighbour used has the same Script and Script_Extensions). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/boundary-cjk.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Welcome. 灯りが見えますか。"
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Yes, faintly."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "港の灯台は今夜も明るい。"
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "So the old 旧lighthouse塔 still works, and the beacons灯 too? The ferryເຮືອ leaves at nine."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/ferry",
+        "town/lighthouse",
+        "town/minato",
+        "town/todai"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "The night ferry crosses to the far shore at nine.\nThe lighthouse keeper writes the log in two languages.\n港は冬でも凍らない。\n灯台は港の入口に立っている。",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/todai",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "灯台"
+        ]
+      },
+      {
+        "entry": "town/minato",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "港"
+        ]
+      },
+      {
+        "entry": "town/lighthouse",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "lighthouse"
+        ]
+      },
+      {
+        "entry": "town/beacon",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/ferry",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "ferry"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/decisions": "LS-37 only nominally: every neighbour used has the same Script and Script_Extensions",
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

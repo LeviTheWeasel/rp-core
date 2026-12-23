@@ -1,0 +1,62 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Arrivals",
+    "description": "Greeting filters for lore-greetings-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "storm-arrival",
+      "content": "You arrived in the storm; the harbour still talks about it.",
+      "activation": {
+        "mode": "always",
+        "greetings": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "calm-arrival",
+      "content": "You arrived on a calm morning with the fishing boats.",
+      "activation": {
+        "mode": "always",
+        "greetings": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "any-rough-arrival",
+      "content": "Arrivals in rough weather are offered dry socks.",
+      "activation": {
+        "mode": "always",
+        "greetings": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "calm-gulls",
+      "content": "On calm mornings the gulls follow the boats in.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "gulls"
+            ]
+          }
+        ],
+        "greetings": [
+          0
+        ]
+      }
+    }
+  ]
+}

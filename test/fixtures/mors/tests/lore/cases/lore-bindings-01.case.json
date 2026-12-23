@@ -1,0 +1,99 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-bindings-01",
+  "description": "§6.5 bindings: two books both contain an entry `mill` (identity is (binding, id)), matched by the same key. They share slot and `order` (100), so placement breaks the tie by binding rank; the character book's `quay` (order 50) comes before both. The character book's joiner is a blank line, the chat book's the default `\\n`: between two entries the joiner of the later entry's book is used (§5). Ranks are given explicitly and also follow the default kind order (chat before character), so the rank direction does not depend on LS-68. Open points touched: LS-68 (sidestepped), LS-83 (refs `chat/mill` and `char/mill`, no `/` in ids). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "chat",
+      "kind": "chat",
+      "rank": 0,
+      "book": {
+        "path": "../books/bindings-chat.json"
+      }
+    },
+    {
+      "binding": "char",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/bindings-char.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The wheel has stopped."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which wheel?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Go and see."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the mill by the quay still turning?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "char/quay",
+        "chat/mill",
+        "char/mill"
+      ]
+    },
+    "texts": {
+      "after_character": "The mill stands at the end of the old quay.\nTonight the mill wheel is jammed with driftwood.\n\nThe tide mill grinds only while the tide runs out."
+    },
+    "decisions": [
+      {
+        "entry": "chat/mill",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "mill"
+        ]
+      },
+      {
+        "entry": "char/mill",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "mill"
+        ]
+      },
+      {
+        "entry": "char/quay",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "quay"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/by_slot/after_character": "LS-68: lower rank is placed first (section 5 'then binding rank'); the explicit ranks also follow the default kind order of 6.5",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)",
+    "/expect/texts/after_character": "Section 5: between two entries the joiner of the later entry's book is used (chat book \"\\n\" before chat/mill, char book \"\\n\\n\" before char/mill)"
+  }
+}

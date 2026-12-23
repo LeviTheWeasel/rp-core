@@ -1,0 +1,48 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Inn",
+    "description": "A book without namespace using the same tag names, for lore-namespace-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "cellar-flood",
+      "content": "The inn cellar floods whenever the river is high.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "high-water"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lantern-boy",
+      "content": "A boy lights the inn's lanterns at dusk.",
+      "activation": {
+        "mode": "always",
+        "emits": [
+          "lamp-lit"
+        ]
+      }
+    },
+    {
+      "id": "night-porter",
+      "content": "Once the lanterns are lit the night porter takes the door.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "lamp-lit"
+          }
+        ]
+      }
+    }
+  ]
+}

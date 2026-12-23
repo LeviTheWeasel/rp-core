@@ -1,0 +1,201 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Quayside",
+    "description": "Secondary logics for lore-secondary-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "and-any-pass",
+      "content": "Rope coils on the quay belong to the ferry company.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "anchor",
+            "rope"
+          ]
+        }
+      }
+    },
+    {
+      "id": "and-any-fail",
+      "content": "Anchors are hauled up the quay on a winch.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "anchor",
+            "sail"
+          ]
+        }
+      }
+    },
+    {
+      "id": "and-all-pass",
+      "content": "Rope is dipped in tar on the quay every spring.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_all",
+          "keys": [
+            "rope",
+            "tar"
+          ]
+        }
+      }
+    },
+    {
+      "id": "and-all-fail",
+      "content": "The anchor rope frayed last winter.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_all",
+          "keys": [
+            "rope",
+            "anchor"
+          ]
+        }
+      }
+    },
+    {
+      "id": "not-any-pass",
+      "content": "On calm days the quay smells of fish and nothing else.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_any",
+          "keys": [
+            "anchor",
+            "sail"
+          ]
+        }
+      }
+    },
+    {
+      "id": "not-any-fail",
+      "content": "Tar barrels must stand at least ten paces from the lamps.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_any",
+          "keys": [
+            "sail",
+            "tar"
+          ]
+        }
+      }
+    },
+    {
+      "id": "not-all-pass",
+      "content": "The harbourmaster counts the coils every evening.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_all",
+          "keys": [
+            "rope",
+            "anchor"
+          ]
+        }
+      }
+    },
+    {
+      "id": "not-all-fail",
+      "content": "Rope and tar are taxed together, by old custom.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_all",
+          "keys": [
+            "rope",
+            "tar"
+          ]
+        }
+      }
+    },
+    {
+      "id": "always-with-secondary",
+      "content": "The quay was paved with stones from the old sea wall.",
+      "activation": {
+        "mode": "always",
+        "secondary": {
+          "logic": "and_all",
+          "keys": [
+            "anchor"
+          ]
+        }
+      }
+    }
+  ]
+}

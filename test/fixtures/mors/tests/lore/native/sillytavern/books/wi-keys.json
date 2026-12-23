@@ -1,0 +1,502 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "golden",
+    "description": "Native SillyTavern snapshot input (wi-keys): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2,
+    "include_names": true,
+    "whole_words": true,
+    "max_recursion": "unlimited"
+  },
+  "entries": [
+    {
+      "id": "0",
+      "title": "whole word miss",
+      "content": "KEY lamp (whole word; text has lamppost only).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 0,
+          "displayIndex": 0
+        }
+      }
+    },
+    {
+      "id": "1",
+      "title": "substring hit",
+      "content": "KEY lamp (substring allowed).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        },
+        "scan": {
+          "whole_words": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 1,
+          "displayIndex": 1
+        }
+      }
+    },
+    {
+      "id": "2",
+      "title": "case sensitive miss",
+      "content": "KEY Kettle (case-sensitive; text has kettle).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "Kettle",
+                "case_sensitive": true
+              }
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 2,
+          "displayIndex": 2
+        }
+      }
+    },
+    {
+      "id": "3",
+      "title": "case insensitive hit",
+      "content": "KEY KETTLE (case-insensitive).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "KETTLE"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 3,
+          "displayIndex": 3
+        }
+      }
+    },
+    {
+      "id": "4",
+      "title": "regex hit",
+      "content": "KEY /ket+le/i regex.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "KET+LE",
+            "flags": "i"
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 4,
+          "displayIndex": 4
+        }
+      }
+    },
+    {
+      "id": "5",
+      "title": "cyrillic whole word",
+      "content": "KEY мир (whole word; text has мирный).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "мир"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 5,
+          "displayIndex": 5
+        }
+      }
+    },
+    {
+      "id": "6",
+      "title": "cyrillic exact",
+      "content": "KEY маяк (whole word, present).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "маяк"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 6,
+          "displayIndex": 6
+        }
+      }
+    },
+    {
+      "id": "7",
+      "title": "multi word",
+      "content": "KEY \"old ferry\" (several words).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "old ferry"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 7,
+          "displayIndex": 7
+        }
+      }
+    },
+    {
+      "id": "8",
+      "title": "speaker name",
+      "content": "KEY Traveler (only as the speaker name).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "Traveler"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 8,
+          "displayIndex": 8
+        }
+      }
+    },
+    {
+      "id": "9",
+      "title": "and_any",
+      "content": "SEC and_any (kettle + [nope, lamppost]).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kettle"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "nope",
+            "lamppost"
+          ]
+        },
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 9,
+          "displayIndex": 9
+        }
+      }
+    },
+    {
+      "id": "10",
+      "title": "not_all",
+      "content": "SEC not_all (kettle + [lamppost, nope]).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kettle"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_all",
+          "keys": [
+            "lamppost",
+            "nope"
+          ]
+        },
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 10,
+          "displayIndex": 10
+        }
+      }
+    },
+    {
+      "id": "11",
+      "title": "not_any",
+      "content": "SEC not_any (kettle + [lamppost]) must not fire.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kettle"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_any",
+          "keys": [
+            "lamppost"
+          ]
+        },
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 11,
+          "displayIndex": 11
+        }
+      }
+    },
+    {
+      "id": "12",
+      "title": "and_all",
+      "content": "SEC and_all (kettle + [lamppost, ferry]).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kettle"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_all",
+          "keys": [
+            "lamppost",
+            "ferry"
+          ]
+        },
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 12,
+          "displayIndex": 12
+        }
+      }
+    },
+    {
+      "id": "13",
+      "title": "scan depth 2 miss",
+      "content": "DEPTH anchor (only 3 messages back).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "anchor"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 13,
+          "displayIndex": 13
+        }
+      }
+    },
+    {
+      "id": "14",
+      "title": "scan depth 4 hit",
+      "content": "DEPTH anchor with scanDepth 4.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "anchor"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        },
+        "scan": {
+          "depth": 4
+        }
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 14,
+          "displayIndex": 14
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "x-st": {
+      "settings": {
+        "world_info_depth": 2,
+        "world_info_budget": 25,
+        "world_info_include_names": true,
+        "world_info_recursive": true,
+        "world_info_case_sensitive": false,
+        "world_info_match_whole_words": true,
+        "world_info_character_strategy": 1,
+        "world_info_max_recursion_steps": 0
+      }
+    }
+  }
+}

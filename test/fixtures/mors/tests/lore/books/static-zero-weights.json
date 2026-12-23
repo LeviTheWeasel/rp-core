@@ -1,0 +1,69 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Deck crew",
+    "description": "A group whose members all have weight 0, for lore-static-zero-weights-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "bosun",
+      "content": "The bosun has a voice that carries over any storm.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crew"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crew"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "deckhand",
+      "content": "The deckhand is new and seasick.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crew"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crew"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "cook",
+      "content": "The cook keeps a cat for the rats.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cook"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

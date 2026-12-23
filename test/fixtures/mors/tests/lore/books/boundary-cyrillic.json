@@ -1,0 +1,123 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Набережная",
+    "description": "Word boundaries (Cyrillic) for lore-boundary-cyrillic-01.",
+    "language": "ru",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "most",
+      "content": "Каменный мост построили после наводнения.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "мост"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "melnitsa",
+      "content": "Мельница на мысе мелет кость для полей.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "мельница"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mayak",
+      "content": "Маяк зажигают на закате, даже в штиль.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "маяк"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mayak-exact-case",
+      "content": "В старых лоциях это слово пишут только со строчной буквы.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "маяк",
+                "case_sensitive": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mir",
+      "content": "Мир в гавани держится на старом договоре.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "мир"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bereza",
+      "content": "Берёза у причала — единственное дерево на набережной.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "берёза"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "prichal-prefix",
+      "content": "Причалы нумеруют от устья гавани.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "причал",
+                "prefix": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "golden",
+    "description": "Native SillyTavern snapshot input (depth-sources): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2,
+    "include_names": true,
+    "whole_words": true,
+    "max_recursion": "unlimited"
+  },
+  "entries": [
+    {
+      "id": "0",
+      "title": "depth 1",
+      "content": "WI depth 1 system.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 1,
+        "role": "system"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 0,
+          "displayIndex": 0
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "x-st": {
+      "settings": {
+        "world_info_depth": 2,
+        "world_info_budget": 25,
+        "world_info_include_names": true,
+        "world_info_recursive": true,
+        "world_info_case_sensitive": false,
+        "world_info_match_whole_words": true,
+        "world_info_character_strategy": 1,
+        "world_info_max_recursion_steps": 0
+      }
+    }
+  }
+}

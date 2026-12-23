@@ -1,0 +1,141 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-outlet-01",
+  "description": "§5.1 unplaced slots. The host places `before_character`, `after_character`, every depth, and the named outlet `scene`, but not `before_examples` and not the outlet `cellar`. `stage-set` targets `scene`; `cellar-note` targets the unplaced `cellar` (its entries are dropped, never moved); `sample-line` targets the unplaced ordinary slot `before_examples` (falls back to `after_character`, where it is appended after `harbour-view`, which that slot holds itself); `depth-note` is a single `at_depth` 1 entry with the default role. Open points touched: LS-72 (resolved by the proposed `placed` input; `by_slot` shows where entries end after §5.1), LS-71 (code for a dropped outlet; the proposed diagnostic shape uses `lore.unbound_anchor` with `fallback: null`), LS-67 (not reached: one depth entry). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/outlet.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Come in, quickly."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What is that noise?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Rain."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And under the floor?"
+    }
+  ],
+  "greeting": 0,
+  "placed": {
+    "slots": [
+      "before_character",
+      "after_character",
+      "at_depth"
+    ],
+    "outlets": [
+      "scene"
+    ]
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "before_character": [],
+      "after_character": [
+        "town/harbour-view",
+        "town/sample-line"
+      ],
+      "before_examples": [],
+      "named:scene": [
+        "town/stage-set"
+      ],
+      "named:cellar": [],
+      "at_depth:1:system": [
+        "town/depth-note"
+      ]
+    },
+    "texts": {
+      "after_character": "From the window the whole harbour is visible.\nMaren speaks in short sentences and never apologises.",
+      "before_examples": "",
+      "named:scene": "Rain drums on the tin roof of the harbour office.",
+      "named:cellar": "",
+      "at_depth:1:system": "Keep the scene at night."
+    },
+    "decisions": [
+      {
+        "entry": "town/stage-set",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "town/cellar-note",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_outlet",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "town/harbour-view",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "town/sample-line",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "town/depth-note",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "before_examples",
+        "fallback": "after_character"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "named:cellar",
+        "fallback": null
+      }
+    ]
+  },
+  "readings": {
+    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
+    "/expect/by_slot/after_character": "LS-71 + new spec problem `fallback position`: step 9 sorts each slot and then applies 5.1; 5.1 defers to Preset 6.3, whose entries of an unplaced ordinary anchor 'are appended to after_character': sample-line (order 50) comes after harbour-view. Other reading (merge and re-sort): [town/sample-line, town/harbour-view]",
+    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/1": "LS-71: Trace placement/unbound_outlet for an entry of an unplaced named outlet (5.1: dropped, never moved)",
+    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/3/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/4/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/diagnostics/0": "Preset 6.3: lore.unbound_anchor once for each unplaced anchor with entries; level warning from Preset section 14",
+    "/expect/diagnostics/1": "LS-71: Lore names no code for a dropped outlet; Preset 6.3 reports lore.unbound_anchor for an unplaced outlet with entries (fallback null: dropped)",
+    "/expect/texts/after_character": "LS-71 + `fallback position`, as /expect/by_slot/after_character"
+  }
+}

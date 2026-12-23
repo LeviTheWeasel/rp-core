@@ -1,0 +1,97 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-score-01",
+  "description": "Step 6 `select: score`. Buffer (m2, m3) holds `cellar`, `barrel` and `lantern`, each exactly once. `smuggler` matches two distinct keys of its one keyword trigger, `ghost` and `taxman` one each; the top score is unique, so no weight tie-break is needed, and the low weight of `smuggler` shows that score comes before weight. Open points touched: LS-9 (score undefined; the design gives the same order whether one counts distinct keys, occurrences, or keys plus triggers). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-score.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The inn is older than the harbour."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is there a cellar?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "There is."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Someone left a lantern by the cellar door, next to a barrel."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/smuggler"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "Smugglers used the inn when it still had a sea door.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/smuggler",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "cellar",
+          "barrel"
+        ],
+        "reading": "LS-9: score read as distinct matched keys (2 vs 1 vs 1; counting occurrences or keys plus triggers gives the same order); `matched_keys` lists keys as written, in book order (Trace 0.2 does not fix the form or order; here book order and buffer order agree)"
+      },
+      {
+        "entry": "town/ghost",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "group": {
+          "name": "rumour",
+          "winner": "town/smuggler"
+        }
+      },
+      {
+        "entry": "town/taxman",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "group": {
+          "name": "rumour",
+          "winner": "town/smuggler"
+        }
+      }
+    ],
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
+    "/expect/decisions": "Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`. No `rolls` listed: whether 'then `weight` among them' draws a weighted choice for a unique top scorer is open (LS-9, LS-5)"
+  }
+}

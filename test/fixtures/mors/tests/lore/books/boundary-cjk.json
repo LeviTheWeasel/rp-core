@@ -1,0 +1,87 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "港と灯台",
+    "description": "Word boundaries (scripts without spaces) for lore-boundary-cjk-01.",
+    "language": "ja",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "todai",
+      "content": "灯台は港の入口に立っている。",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "灯台"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "minato",
+      "content": "港は冬でも凍らない。",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "港"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lighthouse",
+      "content": "The lighthouse keeper writes the log in two languages.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lighthouse"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "beacon",
+      "content": "Beacon fires were lit on the headland before the lighthouse.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "beacon"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ferry",
+      "content": "The night ferry crosses to the far shore at nine.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferry"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

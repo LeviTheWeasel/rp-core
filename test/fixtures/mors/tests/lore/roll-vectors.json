@@ -1,0 +1,248 @@
+{
+  "format": "mors.lore.roll-cases",
+  "version": "0.1",
+  "description": "MORS Lore 0.1 addressed-roll vectors (§6.7). Every row's `expect` was computed by two independent scripts and checked by a third. Kind `roll`: `address` is the list of address parts (purpose, then binding and entry for `prob`, or namespace and group name for `group`, then the pass as decimal text), joined with U+0000 and encoded as UTF-8; `seed` is a decimal string (u64). The expected members are `h` (64-bit FNV-1a of the address bytes, hex), `x` (mix64((seed XOR h) + 0x9E3779B97F4A7C15), wrapping, hex) and `u` ((x >> 11) / 2^53). Kind `choice`: the weighted choice of §6.7 for the roll at `address`; `members` are listed in (binding rank, id) order with their weights, and the expected members are `u` and `winner` (the first member whose cumulative weight exceeds u x total). A row without `reading` is a pure function of its inputs. A row with `reading` stands for a roll of a case whose address depends on an open point of the text: LS-1 (whether the direct scan is pass 0 or pass 1) or LS-2 (what stands in the namespace position for a group of a book without `book.namespace`); the reading names the interpretation the row's address assumes. `used_by` names the case the row belongs to. `note`, `reading` and `used_by` are annotations and are never compared. Written for this work; free to copy (CC0).",
+  "rows": [
+    {
+      "id": "prob.timers.ferry.pass0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "harbour",
+        "ferry",
+        "0"
+      ],
+      "seed": "3",
+      "reading": "LS-1: the direct scan is pass 0",
+      "used_by": "lore-timers-swipe-02",
+      "note": "ferry's roll in the direct scan of lore-timers-swipe-02 (p 0.5)",
+      "expect": {
+        "h": "0x2f8572df232b2cf1",
+        "x": "0x3639742c37d57f56",
+        "u": 0.21181417541068537
+      }
+    },
+    {
+      "id": "prob.timers.ferry.pass1",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "harbour",
+        "ferry",
+        "1"
+      ],
+      "seed": "3",
+      "reading": "LS-1: the direct scan is pass 1",
+      "used_by": "lore-timers-swipe-02",
+      "note": "the same roll if passes are numbered from 1",
+      "expect": {
+        "h": "0x2f8571df232b2b3e",
+        "x": "0x40795a697b53ed04",
+        "u": 0.2518517024539758
+      }
+    },
+    {
+      "id": "prob.night-watch.lamplighter.pass0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "town",
+        "lamplighter",
+        "0"
+      ],
+      "seed": "215",
+      "reading": "LS-1: the direct scan is pass 0",
+      "used_by": "lore-probability-01",
+      "expect": {
+        "h": "0x7eb61c0ac7e9ce2b",
+        "x": "0xc03768ed5b2204a1",
+        "u": 0.7508454875452415
+      }
+    },
+    {
+      "id": "prob.night-watch.ferryman.pass0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "town",
+        "ferryman",
+        "0"
+      ],
+      "seed": "215",
+      "reading": "LS-1: the direct scan is pass 0",
+      "used_by": "lore-probability-01",
+      "expect": {
+        "h": "0xcca98461ad5bfc4e",
+        "x": "0x271192da665c418f",
+        "u": 0.15261190254237622
+      }
+    },
+    {
+      "id": "group.brindle.lookout.pass0",
+      "kind": "roll",
+      "address": [
+        "group",
+        "brindle",
+        "lookout",
+        "0"
+      ],
+      "seed": "221",
+      "reading": "LS-1: the direct scan is pass 0 (the namespace is declared, so LS-2 does not apply)",
+      "used_by": "lore-group-weight-01",
+      "expect": {
+        "h": "0x0b94957ed9bd8963",
+        "x": "0xa9acbedaa1ceb592",
+        "u": 0.6627921375055006
+      }
+    },
+    {
+      "id": "choice.brindle.lookout.pass0",
+      "kind": "choice",
+      "address": [
+        "group",
+        "brindle",
+        "lookout",
+        "0"
+      ],
+      "seed": "221",
+      "members": [
+        {
+          "ref": "quay/gull-watch",
+          "weight": 50
+        },
+        {
+          "ref": "light/keeper",
+          "weight": 30
+        },
+        {
+          "ref": "light/lens",
+          "weight": 20
+        }
+      ],
+      "reading": "LS-1: the direct scan is pass 0; LS-68: lower rank first (quay rank 3, light rank 4)",
+      "used_by": "lore-group-weight-01",
+      "note": "u x total = 66.27921375055006 (total 100)",
+      "expect": {
+        "u": 0.6627921375055006,
+        "winner": "light/keeper"
+      }
+    },
+    {
+      "id": "group.local-empty.lookout.pass0",
+      "kind": "roll",
+      "address": [
+        "group",
+        "",
+        "lookout",
+        "0"
+      ],
+      "seed": "221",
+      "reading": "LS-2: a book without namespace contributes the empty string; LS-1: pass 0",
+      "used_by": "lore-group-weight-01",
+      "note": "the inn's local group (one member, so the winner does not depend on it)",
+      "expect": {
+        "h": "0x3983530c9b636f91",
+        "x": "0xc37f5438cd159c50",
+        "u": 0.7636616362261378
+      }
+    },
+    {
+      "id": "group.local-scope.lookout.pass0",
+      "kind": "roll",
+      "address": [
+        "group",
+        "b:inn",
+        "lookout",
+        "0"
+      ],
+      "seed": "221",
+      "reading": "LS-2: proposed scope \"b:\" + binding id for a book without namespace; LS-1: pass 0",
+      "used_by": "lore-group-weight-01",
+      "expect": {
+        "h": "0xd7e60d5f0841ac9e",
+        "x": "0x97ab302dee224de0",
+        "u": 0.5924558746465972
+      }
+    },
+    {
+      "id": "prob.seed0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "chat",
+        "mill",
+        "0"
+      ],
+      "seed": "0",
+      "expect": {
+        "h": "0xd15da43ab243952e",
+        "x": "0xbc1148b2092ff727",
+        "u": 0.7346387324006967
+      }
+    },
+    {
+      "id": "prob.seed-max.cyrillic",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "char",
+        "мельница",
+        "0"
+      ],
+      "seed": "18446744073709551615",
+      "note": "multi-byte UTF-8 entry id; largest seed",
+      "expect": {
+        "h": "0xb91622673dec7bcd",
+        "x": "0x848d4c07acd9bce4",
+        "u": 0.5177810209978365
+      }
+    },
+    {
+      "id": "prob.han.pass12",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "char",
+        "灯台",
+        "12"
+      ],
+      "seed": "255",
+      "note": "Han entry id; a pass of two digits",
+      "expect": {
+        "h": "0xcdfc84d96bde51cc",
+        "x": "0xd838eaec629bdc68",
+        "u": 0.8446184947120935
+      }
+    },
+    {
+      "id": "choice.integer-weights",
+      "kind": "choice",
+      "address": [
+        "group",
+        "brindle",
+        "crew",
+        "3"
+      ],
+      "seed": "7",
+      "members": [
+        {
+          "ref": "deck/bosun",
+          "weight": 1
+        },
+        {
+          "ref": "deck/cook",
+          "weight": 1
+        },
+        {
+          "ref": "hold/deckhand",
+          "weight": 2
+        }
+      ],
+      "note": "u x total = 2.2498366469256466 (total 4)",
+      "expect": {
+        "u": 0.5624591617314116,
+        "winner": "hold/deckhand"
+      }
+    }
+  ]
+}

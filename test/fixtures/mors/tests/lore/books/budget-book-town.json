@@ -1,0 +1,91 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Town halls",
+    "description": "Per-book token and entry caps for lore-budget-book-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "budget": {
+      "tokens": 100,
+      "max_entries": 3
+    }
+  },
+  "entries": [
+    {
+      "id": "harbour-law",
+      "content": "Harbour law forbids open flame on the quay after dark.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "guild-hall",
+      "content": "The guild hall seats every master of the town, by seniority.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "guild"
+            ]
+          }
+        ]
+      },
+      "priority": 5,
+      "order": 100
+    },
+    {
+      "id": "chapel",
+      "content": "The chapel bell was cast from a ship's bell.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "chapel"
+            ]
+          }
+        ]
+      },
+      "priority": 5,
+      "order": 50
+    },
+    {
+      "id": "fish-market",
+      "content": "The fish market is sluiced clean at noon.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "market"
+            ]
+          }
+        ]
+      },
+      "order": 10
+    },
+    {
+      "id": "toll-gate",
+      "content": "The toll gate takes one copper per cart.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "toll"
+            ]
+          }
+        ]
+      },
+      "order": 20
+    }
+  ]
+}

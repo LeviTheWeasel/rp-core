@@ -1,0 +1,64 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Piers",
+    "description": "A parent cycle for lore-static-parent-cycle-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "piers",
+      "content": "Piers chapter."
+    },
+    {
+      "id": "north-pier",
+      "content": "The north pier takes the fishing fleet.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "north"
+            ]
+          }
+        ]
+      },
+      "parent": "south-pier"
+    },
+    {
+      "id": "south-pier",
+      "content": "The south pier takes the ferry.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "south"
+            ]
+          }
+        ]
+      },
+      "parent": "north-pier"
+    },
+    {
+      "id": "east-pier",
+      "content": "The east pier is closed for repairs.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "east"
+            ]
+          }
+        ]
+      },
+      "parent": "piers"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "River",
+    "description": "Shares the namespace with the canal book, for lore-namespace-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "namespace": "brindle"
+  },
+  "entries": [
+    {
+      "id": "tide-gauge",
+      "content": "The tide gauge at the river mouth is read every hour.",
+      "activation": {
+        "mode": "always",
+        "emits": [
+          "high-water"
+        ]
+      }
+    },
+    {
+      "id": "sluice-keeper",
+      "content": "The sluice keeper lights a lamp when the gates are shut.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "lamp-lit"
+          }
+        ]
+      }
+    }
+  ]
+}

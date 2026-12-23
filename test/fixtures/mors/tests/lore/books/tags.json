@@ -1,0 +1,85 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Tides and storms",
+    "description": "Tag chaining for lore-tags-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 2
+  },
+  "entries": [
+    {
+      "id": "tide-chart",
+      "content": "Spring tides come two days after the full moon.",
+      "activation": {
+        "mode": "always",
+        "emits": [
+          "tide-lore"
+        ]
+      }
+    },
+    {
+      "id": "spring-tide",
+      "content": "At spring tide the lower quay floods to the ankles.",
+      "activation": {
+        "mode": "triggered",
+        "emits": [
+          "storm-lore"
+        ],
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "tide-lore"
+          }
+        ]
+      }
+    },
+    {
+      "id": "storm-wall",
+      "content": "The storm wall was raised after the flood that took the chapel.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "storm-lore"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fog-horn",
+      "content": "The fog horn is wound by hand every quarter hour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "fog-lore"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fog-bank",
+      "content": "Fog banks roll in from the east without warning.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fogbank"
+            ]
+          }
+        ],
+        "emits": [
+          "fog-lore"
+        ]
+      }
+    }
+  ]
+}

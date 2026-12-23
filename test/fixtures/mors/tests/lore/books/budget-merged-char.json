@@ -1,0 +1,39 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Maren's past",
+    "description": "Character book with its own budget for lore-budget-merged-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "budget": {
+      "tokens": 60
+    }
+  },
+  "entries": [
+    {
+      "id": "founding",
+      "content": "Maren's family has kept the Lantern since the town was founded.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "old-feud",
+      "content": "Maren's family and the harbourmaster's have feuded for three generations.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "feud"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

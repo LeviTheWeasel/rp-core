@@ -1,0 +1,89 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-duplicate-01",
+  "description": "§3.1 `duplicate_id`: two entries share the id `lamp-post`, both keyed on a word in the buffer; `quay-steps` is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-44 (which of the duplicates is invalid: array order has no meaning, so the reading 'every entry sharing the id' is the likely one) and LS-83 (the ref `town/lamp-post` names two entries). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-duplicate.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "It's getting dark."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Are the lamps lit?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Some of them."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light the lamp by the quay, then."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/quay-steps"
+      ]
+    },
+    "texts": {
+      "after_character": "The quay steps are slippery at low tide."
+    },
+    "decisions": [
+      {
+        "entry": "town/lamp-post",
+        "result": "stopped",
+        "stage": "eligibility"
+      },
+      {
+        "entry": "town/quay-steps",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "quay"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "ref": "town/lamp-post",
+        "check": "duplicate_id"
+      },
+      {
+        "code": "lore.invalid",
+        "ref": "town/lamp-post",
+        "check": "duplicate_id"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
+    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry; LS-44: array order has no meaning, so every entry sharing the duplicated id is invalid (two diagnostics with the same ref; LS-83: the ref names both)",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
+  }
+}

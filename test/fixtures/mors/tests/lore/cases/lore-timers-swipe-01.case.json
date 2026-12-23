@@ -1,0 +1,132 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-timers-swipe-01",
+  "description": "§6.4 timers derived from the activation history across a swipe. lore-timers-swipe-01 and -02 have the same chat except m4, which has two swipes: on the path of -01 the kept swipe activated `bell` and `ferry` (their rolls passed when m4 was generated), on the path of -02 the other swipe activated nothing (its rolls failed). m2 activated `lamp` in both. Generations on the path: m2, m4, then the generation under test; the current buffer (m4, m5) holds `lamp` and `ferry` but not `bell`. `lamp` (cooldown 1) fired two generations ago; `bell` (sticky 1, p 0.5) and `ferry` (cooldown 2, p 0.5) fired one generation ago on -01's path only. No sticky entry appears in two generations, which sidesteps LS-64 (self-extending stickiness). Seed 3 was chosen so that `ferry`'s roll, where it is drawn, has the same outcome whether the direct scan is pass 0 or pass 1. Open points touched: LS-64 (sidestepped), LS-63 (what the history records; here it is given), LS-65/LS-66 (timer unit: generations; only assistant messages with `activated` count), LS-1 (roll values only), LS-12 (not reached: no groups). This case: the swipe that activated `bell` and `ferry` is on the path. Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "harbour",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/timers.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The harbour is quiet tonight."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light the lamp, would you?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Done. It burns low, but it burns.",
+      "activated": [
+        "harbour/lamp"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is that the bell? Or the ferry horn?"
+    },
+    {
+      "id": "m4",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "That was the signal from the quay. Hold on.",
+      "activated": [
+        "harbour/bell",
+        "harbour/ferry"
+      ]
+    },
+    {
+      "id": "m5",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Then I will take the lamp and walk down to the ferry."
+    }
+  ],
+  "greeting": 0,
+  "seed": "3",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "harbour/bell",
+        "harbour/lamp"
+      ]
+    },
+    "texts": {
+      "after_character": "The harbour bell is rung once for a ship in, twice for a ship lost.\nThe harbour lamp is trimmed at dusk and at midnight."
+    },
+    "decisions": [
+      {
+        "entry": "harbour/lamp",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "lamp"
+        ]
+      },
+      {
+        "entry": "harbour/bell",
+        "result": "delivered",
+        "via": "sticky",
+        "pass": 0,
+        "roll": null
+      },
+      {
+        "entry": "harbour/ferry",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "cooldown",
+        "roll": null
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "prob",
+          "harbour",
+          "bell",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "prob",
+          "harbour",
+          "ferry",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
+    "/expect/decisions/0": "6.4: generations on the path are m2 and m4; lamp fired at m2, its cooldown 1 covered m4 only",
+    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/1": "6.4: bell fired at m4 and stays sticky for the next 1 generation (this one): a candidate without its key, steps 4-5 skipped, so no roll",
+    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/2": "6.4: ferry fired at m4, no sticky, cooldown 2 covers this generation; LS-33: step 4 cooldown reported at eligibility (Trace stage of `cooldown`); removed before step 5, so no roll",
+    "/expect/rolls/0": "LS-1: the pass part of the address is 0 for the direct scan, written in decimal",
+    "/expect/rolls/1": "LS-1: the pass part of the address is 0 for the direct scan, written in decimal"
+  }
+}

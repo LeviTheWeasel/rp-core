@@ -1,0 +1,110 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Night watch",
+    "description": "Probability and groups for lore-probability-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "namespace": "brindle"
+  },
+  "entries": [
+    {
+      "id": "lamplighter",
+      "content": "The lamplighter walks the quay at dusk with a long brass pole.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamplighter"
+            ]
+          }
+        ],
+        "probability": 0.5,
+        "group": {
+          "names": [
+            "night-watch"
+          ],
+          "weight": 100
+        }
+      }
+    },
+    {
+      "id": "bellringer",
+      "content": "The bellringer sleeps in the tower and rings the hours by habit.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bellringer"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "night-watch"
+          ],
+          "weight": 1
+        }
+      }
+    },
+    {
+      "id": "ferryman",
+      "content": "The ferryman crosses only when the lamp on the far shore is lit.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferryman"
+            ]
+          }
+        ],
+        "probability": 0.5
+      }
+    },
+    {
+      "id": "harbourmaster",
+      "content": "The harbourmaster keeps the customs ledger under lock.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbourmaster"
+            ]
+          }
+        ],
+        "probability": 0.5,
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "customs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "drowned-choir",
+      "content": "Some say a drowned choir keeps watch below the harbour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "probability": 0
+      }
+    }
+  ]
+}

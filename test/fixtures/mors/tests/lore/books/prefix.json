@@ -1,0 +1,114 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Ropewalk words",
+    "description": "Prefix keys and per-key options for lore-prefix-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "rope-prefix",
+      "content": "The ropewalk is a quarter mile long and dead straight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "rope",
+                "prefix": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rope-plain",
+      "content": "Rope is sold by the fathom, never by weight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mill-prefix",
+      "content": "Millers pay the lowest harbour toll.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "mill",
+                "prefix": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mill-loose",
+      "content": "The only mill left in Brindlemouth grinds bone for the fields.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "mill",
+                "whole_words": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gull-exact-case",
+      "content": "Gull, capitalised, is the name of the harbour's oldest boat.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              {
+                "text": "Gull",
+                "case_sensitive": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gull-any-case",
+      "content": "Gulls steal from the fish stalls in broad daylight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "GULL"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

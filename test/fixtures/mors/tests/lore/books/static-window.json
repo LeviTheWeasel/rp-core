@@ -1,0 +1,46 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Market days",
+    "description": "An impossible window for lore-static-window-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "night-market",
+      "content": "The night market sells only what the day market could not.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "market"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 5,
+          "max_messages": 2
+        }
+      }
+    },
+    {
+      "id": "day-market",
+      "content": "The day market opens when the fishing boats come in.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "boats"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

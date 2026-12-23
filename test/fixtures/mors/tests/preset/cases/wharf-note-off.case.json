@@ -1,0 +1,198 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "wharf-note-off-01",
+  "description": "The same inputs as wharf-lore-slots-01, but the host leaves the Author's Note out (author_note null). The Author's Note slot entries are dropped, the author_note source is empty, so the note block is source_empty, and nothing else changes: the append slots, the dropped named outlet and the prompt_top fallback behave as in wharf-lore-slots-01. Seed 1. Expectations derived by hand from the spec text; the places where the text is silent carry readings.",
+  "preset": {
+    "path": "../presets/wharf.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Marit",
+    "description": "",
+    "personality": "Quiet. Kind to {{user}}.",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Ansel",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "gullhaven",
+          "content": "Gullhaven is a fishing wharf."
+        }
+      ],
+      "prompt_top": [
+        {
+          "id": "bell",
+          "content": "The harbour bell rings at noon."
+        }
+      ],
+      "personality_append": [
+        {
+          "id": "temper",
+          "content": "{{char}} hides her temper."
+        },
+        {
+          "id": "debts",
+          "content": "<USER> owes her money."
+        }
+      ],
+      "scenario_append": [
+        {
+          "id": "storm",
+          "content": "A storm is coming in from the east."
+        }
+      ],
+      "author_note_top": [
+        {
+          "id": "lamp",
+          "content": "Keep the office lamp lit."
+        }
+      ],
+      "author_note_bottom": [
+        {
+          "id": "tide",
+          "content": "Mention the tide."
+        }
+      ]
+    },
+    "named": {
+      "cellar": [
+        {
+          "id": "key",
+          "content": "The cellar key hangs behind the door."
+        }
+      ]
+    },
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": null,
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The office smells of tar and rope."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any boats in today?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Marit",
+    "target": null
+  },
+  "seed": "1",
+  "clock": {
+    "instant": "2026-12-23T09:00:00Z",
+    "zone": "UTC"
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Marit, who keeps the wharf office."
+      },
+      {
+        "role": "system",
+        "content": "Personality:\nQuiet. Kind to Ansel.\n\nMarit hides her temper.\nAnsel owes her money."
+      },
+      {
+        "role": "system",
+        "content": "Scenario: A storm is coming in from the east."
+      },
+      {
+        "role": "system",
+        "content": "Gullhaven is a fishing wharf.\nThe harbour bell rings at noon."
+      },
+      {
+        "role": "assistant",
+        "content": "The office smells of tar and rope."
+      },
+      {
+        "role": "user",
+        "content": "Any boats in today?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "personality",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "scenario",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "note",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "reading": "for the ordinary anchor prompt_top (its entry falls back to after_character)"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "reading": "for the named outlet cellar (its entry is dropped)"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/messages/1": "Reading of §6.3 'separated by a blank line': the separator is exactly \"\\n\\n\" between the field and the slot's text, and the slot's entries are joined once by the joiner (one separator for the whole slot, not one per entry). The field and the entries each get their own name substitution (§6.4, §6.3 first paragraph); nothing is substituted twice.",
+    "/expect/messages/3": "Reading of §6.3: the Author's Note slots are not ordinary anchors for the fallback rule, so their entries are delivered only with the author_note source and are not also appended to after_character (read literally, author_note_top and author_note_bottom are LoreAnchor members that no block places).",
+    "/expect/diagnostics": "Reading of §6.3: lore.unbound_anchor is reported for prompt_top and for the named outlet cellar (both explicit); the Author's Note slots and the append slots are never unplaced and are not reported.",
+    "/expect/blocks/5": "Reading of §6.3 'dropped when the host leaves the Author's Note out': a case says the host leaves the note out with \"author_note\": null (tests/FORMAT.md only has a string; \"\" would be a note in the prompt with no text). The source is then empty, the slot entries are dropped, and no diagnostic is reported for them."
+  }
+}

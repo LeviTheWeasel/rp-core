@@ -1,0 +1,153 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-recursion-unlimited-01",
+  "description": "Step 7 with max_recursion \"unlimited\": a text chain lighthouse -> keeper -> logbook -> storm -> wreck -> salvage needs five recursion passes (more than the default 3). `quiet-note` matches the chat but has can_trigger false, so its mention of `smuggler` must not wake `smuggler`. `pilot` has triggerable_by_lore false and its key `keeper` occurs first in the content of `lighthouse` (not in the chat). Each chain key appears first in the content of the entry before it (and otherwise only in its own entry's content or in entries that cannot trigger); `lighthouse` is the key of two entries, both matched by the chat. `lore` is listed in `sources`. Open points touched: LS-18 (sidestepped), LS-19 (sidestepped as above), LS-1 (pass numbering). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/recursion-unlimited.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "You can see the light from here."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who runs it?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Ask anyone at the harbour."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Tell me about the lighthouse."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/keeper",
+        "town/lighthouse",
+        "town/logbook",
+        "town/quiet-note",
+        "town/salvage",
+        "town/storm",
+        "town/wreck"
+      ]
+    },
+    "texts": {
+      "after_character": "The keeper writes everything in the logbook, even the weather.\nThe lighthouse has had the same keeper for forty years.\nThe logbook mentions a storm that nobody else remembers.\nA smuggler once hid in the lighthouse for a week.\nSalvage is sold at auction on the first market day of spring.\nThat storm left a wreck on the northern rocks.\nDivers still bring up salvage from the wreck."
+    },
+    "decisions": [
+      {
+        "entry": "town/lighthouse",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "lighthouse"
+        ]
+      },
+      {
+        "entry": "town/quiet-note",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "lighthouse"
+        ]
+      },
+      {
+        "entry": "town/keeper",
+        "result": "delivered",
+        "via": "recursion",
+        "pass": 1,
+        "woken_by": [
+          "town/lighthouse"
+        ]
+      },
+      {
+        "entry": "town/logbook",
+        "result": "delivered",
+        "via": "recursion",
+        "pass": 2,
+        "woken_by": [
+          "town/keeper"
+        ]
+      },
+      {
+        "entry": "town/storm",
+        "result": "delivered",
+        "via": "recursion",
+        "pass": 3,
+        "woken_by": [
+          "town/logbook"
+        ]
+      },
+      {
+        "entry": "town/wreck",
+        "result": "delivered",
+        "via": "recursion",
+        "pass": 4,
+        "woken_by": [
+          "town/storm"
+        ]
+      },
+      {
+        "entry": "town/salvage",
+        "result": "delivered",
+        "via": "recursion",
+        "pass": 5,
+        "woken_by": [
+          "town/wreck"
+        ]
+      },
+      {
+        "entry": "town/smuggler",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/pilot",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "exclude_recursion"
+      }
+    ],
+    "passes": 7,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/3/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/4/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/5/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/6/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/decisions/7": "`smuggler` occurs only in quiet-note's content, which has can_trigger false and is not in the lore buffer; LS-33 for the reason",
+    "/expect/decisions/8": "LS-33: key `keeper` occurs only in the lore buffer and pilot has triggerable_by_lore false: Trace exclude_recursion (alternative: no_key_match)",
+    "/expect/passes": "Pass count (new spec problem `pass count`): a recursion pass runs after every pass that activated an entry, while max_recursion allows, and counts even when it wakes nothing. Deciding text: Trace 0.2 'passes counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included)' and Lore step 7 'unlimited: until a pass adds nothing'. Chain passes 0-5, pass 6 adds nothing and ends the loop -> 7. Other reading (a pass runs only when step 7 yields new candidates): 6"
+  }
+}

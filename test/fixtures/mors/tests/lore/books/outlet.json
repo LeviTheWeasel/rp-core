@@ -1,0 +1,63 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Stage directions",
+    "description": "Named outlets and unplaced slots for lore-outlet-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "stage-set",
+      "content": "Rain drums on the tin roof of the harbour office.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "named",
+        "name": "scene"
+      }
+    },
+    {
+      "id": "cellar-note",
+      "content": "Below the floor, something heavy shifts in the dark.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "named",
+        "name": "cellar"
+      }
+    },
+    {
+      "id": "harbour-view",
+      "content": "From the window the whole harbour is visible.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "sample-line",
+      "content": "Maren speaks in short sentences and never apologises.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "before_examples"
+      },
+      "order": 50
+    },
+    {
+      "id": "depth-note",
+      "content": "Keep the scene at night.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 1
+      }
+    }
+  ]
+}

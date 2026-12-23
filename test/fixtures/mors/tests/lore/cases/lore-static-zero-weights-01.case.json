@@ -1,0 +1,96 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-zero-weights-01",
+  "description": "§3.1 `zero_weights`: both members of the group `crew` (default `select: weight`, both enabled) declare weight 0 and both are candidates; `cook` is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-45 (which entries the check invalidates, and whether it should be a warning), LS-5 (zero total at run time). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-zero-weights.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "All hands."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is aboard?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Count them."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "The whole crew and the cook?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/cook"
+      ]
+    },
+    "texts": {
+      "after_character": "The cook keeps a cat for the rats."
+    },
+    "decisions": [
+      {
+        "entry": "town/bosun",
+        "result": "stopped",
+        "stage": "eligibility"
+      },
+      {
+        "entry": "town/deckhand",
+        "result": "stopped",
+        "stage": "eligibility"
+      },
+      {
+        "entry": "town/cook",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "cook"
+        ]
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "ref": "town/bosun",
+        "check": "zero_weights"
+      },
+      {
+        "code": "lore.invalid",
+        "ref": "town/deckhand",
+        "check": "zero_weights"
+      }
+    ]
+  },
+  "readings": {
+    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
+    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
+    "/expect/decisions/1": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
+    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry; LS-45: every member of the zero-weight group is invalid, ref = the member"
+  }
+}

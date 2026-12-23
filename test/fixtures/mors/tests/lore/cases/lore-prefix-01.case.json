@@ -1,0 +1,110 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-prefix-01",
+  "description": "§6.1 prefix keys and per-key options. Buffer (m2, m3): `Ropewalk` (capitalised), `windmill`, lowercase `gull`. `rope-prefix` (prefix) vs `rope-plain` (whole word) on `Ropewalk`; `mill-prefix` (prefix: boundary needed at the start) on `windmill` only; `mill-loose` (whole_words false) on `windmill`; `gull-exact-case` (case_sensitive `Gull`) and `gull-any-case` (`GULL`, default case-insensitive) on `gull`. Each key occurs once. Open points touched: none known (ASCII only, so LS-36 folding questions do not arise). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/prefix.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Fog again."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Typical for the season."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The Ropewalk crew are hauling a new hawser past the windmill."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "A gull is screaming at them."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/gull-any-case",
+        "town/mill-loose",
+        "town/rope-prefix"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "Gulls steal from the fish stalls in broad daylight.\nThe only mill left in Brindlemouth grinds bone for the fields.\nThe ropewalk is a quarter mile long and dead straight.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/rope-prefix",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "rope"
+        ]
+      },
+      {
+        "entry": "town/rope-plain",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/mill-prefix",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/mill-loose",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "mill"
+        ]
+      },
+      {
+        "entry": "town/gull-exact-case",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/gull-any-case",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "GULL"
+        ],
+        "reading": "matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form)"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

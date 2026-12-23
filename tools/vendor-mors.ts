@@ -6,8 +6,10 @@
 // test/fixtures/mors/VENDOR.md (commits, dates, licence map, every file with its source commit and sha256). Files are
 // read with `git show <commit>:<path>` from a MORS checkout, never from its working tree, so the result depends only
 // on the commits. Every listed path comes from `--commit` unless an `--at <path>@<sha>` names another commit for it
-// (the path exactly as PATHS lists it; repeatable), so normative texts can come from one commit while the fixtures
-// still come from a branch that has not caught up. Files under the target that the list no longer names are removed.
+// (repeatable), so normative texts can come from one commit while the fixtures still come from a branch that has not
+// caught up. The path is one PATHS lists, or a file or directory (ending in `/`) under a directory PATHS lists; the
+// most specific `--at` wins, so `--at tests/preset/@A --at tests/preset/cases/x.case.json@B` takes x from B and the
+// rest of tests/preset/ from A. Files under the target that the list no longer names are removed.
 // The "Local changes" section of an existing VENDOR.md is kept as it is.
 //
 //   bun tools/vendor-mors.ts --mors <path to a MORS checkout> --commit <sha> [--at <path>@<sha> ...]
@@ -37,6 +39,7 @@ const PATHS = [
   'tests/FORMAT.md',
   'tests/README.md',
   'tests/preset/',
+  'tests/lore/',
 ];
 
 /** Licence of each vendored path, as upstream LICENSE.md assigns it. */
@@ -113,18 +116,23 @@ function main(): void {
   for (const a of args('at')) {
     const k = a.lastIndexOf('@');
     const path = k > 0 ? a.slice(0, k) : '';
-    if (!PATHS.includes(path)) throw new Error(`--at ${a}: the path must be one PATHS lists (${PATHS.join(', ')})`);
+    if (!PATHS.some((p) => path === p || (p.endsWith('/') && path.startsWith(p))))
+      throw new Error(`--at ${a}: the path must be one PATHS lists, or lie under a directory it lists (${PATHS.join(', ')})`);
     const sha = resolve(a.slice(k + 1));
     override.set(path, sha);
     atArgs.push(`--at ${path}@${sha}`);
   }
 
+  // A path `under` a key: the key itself, or inside it when the key is a directory.
+  const under = (path: string, key: string): boolean => path === key || (key.endsWith('/') && path.startsWith(key));
   const files: Array<{ path: string; commit: string }> = [];
-  for (const p of PATHS) {
+  for (const p of [...PATHS, ...[...override.keys()].filter((k) => !PATHS.includes(k))]) {
     const from = override.get(p) ?? commit;
     const listed = git(mors, ['ls-tree', '-r', '--name-only', from, '--', p]).toString().split('\n').filter(Boolean);
     if (listed.length === 0) throw new Error(`${p} does not exist at ${from}`);
-    for (const f of listed) files.push({ path: f, commit: from });
+    // A file a more specific --at covers is taken from that commit instead.
+    const mine = (f: string): boolean => ![...override.keys()].some((k) => k !== p && k.length > p.length && under(k, p) && under(f, k));
+    for (const f of listed.filter(mine)) files.push({ path: f, commit: from });
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const dup = files.find((f, i) => i > 0 && files[i - 1]!.path === f.path);
@@ -202,8 +210,9 @@ cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.
 
 The tool copies the listed paths with \`git show <commit>:<path>\` (never the checkout's working tree), removes
 vendored files the commits no longer have, and rewrites this file, keeping the "Local changes" section. Then run
-\`TMPDIR=$HOME/.cache bun test test/mors-preset\` and update the known-stale lists in
-test/mors-preset/conformance-cases.test.ts and test/mors-preset/logic.test.ts.
+\`TMPDIR=$HOME/.cache bun test test/mors-preset test/mors-lore\` and update the known-stale lists in
+test/mors-preset/conformance-cases.test.ts and test/mors-preset/logic.test.ts, and the KNOWN and UNSUPPORTED lists
+in test/mors-lore/cases.test.ts.
 `;
   writeFileSync(VENDOR_MD, md);
   console.log(`vendored ${files.length} files from ${commit}`);

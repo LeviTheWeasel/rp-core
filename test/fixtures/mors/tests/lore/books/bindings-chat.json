@@ -1,0 +1,27 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Tonight's notes",
+    "description": "Chat book with an entry id shared with the character book, for lore-bindings-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "mill",
+      "content": "Tonight the mill wheel is jammed with driftwood.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mill"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

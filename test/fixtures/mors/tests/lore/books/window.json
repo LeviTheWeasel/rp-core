@@ -1,0 +1,63 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour hours",
+    "description": "Window bounds for lore-window-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "min-at-count",
+      "content": "Visitors who stay a while learn the tide by ear.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "min_messages": 5
+        }
+      }
+    },
+    {
+      "id": "min-above-count",
+      "content": "Regulars are allowed behind the bar.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "min_messages": 6
+        }
+      }
+    },
+    {
+      "id": "max-at-count",
+      "content": "Newcomers are offered the bench by the fire.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "max_messages": 5
+        }
+      }
+    },
+    {
+      "id": "max-below-count",
+      "content": "The first cup is free.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "max_messages": 4
+        }
+      }
+    },
+    {
+      "id": "both-bounds",
+      "content": "By now the dog has decided you are a friend.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "min_messages": 3,
+          "max_messages": 7
+        }
+      }
+    }
+  ]
+}

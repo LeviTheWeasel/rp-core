@@ -1,0 +1,44 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Brindlemouth (character book)",
+    "description": "Character book with a different joiner, for lore-bindings-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "joiner": "\n\n",
+  "entries": [
+    {
+      "id": "mill",
+      "content": "The tide mill grinds only while the tide runs out.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mill"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quay",
+      "content": "The mill stands at the end of the old quay.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ]
+      },
+      "order": 50
+    }
+  ]
+}

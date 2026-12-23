@@ -1,0 +1,118 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-boundary-latin-01",
+  "description": "§6.1 whole-word matching with Latin text. Each key occurs once in the buffer (m2, m3), each with a different neighbour: `mill` inside `windmill` (letter before); `kiln` before `_` (U+005F, Pc); `sluice` before U+FF3F FULLWIDTH LOW LINE (Pc); `weir` before `-` (Pd); `pier` before a digit (N); `dock` before U+0332 COMBINING LOW LINE (Mn, does not compose under NFC); the two-word key `salt store` followed by `s`; `quay` followed by a comma. Open points touched: none known; the boundary rule (L, N, M, Pc) is applied to a key with a space as to any key (B16/K7 asks the text to say so explicitly). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/boundary-latin.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Welcome to the lower town."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which way to the harbour office?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Past the windmill, the kiln_yard and the sluice\uff3fgate, then along the weir-side path."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is that by the pier7 marker, or the dock\u0332 sign? And the salt stores? The quay, I mean."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/quay",
+        "town/weir"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "The quay was rebuilt in stone after the great storm.\nEels are trapped at the weir in autumn.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/mill",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/kiln",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/sluice",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/weir",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "weir"
+        ]
+      },
+      {
+        "entry": "town/pier",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/dock",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/salt-store",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/quay",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "quay"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
+  }
+}

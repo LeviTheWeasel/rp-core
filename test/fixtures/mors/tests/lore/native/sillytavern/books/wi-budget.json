@@ -1,0 +1,190 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "golden",
+    "description": "Native SillyTavern snapshot input (wi-budget): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2,
+    "include_names": true,
+    "whole_words": true,
+    "max_recursion": "unlimited"
+  },
+  "entries": [
+    {
+      "id": "0",
+      "title": "never",
+      "content": "NEVER (probability 0, order 500). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "probability": 0
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 500,
+      "extensions": {
+        "x-st": {
+          "uid": 0,
+          "displayIndex": 0
+        }
+      }
+    },
+    {
+      "id": "1",
+      "title": "first",
+      "content": "FIRST (order 400). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 400,
+      "extensions": {
+        "x-st": {
+          "uid": 1,
+          "displayIndex": 1
+        }
+      }
+    },
+    {
+      "id": "2",
+      "title": "second",
+      "content": "SECOND (order 300). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 300,
+      "extensions": {
+        "x-st": {
+          "uid": 2,
+          "displayIndex": 2
+        }
+      }
+    },
+    {
+      "id": "3",
+      "title": "third cut",
+      "content": "THIRD (order 200, over the budget). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 200,
+      "extensions": {
+        "x-st": {
+          "uid": 3,
+          "displayIndex": 3
+        }
+      }
+    },
+    {
+      "id": "4",
+      "title": "fourth after overflow",
+      "content": "FOURTH (order 100, small, after the overflow).",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ]
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 100,
+      "extensions": {
+        "x-st": {
+          "uid": 4,
+          "displayIndex": 4
+        }
+      }
+    },
+    {
+      "id": "5",
+      "title": "ignores budget",
+      "content": "IGNORE (ignoreBudget, order 50). salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull mist oar reef wick glass salt rope tide stone gull.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "budget_exempt": true
+      },
+      "placement": {
+        "slot": "before_character"
+      },
+      "order": 50,
+      "extensions": {
+        "x-st": {
+          "uid": 5,
+          "displayIndex": 5
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "x-st": {
+      "settings": {
+        "world_info_depth": 2,
+        "world_info_budget": 25,
+        "world_info_include_names": true,
+        "world_info_recursive": true,
+        "world_info_case_sensitive": false,
+        "world_info_match_whole_words": true,
+        "world_info_character_strategy": 1,
+        "world_info_max_recursion_steps": 0
+      }
+    }
+  }
+}

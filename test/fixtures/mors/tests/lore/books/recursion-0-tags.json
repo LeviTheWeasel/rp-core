@@ -1,0 +1,38 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour log",
+    "description": "Tag chaining with max_recursion 0 for lore-recursion-0-tags-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "harbour-log",
+      "content": "The harbour log records every arrival since the founding.",
+      "activation": {
+        "mode": "always",
+        "emits": [
+          "log-lore"
+        ]
+      }
+    },
+    {
+      "id": "first-entry",
+      "content": "The first entry in the log is a complaint about the weather.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "log-lore"
+          }
+        ]
+      }
+    }
+  ]
+}

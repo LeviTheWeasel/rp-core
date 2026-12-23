@@ -1,0 +1,132 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Ropewalk",
+    "description": "Scan buffer settings for lore-scan-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 2
+  },
+  "entries": [
+    {
+      "id": "stairs",
+      "content": "The ropewalk stairs creak on the ninth step, never on the eighth.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "stairs"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "loft",
+      "content": "The net-loft hangs a hundred nets to dry, each one patched in a different colour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "loft-deep",
+      "content": "The loft was a sail store before the fire.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ],
+        "scan": {
+          "depth": 4
+        }
+      }
+    },
+    {
+      "id": "speaker-named",
+      "content": "Maren knows every rope in the walk by the feel of it.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "Maren"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "speaker-unnamed",
+      "content": "Maren learned knots from her grandmother.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "Maren"
+            ]
+          }
+        ],
+        "scan": {
+          "include_names": false
+        }
+      }
+    },
+    {
+      "id": "compass-sourced",
+      "content": "The brass compass points a little east of north; Maren never corrects it.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "compass"
+            ]
+          }
+        ],
+        "scan": {
+          "sources": [
+            "chat",
+            "character"
+          ]
+        }
+      }
+    },
+    {
+      "id": "compass-chat",
+      "content": "Compasses are sold at the chandlery by the quay.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "compass"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "st-wi-recursion-01",
+  "description": "Native snapshot: text recursion three levels deep, an entry lore may not wake, an entry whose text wakes nothing; tie order across recursion passes.",
+  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "world",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/wi-recursion.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*Mira looks up from the logbook.* You came through that weather? Sit down and dry off."
+    },
+    {
+      "id": "m1",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I shake the rain off and set my satchel down. The ferry nearly turned back."
+    },
+    {
+      "id": "m2",
+      "name": "Mira",
+      "role": "assistant",
+      "text": "*She pours tea without asking.* It should have. Nobody crosses on a night like this."
+    },
+    {
+      "id": "m3",
+      "name": "Traveler",
+      "role": "user",
+      "text": "I lift the lantern and look toward the harbor."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "codepoints/4"
+  },
+  "budget": {
+    "tokens": 949
+  },
+  "expect": {
+    "by_slot": {
+      "before_character": [
+        "world/3",
+        "world/2",
+        "world/1",
+        "world/5",
+        "world/0"
+      ]
+    },
+    "texts": {
+      "before_character": "LEVEL3: the keeper remembers.\nLEVEL2: the signal horn wakes the keeper.\nLEVEL1: the tidewatch keeps a signal horn.\nPREVENT: mentions the beacon but starts no recursion.\nROOT: the lantern was a gift from the tidewatch."
+    },
+    "decisions": [
+      {
+        "entry": "world/0",
+        "result": "delivered",
+        "via": "key",
+        "reading": "captured: delivered; via is inferred"
+      },
+      {
+        "entry": "world/1",
+        "result": "delivered",
+        "via": "recursion",
+        "woken_by": [
+          "world/0"
+        ],
+        "reading": "captured: delivered; via and woken_by are inferred from the texts (only this entry's key occurs there)"
+      },
+      {
+        "entry": "world/2",
+        "result": "delivered",
+        "via": "recursion",
+        "woken_by": [
+          "world/1"
+        ],
+        "reading": "captured: delivered; via and woken_by are inferred from the texts (only this entry's key occurs there)"
+      },
+      {
+        "entry": "world/3",
+        "result": "delivered",
+        "via": "recursion",
+        "woken_by": [
+          "world/2"
+        ],
+        "reading": "captured: delivered; via and woken_by are inferred from the texts (only this entry's key occurs there)"
+      },
+      {
+        "entry": "world/4",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "exclude_recursion",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model)"
+      },
+      {
+        "entry": "world/5",
+        "result": "delivered",
+        "via": "key",
+        "reading": "captured: delivered; via is inferred"
+      },
+      {
+        "entry": "world/6",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "reading": "inferred: the capture shows only that the text is absent; stage and reason follow the engine's algorithm (Trace 0.2 stage model); its key occurs only in world/5, which cannot trigger"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/by_slot/before_character": "captured: all entries have order 100; entries of later recursion passes come first, and within one pass the later entry in book order (Annex A, ties in insertion)",
+    "/expect/decisions": "pass numbers are left out (open in Lore 0.1 and Trace 0.2)"
+  }
+}

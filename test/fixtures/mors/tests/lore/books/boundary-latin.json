@@ -1,0 +1,132 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Brindlemouth landmarks",
+    "description": "Word boundaries (Latin script) for lore-boundary-latin-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "mill",
+      "content": "The windmill on the point has not turned since the flood.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mill"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "kiln",
+      "content": "The brick kiln is fired once a month.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kiln"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sluice",
+      "content": "The sluice gate is opened at low water only.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "sluice"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "weir",
+      "content": "Eels are trapped at the weir in autumn.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "weir"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pier",
+      "content": "Pier markers are numbered from the harbour mouth.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pier"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dock",
+      "content": "The dry dock can take one boat at a time.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "dock"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "salt-store",
+      "content": "The salt store is bonded; only the customs officer has a key.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "salt store"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quay",
+      "content": "The quay was rebuilt in stone after the great storm.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

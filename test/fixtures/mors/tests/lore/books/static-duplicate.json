@@ -1,0 +1,57 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lamp posts",
+    "description": "Duplicate entry ids for lore-static-duplicate-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "lamp-post",
+      "content": "The lamp posts on the quay are painted green.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lamp-post",
+      "content": "The lamp posts on the hill are painted black.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quay-steps",
+      "content": "The quay steps are slippery at low tide.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "quay"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

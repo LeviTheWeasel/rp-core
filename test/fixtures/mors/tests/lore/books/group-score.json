@@ -1,0 +1,79 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Cellar rumours",
+    "description": "Group selection by score for lore-group-score-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "smuggler",
+      "content": "Smugglers used the inn when it still had a sea door.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cellar",
+              "barrel"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "rumour"
+          ],
+          "select": "score",
+          "weight": 10
+        }
+      }
+    },
+    {
+      "id": "ghost",
+      "content": "A ghost walks the inn on stormy nights.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "rumour"
+          ],
+          "select": "score",
+          "weight": 300
+        }
+      }
+    },
+    {
+      "id": "taxman",
+      "content": "The taxman counts every cask twice and trusts neither count.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "barrel"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "rumour"
+          ],
+          "select": "score",
+          "weight": 100
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Watch rota",
+    "description": "An entry in two groups for lore-group-multi-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "captain",
+      "content": "The captain answers to the harbourmaster and to nobody else.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "harbour-watch",
+            "night-watch"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 50
+    },
+    {
+      "id": "cadet",
+      "content": "The cadet carries messages and learns the knots.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "harbour-watch"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 10
+    },
+    {
+      "id": "sentry",
+      "content": "The sentry at the boom chain is relieved at midnight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "night-watch"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 20
+    }
+  ]
+}

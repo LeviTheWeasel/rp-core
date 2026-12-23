@@ -1,0 +1,47 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Sea marks",
+    "description": "A second book with its own budget for lore-budget-book-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "budget": {
+      "tokens": 50
+    }
+  },
+  "entries": [
+    {
+      "id": "current",
+      "content": "The current along the harbour wall runs east on the ebb.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "current"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reef",
+      "content": "The reef shows only at the lowest tides.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "reef"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

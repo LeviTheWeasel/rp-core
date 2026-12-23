@@ -1,0 +1,75 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour office",
+    "description": "Budget-exempt entry for lore-budget-exempt-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "beacon-law",
+      "content": "The beacon must be lit whenever a ship is expected, by law.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "beacon"
+            ]
+          }
+        ],
+        "budget_exempt": true
+      }
+    },
+    {
+      "id": "pilots",
+      "content": "Pilots are required for any ship over forty tons.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pilot"
+            ]
+          }
+        ]
+      },
+      "priority": 2
+    },
+    {
+      "id": "moorings",
+      "content": "Mooring fees are paid weekly, in advance.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mooring"
+            ]
+          }
+        ]
+      },
+      "priority": 1
+    },
+    {
+      "id": "chandlery",
+      "content": "The chandler extends credit to nobody, not even the harbourmaster.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "chandler"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

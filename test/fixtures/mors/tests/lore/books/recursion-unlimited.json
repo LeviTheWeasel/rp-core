@@ -1,0 +1,160 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "The lighthouse story",
+    "description": "A text chain of five steps for lore-recursion-unlimited-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": "unlimited",
+    "sources": [
+      "chat",
+      "lore"
+    ]
+  },
+  "entries": [
+    {
+      "id": "lighthouse",
+      "content": "The lighthouse has had the same keeper for forty years.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lighthouse"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "keeper",
+      "content": "The keeper writes everything in the logbook, even the weather.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "keeper"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "logbook",
+      "content": "The logbook mentions a storm that nobody else remembers.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "logbook"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "storm",
+      "content": "That storm left a wreck on the northern rocks.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "storm"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wreck",
+      "content": "Divers still bring up salvage from the wreck.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "wreck"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "salvage",
+      "content": "Salvage is sold at auction on the first market day of spring.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "salvage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quiet-note",
+      "content": "A smuggler once hid in the lighthouse for a week.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lighthouse"
+            ]
+          }
+        ],
+        "recursion": {
+          "can_trigger": false
+        }
+      }
+    },
+    {
+      "id": "smuggler",
+      "content": "The smuggler was never caught and is still toasted at the inn.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "smuggler"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pilot",
+      "content": "The harbour pilot and the keeper have not spoken in years.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "keeper"
+            ]
+          }
+        ],
+        "recursion": {
+          "triggerable_by_lore": false
+        }
+      }
+    }
+  ]
+}

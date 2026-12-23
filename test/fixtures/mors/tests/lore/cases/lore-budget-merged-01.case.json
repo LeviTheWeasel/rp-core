@@ -1,0 +1,149 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-merged-01",
+  "description": "Step 8 per-book budget first, then the merged budget of the run (tokens 100, max_entries 3) across two books, with the portable sort (always, priority descending, order ascending, rank, id) and skip and continue. Fixed costs. Book `char` (tokens 60) holds an `always` entry (50) and an entry (30) that its own budget cuts; the chat book has no budget. The costs were chosen so that the entry cut by its book's budget would not fit the merged room either at its place in the walk, which sidesteps LS-57 (whether the merged walk sees entries already cut by their book). No cost equals the room left (LS-61). Open points touched: LS-57 (sidestepped), LS-61 (reason name for a max_entries cut), LS-68 (no rank tie is needed). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "chat",
+      "kind": "chat",
+      "rank": 0,
+      "book": {
+        "path": "../books/budget-merged-chat.json"
+      }
+    },
+    {
+      "binding": "char",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-merged-char.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Sit. You look like someone with a list."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I have several."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Start anywhere."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Remember the promise, the feud, the debt, the map and the letter?"
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "char/founding": 50,
+      "char/old-feud": 30,
+      "chat/promise": 30,
+      "chat/debt": 25,
+      "chat/map": 10,
+      "chat/letter": 5
+    }
+  },
+  "budget": {
+    "tokens": 100,
+    "max_entries": 3
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "chat/map",
+        "chat/promise",
+        "char/founding"
+      ]
+    },
+    "texts": {
+      "after_character": "Tobin's map shows a cove that is not on the harbour charts.\nTobin promised to carry a letter to the far shore.\nMaren's family has kept the Lantern since the town was founded."
+    },
+    "decisions": [
+      {
+        "entry": "char/founding",
+        "result": "delivered",
+        "via": "constant",
+        "cost": {
+          "units": 50
+        }
+      },
+      {
+        "entry": "char/old-feud",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 30,
+          "left": 10
+        }
+      },
+      {
+        "entry": "chat/promise",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 30
+        }
+      },
+      {
+        "entry": "chat/debt",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 25,
+          "left": 20
+        }
+      },
+      {
+        "entry": "chat/map",
+        "result": "delivered",
+        "via": "key",
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "chat/letter",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 5,
+          "left": 10
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 90,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/by_slot/after_character": "LS-68: lower rank is placed first (section 5 'then binding rank'); the explicit ranks also follow the default kind order of 6.5",
+    "/expect/decisions/1": "LS-57 sidestepped: cut by its book budget (room 10 of 60); the merged room at its place would also be 10",
+    "/expect/decisions/5": "LS-61: a max_entries cut is reported as budget_cut and the walk continues (step 8 'skipped (budget_cut) and the walk continues'); cost.left is the token room when the entry was tried",
+    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
+  }
+}
