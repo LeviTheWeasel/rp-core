@@ -1459,14 +1459,15 @@ and the ids `sillybunny-*`: `st-wi-positions-01`, `st-wi-keys-01`, `st-wi-budget
 `native:sillytavern@<version>` for snapshots of SillyTavern itself. This file keeps the old names where it was
 written; rp-core follows the new ones: it re-vendored the snapshots, its native-policy matcher is exactly
 `native:sillybunny@3021edcae` (any other native policy, `native:sillytavern@…` included, is skipped), the `KNOWN` key
-is `sillybunny-wi-keys-01`, and its own Trace `producer.policy` uses the same string. The five snapshots give the same
+is `sillybunny-wi-keys-01`, and its own Trace `producer.policy` and its hand copy of the Trace worked example use the
+same string. The five snapshots give the same
 results as before (four pass, one differs only by G-4).
 
 **Lore regex triggers now take two more rules.** §6.2 takes the rules of Preset `matches()` by reference (P§7.5,
 P§10.4), and Preset revision 3 changed both: a `matches()` pattern may have no number above 1,000 in a braced
 quantifier (P§7.5; transforms keep 1,000,000), and an unbounded quantifier on a group whose only content is a broad
 atom (`(.)*`, `(?:[\s\S])+`) is a broad wildcard for rule 3 (P§10.4). So `/a{1001}/` and `/(.)*(.)*/` are now static
-errors (3.1 `regex_pattern`) as Lore triggers. Two consequences for the Lore text:
+errors (3.1 `regex_pattern`) as Lore triggers. One consequence for the Lore text:
 
 - *What.* §6.2 paraphrases the rules ("ECMAScript syntax evaluated with flag `u`, a portable pattern, no lookaround and
   no backreferences") and the paraphrase does not mention the 1,000 cap, so a reader of Lore alone misses it.
@@ -1480,4 +1481,5 @@ errors (3.1 `regex_pattern`) as Lore triggers. Two consequences for the Lore tex
 rp-core has no portable Lore evaluator (report only, section B), so nothing changes in code. Its lore engine already
 refuses counts above 1,000 (its regex library does), but then matches the key as literal text
 (`keys.regex_fallback_literal` in `docs/LORE-DEVIATIONS.md`) rather than skipping the trigger, and it applies no
-rule 3; both are among the step 4 differences of section B. Details: `feedback/preset-0.1-rev3-notes.md`, section E.
+rule 3; both fall under the §3.1 `regex_pattern` and §6.2 rows of section B.1. Details:
+`feedback/preset-0.1-rev3-notes.md`, section E.

@@ -2,14 +2,14 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "buoy-tags-01",
-  "description": "§10.3: a tag in `find` may stand only where an atom may; a tag in a class, a group name, a named backreference, quantifier braces or an escape, a comment tag in a class, and control, empty and unterminated tags in `find` or `replace` are load errors (logic.parse at the tag), and the transform is skipped. Three valid transforms use tags in atom position (after a lookbehind opener, before a quantifier, and a comment tag, which contributes nothing).",
+  "description": "§10.3: a tag in `find` may stand only where an atom may; a tag in a class and a comment tag in a class are load errors (logic.parse at the tag), and so are control, empty and unterminated tags in `replace`; the transform is skipped. Three valid transforms use tags in atom position (after a lookbehind opener, before a quantifier, and a comment tag, which contributes nothing). Every `find` here is portable once its tags are replaced (§10.4), so the expectations do not depend on whether an invalid transform is checked for portability (see buoy-tags-02).",
   "preset": {
     "inline": {
       "format": "mors.preset",
       "version": "0.1",
-      "id": "org.mors-rp.tests.buoy-tags",
-      "name": "Buoy tags (conformance fixture)",
-      "description": "Tags in transform find and replace: three in atom position, and one misplaced or malformed tag in each other transform. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "id": "org.mors-rp.tests.buoy-tags-01",
+      "name": "Buoy tags 1 (conformance fixture)",
+      "description": "Tags in transform find and replace: three in atom position, two misplaced in a class, and malformed tags in replace. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
       "authors": [
         "MORS contributors"
       ],
@@ -27,15 +27,6 @@
           "type": "toggle",
           "label": "On",
           "default": true
-        },
-        {
-          "id": "count",
-          "type": "number",
-          "label": "Count",
-          "default": 3,
-          "minimum": 1,
-          "maximum": 9,
-          "integer": true
         }
       ],
       "blocks": [
@@ -103,119 +94,8 @@
           ]
         },
         {
-          "id": "bad_group_name",
-          "find": "(?<{{ opt.mark }}>a)",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_backref_name",
-          "find": "(?<n>a)\\k<{{ opt.mark }}>",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_quant",
-          "find": "a{2,{{ opt.count }}}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_escape_x",
-          "find": "\\x{{ opt.mark }}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_escape_c",
-          "find": "\\c{{ opt.mark }}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_escape_u",
-          "find": "\\u00{{ opt.count }}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_escape_p",
-          "find": "\\p{L{{ opt.mark }}}",
-          "flags": "gu",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
           "id": "bad_comment_class",
           "find": "[a{{// note }}]",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_control",
-          "find": "{{#if opt.on }}a{{/if}}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_empty",
-          "find": "a{{ }}",
-          "replace": "X",
-          "inputs": [
-            "assistant"
-          ],
-          "effects": [
-            "stored"
-          ]
-        },
-        {
-          "id": "bad_unterminated",
-          "find": "a{{ opt.mark",
           "replace": "X",
           "inputs": [
             "assistant"
@@ -239,6 +119,17 @@
           "id": "bad_replace_empty",
           "find": "lamp",
           "replace": "x{{}}",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_replace_unterminated",
+          "find": "lamp",
+          "replace": "x{{ opt.mark",
           "inputs": [
             "assistant"
           ],
@@ -334,128 +225,18 @@
       {
         "code": "logic.parse",
         "level": "error",
-        "id": "bad_group_name",
+        "id": "bad_comment_class",
         "path": "/transforms/4/find",
         "pos": {
           "line": 1,
-          "col": 4
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_backref_name",
-        "path": "/transforms/5/find",
-        "pos": {
-          "line": 1,
-          "col": 11
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_quant",
-        "path": "/transforms/6/find",
-        "pos": {
-          "line": 1,
-          "col": 5
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_escape_x",
-        "path": "/transforms/7/find",
-        "pos": {
-          "line": 1,
           "col": 3
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_escape_c",
-        "path": "/transforms/8/find",
-        "pos": {
-          "line": 1,
-          "col": 3
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_escape_u",
-        "path": "/transforms/9/find",
-        "pos": {
-          "line": 1,
-          "col": 5
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_escape_p",
-        "path": "/transforms/10/find",
-        "pos": {
-          "line": 1,
-          "col": 5
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_comment_class",
-        "path": "/transforms/11/find",
-        "pos": {
-          "line": 1,
-          "col": 3
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_control",
-        "path": "/transforms/12/find",
-        "pos": {
-          "line": 1,
-          "col": 1
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_control",
-        "path": "/transforms/12/find",
-        "pos": {
-          "line": 1,
-          "col": 17
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_empty",
-        "path": "/transforms/13/find",
-        "pos": {
-          "line": 1,
-          "col": 2
-        }
-      },
-      {
-        "code": "logic.parse",
-        "level": "error",
-        "id": "bad_unterminated",
-        "path": "/transforms/14/find",
-        "pos": {
-          "line": 1,
-          "col": 2
         }
       },
       {
         "code": "logic.parse",
         "level": "error",
         "id": "bad_replace_control",
-        "path": "/transforms/15/replace",
+        "path": "/transforms/5/replace",
         "pos": {
           "line": 1,
           "col": 1
@@ -465,7 +246,7 @@
         "code": "logic.parse",
         "level": "error",
         "id": "bad_replace_control",
-        "path": "/transforms/15/replace",
+        "path": "/transforms/5/replace",
         "pos": {
           "line": 1,
           "col": 17
@@ -475,7 +256,17 @@
         "code": "logic.parse",
         "level": "error",
         "id": "bad_replace_empty",
-        "path": "/transforms/16/replace",
+        "path": "/transforms/6/replace",
+        "pos": {
+          "line": 1,
+          "col": 2
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_replace_unterminated",
+        "path": "/transforms/7/replace",
         "pos": {
           "line": 1,
           "col": 2
@@ -484,11 +275,10 @@
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: whether a tag stands where an atom may (§10.3) is judged by ECMAScript pattern syntax: after `(?<=` and before a quantifier it does; inside a class, a group name, a `\\k<…>` name, quantifier braces or an escape it does not. A comment tag counts like any other tag, so inside a class it is misplaced. logic.parse points at the misplaced tag's `{{`. A transform made invalid by a misplaced or malformed tag is not checked for portability, so none of these gets transform.not_portable.",
-    "/expect/diagnostics/10": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/14": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/11": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
-    "/expect/diagnostics/15": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
-    "/expect/diagnostics/12": "Reading: an unterminated `{{` is reported at the `{{`, as the Logic row parse.unclosed_tag (the end-of-input rule of §14 would point just after the last character)."
+    "/expect/diagnostics": "Reading: whether a tag stands where an atom may (§10.3) is judged by the syntax rules of the `u` flag (as §10.4), so `\\x`, `\\c` and `\\u00` followed by a tag are incomplete escapes, not identity escapes of Annex B: after `(?<=` and before a quantifier a tag stands where an atom may; inside a class, a group name, a `\\k<…>` name, quantifier braces or an escape it does not. A comment tag counts like any other tag, so inside a class it is misplaced. logic.parse points at the misplaced tag's `{{`. Each misplaced tag here stands in a class, and the pattern is portable once the tag is replaced by a single literal character (comment tags by nothing, §10.4), so no transform.not_portable is expected whether or not an invalid transform is checked for portability.",
+    "/expect/diagnostics/2": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
+    "/expect/diagnostics/3": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
+    "/expect/diagnostics/4": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
+    "/expect/diagnostics/5": "Reading: an unterminated `{{` is reported at the `{{`, as the Logic row parse.unclosed_tag (the end-of-input rule of §14 would point just after the last character)."
   }
 }

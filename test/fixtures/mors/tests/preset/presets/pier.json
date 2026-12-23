@@ -1,0 +1,103 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.pier",
+  "name": "Pier (conformance fixture)",
+  "description": "Captures whose operations fail in different ways (a merge into a number, a key path through a number, text that is not JSON, a JSON Patch test that does not hold). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": {
+    "state": "S2"
+  },
+  "variables": [
+    {
+      "name": "berths",
+      "scope": "chat",
+      "type": "number",
+      "default": 2
+    },
+    {
+      "name": "cfg",
+      "scope": "chat",
+      "type": "map",
+      "default": {
+        "a": 1
+      }
+    },
+    {
+      "name": "note",
+      "scope": "chat",
+      "type": "any",
+      "default": null
+    }
+  ],
+  "blocks": [
+    {
+      "id": "main",
+      "content": "Berths free: {{ chat.berths }}."
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    }
+  ],
+  "captures": [
+    {
+      "id": "merge_berths",
+      "pattern": "\\[MERGE ([a-z]{1,8})\\]",
+      "ops": [
+        {
+          "op": "merge",
+          "var": "chat.berths",
+          "value": "{\"k\": \"$1\"}"
+        }
+      ]
+    },
+    {
+      "id": "deep",
+      "pattern": "\\[DEEP ([a-z]{1,8})\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.cfg.a.b",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "raw",
+      "pattern": "\\[RAW ([^\\]\\n]{1,20})\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.note",
+          "value": "$1",
+          "as": "json"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "pattern": "\\[CHECK ([a-z]{1,8})\\]",
+      "ops": [
+        {
+          "op": "patch",
+          "var": "chat.cfg",
+          "value": "[{\"op\": \"test\", \"path\": \"/a\", \"value\": \"$1\"}]"
+        }
+      ]
+    }
+  ]
+}

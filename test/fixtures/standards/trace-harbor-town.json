@@ -4,7 +4,7 @@
   "producer": {
     "name": "rp-core",
     "version": "illustrative",
-    "policy": "native:sillytavern@sillybunny-3021edcae",
+    "policy": "native:sillybunny@3021edcae",
     "deviations": [
       "keys.unicode_boundary",
       "placement.depth_unmerged",

@@ -235,8 +235,8 @@ describe('§10.3 find tags are escaped literals', () => {
       ['a{2{{// note }}}', 'tag_in_quantifier', 4],
     ] as const) {
       const l = load([T('c', find, '')], { variables: VARS, requires: { transforms: 'portable' } });
-      // One diagnostic: no compile error for the same mistake, no per-transform transform.not_portable (the
-      // transform is invalid, critic M-3) and nothing at /requires/transforms (only valid transforms count, W2-34).
+      // One diagnostic: no compile error for the same mistake, no per-transform transform.not_portable (reading
+      // R3-17: a find with a load error gets no portable verdict; critic M-3) and nothing at /requires/transforms (only valid transforms count, W2-34).
       const mine = l.diagnostics.filter((d) => d.path?.startsWith('/transforms') || d.path?.startsWith('/requires'));
       expect([find, mine.map((d) => [d.code, d.level, d.id, d.path, `${d.pos?.line}:${d.pos?.col}`, (d.data as { check?: string } | undefined)?.check])]).toEqual([
         find,
@@ -439,7 +439,7 @@ describe('§10.4 budget and portability', () => {
       // A duplicate id: the second one is invalid.
       T('dup', 'c', 'C'),
       T('dup', '(b+)+', 'X'),
-      // A find that does not compile, and one with a misplaced tag.
+      // A find that does not compile, and one with a misplaced tag (no per-transform report either, R3-17).
       T('broken', '(a+)+(', 'X'),
       T('tagged', '(a+)+{2,{{ chat.word }}}', 'X'),
     ];

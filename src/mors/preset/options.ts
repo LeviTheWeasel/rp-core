@@ -13,7 +13,7 @@
 // - A valid multi-select is normalised to declaration order (§4.1, §4.2). Duplicates, a single choice stored as a
 //   list, a multi choice stored as a string, unknown values, counts outside min/max, numbers outside
 //   minimum/maximum or not integer, and text over `max_length` (code points) are invalid. A non-integer for an
-//   `integer` option has no §4.2 reason of its own; rp-core reports it as `range` (N-4-2).
+//   `integer` option is `range` (§4.2 rev3 lists it there; N-4-2).
 // - The fallback is the *effective* default: the declared default when it is valid, else the implicit one (first
 //   `min` choices; toggle false; text ""; number `minimum` if declared, else 0).
 // - `when` is decided lazily in dependency order: an option's `when` sees other options' effective values,
@@ -147,7 +147,7 @@ function checkText(o: TextOption, raw: unknown): { ok: true; value: OptionValue 
 
 function checkNumber(o: NumberOption, raw: unknown): { ok: true; value: OptionValue } | { ok: false; reason: InvalidSelectionReason } {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return { ok: false, reason: 'type' };
-  if (o.integer === true && !Number.isInteger(raw)) return { ok: false, reason: 'range' }; // rp-core reading (N-4-2)
+  if (o.integer === true && !Number.isInteger(raw)) return { ok: false, reason: 'range' }; // §4.2 rev3 (N-4-2)
   if ((o.minimum !== undefined && raw < o.minimum) || (o.maximum !== undefined && raw > o.maximum)) return { ok: false, reason: 'range' };
   return { ok: true, value: raw };
 }

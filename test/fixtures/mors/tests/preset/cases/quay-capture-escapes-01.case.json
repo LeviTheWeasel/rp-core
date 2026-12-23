@@ -212,6 +212,6 @@
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: the escapes §10.4 lists (`\\p`, `\\P`, `\\u{…}`) are the whole list. Both patterns compile with and without `u`, so there is no regex_pattern. `path` is not listed: the text does not say whether it names the capture, its `pattern` or its `flags`."
+    "/expect/diagnostics": "Both patterns compile with and without `u`, so there is no regex_pattern (reading: one report per capture). `path` is not listed: the text does not say whether it names the capture, its `pattern` or its `flags`."
   }
 }

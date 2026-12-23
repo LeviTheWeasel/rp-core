@@ -3,7 +3,7 @@
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
 // `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ca59428 plus the revision 3 fixtures of MORS tests-rev3
-// 3c7934f, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs with rp-core's default hooks and matches
+// (3c7934f, review fixes b634377), see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs with rp-core's default hooks and matches
 // its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on expected items
 // and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared on the fields
 // it lists (§9.4 step 3, D-274), a diagnostic's `pos` on line and col, and a preset refused at load is a result whose
@@ -13,7 +13,7 @@
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 3 (MORS main ca59428, fixtures tests-rev3 3c7934f), and every case passes.
+// revision 3 (MORS main ca59428, fixtures tests-rev3 3c7934f and b634377), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -117,10 +117,10 @@ describe('comparison rules the cases rely on', () => {
     const exp = structuredClone(doc.expect!);
     const paths = (): string[] => uncovered('buoy-requires-01.case.json', compareCase(exp, run).map((d) => d.path));
     expect(paths()).toEqual([]);
-    expect(run.diagnostics.find((d) => d.id === 'tag_bad')?.pos).toEqual({ line: 1, col: 11, offset: 10 });
+    expect(run.diagnostics.find((d) => d.id === 'tag_bad')?.pos).toEqual({ line: 1, col: 6, offset: 5 });
     // A wrong column is a difference (the item no longer matches, and the run's diagnostic is then extra).
     const tag = exp.diagnostics!.find((d) => d.id === 'tag_bad') as Record<string, unknown>;
-    tag.pos = { line: 1, col: 12 };
+    tag.pos = { line: 1, col: 7 };
     expect(paths()).toEqual(['/diagnostics', '/diagnostics']);
   });
 

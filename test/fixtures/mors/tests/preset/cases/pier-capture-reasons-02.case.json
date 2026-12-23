@@ -1,0 +1,129 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "pier-capture-reasons-02",
+  "description": "A capture operation that fails (§9.4 'Operations' and step 3): `set` on `chat.cfg.a.b`, where `chat.cfg.a` holds the number 1: a non-map in the way of a key path, so the operation fails with reason `path`. No capture operation applies, nothing is stripped (the tag stays in the stored text), and the reply still gets a commit with an empty template part.",
+  "preset": {
+    "path": "../presets/pier.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Osric",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Gulls wheel over the pier."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is there room for us?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Osric",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The harbour master frowns. [DEEP west]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Berths free: 2."
+      },
+      {
+        "role": "assistant",
+        "content": "Gulls wheel over the pier."
+      },
+      {
+        "role": "user",
+        "content": "Is there room for us?"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": null,
+      "capture_error": {
+        "capture": "deep",
+        "match": 0,
+        "op": 0,
+        "reason": "path"
+      }
+    },
+    "state_after": {
+      "chat": {
+        "berths": 2,
+        "cfg": {
+          "a": 1
+        },
+        "note": null
+      },
+      "picks": {}
+    },
+    "stored": "The harbour master frowns. [DEEP west]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "deep",
+        "data": {
+          "capture": "deep",
+          "match": 0,
+          "op": 0,
+          "reason": "path"
+        }
+      }
+    ]
+  }
+}

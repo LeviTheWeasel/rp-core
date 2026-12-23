@@ -26,19 +26,19 @@
 //    channel) whose source text is empty after ECMAScript trim is `source_empty` and its content is not evaluated
 //    (§6.1; AS1, AS2); with `keep_empty` it gives one empty message instead, still without evaluating content
 //    (N-6.1-1). The source text of `examples` is the example messages' contents joined by "\n", separators and
-//    `names` prefixes included (rp-core reading). The history block is exempt (N-6.1-3, rp-core reading). Otherwise
+//    `names` prefixes included (§6.1 rev3). The history block is exempt (N-6.1-3, §6.1 rev3). Otherwise
 //    the output is trimmed; empty output gives no message (`empty`, unless `keep_empty`). Overrides (§5.3) apply to
 //    every block that ran and completed, also with empty output or `source_empty`: the card field, when non-empty,
 //    gets name substitution, then every exact `{{original}}` is replaced by the block's trimmed output, then it is
 //    trimmed and checked as in §5.2. With overrides turned off by the host the block keeps its own output and the
-//    reason is `override_blocked` (N-5.3-1). One reason per block (rp-core reading of §5.3/§15): `limit` and
+//    reason is `override_blocked` (N-5.3-1). One reason per block (§5.2 rev3): `limit` and
 //    `trimmed`, then a reason that says why no message was laid out (`source_empty`, `empty`), then
 //    `override_applied` / `override_blocked`; the side field `override` always says applied or blocked.
 // 6. Layout in document order: sequence blocks where they stand, history at the history block, depth insertions per
 //    §5.4 (ordered by slot, then declared depth deeper first for insertions clamped to the top, then `order`, then
 //    preset blocks before the card's depth prompt before lore entries, then document / lore order), sequence blocks
 //    after the history block after every depth-0 insertion. Without a history block (an invalid one counts as
-//    absent, N-5.4-1, rp-core reading) the insertions go after the last sequence message that is not a trailing
+//    absent, N-5.4-1, §5.4 rev3) the insertions go after the last sequence message that is not a trailing
 //    assistant message, so a prefill stays last (AS5), with `block.depth_without_history`; a history block that does
 //    not run takes them where it stands (also reported). A placement switch takes the case of its option's value,
 //    else its default, else `sequence`; a switch whose `by` is not a single choice, or that the loader listed in

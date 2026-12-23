@@ -7,8 +7,10 @@
 // capture templates, matches with indices and groups (named, lookbehind, zero-length with and without `u`), and the
 // child process: the same results through IPC, timeouts and recovery, a step that is only late, concurrent jobs, a
 // child that dies, and a parent process that exits without closing the runner. Step statuses are split (TR6, §10.3,
-// §10.4, §14): `timed_out` and `too_large` (the output cap) are skipped with `transform.timeout`; `error` carries a
-// `failure` (compile, exception, exited, unavailable) and is skipped with `transform.error`.
+// §10.4, §14): for a transform, `timed_out` and `too_large` (the output cap) are skipped with `transform.timeout`;
+// `error` carries a `failure` (compile, exception, exited, unavailable) and is skipped with `transform.error`. For a
+// capture (§9.4 rev3, W2-18) a `timed_out` or `error` step is `capture.error` only (reason `timeout` /
+// `regex_error`), never `transform.timeout`.
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

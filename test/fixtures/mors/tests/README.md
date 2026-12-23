@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: forty-four generation cases:
+- `preset/cases/*.case.json`: fifty-one generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -26,17 +26,21 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       applies (`ledger-continue-manual-01` to `-05`);
     - capture conversion `as: "bool"` (§9.4): accepted words, trimming and ASCII case (`beacon-bool-01`), and
       values outside the list that fail the capture set (`beacon-bool-fail-01`, `-02`);
+    - the capture failure reasons `not_a_map`, `path`, `json` and `patch` (§9.4 step 3) (`pier-capture-reasons-01`
+      to `-04`);
     - the portable checks of §10.4 on transforms: `\p` / `\P` / `\u{…}` without `u`, group-wrapped broad
-      wildcards (`buoy-portable-01`); `requires.transforms: "portable"` counting valid transforms only
-      (`buoy-requires-01`, `-02`); tags in `find` / `replace` outside an atom position (`buoy-tags-01`);
+      wildcards (`buoy-portable-01`, nested group shapes in `-02`); `requires.transforms: "portable"` counting valid
+      transforms only (`buoy-requires-01`, `-02`); tags in `find` outside an atom position and malformed tags in
+      `find` / `replace` (`buoy-tags-01`, `-02`);
     - non-portable captures (`quay-capture-escapes-01`);
     - reserved member names in the places §12 exempts (`gate-reserved-exempt-01`), and the `data.check` names
       of `preset.invalid` (§14) for static checks and schema failures (`gate-invalid-01` to `-03`,
       `gate-schema-01`, `-02`);
-    - derived profiles and the `preset.profiles` warning (§13) (`tide-profiles-01` to `-08`);
+    - derived profiles and the `preset.profiles` warning (§13) (`tide-profiles-01` to `-09`);
     - a non-integer number option, reason `range` (`ferry-options-02`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
-  inline in its case instead, so that every file here loads cleanly.
+  inline in its case instead, so that every file here loads without load errors (some give warnings, such as
+  `transform.not_portable` in `buoy.json`).
 - `preset/logic-cases.json`: 625 MORS Logic rows.
 
 First written by the rp-core implementation from the Preset 0.1 draft text (expectations derived by hand, then
@@ -46,7 +50,8 @@ compared with rp-core and with an earlier sketch), and released here under CC0.
 
 The fixtures follow the spec revision 3 text of 2026-12-23 (spec sha256 `0c803aa7…`). The rows and cases added for
 it were derived by hand from that text, independently twice, and the two derivations were adjudicated against the
-text before they were compared with any implementation; readings that revision 3 now settles were removed from the older fixtures.
+text before they were compared with any implementation; readings that revision 3 now settles were removed from the
+older fixtures.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -56,8 +61,9 @@ makes some `data` members normative (`reason` of `option.invalid_selection`; `re
 cases list them. Other `data` members in the fixtures (such as `check` on a `logic.parse` row) are informative.
 
 Two of the revision 3 points have no Logic row kind, so they are cases: `as: "bool"` values (`beacon-*`) and `\p{L}`
-without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases
-compare `data.check` on load errors, which rests on a proposed FORMAT change (see FORMAT.md, "What passes means").
+without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases and
+`quay-capture-escapes-01` compare `data.check` on load errors, which rests on a proposed FORMAT change (see FORMAT.md,
+"What passes means").
 
 ## Lore
 

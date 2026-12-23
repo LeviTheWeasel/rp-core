@@ -138,6 +138,8 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
     return { status: 'not_preset', message, diagnostics: [diag('preset.invalid', message, { path: '/format', data: { check: 'schema' } })] };
   }
   const schemaErrors = presetSchema().validate(doc);
+  // Reading R3-13: a file that fails the schema is refused as a whole (§7.8's list of what an engine skips in an
+  // invalid preset is silent on schema errors).
   if (schemaErrors.length > 0) {
     return { status: 'invalid_shape', diagnostics: schemaErrors.map((e) => schemaDiag(doc as Record<string, unknown>, e)) };
   }

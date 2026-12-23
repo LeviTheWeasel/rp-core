@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "tide-profiles-04",
-  "description": "§13 profiles: an empty declared list; every preset uses Core (a reading). Only `diagnostics` are compared.",
+  "description": "§13 profiles: an empty declared list; every preset uses Core (`blocks` is required, and blocks are Core, §13). Only `diagnostics` are compared.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -118,6 +118,6 @@
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed. An empty list leaves out Core, which every preset uses."
+    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed."
   }
 }

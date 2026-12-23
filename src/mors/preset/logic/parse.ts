@@ -602,8 +602,17 @@ export function parseSetHead(
   if (root === 'turn' || root === 'chat') {
     if (segs.length === 0) errors.push({ offset: pos, message: `#set needs ${root}.<name>, not ${root} alone` });
     else if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(segs[0] as string)) errors.push({ offset: pos, message: `'${segs[0]}' is not a variable name` });
-    else if (!segs.slice(1).every((s) => KEY.test(s))) errors.push({ offset: pos, message: 'bad key segment in #set target: a key is 1 to 64 characters of [A-Za-z0-9_]' });
-    else target = { scope: root, name: segs[0] as string, keys: segs.slice(1), pos };
+    else if (!segs.slice(1).every((s) => KEY.test(s))) {
+      // §7.8/§14: a load error points at the first character of the token that cannot be accepted, here the first
+      // key segment that breaks the key rule (not the start of the target).
+      let off = pos + root.length + 1 + (segs[0] as string).length;
+      for (const s of segs.slice(1)) {
+        off += 1;
+        if (!KEY.test(s)) break;
+        off += s.length;
+      }
+      errors.push({ offset: off, message: 'bad key segment in #set target: a key is 1 to 64 characters of [A-Za-z0-9_]' });
+    } else target = { scope: root, name: segs[0] as string, keys: segs.slice(1), pos };
   } else if (ROOTS.has(root) || root === 'loop' || scope.locals.has(root)) {
     errors.push({ offset: pos, message: `'${root}' is read-only; #set writes turn.* or chat.*` });
   } else {

@@ -138,30 +138,6 @@
       "effects": [
         "display"
       ]
-    },
-    {
-      "id": "nest",
-      "find": "((.))*((.))*QQQ",
-      "flags": "g",
-      "replace": "",
-      "inputs": [
-        "assistant"
-      ],
-      "effects": [
-        "display"
-      ]
-    },
-    {
-      "id": "pair",
-      "find": "(.{2})*(.)*QQQ",
-      "flags": "g",
-      "replace": "",
-      "inputs": [
-        "assistant"
-      ],
-      "effects": [
-        "display"
-      ]
     }
   ]
 }

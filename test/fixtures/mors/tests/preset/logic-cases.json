@@ -4960,6 +4960,7 @@
   {
    "id": "fn.min_max",
    "template": "{{ min(3, 1, 2) }} {{ max(3, 1, 2) }} {{ min([4, 2]) }} {{ max(['10', '9']) }} {{ min(5) }}",
+   "reading": "min and max compare numeric strings as numbers, as ordering does (§7.4); §7.5 settles min(list) but not which element types it takes.",
    "expect": {
     "output": "1 3 2 10 5"
    }
@@ -8224,8 +8225,7 @@
   {
    "id": "parse.matches_literal_group_broad_lazy",
    "template": "{{ matches('ab', '(.)+?(.)*') }}",
-   "note": "a lazy unbounded quantifier is still unbounded",
-   "reading": "A lazy `+?` counts as the unbounded quantifier `+` (§10.4 lists the unbounded quantifiers without their lazy forms).",
+   "note": "a lazy unbounded quantifier is still unbounded (in ECMAScript grammar `+?` is the quantifier `+` made lazy)",
    "expect": {
     "diagnostics": [
      {

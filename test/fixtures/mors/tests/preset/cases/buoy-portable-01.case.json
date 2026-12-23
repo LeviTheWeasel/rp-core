@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "buoy-portable-01",
-  "description": "The portable checks of §10.4 on transforms: \\p{Lu}, \\P{L}, [\\p{L}] and \\u{41} without `u` in the pattern's own flags are not portable, with `u` they are; group-wrapped broad wildcards next to each other ((.)*(.)*, ((.))*((.))*) are not portable, while (.{2})*(.)* has one broad wildcard; z{2,1001} is portable (the 1,000 cap is for matches() only). requires.transforms is absent, so only the per-transform reports can appear. `display` is not compared: a pattern that is not portable may behave differently in different engines (for example `\\p{Lu}` without `u` under ECMAScript Annex B).",
+  "description": "The portable checks of §10.4 on transforms: \\p{Lu}, \\P{L}, [\\p{L}] and \\u{41} without `u` in the pattern's own flags are not portable, with `u` they are; two group-wrapped broad wildcards next to each other ((.)*(.)*) are not portable; z{2,1001} is portable (the 1,000 cap is for matches() only). requires.transforms is absent, so only the per-transform reports can appear. `display` is not compared: a pattern that is not portable may behave differently in different engines (for example `\\p{Lu}` without `u` under ECMAScript Annex B). Nested group shapes, which rest on a reading, are in buoy-portable-02.",
   "preset": {
     "path": "../presets/buoy.json"
   },
@@ -102,15 +102,7 @@
         "code": "transform.not_portable",
         "level": "warning",
         "id": "twin"
-      },
-      {
-        "code": "transform.not_portable",
-        "level": "warning",
-        "id": "nest"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: the escapes §10.4 lists (`\\p`, `\\P`, `\\u{…}`) are the whole list, and one inside a class counts like one outside. `nest`: a group whose only content is a group around one broad atom counts as a broad wildcard, so `((.))*((.))*` has two adjacent ones; `pair`: `(.{2})*` (quantified content) is not broad, so `pair` has one broad wildcard and is portable."
   }
 }

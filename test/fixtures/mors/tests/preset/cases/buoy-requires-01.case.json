@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "buoy-requires-01",
-  "description": "§10.4: with requires.transforms portable, only a valid transform that is not portable triggers the requires-level report. Here both non-portable transforms are invalid: `when_bad` through a logic.parse in its `when`, `tag_bad` through a tag in a class.",
+  "description": "§10.4: with requires.transforms portable, only a valid transform that is not portable triggers the requires-level report. Here the one non-portable transform, `when_bad`, is invalid through a logic.parse in its `when`; `tag_bad` is invalid through a tag in a class (its pattern is portable once the tag is replaced, §10.4).",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -71,7 +71,7 @@
         },
         {
           "id": "tag_bad",
-          "find": "(?:he+)+[a{{ opt.mark }}]",
+          "find": "he+[a{{ opt.mark }}]",
           "replace": "",
           "inputs": [
             "assistant"
@@ -178,12 +178,12 @@
         "path": "/transforms/2/find",
         "pos": {
           "line": 1,
-          "col": 11
+          "col": 6
         }
       }
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: `tag_bad` is invalid through a tag inside a class and is not checked for portability, so it gets only its logic.parse; `when_bad` is invalid through its `when` (a transform `when` may not read `turn`, §7.8) but its pattern stands, so it still gets transform.not_portable (rule 2), level warning. Only valid transforms count for `requires.transforms` (§10.4 'while a valid transform isn't')."
+    "/expect/diagnostics": "`tag_bad` is invalid through a tag inside a class; once the tag is replaced by a single literal character its pattern `he+[a…]` passes the portable checks (§10.4), so it gets only its logic.parse whether or not an invalid transform is checked for portability. `when_bad` is invalid through its `when` (a transform `when` may not read `turn`, §7.8) but its pattern `(?:ha+)+` fails rule 2, so it gets transform.not_portable (§10.4 'every transform that fails the portable checks'), level warning (§14: not portable is a warning unless an engine refuses the transform). Only valid transforms count for `requires.transforms` (§10.4 'while a valid transform isn't')."
   }
 }

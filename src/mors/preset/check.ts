@@ -349,6 +349,9 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
       loaded.invalid.transforms.add(i);
       return;
     }
+    // Reading R3-17: a transform whose `find` has a load error (a misplaced or malformed tag; flag and compile
+    // errors are reported above) gets no portable verdict, although §10.4 says validators report every transform
+    // that fails the checks; a transform invalid for another reason (its `when`, a duplicate id) keeps its report.
     if (!r.valid) return;
     if (!r.portable || t.profile === 'native') {
       const message = !r.portable

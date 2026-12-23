@@ -1,0 +1,147 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "buoy-portable-02",
+  "description": "§10.4 rule 3 on nested group shapes: `((.))*((.))*` (a group whose only content is a group around one broad atom, twice, side by side) is not portable; `(.{2})*(.)*` has one broad wildcard and is portable. requires.transforms is absent, so only the per-transform reports can appear. `display` is not compared.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.buoy-portable-2",
+      "name": "Buoy portable 2 (conformance fixture)",
+      "description": "Two transforms with nested or quantified group shapes near the broad-wildcard rule. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "You keep the buoy log for {{ char }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "nest",
+          "find": "((.))*((.))*QQQ",
+          "flags": "g",
+          "replace": "",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        },
+        {
+          "id": "pair",
+          "find": "(.{2})*(.)*QQQ",
+          "flags": "g",
+          "replace": "",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Merrow",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Grey water slaps the buoy."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "What do you see?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Merrow",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Ada rows past the buoy to Lund.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "stored": "Ada rows past the buoy to Lund.",
+    "diagnostics": [
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "nest"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: a group whose only content is a group around one broad atom counts as 'a group whose only content is one of these' (§10.4 rule 3), so `((.))*((.))*` has two adjacent broad wildcards; `(.{2})*` has quantified content and is not broad, so `pair` has one broad wildcard and is portable."
+  }
+}

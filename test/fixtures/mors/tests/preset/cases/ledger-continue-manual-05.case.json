@@ -350,6 +350,7 @@
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: replaying a manual commit for the continue's snapshot (§8.2) is a replay in the sense of §9.6, so a manual commit that does not apply there is skipped whole and reported there; the text does not say how often one record that fails is reported within one run. `path` is not listed: §9.6 names 'a path to the operation in the host's record', which a case has no form for. Here the commit fails both times it is replayed: for the snapshot and after the new commit (§9.6), so it is reported twice."
+    "/expect/diagnostics": "Reading: replaying a manual commit for the continue's snapshot (§8.2) is a replay in the sense of §9.6, so a manual commit that does not apply there is skipped whole and reported there; the text does not say how often one record that fails is reported within one run. `path` is not listed: §9.6 names 'a path to the operation in the host's record', which a case has no form for. Here the commit fails both times it is replayed: for the snapshot and after the new commit (§9.6), so it is reported twice.",
+    "/expect/commit": "Reading: for a continue, `commit` is the commit the continued message holds afterwards (§9.4 Continue: it replaces the target's commit): the target's template part and picks (none when the target has no commit) with the continue's own staged writes and picks added, and the re-run capture part. FORMAT does not say which commit a continue's `commit` names."
   }
 }

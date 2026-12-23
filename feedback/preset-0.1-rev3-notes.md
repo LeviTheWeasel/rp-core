@@ -19,22 +19,24 @@ The module is `src/mors/preset/`; the CLI is `rp-core preset check | run | test`
 presets (draft standard)"). Every "rp-core now" below was checked against rp-core on 23.12.2026.
 
 **Ids.** `W2-…` and `N-…` are the ids of the rev2 notes, which the editors' answers use; the brief's table rows go
-by them. `R3-n` is a reading rp-core takes for revision 3 (labelled `R3-n` in code and tests). `D-n` is a sentence
-outside the brief's table where rp-core differed (section B). `P3-n` is a problem in the revision 3 text (section
-C).
+by them. `R3-n` is a reading rp-core takes for revision 3 (labelled `R3-n` in code and tests). `D-n` is a point
+outside the brief's table: a sentence where rp-core differed, or an open point found next to one (section B).
+`P3-n` is a problem in the revision 3 text (section C).
 
 **Sections.** A. The brief's table, row by row. B. Differences outside the table: implemented or reported. C.
 Problems in the revision 3 text, with every reading. D. The fixtures. E. Lore and Trace follow-ups.
 
-**Counts.** A: 14 rows, all done. B: 10 items and 2 more (4 implemented, 8 reported). C: 16 readings, 36 problems.
-D: 28 new cases, 11 existing cases changed, 42 new Logic rows (583 → 625), 2 FORMAT proposals.
+**Counts.** A: 14 rows, all done. B: 12 items (4 implemented, 8 reported). C: 17 readings, 37 problems. D: 35 new
+cases (28, then 7 after review), 11 existing cases changed, 42 new Logic rows (583 → 625), 3 FORMAT proposals.
 
 **Commits.** rp-core branch `mors-preset-rev3`: `c6fdaa0` (vendor `ca59428`, `append` without `as`, native lore
 policy), `c0dbb7b` (option `when`, profiles, reserved names, `matches()` counts, D-1–D-3), `cd330e3` (tags in
 `find`, portable `u` escapes, `(.)*`, `requires` counts valid transforms, D-8), `0946e2a` (capture errors and
-reasons, `as: "bool"`, normative `data`, continue snapshot), `feb7651` (re-vendor the fixtures, case runner), and
-the commit that adds these notes. MORS branch `tests-rev3` (from `ca59428`): `8bc173e` (FORMAT proposals),
-`3c7934f` (fixtures). Neither branch is pushed; the pull request the brief asks for is not opened yet.
+reasons, `as: "bool"`, normative `data`, continue snapshot), `feb7651` (re-vendor the fixtures, case runner),
+`6adc258` (these notes and the docs), and the review fixes after it (`#set` key position, labels, re-vendor). MORS
+branch `tests-rev3` (from `ca59428`): `8bc173e` (FORMAT proposals 1 and 2), `3c7934f` (fixtures), `19443f2` (FORMAT
+proposal 3), `b634377` (fixture review fixes). Neither branch is pushed; the pull request the brief asks for is not
+opened yet.
 
 ## A. The brief's table
 
@@ -42,10 +44,10 @@ Every row is done. Files are under `src/mors/preset/` unless they say otherwise;
 
 | Row | Done | How (the behaviour now) | Readings | Commit |
 |---|---|---|---|---|
-| W2-3 | done | `logic/index.ts`, `logic/parse.ts`: in an option `when`, a bare `opt` (`opt`, `len(opt)`, `'a' in opt`, `keys(opt)`) is `logic.parse` (informative `data.check: "bare_option_root"`), one diagnostic per occurrence, at the token after `opt` or at the end of the expression when `opt` is last; the option is invalid, hence inactive. `opt[x]` stays `computed_option_member` at the `[`; `(opt).a` is `opt.a`. A bare `opt` in other contexts (block `when`, templates, capture and transform `when`) stays legal. | R3-1 | `c0dbb7b` |
+| W2-3 | done | `logic/index.ts`, `logic/parse.ts`: in an option `when`, a bare `opt` (`opt`, `len(opt)`, `'a' in opt`, `keys(opt)`) is `logic.parse` (informative `data.check: "bare_option_root"`), one diagnostic per occurrence, at the token after `opt` or at the end of the expression when `opt` is last; the option is invalid, hence inactive. `opt[x]` stays `computed_option_member` at the `[`; `(opt).a` is `opt.a` (P3-11). A bare `opt` in other contexts (block `when`, templates, capture and transform `when`) stays legal. | R3-1 | `c0dbb7b` |
 | W2-20 a | done | `state.ts` (`continueSnapshot`): the snapshot is the baseline, then the template part and picks, then the target's manual commits in order, also when the target has no commit of its own; a manual commit that does not apply is skipped whole with `state.replay`. The continue's captures still run from baseline + template part, without the manual commits (§9.4 Continue); `state_after` replays the manual commits after the new commit (§9.6). | R3-16; effects in P3-3 | `0946e2a` |
 | W2-37 | done | `load.ts`: `evaluate: "normal"` no longer counts; any read or write of `chat` is State; the derived set is cumulative (State brings Logic; Core is always in). A declared `requires.profiles` is compared as written against the derived set; when it leaves something out, one `preset.profiles` warning at `/requires/profiles`, informative `data.missing` in profile order. `preset check` prints the derived set as before. | R3-2, R3-3 | `c0dbb7b` |
-| W2-26, W2-27 | done | `regex/escape.ts`, `check.ts`: a tag in `find` may stand only where an atom may, judged by the `u` syntax: a tag in a class, in an escape before its `u` form is complete (`\c`, `\k<…>`, `\p`, `\P`, `\x`, `\u`, `\u{…}`, `\p{…}`), in a group name or opener, or in quantifier braces is `logic.parse` at the tag's `{{`, one per mistake; comment tags too. A `find` with tag errors gets no second `regex_pattern` error, and no `transform.not_portable` (it is invalid, so no portable verdict is reported; P3-14). W2-27 (control, empty and unterminated tags in `find` and `replace`) was already so in rp-core, so the table's "passes load" held only for W2-26. The run-time `transform.error` path stays as a guard (P3-23). | R3-5, R3-6, R3-7 | `cd330e3` |
+| W2-26, W2-27 | done | `regex/escape.ts`, `check.ts`: a tag in `find` may stand only where an atom may, judged by the `u` syntax: a tag in a class, in an escape before its `u` form is complete (`\c`, `\k<…>`, `\p`, `\P`, `\x`, `\u`, `\u{…}`, `\p{…}`), in a group name or opener, or in quantifier braces is `logic.parse` at the tag's `{{`, one per mistake; comment tags too. A `find` with tag errors gets no second `regex_pattern` error, and no `transform.not_portable` (reading R3-17: a transform whose `find` has a load error gets no portable verdict, while one invalid for another reason, such as its `when`, keeps its report; P3-14). W2-27 (control, empty and unterminated tags in `find` and `replace`) was already so in rp-core, so the table's "passes load" held only for W2-26. The run-time `transform.error` path stays as a guard (P3-23). | R3-5, R3-6, R3-7, R3-17 | `cd330e3` |
 | W2-18 | done | `state.ts`: each capture's matching is its own runner step with its own budget (it already was); a timeout or a runner failure is `capture.error` only, never `transform.timeout`, `data: {capture, reason}` with `timeout` or `regex_error`, at `/captures/<i>/pattern`. Commit and reprocess share the capture runner, so both follow. | — | `0946e2a` |
 | N-9.4-4 | done | `schema-0.1.json` is the revision 3 schema; `CaptureOp` is split (`append` joins `add`, no conversion); `resolveCaptureOp` expands `append`'s text and never converts it. A file with `as` on `append` fails the schema and is refused whole, as every schema error is. | R3-13 | `c6fdaa0` |
 | W2-34 | done | `check.ts`: only transforms not in the invalid set count for `requires.transforms: "portable"`; the requires-level `transform.not_portable` at `/requires/transforms` (data `{requires, transforms}`) stays a separate diagnostic, and the per-transform reports are unchanged. | R3-11 | `cd330e3` |
@@ -59,8 +61,9 @@ Every row is done. Files are under `src/mors/preset/` unless they say otherwise;
 
 The brief's other parts:
 - **§1 Vendor and re-read.** Done: spec, schema and `tests/**` from `ca59428` in one run (`c6fdaa0`); then the new
-  and changed fixture files from MORS `tests-rev3` `3c7934f` with per-file `--at` (`feb7651`). `vendor.test.ts`
-  pins every hash; `KNOWN_STALE` and `KNOWN` are empty.
+  and changed fixture files from MORS `tests-rev3` `3c7934f` with per-file `--at` (`feb7651`), and after review the
+  files of `19443f2` and `b634377` the same way. `vendor.test.ts` pins every hash; the Logic table runner's
+  `KNOWN_STALE` and the preset case runner's `KNOWN` are empty.
 - **§3 Fixtures.** Done on MORS `tests-rev3` (section D). Two items of the brief's list could not be Logic rows,
   because `matches()` always runs with `u` and the table has no row kind for capture conversions: `\p{L}` without
   `u` and the `as: "bool"` values are cases (P3-34).
@@ -69,10 +72,10 @@ The brief's other parts:
 ## B. Differences outside the table
 
 The brief: "If a sentence now says something different from what rp-core does and it is not in this table, that is
-a mistake in the spec: report it." Walking the diff found ten such sentences, plus two open points the readers
-raised. Four of them (D-1, D-2, D-3, D-8) are rp-core's own proposals from the rev2 notes that the editors adopted
-and rp-core had simply not built; for those the sentence is right and rp-core was wrong, so rp-core now does what
-they say. The others are reported only: rp-core is unchanged, and each has proposed wording.
+a mistake in the spec: report it." Walking the diff found ten such sentences, plus two open points found next to
+them (D-11 and the RE2 product). Four of them (D-1, D-2, D-3, D-8) are rp-core's own proposals from the rev2 notes
+that the editors adopted and rp-core had simply not built; for those the sentence is right and rp-core was wrong, so
+rp-core now does what they say. The others are reported only: rp-core is unchanged, and each has proposed wording.
 
 ### B.1 Implemented
 
@@ -83,8 +86,10 @@ they say. The others are reported only: rp-core is unchanged, and each has propo
 - *Why it matters.* rp-core had no upper bound in templates (only captures had one, through the schema), so the
   CHANGELOG's "no change" was not true for rp-core.
 - *Proposed.* No text change.
-- *rp-core now.* A 65-character key is the existing "bad key segment" `logic.parse` at the target (`c0dbb7b`). No
-  fixture row pins it yet; one would (64 passes, 65 is `logic.parse`).
+- *rp-core now.* A 65-character key is the existing "bad key segment" `logic.parse` (`c0dbb7b`), reported at the
+  first character of the first key segment that breaks the rule (§7.8: "the token that cannot be accepted"; first
+  reported at the start of the target, moved after review). No fixture row pins it yet; one would (64 passes, 65 is
+  `logic.parse` at the key).
 
 **D-2. §7.7: dice modifier `0 ≤ M ≤ 1000`.** *Implemented.*
 - *What.* §7.7 gives `1 ≤ N ≤ 100`, `1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`; bad notation is `null` + `logic.type`, no draw.
@@ -179,7 +184,7 @@ they say. The others are reported only: rp-core is unchanged, and each has propo
   without a valid history block".
 - *rp-core now.* Unchanged; `toll-depth-blocks-01` is unaffected either way.
 
-**C-3. §9.4: `merge` with a `null` source.**
+**D-11. §9.4: `merge` with a `null` source.**
 - *What.* §9.4: "Both the variable and the source must be maps (`null` counting as `{}`); anything else fails." The
   parenthesis can be read as covering the source too.
 - *Where.* §9.4 Operations, `merge`.
@@ -209,26 +214,26 @@ rp-core ids).
 
 | Reading | What rp-core does | Code | Tests | Fixtures | Item |
 |---|---|---|---|---|---|
-| R3-1 | A bare `opt` in an option `when` is reported at the token after `opt`, or at the end of the expression; one diagnostic per occurrence. | `logic/index.ts`, `logic/parse.ts`, `check.ts` | `preset-rev3-logic.test.ts`, `logic-rev2.test.ts` | rows `cond.option_when_bare_opt_*` (5), `cond.option_when_computed_member` | P3-11 |
+| R3-1 | A bare `opt` in an option `when` is reported at the token after `opt`, or at the end of the expression; one diagnostic per occurrence. `(opt).a` is `opt.a`. | `logic/index.ts`, `logic/parse.ts`, `check.ts` | `preset-rev3-logic.test.ts`, `logic-rev2.test.ts` | rows `cond.option_when_bare_opt_*` (5), `cond.option_when_computed_member` | P3-11 |
 | R3-2 | Units and items count for the derived profiles whether or not they are valid. | `load.ts` | `preset-rev3-logic.test.ts` | `tide-profiles-05` | P3-9 |
 | R3-3 | A declared `requires.profiles` is compared as written against the cumulative derived set; one `preset.profiles` warning at `/requires/profiles`. | `load.ts` | `preset-rev3-logic.test.ts` | `tide-profiles-01, -03, -04, -05, -07, -08` | P3-10 |
 | R3-4 | An invalid placement switch keeps the `cases` exemption. | `load.ts` | `preset-rev3-logic.test.ts` | `gate-invalid-03` | P3-12 |
-| R3-5 | "Where an atom may" is judged by the `u` syntax, whatever the pattern's flags; group openers and quantifier braces included. | `regex/escape.ts` | `portable.test.ts` | `buoy-tags-01` | P3-16 |
-| R3-6 | Comment tags fall under the atom rule. | `regex/escape.ts` | `portable.test.ts`, `lantern-check.test.ts` | `buoy-tags-01` | P3-17 |
+| R3-5 | "Where an atom may" is judged by the `u` syntax, whatever the pattern's flags; group openers and quantifier braces included. | `regex/escape.ts` | `portable.test.ts` | `buoy-tags-01`, `-02` | P3-16 |
+| R3-6 | Comment tags fall under the atom rule. | `regex/escape.ts` | `portable.test.ts`, `lantern-check.test.ts` | `buoy-tags-01`, `-02` | P3-17 |
 | R3-7 | In a run of three braces the leftmost `{{` starts the tag. | `regex/escape.ts`, `check.ts` | `portable.test.ts` | sidestepped (no `{{{`) | P3-18 |
-| R3-8 | The list `\p`, `\P`, `\u{…}` is exhaustive. | `regex/portable.ts` | `portable.test.ts` | `buoy-portable-01`, `quay-capture-escapes-01` | P3-20 |
+| R3-8 | The list `\p`, `\P`, `\u{…}` is exhaustive. | `regex/portable.ts` | `portable.test.ts` | sidestepped (no other escape whose meaning depends on `u`) | P3-20 |
 | R3-9 | `matches()`'s implicit `u` counts as its own flags. | `regex/portable.ts` | `portable.test.ts` | rows `fn.matches_negated_property_implicit_u`, `fn.matches_escapes` | P3-21 |
-| R3-10 | A group-wrapped broad wildcard is one unquantified broad atom in groups, nested groups included; other shapes are not. | `regex/portable.ts` | `portable.test.ts` | rows `parse.matches_literal_nested_group_broad`, `fn.matches_group_{two_atoms,counted,alternation}_not_broad`; `buoy-portable-01` | P3-22 |
+| R3-10 | A group-wrapped broad wildcard is one unquantified broad atom in groups, nested groups included; other shapes are not. | `regex/portable.ts` | `portable.test.ts` | rows `parse.matches_literal_nested_group_broad`, `fn.matches_group_{two_atoms,counted,alternation}_not_broad`; `buoy-portable-02` | P3-22 |
 | R3-11 | The requires-level `transform.not_portable` is a separate diagnostic at `/requires/transforms`, counting valid transforms only. | `check.ts` | `transforms.test.ts` | `buoy-requires-01`, `-02` | P3-15 |
 | R3-12 | A failed `as: "bool"` has reason `not_bool`, outside §9.4's list. | `state.ts` | `state.test.ts` | `beacon-bool-fail-01`, `-02` leave `reason` out | P3-1 |
 | R3-13 | A schema-invalid file is refused whole. | `load.ts` (as before) | `state.test.ts`, `schema.test.ts` | `gate-schema-01` | P3-28 |
 | R3-14 | A file that is not JSON, or not a `mors.preset`, is `preset.invalid` with check `schema`. | `load.ts` | `load.test.ts`, `check-cli.test.ts` | `gate-schema-02` | P3-24 |
 | R3-15 | A transform tag whose text is over 1 MiB is `logic.limit` with `limit: "size"`. | `transforms.ts` | `transforms.test.ts` | — | P3-25 |
 | R3-16 | A manual commit that does not apply is reported by each stage that replays it (the snapshot, then `state_after`). | `state.ts` | `state.test.ts` | `ledger-continue-manual-04`, `-05` | P3-4 |
+| R3-17 | A transform whose `find` has a load error (a misplaced or malformed tag) gets no per-transform `transform.not_portable`; a transform invalid for another reason keeps it. | `check.ts` | `transforms.test.ts` | `buoy-tags-02`; sidestepped in `buoy-tags-01`, `buoy-requires-01`, `-02` | P3-14 |
 
-Two more choices are not separate readings but follow from the rulings on the text and are listed for completeness:
-a transform made invalid by a misplaced or malformed tag gets no per-transform `transform.not_portable` (P3-14), and a
-number option with no default whose implicit default breaks `integer` is `option_default` (P3-13).
+One more choice has no label of its own and is listed for completeness: a number option with no default whose
+implicit default breaks `integer` is `option_default` (P3-13).
 
 ### C.2 Capture operations and errors (§9.4, §9.5)
 
@@ -344,12 +349,15 @@ number option with no default whose implicit default breaks `integer` is `option
 - *What.* "the first character of the token that cannot be accepted" can be read as the `opt` token (its use is what
   is wrong) or the token after it (what an option `when` cannot accept after `opt`), as rp-core already reports
   `opt[x]` at the `[`. Also, for an end-of-input error after trailing whitespace (`opt `), "just after its last
-  character" may mean after `opt` or after the space.
+  character" may mean after `opt` or after the space. Nor is it said whether a parenthesised `opt` (`(opt).a`) counts
+  as `opt.<id>`.
 - *Where.* §4.3, §7.8, §14.
 - *Why it matters.* Load errors compare their first position.
 - *Proposed.* "In an option `when`, a use of `opt` other than `opt.<id>` is reported at the token after `opt` (the
-  end of the expression when `opt` is last)", and in §14 "just after its last character that is not whitespace".
-- *rp-core now.* The token after `opt` (R3-1); end of input is after the whole source, whitespace included.
+  end of the expression when `opt` is last); parentheses around `opt` do not change what it is", and in §14 "just
+  after its last character that is not whitespace".
+- *rp-core now.* The token after `opt` (R3-1); end of input is after the whole source, whitespace included. The
+  parser folds a parenthesised name into a path, so `(opt).a` is `opt.a`, a named member known statically (R3-1).
 
 **P3-12. §12: an invalid placement switch.**
 - *What.* The keys of "a placement switch's `cases`" are exempt. A switch whose `by` is not a single choice is
@@ -372,22 +380,25 @@ number option with no default whose implicit default breaks `integer` is `option
 **P3-14. Which invalid transforms still get a portable verdict.**
 - *What.* §10.4: "Validators report `transform.not_portable` for every transform that fails the portable checks",
   and the checks run "after replacing each output tag by a single literal character". By that letter a transform
-  with a misplaced tag still has a checkable pattern (`(?:he+)+[aX]` fails rule 2; `a{2,X}` fails the `u` syntax).
-  Revision 3 makes such a `find` a load error, and rp-core reports no portable verdict for a transform whose `find`
-  has tag, flag or compile errors, while one made invalid only by its `when` keeps its report.
+  with a misplaced tag still has a checkable pattern (`(?:he+)+[aX]` fails rule 2; `a{2,X}` fails the `u` syntax),
+  though for some the verdict depends on the character chosen (`\c` + a letter is valid, `\c` + `+` is not), and a
+  control, empty or unterminated tag has no replacement at all. Revision 3 makes such a `find` a load error, and
+  rp-core reports no portable verdict for a transform whose `find` has tag, flag or compile errors, while one made
+  invalid only by its `when` (or a duplicate id) keeps its report. That is a reading against the letter (R3-17).
 - *Where.* §10.3, §10.4.
 - *Why it matters.* `a{2,{{ n }}}`, `\x{{ n }}`, `\u{{ n }}` used to give `transform.not_portable` (`syntax`) and now
-  give `logic.parse` only; any case built on such strings changes. The fixtures follow rp-core's choice and are the
-  one place where they rest on a choice the letter could be read against.
+  give `logic.parse` only; any case built on such strings changes. The editors' checker follows the letter: on
+  `buoy-tags-02` it gives `transform.not_portable` for six of these transforms (P3-36).
 - *Proposed.* "A transform whose `find` has a load error gets no `transform.not_portable`; any other transform that
-  fails the checks does, valid or not."
-- *rp-core now.* As proposed (`buoy-tags-01`, `buoy-requires-01/-02`).
+  fails the checks does, valid or not." Or keep the letter and define the replacement character.
+- *rp-core now.* As proposed (R3-17). `buoy-tags-02` carries the reading; `buoy-tags-01` and `buoy-requires-01/-02`
+  use misplaced tags whose pattern is portable once the tag is replaced, so they hold either way.
 
 **P3-15. The requires-level report and what "valid" means.**
 - *What.* "… and when `requires.transforms` says `portable` while a valid transform isn't." Not said: whether this is
   a second diagnostic or the same per-transform one; its path. Also, §7.8 lists what an engine skips in an invalid
-  preset, but not whether a transform referenced by an `unknown_group` error, or holding a reserved member name, is
-  invalid; `enabled: false` transforms are valid.
+  preset, but not whether a transform whose `group` is undeclared (`unknown_group`), or holding a reserved member
+  name, is invalid; `enabled: false` transforms are valid.
 - *Where.* §10.4, §7.8.
 - *Why it matters.* The count and the set are observable.
 - *Proposed.* "… validators also report one `transform.not_portable` at `/requires/transforms`. A transform is valid
@@ -417,7 +428,7 @@ number option with no default whose implicit default breaks `integer` is `option
 
 **P3-18. §7.1: a run of three braces.**
 - *What.* §7.1 does not say which `{{` starts a tag in `{{{`. With the leftmost, `a{{{ n }}}` is an expression error
-  at the `{` of `{ n`; read as `{` + tag + `}`, it is a tag in quantifier braces at col 2.
+  at the `{` of `{ n`; read as `{` + tag + `}`, it is a tag in quantifier braces, reported at its `{{` (col 3).
 - *Where.* §7.1, §10.3.
 - *Why it matters.* Both are `logic.parse`, but positions differ.
 - *Proposed.* "The leftmost `{{` of a run of braces starts the tag."
@@ -428,14 +439,14 @@ number option with no default whose implicit default breaks `integer` is `option
   (`{{#if …}}a{{/if}}` has two)? Where does an unterminated `{{` point (the `{{`, or the end-of-input rule), and an
   empty tag (the `{{` or the `}}`)?
 - *Where.* §10.3, §14.
-- *Why it matters.* Count and position are compared (`buoy-tags-01` carries readings for both).
+- *Why it matters.* Count and position are compared (`buoy-tags-01` and `-02` carry readings for both).
 - *Proposed.* "one per tag, at its `{{`".
 - *rp-core now.* One per tag, at the `{{`, as the Logic table's `parse.empty_tag` and `parse.unclosed_tag`.
 
 **P3-20. §10.4: is the list of `u`-dependent escapes exhaustive?**
 - *What.* "no escape whose meaning depends on `u` (`\p`, `\P`, `\u{…}`)". Other forms change meaning without `u` too:
-  a surrogate pair written as `😀` is one character under `u` and two units without it (it matters when
-  quantified or in a class); `\w` and `\b` with `i` match U+017F and U+212A only under `u`.
+  a surrogate pair written as escapes (`\uD83D\uDE00`) is one character under `u` and two units without it (it
+  matters when quantified or in a class); `\w` and `\b` with `i` match U+017F and U+212A only under `u`.
 - *Where.* §10.4.
 - *Why it matters.* An exhaustive reading lets those through; an open one gives no testable rule.
 - *Proposed.* Make it exhaustive: "(only `\p`, `\P` and `\u{…}`)".
@@ -585,31 +596,60 @@ number option with no default whose implicit default breaks `integer` is `option
 - *rp-core now.* —
 
 **P3-36. The MORS checker lags revision 3.**
-- *What.* Not a text problem, noted for the editors: `tools/checker` misses a tag in a class (1 error where the case
-  expects 2 on the first `buoy-requires` preset) and reports 9 errors where `buoy-tags-01` expects 32. Its test still
-  passes because those presets are inline in their cases (the repository requires every file in
-  `tests/preset/presets/` to load cleanly).
+- *What.* Not a text problem, noted for the editors. Run on `b634377` (the inline presets passed to `checkText`):
+  - `buoy-tags-01` (6 expected `logic.parse`): the checker gives the 4 in `replace` and misses the 2 tags in a class.
+  - `buoy-tags-02` (11 expected `logic.parse`, no warning): the checker gives 6 errors (2 `regex_pattern` for the
+    group-name and backreference-name tags, the 4 control, empty and unterminated ones) and 6 `not_portable`
+    warnings (quantifier braces, the four escapes, the unterminated tag), following the letter of §10.4 (P3-14).
+  - `buoy-requires-01`: it misses the tag in a class and gives the requires-level warning, which §10.4 now limits to
+    valid transforms (`when_bad` is invalid).
+  - `buoy-portable-02` and `buoy.json`'s former `nest` / `pair`: it flags `pair` (`(.{2})*(.)*`) and not `nest`
+    (`((.))*((.))*`), the opposite of rp-core's reading R3-10 on both (P3-22).
+  - `tide-profiles-09`: it derives Core and State without Logic (not cumulative), though it still warns.
+  Its own test passes, because presets with load errors are inline in their cases (the repository requires every
+  file in `tests/preset/presets/` to load without errors; `buoy.json` and `pier.json` do).
 - *Where.* tools/checker.
 - *Why it matters.* The checker and the fixtures disagree.
-- *Proposed.* Update the checker to §10.3 as revised.
+- *Proposed.* Update the checker to §10.3, §10.4 and §13 as revised.
 - *rp-core now.* —
+
+### C.7 Added after review
+
+**P3-37. Where a run-time `matches()` diagnostic points.**
+- *What.* A computed `matches()` pattern that is not allowed gives `false` + `logic.type` at run time. §7.8 asks a
+  diagnostic for "the item id and source position", but not which position for a call (the call, the pattern
+  argument, or the offending quantifier inside a value that has no source position).
+- *Where.* §7.5, §7.8, §14.
+- *Why it matters.* Positions are compared when listed; the new rows `fn.matches_dynamic_count_1001`, `_1000000`,
+  `_open_1001` and `fn.matches_dynamic_group_broad_adjacent` carry the reading.
+- *Proposed.* "A run-time diagnostic of a call points at the start of the call."
+- *rp-core now.* The start of the call, as the older row `fn.matches_dynamic_invalid`.
 
 ## D. The fixtures
 
-On MORS branch `tests-rev3` (from `ca59428`), two commits, not pushed:
+On MORS branch `tests-rev3` (from `ca59428`), four commits, not pushed:
 
 - `8bc173e` — tests/FORMAT.md only, both marked "proposed (rp-core, 2026-12-23)": (1) load errors also compare the
   §14 normative `data` members the expected item lists (P3-27); (2) one `schema` item per violation, further
   `schema` diagnostics of a refused preset are not extra (P3-28).
 - `3c7934f` — the fixtures (43 files).
+- `19443f2` — tests/FORMAT.md only, marked the same way: (3) for a load error, "first position" is its `path` and
+  `pos`, and `level` and `id` compare when listed (several `buoy-tags` items share a column and differ only by
+  `path`).
+- `b634377` — review fixes (23 files): splits and new cases, listed below.
 
 **How.** The inputs (presets, cases and rows without expectations) were written first; two derivations from the
 revision 3 text were made by hand and independently, without running rp-core. They agreed on every value that
 decides pass or fail; they differed only on which members to list (settled by FORMAT and the existing cases'
-practice). Then rp-core ran them: 38 of 44 cases passed at once; the six differences were all rp-core's case
-runner (positions compared with rp-core's own `offset`; a refused preset treated as "did not run"; a schema count no
-text supports), fixed in `feb7651`, with no fixture changed where the text decides. The Logic table: 625 of 625
-rows pass. Every preset is original, CC0, `org.mors-rp.tests.*`, "MORS contributors"; no reading cites rp-core's ids.
+practice). Then rp-core ran them: 38 of 44 cases passed at once. Of the six differences, five came from two bugs in
+rp-core's case runner (positions compared with rp-core's own `offset`; a refused preset treated as "did not run"),
+fixed in `feb7651`. The sixth, the count of schema diagnostics in `gate-schema-01`, is not decided by the text: it was
+settled by FORMAT proposal 2 and reworded `gate-schema-*` readings, and the runner follows the proposal. The three
+presets with deliberate load errors were also moved inline into their cases, because the MORS checker's own test
+requires every file in `tests/preset/presets/` to load without errors. No fixture was changed where the text decides.
+The Logic table: 625 of 625 rows pass. Every preset is original, CC0, `org.mors-rp.tests.*`, "MORS contributors"
+(except the inline document of `gate-schema-02`, which by design is not a MORS preset); no reading cites rp-core's
+ids.
 
 **Cases added (28).**
 - `ledger-continue-manual-01` … `-05` (W2-20 a): the snapshot with the target's manual commits in order (01); a
@@ -620,12 +660,11 @@ rows pass. Every preset is original, CC0, `org.mors-rp.tests.*`, "MORS contribut
   applies. `beacon-bool-fail-01` (`maybe`) and `-02` (`yeſ`, U+017F, which Unicode case mapping would turn into
   `YES`): the set fails; `reason` left out (P3-1).
 - `buoy-portable-01` (W2-29, W2-32): `\p{Lu}`, `\P{L}`, `[\p{L}]`, `\u{41}` without `u` not portable, with `u`
-  portable; `(.)*(.)*` and `((.))*((.))*` not portable, `(.{2})*(.)*` one broad wildcard; `z{2,1001}` portable
-  (the 1,000 cap is `matches()`'s alone).
-- `buoy-requires-01`, `-02` (W2-34): two invalid non-portable transforms (one through its `when`, one through a tag
-  in a class) give no requires-level report; a valid non-portable one brings it back.
-- `buoy-tags-01` (W2-26, W2-27): every misplaced position, a comment in a class, control, empty and unterminated
-  tags in `find` and `replace`: 32 expected diagnostics, positions included; three valid transforms still run.
+  portable; `(.)*(.)*` not portable; `z{2,1001}` portable (the 1,000 cap is `matches()`'s alone). No reading.
+- `buoy-requires-01`, `-02` (W2-34): an invalid non-portable transform (through its `when`) and one invalid through a
+  tag in a class give no requires-level report; a valid non-portable one brings it back.
+- `buoy-tags-01` (W2-26, W2-27): a tag and a comment tag in a class, control, empty and unterminated tags in
+  `replace`: 6 expected diagnostics, positions included; three valid transforms still run.
 - `quay-capture-escapes-01` (W2-29 for captures): `\p{Lu}` and `\u{41}` without `u` are `capture_not_portable`.
 - `gate-reserved-exempt-01` (W2-36): a `cases` key `proxy` and a `password` entry inside a default; valid, runs.
 - `gate-invalid-01` … `-03` (W2-39): one mistake per static check, each with its §14 `data.check`.
@@ -634,6 +673,25 @@ rows pass. Every preset is original, CC0, `org.mors-rp.tests.*`, "MORS contribut
 - `tide-profiles-01` … `-08` (W2-37): a missing State; defaults that do not count; State brings Logic; an empty
   list; an invalid transform still counts (R3-2); a superset; `evaluate: "early"`; three missing in one warning.
 - `ferry-options-02` (N-4-2): a non-integer stored for an `integer` option is `range`, with the implicit default.
+
+**After review (`b634377`).** Two cases mixed points the text decides with readings, so an engine with another
+reading would have failed the whole case; they were split, and the coverage gaps the review found were filled:
+- `buoy-tags-01` keeps only misplaced tags whose pattern is portable once the tag is replaced (so its expectation
+  does not depend on R3-17) and gained an unterminated tag in `replace`; `buoy-tags-02` (new) has the tags in group
+  names, backreference names, quantifier braces and escapes and the malformed tags in `find`: 11 expected
+  diagnostics, carrying R3-17. Its position reading now names the grammar: the syntax rules of the `u` flag (R3-5).
+- `buoy-requires-01/-02`: `tag_bad` is `he+[a{{ opt.mark }}]`, portable apart from the tag.
+- `buoy-portable-02` (new, inline): `nest` and `pair` (R3-10) moved out of `buoy.json`.
+- `pier-capture-reasons-01` … `-04` (new, preset `pier.json`): the capture failure reasons `not_a_map`, `path`, `json`
+  and `patch`, one failing operation per case.
+- `tide-profiles-09` (new): a read of `chat` with no variable declared is State.
+- Readings dropped where the text settles them (`tide-profiles-04`: Core is used because `blocks` is required; the
+  escape list in `buoy-portable-01` and `quay-capture-escapes-01`, whose patterns have no other `u`-dependent
+  escape; the lazy row, below); kept or restored where it does not: numeric-string elements of `min`/`max`
+  (`fn.min_max`) and which commit a continue's `commit` names (`ledger-continue`, `ledger-continue-manual-01` …
+  `-05`).
+- README: 51 cases, "without load errors", the FORMAT note also names `quay-capture-escapes-01`.
+rp-core passes all 51 cases and all 625 rows; nothing in rp-core changed for them.
 
 **Cases changed (11).** §14 `data` added to `ferry-options` (six `data.reason`), `ledger-state` and
 `lock-capture-fail` (`capture`, `match`, `op`, `reason`), `tinker-logic` (`data.limit`). Readings the text now
@@ -646,7 +704,9 @@ settles were dropped from `ledger-continue`, `ledger-state`, `lock-capture-fail`
 `matches()` counts at 1,000 / 1,001 / 1,000,000, literal and computed, open and range forms, leading zeros, braces
 that are not quantifiers (15 rows). Group-wrapped broad wildcards: one and separated pass; adjacent, three, braced,
 lazy, named, nested and non-capturing fail; two atoms, counted and alternation are not broad; computed forms (16
-rows). `fn.matches_negated_property_implicit_u` (R3-9). 27 rows lost a `reading` the text now settles;
+rows; a lazy `+?` counts as `+` because in ECMAScript grammar it is that quantifier made lazy, so the row carries
+no reading since `b634377`). `fn.matches_negated_property_implicit_u` (R3-9). 27 rows lost a `reading` the text now
+settles (`fn.min_max` got a shorter one back after review, for numeric-string elements);
 `fn.matches_escapes` gained R3-9's; the two `*_quantifier_too_large` notes cite §7.5; the table's description says
 `check` and `reason` are informative and `limit` normative.
 
@@ -665,5 +725,7 @@ rows). `fn.matches_negated_property_implicit_u` (R3-9). 27 rows lost a `reading`
 - **Trace.** rp-core's own `producer.policy` (`TRACE_POLICY`) is now `native:sillybunny@3021edcae`, the editors' name
   for the build its lore engine follows; the explain tests and docs that quote it were updated, and the report's
   rules line still names SillyTavern's rules. Trace 0.2 itself is not vendored: rp-core's copies under
-  `test/fixtures/standards/` are hand copies, and the 0.2 text changed only in its policy example
-  (`native:sillytavern@1.20.1`). Vendoring Trace under `VENDOR.md` is a later task.
+  `test/fixtures/standards/` are hand copies. The hand copy of the worked example (`trace-harbor-town.json`) had been
+  left at the old string; after review it matches MORS `ca59428`'s `examples/trace/harbor-town.json` byte for byte.
+  The 0.2 spec text changed only in its policy example (`native:sillytavern@1.20.1`). Vendoring Trace under
+  `VENDOR.md` is a later task.

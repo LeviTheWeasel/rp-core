@@ -92,7 +92,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
   makes normative for a load error. Also proposed (rp-core, 2026-12-23): the text does not say how many
   diagnostics one schema violation gives, and validators differ (one, a summary and the closest shape's detail, or
   one per alternative of a `oneOf`), so a case lists one `preset.invalid` item with `data.check` `schema` per
-  violation, and further `schema` diagnostics of a preset the schema refuses are not extra.
+  violation, and further `schema` diagnostics of a preset the schema refuses are not extra. Also proposed (rp-core,
+  2026-12-23): for a load error, "first position" is its `path` and `pos`; `level` and `id` compare when the
+  expected item lists them, as for any diagnostic (below).
 - A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
   means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
   `display` are compared, and there are no `captures`.

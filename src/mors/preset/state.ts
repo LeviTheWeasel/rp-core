@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; vendored at
-// test/fixtures/mors/spec/preset/0.1/spec.md, MORS 7d8c3aa; tests/FORMAT.md for the case hooks; lead's note
+// test/fixtures/mors/spec/preset/0.1/spec.md, MORS ca59428 (revision 3; earlier work against 7d8c3aa); tests/FORMAT.md for the case hooks; lead's note
 // .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2,
 // N-9.4-5; rev3 (MORS ca59428) W2-17, W2-18, W2-20 a, N-9.4-2, readings R3-12, R3-16): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
 // (captures, strip, tidy, stored transforms), reprocess and manual commits. Everything here is a pure function of its
@@ -50,14 +50,14 @@
 //   target's own template part and picks, then the target's manual commits in order, also when the target has no
 //   commit (continueSnapshot; a manual commit that does not apply is skipped whole with `state.replay`). The new
 //   commit keeps the target's template part and appends this assembly's writes, keeps the target's picks (picks this
-//   assembly staged itself join them: rp-core reading), and its capture part comes from the captures re-run over the
+//   assembly staged itself join them: §9.4 rev3), and its capture part comes from the captures re-run over the
 //   raw original followed by the raw continuation, from the baseline plus that template part (no manual commits,
 //   §9.4). It replaces the target's commit, so nothing is applied twice; `state_after` replays the manual commits
 //   after it (§9.6), while the stored and display text read the state after the commit alone, as before. A discarded
-//   continue leaves the target as it was; a stopped one stores the continuation alone (rp-core reading).
+//   continue leaves the target as it was; a stopped one stores the continuation alone (§9.3 rev3).
 // - R is the text the model returned, without the prefill (N-9.4-5): a case whose reply says `includes_prefill`
 //   has the assembled prefill removed from its start (a case error when it does not start with it); the stored
-//   message is made from R (rp-core reading).
+//   message is made from R (§9.4 rev3).
 // - Reprocess (§9.7): captures steps 1–3 over the message's current text, against its baseline plus its own template
 //   writes; the capture part of its commit is replaced; nothing is stripped; on failure the old commit stays.
 // - Manual commits (§9.7): resolved ops on declared chat variables, atomic, recorded with the state before and after.
@@ -1165,7 +1165,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     const out: CommitOutcome = { status: 'discarded', discarded: discard, commit: null, state_before: kept, state_after: kept, captures: [], stripped: [], diagnostics: diags.list };
     // ST12 (§9.3): a stopped reply the host keeps is stored after `stored` transforms, with no captures and no
     // commit; the transforms read the unchanged state. For a stopped `continue` the stored text is
-    // the continuation alone (rp-core reading: the target keeps its text and commit, the host appends this).
+    // the continuation alone (§9.3 rev3: the target keeps its text and commit, the host appends this).
     if (discard === 'stopped') {
       out.raw = args.reply.text;
       await storeAndShow(args.reply.text, kept, out);
@@ -1174,7 +1174,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   }
   const own = stagedCommitParts(assembly, level);
   // ST8: the target's template part, then this assembly's writes; the target's picks, then any this assembly staged
-  // itself (rp-core reading: the text is silent on those). At S0 a commit carries neither.
+  // itself (§9.4 rev3). At S0 a commit carries neither.
   const parts: Pick<Commit, 'template' | 'picks'> = cont?.commit && level !== 'S0' ? { template: [...cont.commit.template, ...own.template], picks: mergePicks(cont.commit.picks, own.picks) } : own;
   const staged = applyCommit(before, { ...parts, captures: [] }, types, declared).state;
   const raw = args.gen.type === 'continue' && args.original !== undefined ? args.original + args.reply.text : args.reply.text;

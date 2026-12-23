@@ -285,12 +285,15 @@ describe('N-7.5-4: matches() allows no braced number above 1,000 (§7.5)', () =>
 // ---------------------------------------------------------------------------------------------------- D-1, D-2, D-3
 
 describe('D-1: #set target keys are 1–64 characters (§7.1)', () => {
-  test('64 passes, 65 is logic.parse at the target', () => {
+  test('64 passes, 65 is logic.parse at the first bad key segment (§7.8/§14 position)', () => {
     const k64 = 'k'.repeat(64);
     const ok = compileTemplate(`{{#set turn.m.${k64} = 1}}`, { id: 't' });
     expect(ok.diagnostics).toEqual([]);
-    expect(rows(compileTemplate(`{{#set turn.m.${k64}x = 1}}`, { id: 't' }).diagnostics)).toEqual([['logic.parse', 1, 8, undefined]]);
-    expect(rows(compileTemplate(`{{#set chat.m.a.${'0'.repeat(65)}}}x{{/set}}`, { id: 't' }).diagnostics)).toEqual([['logic.parse', 1, 8, undefined]]);
+    // `{{#set ` is 7 characters: the target starts at col 8, `turn.m.` puts the key at col 15.
+    expect(rows(compileTemplate(`{{#set turn.m.${k64}x = 1}}`, { id: 't' }).diagnostics)).toEqual([['logic.parse', 1, 15, undefined]]);
+    // `chat.m.a.` puts the second key at col 17; the valid first key `a` is skipped.
+    expect(rows(compileTemplate(`{{#set chat.m.a.${'0'.repeat(65)}}}x{{/set}}`, { id: 't' }).diagnostics)).toEqual([['logic.parse', 1, 17, undefined]]);
+    expect(rows(compileTemplate(`{{#set chat.mood.${'x'.repeat(65)}.b = 1}}`, { id: 't' }).diagnostics)).toEqual([['logic.parse', 1, 18, undefined]]);
   });
 });
 

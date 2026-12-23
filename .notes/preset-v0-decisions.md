@@ -129,7 +129,8 @@ rp-core readings (spec silent):
 - Number output is ECMAScript `Number.prototype.toString` (which gives the §7.6 form for integers below 2^53); a
   non-finite arithmetic result is `null` + `logic.type`.
 - Equality of lists and maps is element-wise with §7.4 equality.
-- `x in y` with `y` not a list, map or string → `false` + `logic.type`; `null in 'abc'` → `false`.
+- `x in y` with `y` not a list, map or string → `false` + `logic.type`; `null in 'abc'` → `false`; *rev3 (D-3):* `null in`
+  a map → `false` with no diagnostic (`null not in` a map → `true`).
 - Indexing: `list[i]` with an integer `i` (negative counts from the end); out of range → `null`; `map[k]` with a
   string; anything else → `null` (+ `logic.type` when the index has the wrong type).
 - Functions: wrong arity is a load error (`logic.parse`); a wrong argument type at run time returns `null` +
@@ -141,7 +142,8 @@ rp-core readings (spec silent):
   `len` of a number or bool → `null` + `logic.type`.
 - Randomness: a die maps `u` to `1 + floor(u·S)`. Degenerate calls consume **no** draw and return `null` +
   `logic.type`: `random()` / `random([])`, `pick([], k)`, `weighted` with mismatched lengths, a negative weight or
-  zero total, `randint` with `lo > hi` or non-integers, `roll` with bad notation or N > 100 / S > 1000.
+  zero total, `randint` with `lo > hi` or non-integers, `roll` with bad notation or N > 100 / S > 1000 (*rev3, D-2:* or a modifier
+  |M| > 1000).
   `roll('d6')` (no N) is bad notation.
 - `matches(s, pattern)`: a literal pattern is checked at load (compile + portable, else `logic.parse`); a computed
   pattern at run time (else `false` + `logic.type`). Evaluation is synchronous and must not hang: it runs on
@@ -472,7 +474,8 @@ sha256 `0c803aa7…`, schema `ae336348…`). In ARCHITECTURE: revision 25, D-294
   literal `logic.parse` at the literal, computed `false` + `logic.type`); transforms keep 1,000,000. W2-26/27: tags in
   `find` only where an atom may, judged by the `u` syntax (R3-5), comments included (R3-6), leftmost `{{` of a brace
   run (R3-7); `logic.parse` at the tag's `{{`, one per mistake; such a transform is invalid, so it gets no
-  `transform.not_portable` and does not count for `requires`. W2-29: `\p`, `\P`, `\u{…}` without own `u` fail the
+  `transform.not_portable` (reading R3-17; §10.4's letter reports every failing transform) and does not count for
+  `requires`. W2-29: `\p`, `\P`, `\u{…}` without own `u` fail the
   portable checks, list exhaustive (R3-8); `matches()`'s implicit `u` counts (R3-9). W2-32: a group of one
   unquantified broad atom (nested such groups included) under an unbounded quantifier is broad (R3-10). W2-34: only
   valid transforms count for `requires.transforms: "portable"`; the requires-level report stays separate (R3-11).

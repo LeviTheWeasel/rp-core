@@ -1,0 +1,366 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "buoy-tags-02",
+  "description": "§10.3: a tag in a group name, a named backreference, quantifier braces or an escape is a load error (logic.parse at the tag), and so are control, empty and unterminated tags in `find`; the transform is skipped. Unlike buoy-tags-01, these patterns are not all portable once their tags are replaced (§10.4), so the case rests on a reading: a transform made invalid by a tag is not checked for portability.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.buoy-tags-02",
+      "name": "Buoy tags 2 (conformance fixture)",
+      "description": "Tags in transform find outside an atom position (group names, backreference names, quantifier braces, escapes), and malformed tags in find. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "mark",
+          "type": "text",
+          "label": "Mark",
+          "default": "+"
+        },
+        {
+          "id": "on",
+          "type": "toggle",
+          "label": "On",
+          "default": true
+        },
+        {
+          "id": "count",
+          "type": "number",
+          "label": "Count",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 9,
+          "integer": true
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Log the buoys."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "bad_group_name",
+          "find": "(?<{{ opt.mark }}>a)",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_backref_name",
+          "find": "(?<n>a)\\k<{{ opt.mark }}>",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_quant",
+          "find": "a{2,{{ opt.count }}}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_escape_x",
+          "find": "\\x{{ opt.mark }}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_escape_c",
+          "find": "\\c{{ opt.mark }}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_escape_u",
+          "find": "\\u00{{ opt.count }}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_escape_p",
+          "find": "\\p{L{{ opt.mark }}}",
+          "flags": "gu",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_control",
+          "find": "{{#if opt.on }}a{{/if}}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_empty",
+          "find": "a{{ }}",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "bad_unterminated",
+          "find": "a{{ opt.mark",
+          "replace": "X",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Merrow",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Two buoys ride the swell."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any marks on them?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Merrow",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Buoy ++b bobs by the lamp.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "stored": "Buoy ++b bobs by the lamp.",
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_group_name",
+        "path": "/transforms/0/find",
+        "pos": {
+          "line": 1,
+          "col": 4
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_backref_name",
+        "path": "/transforms/1/find",
+        "pos": {
+          "line": 1,
+          "col": 11
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_quant",
+        "path": "/transforms/2/find",
+        "pos": {
+          "line": 1,
+          "col": 5
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_escape_x",
+        "path": "/transforms/3/find",
+        "pos": {
+          "line": 1,
+          "col": 3
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_escape_c",
+        "path": "/transforms/4/find",
+        "pos": {
+          "line": 1,
+          "col": 3
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_escape_u",
+        "path": "/transforms/5/find",
+        "pos": {
+          "line": 1,
+          "col": 5
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_escape_p",
+        "path": "/transforms/6/find",
+        "pos": {
+          "line": 1,
+          "col": 5
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_control",
+        "path": "/transforms/7/find",
+        "pos": {
+          "line": 1,
+          "col": 1
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_control",
+        "path": "/transforms/7/find",
+        "pos": {
+          "line": 1,
+          "col": 17
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_empty",
+        "path": "/transforms/8/find",
+        "pos": {
+          "line": 1,
+          "col": 2
+        }
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "bad_unterminated",
+        "path": "/transforms/9/find",
+        "pos": {
+          "line": 1,
+          "col": 2
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: whether a tag stands where an atom may (§10.3) is judged by the syntax rules of the `u` flag (as §10.4), so `\\x`, `\\c` and `\\u00` followed by a tag are incomplete escapes, not identity escapes of Annex B: after `(?<=` and before a quantifier a tag stands where an atom may; inside a class, a group name, a `\\k<…>` name, quantifier braces or an escape it does not. A comment tag counts like any other tag, so inside a class it is misplaced. logic.parse points at the misplaced tag's `{{`. A transform made invalid by a misplaced or malformed tag is skipped (§7.8) and read as not checked for portability, so none of these gets transform.not_portable. §10.4 says validators report it 'for every transform that fails the portable checks': with the tags replaced by a single literal character, `\\x…` and `\\u00…` are invalid under the `u` flag, and whether the others pass depends on the character, so a reading that checks invalid transforms too would expect warnings here. Control, empty and unterminated tags in `find` have no replacement defined at all.",
+    "/expect/diagnostics/7": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
+    "/expect/diagnostics/8": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
+    "/expect/diagnostics/9": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
+    "/expect/diagnostics/10": "Reading: an unterminated `{{` is reported at the `{{`, as the Logic row parse.unclosed_tag (the end-of-input rule of §14 would point just after the last character)."
+  }
+}

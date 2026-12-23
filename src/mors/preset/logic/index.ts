@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Public entry points of MORS Logic (MORS Preset 0.1 spec §7, revision MORS 7d8c3aa; lead's note D-272).
+// Public entry points of MORS Logic (MORS Preset 0.1 spec §7, vendored at MORS ca59428, revision 3; lead's note D-272).
 //
 // - compileTemplate(src, opts): tag scan, whitespace rules, node tree, load errors (`logic.parse`) and the
 //   template's static facts.
@@ -264,6 +264,8 @@ export function checkStatic(facts: StaticFacts, ctx: StaticContext, where: { id?
       // options must be known before anything runs. Reading R3-1: reported at the token after `opt` (the token an
       // option `when` cannot accept there, as with the `[` of `opt[x]`), or at the end of the source when `opt`
       // is last (§14 end-of-input rule); one diagnostic per occurrence.
+      // `(opt).a` is accepted: the parser folds a parenthesised name into a path, so it parses as `opt.a`, a named
+      // member whose dependency is known statically (part of reading R3-1; feedback R3-1 and P3 item on it).
       if (r.root === 'opt' && r.bare) err(r.bare, 'an option when reads other options only as opt.<id>; opt alone (as in len(opt)) is not allowed.', 'bare_option_root');
     }
   }

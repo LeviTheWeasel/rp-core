@@ -104,6 +104,7 @@ describe('rp-core preset check', () => {
       expect(card.code).toBe(5);
       expect(card.stdout).toBe('');
       expect(card.stderr).toContain('not a MORS preset');
+      // Reading R3-14: a file that is not a MORS preset (or not JSON) is preset.invalid with check `schema`.
       const cardJson = await run(['preset', 'check', file('card.json', JSON.stringify({ name: 'Jay' })), '--json']);
       expect(cardJson.code).toBe(5);
       expect((JSON.parse(cardJson.stdout) as Array<{ data: unknown }>).map((d) => d.data)).toEqual([{ check: 'schema' }]);
