@@ -27,7 +27,8 @@
 // - §13 (W7; rev3 W2-37): `LoadedPreset.profiles` is derived from what the preset uses, by the §13 table, whatever
 //   `requires.profiles` declares; a derived set is cumulative (State brings Logic), and `evaluate: "normal"` does
 //   not count. A declared `requires.profiles` that leaves out a derived profile gets one `preset.profiles`
-//   warning (rev3; §13 rev 4 states both points, and D4-4 / reading R4-1 at deriveProfiles).
+//   warning (rev3; §13 rev 4 states both points, and D4-4 at deriveProfiles; §7.8 / §13 rev 5 state the old reading
+//   R4-1).
 // - §4 (N-4-1): a choice's `max` defaults to `max(1, min)`; §4.2 (N-4-2): `option_default` reasons use its names.
 // - §6.3 (N-6.3-1): the anchor lint counts only valid blocks, so it runs after the hooks.
 // - §7.8 (N-7.8-5): a placement switch whose `by` is not a single choice is listed in `invalid.switches`; it
@@ -379,9 +380,9 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
   });
 
   // §5.3 (rev 4, D-6): "The history block can't be overridden: `override` on it is ignored, and validators warn
-  // (`block.override_ignored`)", at `/blocks/<i>/override` (§14). Reading R4-12: one warning on each block whose
-  // source is history and that carries `override` (an extra, invalid history block included: its override is
-  // ignored too). A load diagnostic only; assembly never applies it (assemble.ts skips the history block) and
+  // (`block.override_ignored`)", at `/blocks/<i>/override` (§14). §5.3 rev 5 states the old reading R4-12: "once for
+  // each block with a `history` source that carries `override`, an extra history block included" (an invalid one
+  // too: its override is ignored as well). A load diagnostic only; assembly never applies it (assemble.ts skips the history block) and
   // reports nothing more.
   preset.blocks.forEach((b, i) => {
     if (b.source?.from !== 'history' || b.override === undefined) return;
@@ -455,11 +456,12 @@ function characterAnchorLint(loaded: LoadedPreset, diags: Diagnostics): void {
 // ---------------------------------------------------------------------------------------------------- §5.4
 
 /**
- * §14 (rev 4, D-10): `block.depth_without_history` "also at load, once for each block with a depth placement (a
- * placement switch counts once) in a preset without a valid history block" (§5.4: "An invalid history block counts as
- * absent"). Validity is known only after the hooks, so this runs after them. A block in `invalid.switches` uses its
- * `default`, else `sequence`, and never reads `cases` (§7.8), so only that placement counts for it. Reading R4-17: an
- * invalid block with a depth placement still counts (the letter: "each block with a depth placement"). At
+ * §14 (rev 4, D-10; rev 5 states the old reading R4-17): `block.depth_without_history` "also at load, once for each
+ * block with a depth placement, valid or not, in a preset without a valid history block (a placement switch counts
+ * once, when one of its cases or its `default` is a depth placement; one whose `by` is not a single choice counts
+ * only by its `default`, 7.8)" (§5.4: "An invalid history block counts as absent"). Validity is known only after the
+ * hooks, so this runs after them. A block in `invalid.switches` (its `by` is not a single choice) uses its `default`,
+ * else `sequence`, and never reads `cases` (§7.8), so only that placement counts for it. At
  * `/blocks/<i>/placement`; informative `data.check: "static"`.
  */
 function depthWithoutHistoryLint(loaded: LoadedPreset, diags: Diagnostics): void {
@@ -621,7 +623,9 @@ const hasEach = (nodes: readonly TemplateNode[]): boolean =>
  * The set is cumulative (§13 "a derived set includes the profiles a profile builds on (State brings Logic)"): State
  * adds Logic; Logic builds on Core, which is always in; Transforms builds on nothing.
  * §13 (rev 4): a member counts "whether or not its item is valid; a template or expression that does not parse adds
- * nothing of its own" (D4-4). Reading R4-1: "does not parse" is a syntax error of the parser (tokens, string
+ * nothing of its own" (D4-4). §13 rev 5 says "a template or expression with a parse error (7.8) adds nothing of its
+ * own, and one whose only load errors are of the other kinds … counts like any other", and §7.8 rev 5 defines parse
+ * errors (the old reading R4-1 is now the text): a syntax error of the parser (tokens, string
  * escapes, tag structure; `parsed: false` on the compiled unit), not a static-rule error: §7.8 lists "parse errors"
  * apart from unknown roots or functions, wrong arity, writes to read-only roots, `choice_label` / `choice_text`
  * without a literal id and a literal `matches()` pattern that is not allowed (the parser reports those too, marked

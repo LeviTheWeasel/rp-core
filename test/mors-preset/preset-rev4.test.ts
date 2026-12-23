@@ -2,20 +2,24 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // MORS Preset 0.1 revision 4 (MORS ff1831c, spec commit 5a435d8): focused tests for the rows of the revision that
-// change rp-core, one describe per item id, with the edges and positions the readings (R4-n) fix.
+// change rp-core, one describe per item id, with the edges and positions the readings (R4-n) fixed. Revision 5
+// (MORS c9710e5) states the readings R4-12, R4-13, R4-15, R4-16, R4-17, R4-3 and R4-1 as text; the labels below
+// say so. The rev 5 rows themselves are in preset-rev5.test.ts.
 //
-// - D-6 (§5.3, §14): `block.override_ignored` at `/blocks/<i>/override`, on each history block with `override`
-//   (R4-12), load only.
+// - D-6 (§5.3, §14): `block.override_ignored` at `/blocks/<i>/override`, on each block with a `history` source
+//   that carries `override` (§5.3 rev 5; was R4-12), load only.
 // - §4.1 lint (P3-30/D-6): `==` / `!=` between a multi-select `opt.<id>` and a string literal is a `logic.type`
-//   warning at the operator (R4-13); the item stays valid.
-// - D-RE2 (§7.5): the product rule of nested braced quantifiers (repeatCountError, shared with Lore; R4-15).
+//   warning at the operator (§4.1 rev 5; was R4-13); the item stays valid.
+// - D-RE2 (§7.5): the product rule of nested braced quantifiers (repeatCountError, shared with Lore; §7.5 rev 5,
+//   was R4-15).
 // - D-5 (§7.8): `size` is the UTF-8 length of the output form (7.6).
-// - D-7 (§10.3): a find made only of tags whose output tags all give "" does nothing (R4-16).
-// - D-10 (§14): `block.depth_without_history` at load without a valid history block (R4-17).
+// - D-7 (§10.3): a find made only of tags whose output tags all give "" does nothing (§10.2/§10.3 rev 5; was R4-16).
+// - D-10 (§14): `block.depth_without_history` at load without a valid history block (§14 rev 5; was R4-17).
 // - P3-11 (§14): end-of-input positions ignore trailing whitespace.
-// - P63-12 (§6.3): dropped lore entries are not transformed; R4-3 (Lore §5): entries empty at join time are left out.
-// D-11 (merge null), P3-3 (continue stored/display state) and D4-4 (§13, R4-1) are tested in state.test.ts and
-// load.test.ts, next to the rules they change.
+// - P63-12 (§6.3): dropped lore entries are not transformed; §6.3 rev 5 (was R4-3): entries empty at join time are
+//   left out.
+// D-11 (merge null), P3-3 (continue stored/display state) and D4-4 (§13; §7.8 rev 5, was R4-1) are tested in
+// state.test.ts and load.test.ts, next to the rules they change.
 
 import { describe, expect, test } from 'bun:test';
 import { assemble, type AssemblyInput, type AssemblyResult, type PromptTransformTarget } from '../../src/mors/preset/assemble.ts';
@@ -83,7 +87,7 @@ function assembleWith(loaded: LoadedPreset, input: Partial<AssemblyInput> = {}):
 
 // ---------------------------------------------------------------------------------------------------- D-6
 
-describe('D-6: block.override_ignored (§5.3, §14; reading R4-12)', () => {
+describe('D-6: block.override_ignored (§5.3, §14; §5.3 rev 5 states the old reading R4-12)', () => {
   test('override on the history block: one warning at /blocks/<i>/override; nothing changes in the assembly', async () => {
     const plain = base();
     const d = base();
@@ -116,7 +120,7 @@ describe('D-6: block.override_ignored (§5.3, §14; reading R4-12)', () => {
 
 // ---------------------------------------------------------------------------------------------------- §4.1 lint
 
-describe('§4.1: == / != between a multi-select opt.<id> and a string literal (logic.type; reading R4-13)', () => {
+describe('§4.1: == / != between a multi-select opt.<id> and a string literal (logic.type; §4.1 rev 5 states the old reading R4-13)', () => {
   const OPTIONS = [
     { id: 'muses', type: 'choice', label: 'M', max: 2, choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }] },
     { id: 'pov', type: 'choice', label: 'P', choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
@@ -185,7 +189,7 @@ describe('§4.1: == / != between a multi-select opt.<id> and a string literal (l
 
 // ---------------------------------------------------------------------------------------------------- D-RE2
 
-describe('D-RE2: braced quantifiers multiply to at most 1,000 along a nested chain (§7.5; reading R4-15)', () => {
+describe('D-RE2: braced quantifiers multiply to at most 1,000 along a nested chain (§7.5; §7.5 rev 5 states the old reading R4-15)', () => {
   const REFUSED = [
     '(?:a{100}){11}',
     '(?:(?:a{10}){10}){11}',
@@ -336,7 +340,7 @@ describe('D-5: size is the UTF-8 length of the output form (§7.6, §7.8)', () =
 
 // ---------------------------------------------------------------------------------------------------- D-7
 
-describe('D-7: a find made only of tags whose output tags all give "" does nothing (§10.3; reading R4-16)', () => {
+describe('D-7: a find made only of tags whose output tags all give "" does nothing (§10.2, §10.3; rev 5 states the old reading R4-16)', () => {
   const loadT = (transforms: unknown[]): LoadedPreset =>
     load({ ...base(), variables: [{ name: 'name', scope: 'chat', type: 'text', default: '' }], transforms });
   const ctx = (loaded: LoadedPreset, name: string, diagnostics = new Diagnostics()) => ({ loaded, options: {}, char: 'Mara', user: 'Ilya', state: { chat: { name } }, diagnostics });
@@ -372,7 +376,7 @@ describe('D-7: a find made only of tags whose output tags all give "" does nothi
 
 // ---------------------------------------------------------------------------------------------------- D-10
 
-describe('D-10: block.depth_without_history at load needs a valid history block (§5.4, §14; reading R4-17)', () => {
+describe('D-10: block.depth_without_history at load needs a valid history block (§5.4, §14; §14 rev 5 states the old reading R4-17)', () => {
   const depth = (l: LoadedPreset) => of(l, 'block.depth_without_history').map((x) => [x.id, x.path]);
   const DEEP = { id: 'deep', content: 'x', placement: { position: 'depth', depth: 1 } };
 
@@ -434,9 +438,9 @@ describe('P3-11: an error at the end of an expression points just after its last
   });
 });
 
-// ---------------------------------------------------------------------------------------------------- P63-12, R4-3
+// ---------------------------------------------------------------------------------------------------- P63-12, §6.3 rev 5
 
-describe('P63-12: dropped lore entries are not transformed (§6.3); R4-3: entries empty at join time are left out', () => {
+describe('P63-12: dropped lore entries are not transformed (§6.3); entries empty at join time are left out (§6.3 rev 5; was R4-3)', () => {
   const lore = (more: Doc = {}) => ({
     anchors: { prompt_top: [{ content: 'P' }], author_note_top: [{ content: 'T' }], ...more },
     named: { side: [{ content: 'S1' }, { content: 'S2' }] },
@@ -453,9 +457,9 @@ describe('P63-12: dropped lore entries are not transformed (§6.3); R4-3: entrie
     const r = await assembleWith(noAnchors(), { author_note: null, lore: lore(), hooks: { applyPromptTransforms: seen(targets) } });
     expect(targets.map((t) => [t.text, t.index])).toEqual([['D', 4]]);
     // The unbound report still counts the entries of the dropped slots.
-    expect(r.diagnostics.filter((d) => d.code === 'lore.unbound_anchor').map((d) => [data(d).anchor, data(d).fallback, data(d).entries])).toEqual([
+    expect(r.diagnostics.filter((d) => d.code === 'lore.unbound_anchor').map((d) => [data(d).slot, data(d).fallback, data(d).entries])).toEqual([
       ['prompt_top', null, 1],
-      ['named', null, 2],
+      ['named:side', null, 2],
     ]);
   });
 
@@ -478,7 +482,7 @@ describe('P63-12: dropped lore entries are not transformed (§6.3); R4-3: entrie
     expect(records).toEqual([[expect.objectContaining({ id: 'mark', messages: ['lore:3'], replaced: 1 })]]);
   });
 
-  test('R4-3: an entry whose text is "" at join time is not joined (no stray joiner); whitespace is text', async () => {
+  test('§6.3 rev 5 (was R4-3): an entry whose text is "" at join time is not joined (no stray joiner); whitespace is text', async () => {
     const l = load(base());
     const r = await assembleWith(l, { lore: { joiner: '|', anchors: { after_character: [{ content: 'A' }, { content: '' }, { content: 'B' }] } } });
     expect(r.messages.map((m) => m.content)).toEqual(['Hello.', 'A|B']);

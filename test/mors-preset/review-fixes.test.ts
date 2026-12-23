@@ -127,13 +127,13 @@ describe('§6.3 lore fallback order does not depend on the host map key order', 
     const b = await run(l, { lore: { anchors: { after_character: [{ content: 'OWN' }], before_scenario: [{ content: 'SCEN' }], prompt_top: [{ content: 'TOP' }] } } });
     expect(lines(a)).toEqual(['system:OWN\nSCEN\nTOP']);
     expect(lines(b)).toEqual(lines(a));
-    expect(a.diagnostics.map((d) => (d.data as { anchor: string }).anchor)).toEqual(['before_scenario', 'prompt_top']);
+    expect(a.diagnostics.map((d) => (d.data as { slot: string }).slot)).toEqual(['before_scenario', 'prompt_top']);
     // Unplaced named outlets are dropped (§6.3, MORS 01fa16b); they are still reported in code-point order.
     const n1 = await run(l, { lore: { named: { zeta: [{ content: 'Z' }], alpha: [{ content: 'A' }] } } });
     const n2 = await run(l, { lore: { named: { alpha: [{ content: 'A' }], zeta: [{ content: 'Z' }] } } });
     expect(lines(n1)).toEqual([]);
     expect(lines(n2)).toEqual([]);
-    for (const r of [n1, n2]) expect(r.diagnostics.map((d) => (d.data as { outlet: string }).outlet)).toEqual(['alpha', 'zeta']);
+    for (const r of [n1, n2]) expect(r.diagnostics.map((d) => (d.data as { slot: string }).slot)).toEqual(['named:alpha', 'named:zeta']);
     // Append slots keep a fixed place in the order too, whatever order the keys come in.
     const p = clean([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }, { id: 'p', content: '{{ card.personality }}' }]);
     const p1 = await run(p, { lore: { anchors: { personality_append: [{ content: 'P' }], prompt_top: [{ content: 'TOP' }], after_character: [{ content: 'OWN' }] } } });

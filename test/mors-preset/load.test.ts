@@ -623,7 +623,7 @@ describe('§13 derived profiles (W7)', () => {
     expect(load(sup).diagnostics.filter((x) => x.code === 'preset.profiles')).toEqual([]);
     const noHooks = { checkTemplates: () => {}, checkPatterns: () => {} };
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}"), noHooks)).toEqual(['core', 'logic']);
-    // §13 rev 4 (D4-4, reading R4-1): a template or expression that does not parse adds nothing of its own; "does not
+    // §13 rev 4 (D4-4; §7.8 / §13 rev 5 state the old reading R4-1): a template or expression that does not parse adds nothing of its own; "does not
     // parse" is a syntax error. A static-rule error (§7.8: unknown root or function, arity, a read-only write, a
     // disallowed matches() literal) still parsed, so the unit's uses count.
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core', 'logic']);

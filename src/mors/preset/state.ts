@@ -5,7 +5,7 @@
 // test/fixtures/mors/spec/preset/0.1/spec.md, MORS ff1831c (revision 4; earlier work against ca59428 and 7d8c3aa);
 // tests/FORMAT.md for the case hooks; lead's note .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items
 // ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17, W2-18, W2-20 a, N-9.4-2, R3-16 (settled by §9.6 rev 4);
-// rev 4 P3-1, P3-3, D-11, reading R4-14): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
+// rev 4 P3-1, P3-3, D-11; §9.4 rev 5 states the old reading R4-14): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
 // (captures, strip, tidy, stored transforms), reprocess and manual commits. Everything here is a pure function of its
 // inputs, except that capture patterns run in the regex child process (regex/runner.ts) under a time budget.
 //
@@ -41,7 +41,7 @@
 //   one of true/yes/on/1 or false/no/off/0, reason `not_bool`, N-9.4-2), `merge` with a non-map on either side
 //   (`not_a_map`), a failed or invalid `patch` (RFC 6902 in full), a non-map on the way of a nested `var` (`path`). `null`
 //   counts as 0 for `add`, {} for `merge` on either side (§9.4 rev 4, D-11: a `null` source changes nothing; null into
-//   null gives {}, reading R4-14), [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop / shift on null
+//   null gives {}, §9.4 rev 5, the old reading R4-14), [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop / shift on null
 //   store []). `unset` sets null. pop / shift on an empty list do nothing. `merge` is a deep merge of
 //   objects; lists of objects merge element by element on `key` (equal `key` values deep-merge, others are appended),
 //   other lists are replaced.
@@ -298,8 +298,8 @@ export function applyCommitOp(chat: ValueMap, op: CommitOp, types: Readonly<Reco
       break;
     }
     case 'merge': {
-      // §9.4 (rev 4, D-11): "`null` on either side counts as `{}`, so a `null` source changes nothing". Reading R4-14:
-      // a `null` variable merged with a `null` source becomes `{}` (both sides count as `{}`).
+      // §9.4 (rev 4, D-11): "`null` on either side counts as `{}`". Rev 5 states the old reading R4-14: a `null`
+      // source "merges nothing, and a `null` variable becomes a map (`{}` when the source is `null` too)".
       const v = op.value === null ? newMap() : clone(op.value);
       const into = cur === null ? newMap() : cur;
       if (!isMap(into)) return fail('not_a_map', `merge into ${op.var}, which holds a ${typeName(cur)}, not a map.`);

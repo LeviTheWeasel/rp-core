@@ -26,7 +26,7 @@
 //   `data.cycle` is one walk through it, `data.members` every option in it;
 // - every unit (block content and `when`, option `when`, capture and transform `when`, find and replace tags) gets the
 //   §4.1 lint (rev 4, P3-30/D-6): `==` / `!=` between a multi-select `opt.<id>` and a string literal is a
-//   `logic.type` warning at the operator (reading R4-13), and leaves the item valid.
+//   `logic.type` warning at the operator, on either side (§4.1 rev 5; the old reading R4-13), and leaves the item valid.
 // All of these are `logic.parse` errors (§14) with the item id, a JSON pointer and a position in the string; a
 // static option cycle is `preset.invalid` with `data.check: "option_cycle"`. The item they occur in is marked
 // invalid (§7.8: an item is invalid when an engine that runs the preset skips it, "a load error in one of its
@@ -162,8 +162,9 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
   const { preset } = loaded;
   const chatVars = [...loaded.variables.chat.keys()];
   const choiceOptions = loaded.options.filter((d) => d.option.type === 'choice').map((d) => d.id);
-  // §4.1 (rev 4): multi-select options for the equality lint. Reading R4-13: an option counts by its declared max
-  // (max(1, min) when absent), also when the option is itself invalid (`choice_range`).
+  // §4.1 (rev 4): multi-select options for the equality lint. Rev 5 states the old reading R4-13: "A choice option is
+  // multi-select when its `max` (declared, or the default `max(1, min)`) is above 1, whether or not the option is
+  // valid" (an invalid one: `choice_range`).
   const multiOptions = loaded.options.filter((d) => d.option.type === 'choice' && choiceBounds(d.option).max > 1).map((d) => d.id);
   const compiled: CompiledPreset = { blocks: [], options: new Map(), captures: [], transforms: [] };
   loaded.compiled = compiled;
@@ -372,8 +373,8 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
         ...(r.portable ? { level: 'info' as const } : {}),
         message,
         id: t.id,
-        // §14 (rev 4, P3-31): the `find` string for a pattern problem. A passing transform declared native is not a
-        // pattern problem, so its info stays at `/profile` (rp-core's choice; reported in the feedback).
+        // §14 (rev 4, P3-31): the `find` string for a pattern problem. §14 rev 5 (P4-12): "the `profile` member for
+        // the info-level `transform.not_portable` (a passing transform declared `native`)".
         path: !r.portable ? path : `/transforms/${i}/profile`,
         ...(r.reasons[0]?.offset !== undefined ? { pos: logicPosAt(lineStarts(t.find), r.reasons[0].offset) } : {}),
         data: { portable: r.portable, rules: r.reasons.map((x) => x.rule), ...(t.profile !== undefined ? { declared: t.profile } : {}) },

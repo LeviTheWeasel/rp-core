@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Diagnostics of the MORS Preset 0.1 module (spec §14, vendored at MORS ff1831c, revision 4; lead's note .notes/preset-v0-decisions.md D-271;
-// rev2 items TR6 `transform.error`, ST10 `state.replay`; rev3 N-7.8-3 / W2-39: the normative `data` members). Every
+// Diagnostics of the MORS Preset 0.1 module (spec §14, vendored at MORS c9710e5, revision 5; lead's note .notes/preset-v0-decisions.md D-271;
+// rev2 items TR6 `transform.error`, ST10 `state.replay`; rev3 N-7.8-3 / W2-39: the normative `data` members; rev 5
+// P4-2: `lore.unbound_anchor` slot and fallback). Every
 // stage (load, Logic, assembly, state, transforms) reports through one collector, so a run's diagnostics come out in
 // the order they were found. A diagnostic names the item it is about (block, option, capture, transform or variable
 // id), a JSON pointer into the preset file, and for templates a source position.
@@ -54,13 +55,16 @@ export const CODE_LEVELS: Readonly<Record<string, MorsLevel>> = {
 
 /**
  * The normative `data` members of each code (§14 rev3, N-7.8-3 / W2-39): "conformance compares only them". Every
- * other member, and every member of a code not listed here, is informative.
+ * other member, and every member of a code not listed here, is informative. `lore.unbound_anchor` (§14 rev 5, P4-2):
+ * "`data.slot` and `data.fallback` … at run, as MORS Lore §6.8 gives them"; the load form carries neither (its
+ * informative `check` is all it has), so a case lists them on the run item only.
  */
 export const NORMATIVE_DATA: Readonly<Record<string, readonly string[]>> = {
   'option.invalid_selection': ['reason'],
   'capture.error': ['capture', 'match', 'op', 'reason'],
   'logic.limit': ['limit'],
   'preset.invalid': ['check'],
+  'lore.unbound_anchor': ['slot', 'fallback'],
 };
 
 /**

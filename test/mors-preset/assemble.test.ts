@@ -487,11 +487,11 @@ describe('§5.4 placement', () => {
     expect(lines(r3)).toEqual(['user:u1', 'assistant:a1', 'system:M']);
   });
 
-  test('a history block that does not run takes the insertions where it stands (reported)', async () => {
+  test('a valid history block that does not run takes the insertions where it stands, with no diagnostic (§5.4 rev 5, P4-5)', async () => {
     const l = clean([{ id: 'sys', content: 'S' }, { ...H, when: 'false' }, { id: 'post', content: 'P' }, { id: 'd0', content: 'D0', placement: { position: 'depth', depth: 0 } }]);
     const r = await run(l, { history: HIST });
     expect(lines(r)).toEqual(['system:S', 'system:D0', 'system:P']);
-    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'block.depth_without_history', id: 'history', data: { check: 'history_not_run' } })]);
+    expect(r.diagnostics).toEqual([]);
   });
 
   test('no depth insertion, no diagnostic', async () => {
@@ -625,18 +625,18 @@ describe('§6.3 lore anchors and channels', () => {
     ]);
     const r = await run(l, { lore: { anchors: { after_character: [{ content: 'A' }], prompt_top: [{ content: 'T' }] } } });
     expect(lines(r)).toEqual(['system:A\nT']);
-    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { anchor: 'prompt_top', fallback: 'after_character', entries: 1 } })]);
+    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { slot: 'prompt_top', fallback: 'after_character', entries: 1 } })]);
   });
 
   test('then to before_character, then the entries are dropped', async () => {
     const onlyBefore = clean([{ id: 'before', source: { from: 'lore', anchor: 'before_character' } }]);
     const r = await run(onlyBefore, { lore: { joiner: ' + ', anchors: { before_character: [{ content: 'B' }], prompt_top: [{ content: 'T' }] } } });
     expect(lines(r)).toEqual(['system:B + T']);
-    expect(r.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { anchor: 'prompt_top', fallback: 'before_character' } });
+    expect(r.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { slot: 'prompt_top', fallback: 'before_character' } });
     const none = clean([{ id: 'x', content: 'X' }]);
     const r2 = await run(none, { lore: { anchors: { before_scenario: [{ content: 'gone' }] } } });
     expect(lines(r2)).toEqual(['system:X']);
-    expect(r2.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { anchor: 'before_scenario', fallback: null } });
+    expect(r2.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { slot: 'before_scenario', fallback: null } });
   });
 
   test('a named outlet the preset places is not unbound; an anchor with no entries is never reported', async () => {
@@ -668,11 +668,11 @@ describe('§6.3 named outlets, append slots, Author\'s Note slots', () => {
     const after = clean([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }]);
     const r = await run(after, { lore: { anchors: { after_character: [{ content: 'A' }] }, named: { side: [{ content: 'S' }], empty: [] } } });
     expect(lines(r)).toEqual(['system:A']);
-    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { anchor: 'named', outlet: 'side', fallback: null, entries: 1 } })]);
+    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { slot: 'named:side', fallback: null, entries: 1 } })]);
     const none = clean([{ id: 'x', content: 'X' }]);
     const r2 = await run(none, { lore: { named: { side: [{ content: 'S1' }, { content: 'S2' }] } } });
     expect(lines(r2)).toEqual(['system:X']);
-    expect(unbound(r2)).toEqual([{ anchor: 'named', outlet: 'side', fallback: null, entries: 2 }]);
+    expect(unbound(r2)).toEqual([{ slot: 'named:side', fallback: null, entries: 2 }]);
     expect(r2.diagnostics[0]!.message).toContain('never moved');
   });
 

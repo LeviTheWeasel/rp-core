@@ -8,7 +8,7 @@
 //   §4.3 (rev 4 states reading R3-1): a bare `opt` is reported at the token after it (just after it when it is last).
 // - W2-37 (§13): `evaluate: "normal"` does not count; derived sets are cumulative; `preset.profiles` when a declared
 //   `requires.profiles` leaves out a used profile. §13 rev 4 states both (invalid items count; compared as written)
-//   and adds that a unit that does not parse adds nothing (D4-4, reading R4-1: preset-rev4.test.ts, load.test.ts).
+//   and adds that a unit that does not parse adds nothing (D4-4; §7.8 / §13 rev 5 state the old reading R4-1: preset-rev4.test.ts, load.test.ts).
 // - W2-36 (§12): reserved names are not checked in placement-switch `cases` keys or inside a variable's `default`.
 //   §12 rev 4 ("valid or not"; was reading R3-4): an invalid switch keeps the exemption.
 // - N-7.5-4 (§7.5): `matches()` allows no number above 1,000 in a braced quantifier (literal: `logic.parse` at the
@@ -154,7 +154,7 @@ describe('W2-37: profiles (§13)', () => {
       profiles((d) => void (d.transforms = [{ id: 't', find: 'x', replace: '{{ chat.m }}', inputs: ['assistant'], effects: ['display'] }])).profiles,
     ).toEqual(['core', 'logic', 'state', 'transforms']);
   });
-  test('§13: an invalid unit that parses still counts (a chat read in an option when, which may read only opt; R4-1)', () => {
+  test('§13: an invalid unit that parses still counts (a chat read in an option when, which may read only opt; §13 rev 5, was R4-1)', () => {
     const r = loadPresetValue({ ...base(), options: [{ id: 'o', type: 'toggle', label: 'O', when: "chat.m == 'x'" }] });
     if (r.status !== 'loaded') throw new Error(r.status);
     expect(r.loaded.invalid.options.has('o')).toBe(true);

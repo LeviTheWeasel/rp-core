@@ -26,7 +26,7 @@
 // `data.reason: "needs_backtracking"`. Since rev3 (N-7.5-4) §7.5 also allows no number above 1,000 in a braced
 // quantifier (`{m}`, `{m,}`, `{m,n}`, leading zeros ignored; transforms and captures keep §10.4's 1,000,000), and
 // since rev 4 (D-RE2) no product of counts above 1,000 along a chain of nested braced quantifiers (repeatCountError,
-// shared with the Lore static check; readings R4-15): a literal pattern is a load error (`logic.parse` at the
+// shared with the Lore static check; §7.5 rev 5 states the old readings R4-15): a literal pattern is a load error (`logic.parse` at the
 // literal), a computed one false with `logic.type` and `data.reason` `count_too_large` or `product_too_large`. The
 // matcher is re2js (linear), so the time budget §7.5 asks of a backtracking matcher does not apply.
 
@@ -409,7 +409,10 @@ export type RepeatCountError = { reason: 'count_too_large' | 'product_too_large'
  * counts of at most 1,000. The count of `{n}` and `{n,}` is n, of `{m,n}` it is n (the larger number); a count of 0
  * counts as 1. Shared by `matches()` (translatePattern, at load and at run time) and the Lore static check.
  *
- * Readings (R4-15): an unbraced quantifier (`*`, `+`, `?`) is transparent: it neither counts nor breaks the chain, so
+ * §7.5 rev 5 states the old readings R4-15 ("groups, concatenation and alternation pass the chain through, and the
+ * quantifiers `*`, `+` and `?` between two braced quantifiers neither count nor break it"; one `logic.parse` "however
+ * many rules it breaks"); which `data.reason` a computed pattern reports is informative. An unbraced quantifier is
+ * transparent: it neither counts nor breaks the chain, so
  * `(?:(?:a{100})*){11}` is refused like `(?:a{100}){11}`. A group's value is the largest product of any chain inside
  * it, and it reaches the enclosing group even when the group itself has no quantifier, so `(?:(?:a{100})){11}` and
  * `(?:x(?:a{100})y){11}` are refused (1,100). The single-number rule runs first: when some braced number is above
@@ -474,7 +477,7 @@ export function repeatCountError(p: string): RepeatCountError | undefined {
       continue;
     }
     if (c === '*' || c === '+' || c === '?') {
-      i++; // transparent (R4-15); a lazy `?` after a quantifier lands here too
+      i++; // transparent (§7.5 rev 5; was R4-15); a lazy `?` after a quantifier lands here too
       continue;
     }
     if (c === '{') {

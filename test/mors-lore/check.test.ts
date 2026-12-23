@@ -148,7 +148,7 @@ describe('regex_pattern (§6.2, E-2 / D-RE2)', () => {
       ['(?:(?:a{100})){11}', /product/],
       ['(?:x(?:a{100})y){11}', /product/],
       ['(?:(?:a{1000}){0}){2}', /product/], // 0 counts as 1; re2js would accept it
-      ['(?:(?:a{100})*){11}', /product/], // an unbraced quantifier is transparent (R4-15)
+      ['(?:(?:a{100})*){11}', /product/], // an unbraced quantifier is transparent (Preset §7.5 rev 5; was R4-15)
       ['(a+)+', /not portable/],
     ];
     for (const [p, why] of cases) expect([p, loreRegexProblem(p)]).toEqual([p, expect.stringMatching(why)]);

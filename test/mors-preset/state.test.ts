@@ -320,7 +320,7 @@ describe('§9.4 ops: semantics and failure rules', () => {
     expect(deepMerge({ a: 1 } as ValueMap, { a: null } as ValueMap)).toEqual({ a: null });
   });
 
-  test('merge: a null source counts as {} and changes nothing; null into null gives {} (§9.4 rev 4, D-11; reading R4-14)', () => {
+  test('merge: a null source counts as {} and changes nothing; null into null gives {} (§9.4 rev 4, D-11; §9.4 rev 5 states the old reading R4-14)', () => {
     const nul = null as unknown as Record<string, never>;
     expect(ok({ world: { a: 1 } }, { op: 'merge', var: 'chat.world', value: nul })).toEqual({ world: { a: 1 } });
     expect(ok({ world: {} }, { op: 'merge', var: 'chat.world', value: nul })).toEqual({ world: {} });

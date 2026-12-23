@@ -86,7 +86,9 @@ export type Expr =
 /**
  * A load error of the parser. `rule` marks a static-rule error (§7.8: an unknown root or function, wrong arity, a
  * write to a read-only root, a `choice_label` / `choice_text` without a literal id, a `matches()` literal that is
- * not allowed): the text parsed. Without it the error is a syntax error: the text does not parse (§13, reading R4-1).
+ * not allowed): the text parsed. Without it the error is a syntax error: the text does not parse (§13; §7.8 rev 5 defines parse
+ * errors as "text that the grammar of 7.2, or the tag syntax and nesting of 7.1, rejects": the old reading R4-1 is
+ * now the text).
  */
 export type ParseError = { message: string; offset: number; rule?: true };
 

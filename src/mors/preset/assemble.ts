@@ -19,8 +19,9 @@
 //    otherwise they ride the `author_note` source (top, note, bottom joined by "\n", empty parts left out; P63-2);
 //    either way they are dropped, without a diagnostic, when the host leaves the note out (`author_note` null or
 //    absent; P63-5, P63-6). Which entries are dropped is decided before the prompt transforms run, and dropped
-//    entries are not transformed (§6.3 rev 4, P63-12). An entry whose text is "" at join time (after the transforms)
-//    is not joined (Lore §5; reading R4-3).
+//    entries are not transformed (§6.3 rev 4, P63-12). An entry whose text is "" after name substitution and the
+//    transforms is left out: it is not joined, and an `at_depth` entry gives no message (§6.3 rev 5, P4-15; the
+//    rev 4 reading R4-3 is now the text). Whitespace is text.
 // 4. Run decisions (§5.1), before anything is evaluated: `on` (`generation_type`), the block toggle (`toggle_off`),
 //    `when` (`when_false`), read against the snapshot only. Invalid blocks (§7.8) never run (`invalid`).
 // 5. Evaluation in three passes (early, normal, late), document order inside a pass, one draw stream. Sources are
@@ -41,8 +42,9 @@
 //    preset blocks before the card's depth prompt before lore entries, then document / lore order), sequence blocks
 //    after the history block after every depth-0 insertion. Without a history block (an invalid one counts as
 //    absent, N-5.4-1, §5.4 rev3) the insertions go after the last sequence message that is not a trailing
-//    assistant message, so a prefill stays last (AS5), with `block.depth_without_history`; a history block that does
-//    not run takes them where it stands (also reported). A placement switch takes the case of its option's value,
+//    assistant message, so a prefill stays last (AS5), with `block.depth_without_history` (§5.4 rev 5, P4-5: only
+//    without a valid history block, and only when a depth insertion is placed); a valid history block that does not
+//    run takes them where it stands, without a diagnostic. A placement switch takes the case of its option's value,
 //    else its default, else `sequence`; a switch whose `by` is not a single choice, or that the loader listed in
 //    `loaded.invalid.switches`, uses its default, else `sequence` (§7.8; N-7.8-5).
 // 7. Budget (§8.3, budget.ts), when the caller gives a limit. A block that lost all its messages is `trimmed`, the
@@ -714,7 +716,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (isPlaced(s) || isAppendSlot(s.anchor) || isNoteSlot(s.anchor)) continue;
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
-    // Counted on the slot's entries: a dropped slot has no transformed texts (P63-12).
+    // Counted on the slot's entries: a dropped slot has no transformed texts (P63-12). Reading R5-8: §6.3 "each
+    // unplaced ordinary anchor or outlet that has entries" counts the input entries, "" ones and ones a transform
+    // empties included (the text does not say whether "has entries" comes before or after the empty-entry rule).
     const n = s.entries.length;
     if (n === 0) continue;
     const count = `${n} ${n === 1 ? 'entry is' : 'entries are'}`;
@@ -722,7 +726,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       diags.add({
         code: 'lore.unbound_anchor',
         message: `The preset places no outlet "${s.outlet}"; its ${count} dropped (named outlets are never moved).`,
-        data: { anchor: 'named', outlet: s.outlet!, fallback: null, entries: n },
+        // §14 rev 5 (P4-2): the normative members are `slot` ("named:<outlet>" for an outlet) and `fallback`, as
+        // MORS Lore §6.8 gives them; `entries` is informative.
+        data: { slot: key, fallback: null, entries: n },
       });
       continue;
     }
@@ -733,13 +739,14 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
         to === null
           ? `The preset places no lore at ${key} and no character anchor; its ${count} dropped.`
           : `The preset places no lore at ${key}; its ${n === 1 ? 'entry goes' : 'entries go'} to ${to}.`,
-      data: { anchor: s.anchor, fallback: to, entries: n },
+      data: { slot: key, fallback: to, entries: n },
     });
     if (to !== null) anchorTexts.set(to, [...(anchorTexts.get(to) ?? []), ...texts]);
   }
-  // Lore §5: an entry whose content is empty "is not joined into its slot's text". Reading R4-3: emptiness is judged
-  // at join time, after name substitution and prompt transforms, so an entry a transform empties is left out too
-  // (no stray joiner); "empty" is "", whitespace counts as text.
+  // §6.3 rev 5 (P4-15; the rev 4 reading R4-3 is now the text): "An entry whose text is `""` after name
+  // substitution and the prompt transforms is left out, as MORS Lore §5 leaves out an entry with empty content: it is
+  // not joined, and an `at_depth` entry gives no message. Whitespace is text." So no stray joiner here; the at-depth
+  // half is in render below.
   const joinEntries = (texts: readonly string[]): string => texts.filter((t) => t !== '').join(joiner);
   // Card fields with the append slots (§6.3): the field after its name substitution, then "\n\n" and the slot's text
   // (its entries already substituted and transformed, joined by the joiner) when the field is not empty after trimming
@@ -1049,6 +1056,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       });
     }
     (lore.at_depth ?? []).forEach((e, k) => {
+      // §6.3 rev 5 (P4-15): an at_depth entry whose text is "" after name substitution and the prompt transforms
+      // gives no message; whitespace is text. The others keep their own index k in `origin` and `seq`.
+      if (depthLoreTexts[k] === '') return;
       const origin: MessageOrigin = { from: 'lore', index: k };
       if (e.id !== undefined) origin.entry = e.id;
       inserts.push({ depth: e.depth, order: e.order ?? PLACEMENT_ORDER_DEFAULT, rank: 2, seq: k, messages: [{ role: e.role ?? 'system', content: depthLoreTexts[k]!, origin }] });
@@ -1072,17 +1082,22 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     return [...seq.slice(0, cut), ...region, ...seq.slice(cut)];
   };
 
-  // Depth insertions without a (running) history block.
-  const anyDepth = outs.some((o) => o !== undefined && o.placement.position === 'depth' && !o.isHistory && (o.text !== undefined || (o.units?.length ?? 0) > 0)) || hasDepthPrompt || (lore.at_depth ?? []).length > 0;
-  if (anyDepth && !historyRuns) {
-    const none = historyBlock === undefined;
+  // Depth insertions without a valid history block. §5.4 rev 5 (P4-5): "Without a valid history block, the engine
+  // reports `block.depth_without_history` once per assembly that places at least one depth insertion (a block, the
+  // card's depth prompt or a lore `at_depth` entry)". A valid history block that does not run takes the insertions
+  // where it stands and gives no diagnostic (the rev 4 `history_not_run` form is gone). The run form has no id and no
+  // path (§14). Reading R5-11: an at_depth entry left out as "" (§6.3, P4-15) is not placed, and "placed" is decided
+  // at layout, before the §8.3 budget (a depth block the budget then empties still counts); whitespace is text, so a
+  // whitespace-only entry or card depth prompt counts.
+  const anyDepth =
+    outs.some((o) => o !== undefined && o.placement.position === 'depth' && !o.isHistory && (o.text !== undefined || (o.units?.length ?? 0) > 0)) ||
+    hasDepthPrompt ||
+    depthLoreTexts.some((t) => t !== '');
+  if (anyDepth && historyBlock === undefined) {
     diags.add({
       code: 'block.depth_without_history',
-      message: none
-        ? 'Depth placement needs a history block; the insertions go after the last sequence message before any trailing assistant messages (a prefill stays last).'
-        : 'The history block does not run; the depth insertions go where it stands.',
-      ...(none ? {} : { id: preset.blocks[historyBlock]!.id, path: `/blocks/${historyBlock}` }),
-      data: { check: none ? 'no_history_block' : 'history_not_run' },
+      message: 'Depth placement needs a history block; the insertions go after the last sequence message before any trailing assistant messages (a prefill stays last).',
+      data: { check: 'no_history_block' },
     });
   }
 

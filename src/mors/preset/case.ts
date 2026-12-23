@@ -44,7 +44,7 @@
 // extra diagnostics, a listed `pos` compared on each member it lists (line, col, offset: FORMAT since c9710e5), a listed `data`
 // compared only on the §14 normative members of its code that it lists
 // (diagnostics.ts NORMATIVE_DATA: `option.invalid_selection` reason; `capture.error` capture, match, op, reason;
-// `logic.limit` limit; `preset.invalid` check), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
+// `logic.limit` limit; `preset.invalid` check; `lore.unbound_anchor` slot, fallback, rev 5 P4-2), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
 // lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
 // commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex) the listed fields of each

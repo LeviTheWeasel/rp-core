@@ -22,8 +22,9 @@
 //   changes the pattern's structure; a pattern that does not compile once the values are in skips the transform
 //   for that message with `transform.error` (§10.3, TR6; `data.check: "find_pattern"`). Since tags may stand only
 //   where an atom may (W2-26, checked at load), no find that loads is known to reach that path; it stays as a guard.
-//   A find made only of tags whose output tags all give "" does nothing for that message (§10.3 rev 4, D-7; reading
-//   R4-16: its replace tags are not evaluated and nothing is recorded).
+//   A find made only of tags whose output tags all give "" does nothing for that message: its replace tags are not
+//   evaluated and nothing is replaced (§10.2 / §10.3 rev 5, P4-11; the old reading R4-16 is now the text; not
+//   recording the transform as applied is rp-core's, informative).
 // - `replace` (§10.3): `$0` / `$&` / `{{match}}` (after `trim`), `$1`…`$99`, `$<name>`, `$$` follow the runner's
 //   ECMAScript rules (regex/runner.ts `expandTemplate`); name tokens (§6.4) and output tags become literal text.
 // - Time budget (§10.4, D-275): one message's pipeline for one effect is one job of the shared regex runner (a child
@@ -293,10 +294,12 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         values.push(v);
       }
       if (!ok) continue;
-      // §10.3 (rev 4, D-7): "A `find` made only of tags (output and comment tags, nothing else) whose output tags all
-      // give "" does nothing for that message." Reading R4-16: nothing at all: no `(?:)` run, the `replace` tags are
-      // not evaluated (so they report nothing), and the transform is not recorded as applied to that message. A find
-      // with any pattern text (`{{ x }}+`) still runs.
+      // §10.3 rev 5 (P4-11; the old reading R4-16 is now the text): "A `find` made only of tags (output and comment
+      // tags, nothing else; a `find` of comment tags only included) whose output tags all give `""` does nothing for
+      // that message: its `replace` tags are not evaluated (10.2) and nothing is replaced." So no `(?:)` run and no
+      // report from the replace tags; the find tags already reported their own problems ("Each of these evaluations
+      // reports its own run-time problems", §10.2). The transform is not recorded as applied to that message (§15
+      // records are informative). A find with any pattern text (`{{ x }}+`) still runs.
       if (find.scan.parts.every((p) => p.t === 'tag') && find.scan.tags.every((tag, k) => tag.kind !== 'output' || values[k] === '')) continue;
       const pattern = buildFindPattern(find.scan, values);
       const flags = t.flags ?? 'g';
