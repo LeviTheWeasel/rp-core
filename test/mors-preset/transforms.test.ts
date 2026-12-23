@@ -413,8 +413,8 @@ describe('the prompt hook in assembly', () => {
     expect(r.messages.map((m) => `${m.role}:${m.content}`)).toEqual(['user:Ilya: y', 'system:x', 'assistant:Mara: x']);
   });
 
-  test('Lantern: the default hook takes the old sign off the greeting, as the golden has it', async () => {
-    const r = await runCaseFile(join(import.meta.dir, '..', 'fixtures', 'mors-preset', 'cases', 'lantern.case.json'));
+  test('Lantern: the default hook takes the old sign off the greeting, as the case expects', async () => {
+    const r = await runCaseFile(join(import.meta.dir, '..', 'fixtures', 'mors', 'tests', 'preset', 'cases', 'lantern.case.json'));
     expect(r.errors).toEqual([]);
     expect(r.run!.assembly!.messages[11]!.content).toBe('The door of the Lantern bangs open. Mara looks up from the bar.');
     expect((r.differences ?? []).filter((d) => d.path.startsWith('/messages'))).toEqual([]);

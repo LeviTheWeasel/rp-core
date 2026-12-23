@@ -16,7 +16,7 @@ import { sanitizeDisplay } from '../../src/mors/preset/sanitize.ts';
 import { tmpHome } from '../helpers.ts';
 import { ROOT, run } from '../cli/kit.ts';
 
-const LANTERN_CASE = join(ROOT, 'test', 'fixtures', 'mors-preset', 'cases', 'lantern.case.json');
+const LANTERN_CASE = join(ROOT, 'test', 'fixtures', 'mors', 'tests', 'preset', 'cases', 'lantern.case.json');
 const T = 20_000;
 
 function file(name: string, content: string): string {

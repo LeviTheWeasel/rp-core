@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import { type LoadedPreset, loadPresetText, loadPresetValue, posAt, type PresetLoad } from '../../src/mors/preset/load.ts';
 
-const LANTERN = readFileSync(join(import.meta.dir, '..', 'fixtures', 'standards', 'preset-lantern.json'), 'utf8');
+const LANTERN = readFileSync(join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json'), 'utf8');
 
 type Doc = Record<string, any>;
 

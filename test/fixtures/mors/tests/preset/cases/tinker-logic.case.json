@@ -45,13 +45,13 @@
     ],
     "blocks": [
       { "id": "late_roll", "ran": true, "reason": null },
-      { "id": "lore_before", "ran": true, "reason": "empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "lore_before", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
       { "id": "ledger", "ran": true, "reason": null },
       { "id": "raw_note", "ran": true, "reason": null },
       { "id": "early_roll", "ran": true, "reason": null },
       { "id": "dice", "ran": true, "reason": null },
       { "id": "limit_hit", "ran": true },
-      { "id": "lore_after", "ran": true, "reason": "empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "lore_after", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
       { "id": "history", "ran": true, "reason": null },
       { "id": "tail", "ran": true, "reason": null }
     ],

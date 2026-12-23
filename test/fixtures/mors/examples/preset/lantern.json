@@ -3,7 +3,7 @@
   "version": "0.1",
   "id": "org.mors-rp.examples.lantern",
   "name": "Lantern (MORS example)",
-  "description": "A small example for MORS Preset v0. Every feature of the draft appears at least once. Written for the spec; free to copy (CC0).",
+  "description": "A small example for MORS Preset 0.1. Every feature of the draft appears at least once. Written for the spec; free to copy (CC0).",
   "authors": ["MORS working group"],
   "license": "CC0-1.0",
   "preset_version": "0.1.0",

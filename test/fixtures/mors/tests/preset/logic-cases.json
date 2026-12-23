@@ -1,7 +1,7 @@
 {
  "format": "mors.preset.logic-cases",
  "version": "0.1",
- "description": "MORS Logic (MORS Preset v0 spec §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text and the rp-core readings recorded in the feedback; positions are 1-based line/column in UTF-16 units. Written for this work; free to copy (CC0).",
+ "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text and the readings recorded with the rows; positions are 1-based line/column in UTF-16 units. Written for this work; free to copy (CC0).",
  "defaults": {
   "seed": "42",
   "roots": {

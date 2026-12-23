@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The MORS Preset v0 schema (spec §3; lead's note D-270): the vendored file is the upstream one byte for byte, the
-// src copy is identical to it, the interpreter in src/mors/preset/schema.ts handles exactly the keywords the schema
-// uses, and it agrees with ajv (draft 2020-12, strict off) on Lantern, on every preset fixture, on a table of
-// hand-broken documents and on several hundred seeded random mutations of Lantern.
+// The MORS Preset 0.1 schema (spec §3; lead's note D-270; item N-schema-flags): the vendored file
+// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS 7d8c3aa) is the upstream one byte for byte, the src copy
+// src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
+// src/mors/preset/schema.ts handles exactly the keywords the schema uses, and it agrees with ajv (draft 2020-12,
+// strict off) on Lantern, on every preset of the vendored conformance tests, on a table of hand-broken documents and
+// on several hundred seeded random mutations of Lantern. Two rules schema 0.1 leaves to the text (flags at most once,
+// §9.4 / §10; a capture pattern of at most 1,000 UTF-16 code units, §10.4 rule 1) are pinned as load-level
+// `preset.invalid` at the end.
 
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020';
+import { checkPreset } from '../../src/mors/preset/index.ts';
 import { compileSchema, presetSchema, SchemaCompileError, SUPPORTED_KEYWORDS } from '../../src/mors/preset/schema.ts';
 
-const STANDARDS = join(import.meta.dir, '..', 'fixtures', 'standards');
-const SCHEMA_PATH = join(STANDARDS, 'preset-v0.schema.json');
-const SRC_SCHEMA_PATH = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 'preset-v0.schema.json');
-const LANTERN_PATH = join(STANDARDS, 'preset-lantern.json');
-const OWN_PRESETS = join(import.meta.dir, '..', 'fixtures', 'mors-preset', 'presets');
-const SCHEMA_SHA256 = '84fc01d3c4a8d477916c90dbe12e5d3504e52ceee519014a43ba226c0ef6c7a9';
+const MORS = join(import.meta.dir, '..', 'fixtures', 'mors');
+const SCHEMA_PATH = join(MORS, 'schemas', 'preset', '0.1', 'schema.json');
+const SRC_SCHEMA_PATH = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 'schema-0.1.json');
+const LANTERN_PATH = join(MORS, 'examples', 'preset', 'lantern.json');
+const CASE_PRESETS = join(MORS, 'tests', 'preset', 'presets');
+const SCHEMA_SHA256 = 'bb2a0a13510101ee6bdf1233fce6003e2c9dc8ba1d0acb1c80df7b7dcadabe92';
 
 const schemaJson = (): Record<string, unknown> => JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const lantern = (): Record<string, any> => JSON.parse(readFileSync(LANTERN_PATH, 'utf8')) as Record<string, any>;
@@ -88,10 +93,11 @@ describe('the interpreter', () => {
     expect(integer.isValid(2.0)).toBe(true);
     expect(integer.isValid(2.5)).toBe(false);
     expect(integer.isValid(-1)).toBe(false);
-    const len = compileSchema({ type: 'string', minLength: 1, maxLength: 2 });
+    const len = compileSchema({ type: 'string', minLength: 2 });
     expect(len.isValid('😀😀')).toBe(true); // four UTF-16 units, two code points
-    expect(len.isValid('😀😀😀')).toBe(false);
+    expect(len.isValid('😀')).toBe(false); // two UTF-16 units, one code point
     expect(len.isValid('')).toBe(false);
+    expect(() => compileSchema({ maxLength: 2 })).toThrow(/maxLength/); // schema 0.1 no longer uses it
     const uniq = compileSchema({ uniqueItems: true });
     expect(uniq.isValid([{ a: 1, b: 2 }, { b: 2, a: 1 }])).toBe(false);
     expect(uniq.isValid([1, '1'])).toBe(true);
@@ -180,8 +186,6 @@ const BROKEN: [string, Mutate, string][] = [
   ['unknown block member', (d) => (d.blocks[1].priority = 3), '/blocks/1/priority'],
   ['capture without ops', (d) => (d.captures[0].ops = []), '/captures/0/ops'],
   ['capture flag g', (d) => (d.captures[0].flags = 'g'), '/captures/0/flags'],
-  ['capture flags repeated', (d) => (d.captures[0].flags = 'ii'), '/captures/0/flags'],
-  ['capture pattern over 1000 code points', (d) => (d.captures[0].pattern = 'a'.repeat(1001)), '/captures/0/pattern'],
   ['capture op unknown', (d) => (d.captures[0].ops[0].op = 'increment'), '/captures/0/ops/0'],
   ['capture var outside chat', (d) => (d.captures[0].ops[0].var = 'turn.mood'), '/captures/0/ops/0'],
   ['capture set without value', (d) => delete d.captures[0].ops[0].value, '/captures/0/ops/0'],
@@ -221,11 +225,12 @@ describe('broken documents fail in both validators', () => {
   }
 });
 
-describe('own preset fixtures', () => {
-  test('every fixture gets the same verdict from both validators', () => {
-    const files = existsSync(OWN_PRESETS) ? readdirSync(OWN_PRESETS).filter((f) => f.endsWith('.json')) : [];
+describe('presets of the vendored conformance tests', () => {
+  test('every preset gets the same verdict from both validators', () => {
+    const files = existsSync(CASE_PRESETS) ? readdirSync(CASE_PRESETS).filter((f) => f.endsWith('.json')) : [];
+    expect(files.length).toBeGreaterThanOrEqual(5);
     for (const f of files) {
-      const doc = JSON.parse(readFileSync(join(OWN_PRESETS, f), 'utf8')) as unknown;
+      const doc = JSON.parse(readFileSync(join(CASE_PRESETS, f), 'utf8')) as unknown;
       expect({ f, ours: ours.isValid(doc) }).toEqual({ f, ours: ajvValid(doc) });
     }
   });
@@ -337,5 +342,36 @@ describe('random mutations of Lantern', () => {
     // The corpus must exercise both verdicts.
     expect(valid).toBeGreaterThan(40);
     expect(invalid).toBeGreaterThan(300);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------- rules left to the text
+
+describe('rules schema 0.1 leaves to the text are load errors', () => {
+  /** Lantern with one change: schema-valid in both validators, then `preset.invalid` at load. */
+  const loadErrors = (mutate: Mutate): string[] => {
+    const d = lantern();
+    mutate(d);
+    expect(ours.validate(d)).toEqual([]);
+    expect(ajvValid(d)).toBe(true);
+    return checkPreset(d)
+      .diagnostics.filter((x) => x.level === 'error')
+      .map((x) => `${x.code} ${x.path ?? ''} ${String(x.data?.check ?? '')}`);
+  };
+
+  test('a repeated capture flag (§9.4: a subset of "imsu"; schema 0.1 no longer checks repeats)', () => {
+    expect(loadErrors((d) => (d.captures[0].flags = 'ii'))).toEqual(['preset.invalid /captures/0/pattern capture_pattern']);
+  });
+
+  test('a repeated transform flag (§10: each flag at most once)', () => {
+    expect(loadErrors((d) => (d.transforms[0].flags = 'gg'))).toEqual(['preset.invalid /transforms/0/find transform_pattern']);
+  });
+
+  test('a capture pattern over 1,000 UTF-16 code units is not portable (§10.4 rule 1; captures must be portable)', () => {
+    expect(loadErrors((d) => (d.captures[0].pattern = 'a'.repeat(1001)))).toEqual(['preset.invalid /captures/0/pattern capture_not_portable']);
+    // 1,000 code points but 1,001 UTF-16 code units: the text counts units (the old schema counted code points).
+    expect(loadErrors((d) => (d.captures[0].pattern = `${'a'.repeat(999)}\u{1F600}`))).toEqual(['preset.invalid /captures/0/pattern capture_not_portable']);
+    expect(loadErrors((d) => (d.captures[0].pattern = 'a'.repeat(1000)))).toEqual([]);
+    expect(loadErrors((d) => (d.captures[0].pattern = `${'a'.repeat(998)}\u{1F600}`))).toEqual([]);
   });
 });

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// `rp-core preset check <file> [--json]` (lead's note .notes/preset-v0-decisions.md D-279; MORS Preset v0 spec §3,
-// §4, §7.8, §10.4, §14): load a MORS preset file, validate it (schema, static checks, MORS Logic and regex checks;
-// src/mors/preset) and print its diagnostics. Nothing in the preset is evaluated or written anywhere.
+// `rp-core preset check <file> [--json]` (lead's note .notes/preset-v0-decisions.md D-279; MORS Preset 0.1 spec,
+// vendored at test/fixtures/mors/spec/preset/0.1/spec.md, §3, §4, §7.8, §10.4, §14): load a MORS preset file,
+// validate it (schema, static checks, MORS Logic and regex checks; src/mors/preset) and print its diagnostics.
+// Nothing in the preset is evaluated or written anywhere.
 //
 // `rp-core preset run <case.json> [--json]` (D-277, D-279; spec §5, §6, §8): run one `mors.preset.case` file
 // (src/mors/preset/case.ts): the assembly, then the commit stage when the case has a reply and this build has it.

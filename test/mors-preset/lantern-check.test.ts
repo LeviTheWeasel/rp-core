@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkPreset, Diagnostics, loadPreset, resolvePresetOptions, type LoadedPreset, type MorsDiagnostic } from '../../src/mors/preset/index.ts';
 
-const LANTERN = readFileSync(join(import.meta.dir, '..', 'fixtures', 'standards', 'preset-lantern.json'), 'utf8');
+const LANTERN = readFileSync(join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json'), 'utf8');
 
 type Doc = Record<string, any>;
 

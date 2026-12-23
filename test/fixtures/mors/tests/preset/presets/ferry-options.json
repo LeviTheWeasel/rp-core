@@ -1,10 +1,10 @@
 {
   "format": "mors.preset",
   "version": "0.1",
-  "id": "example.rp-core.fixtures.ferry-options",
+  "id": "org.mors-rp.tests.ferry-options",
   "name": "Ferry (options fixture)",
-  "description": "A conformance fixture written for rp-core: option resolution (multi-select with min 1 / max 2, invalid stored selections, an inactive option chain, implicit number and text defaults, block toggles) and choice_text / choice_label. Free to copy (CC0).",
-  "authors": ["rp-core fixtures"],
+  "description": "A conformance fixture: option resolution (multi-select with min 1 / max 2, invalid stored selections, an inactive option chain, implicit number and text defaults, block toggles) and choice_text / choice_label. Free to copy (CC0).",
+  "authors": ["MORS contributors"],
   "license": "CC0-1.0",
   "preset_version": "0.1.0",
   "options": [

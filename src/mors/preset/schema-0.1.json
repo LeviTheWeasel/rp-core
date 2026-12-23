@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/preset/0.1/schema.json",
-  "title": "MORS Preset v0.1 (draft)",
-  "description": "Draft schema. See preset-v0-spec.md for semantics; the schema checks shape only.",
+  "title": "MORS Preset 0.1 (draft)",
+  "description": "Draft schema. See spec/preset/0.1/spec.md for semantics; the schema checks shape only.",
   "type": "object",
   "required": [
     "format",
@@ -914,12 +914,12 @@
         },
         "pattern": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
+          "minLength": 1
         },
         "flags": {
           "type": "string",
-          "pattern": "^(?!.*(.).*\\1)[imsu]*$"
+          "pattern": "^[imsu]*$",
+          "description": "Each flag at most once (spec 9.4)."
         },
         "when": {
           "$ref": "#/$defs/Expr"
@@ -963,7 +963,8 @@
         },
         "flags": {
           "type": "string",
-          "pattern": "^(?!.*(.).*\\1)[gimsu]*$"
+          "pattern": "^[gimsu]*$",
+          "description": "Each flag at most once (spec 10)."
         },
         "replace": {
           "type": "string"

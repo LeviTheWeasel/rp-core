@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// A JSON Schema 2020-12 interpreter for exactly the keywords the MORS Preset v0 schema uses (spec §3: "the JSON
-// Schema is normative for shape"; lead's note D-270). ajv stays a test-only dependency; the tests run this
-// interpreter and ajv over the same corpus and require the same verdict. Compiling a schema walks every subschema
-// first and throws on any keyword outside SUPPORTED_KEYWORDS, so a future schema can never be checked by half.
+// A JSON Schema 2020-12 interpreter for exactly the keywords the MORS Preset 0.1 schema uses (spec §3: "the JSON
+// Schema is normative for shape"; lead's note D-270). The schema is schema-0.1.json, a byte copy of
+// test/fixtures/mors/schemas/preset/0.1/schema.json (vendored from MORS; item N-schema-flags). ajv stays a test-only
+// dependency; the tests run this interpreter and ajv over the same corpus and require the same verdict. Compiling a
+// schema walks every subschema first and throws on any keyword outside SUPPORTED_KEYWORDS, so a future schema can
+// never be checked by half.
 //
 // Semantics follow the 2020-12 core and validation vocabularies: boolean schemas; `$ref` to a local JSON pointer
 // (`#/...`), evaluated next to its sibling keywords; `pattern` / `propertyNames` patterns as ECMAScript regular
-// expressions with the `u` flag, unanchored; `minLength` / `maxLength` in code points; `const`, `enum` and
-// `uniqueItems` by JSON equality; `type: "integer"` for any number with a zero fractional part. `$schema`, `$id`,
-// `title` and `description` are annotations. Errors carry an RFC 6901 pointer into the instance.
+// expressions with the `u` flag, unanchored; `minLength` in code points; `const`, `enum` and `uniqueItems` by JSON
+// equality; `type: "integer"` for any number with a zero fractional part. `$schema`, `$id`, `title` and
+// `description` are annotations. Errors carry an RFC 6901 pointer into the instance.
+//
+// Schema 0.1 leaves two rules to the text, and load checks them (check.ts): flags at most once each (§9.4, §10) and
+// a capture pattern of at most 1,000 UTF-16 code units (§10.4 rule 1, captures must be portable). `maxLength` is
+// therefore no longer a supported keyword.
 
-import presetSchemaJson from './preset-v0.schema.json' with { type: 'json' };
+import presetSchemaJson from './schema-0.1.json' with { type: 'json' };
 
 /** Every keyword this interpreter understands. */
 export const SUPPORTED_KEYWORDS: readonly string[] = [
@@ -29,7 +35,6 @@ export const SUPPORTED_KEYWORDS: readonly string[] = [
   'exclusiveMinimum',
   'if',
   'items',
-  'maxLength',
   'minItems',
   'minLength',
   'minProperties',
@@ -231,7 +236,6 @@ function check(s: Schema, at: string, isRoot: boolean, regexes: Map<string, RegE
         if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) throw new SchemaCompileError('required must be an array of strings', here);
         break;
       case 'minLength':
-      case 'maxLength':
       case 'minItems':
       case 'minProperties':
         if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new SchemaCompileError(`${k} must be a non-negative integer`, here);
@@ -318,10 +322,6 @@ function run(s: Schema, at: string, v: unknown, path: string, ctx: Ctx, out: Sch
   if (typeof v === 'string') {
     if (s.minLength !== undefined && codePointLength(v) < (s.minLength as number)) {
       fail('minLength', (s.minLength as number) === 1 ? 'must not be empty' : `must be at least ${s.minLength} characters long`);
-      if (done()) return false;
-    }
-    if (s.maxLength !== undefined && codePointLength(v) > (s.maxLength as number)) {
-      fail('maxLength', `must be at most ${s.maxLength} characters long`);
       if (done()) return false;
     }
     if (s.pattern !== undefined && !(ctx.regexes.get(s.pattern as string) as RegExp).test(v)) {
@@ -486,7 +486,7 @@ function describeNot(s: Schema): string {
 
 let presetCompiled: CompiledSchema | undefined;
 
-/** The vendored MORS Preset v0 schema (a byte-identical copy of the upstream file, hash-pinned by a test). */
+/** The MORS Preset 0.1 schema (a byte copy of the vendored upstream file, checked by test/mors-preset/vendor.test.ts). */
 export const PRESET_SCHEMA: unknown = presetSchemaJson;
 
 /** The compiled preset schema, compiled once. */

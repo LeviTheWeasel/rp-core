@@ -1,7 +1,7 @@
 {
   "format": "mors.preset",
   "version": "0.1",
-  "id": "org.rp-core.fixtures.signpost",
+  "id": "org.mors-rp.tests.signpost",
   "name": "Signpost (conformance fixture)",
   "description": "Transforms on every effect: a prompt mask whose find interpolates an option value full of regex metacharacters, depth windows, replacement tokens, a trim, a non-portable pattern, and a display badge that reads the state after the reply's commit. Written for the MORS Preset v0 conformance cases; free to copy (CC0).",
   "license": "CC0-1.0",

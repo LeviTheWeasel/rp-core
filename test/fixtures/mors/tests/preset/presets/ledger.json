@@ -1,7 +1,7 @@
 {
   "format": "mors.preset",
   "version": "0.1",
-  "id": "org.rp-core.fixtures.ledger",
+  "id": "org.mors-rp.tests.ledger",
   "name": "Ledger (conformance fixture)",
   "description": "A trader's ledger kept in chat state: a template counter, two stable picks, and captures that set, add, push, merge, patch and write a nested key. Written for the MORS Preset v0 conformance cases; free to copy (CC0).",
   "license": "CC0-1.0",

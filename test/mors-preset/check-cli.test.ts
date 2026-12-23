@@ -12,7 +12,7 @@ import { detect, ImportError, importFile } from '../../src/formats/import.ts';
 import { tmpHome } from '../helpers.ts';
 import { ROOT, run } from '../cli/kit.ts';
 
-const LANTERN = join(ROOT, 'test', 'fixtures', 'standards', 'preset-lantern.json');
+const LANTERN = join(ROOT, 'test', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json');
 const T = 20_000;
 
 /** Writes `content` to a new file in a fresh temporary directory and returns its path. */

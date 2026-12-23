@@ -4,7 +4,7 @@
   "id": "lantern-normal-01",
   "description": "The Lantern example (CC0) for a normal generation, converted by hand from the sketch's harness input (preset-lantern.input.json). The snapshot is pinned with \"state\" because the input state (visits 2, mood busy, one rumour) is not derivable from the four history messages. Expected messages, writes, picks and draws are the golden's. Block reasons follow the spec text: lore_after has a source and no content, so its empty output is \"empty\" (§5.2); the golden says \"source_empty\", which §6.1 defines for wrappers only. The commit stage expects the golden's stored and display text and its state after the reply; state_after also holds the staged pick (§7.7, §9.5), which the golden's state leaves out. The captures list the golden's matches per capture, in document order, with their UTF-16 ranges in the raw reply (counted by hand).",
   "preset": {
-    "path": "../../standards/preset-lantern.json"
+    "path": "../../../examples/preset/lantern.json"
   },
   "engine": {
     "state_level": "S2",
@@ -268,7 +268,7 @@
       {
         "id": "lore_after",
         "ran": true,
-        "reason": "empty"
+        "reason": "source_empty"
       },
       {
         "id": "persona",

@@ -75,7 +75,7 @@
       { "role": "system", "content": "The deckhand is on watch." }
     ],
     "blocks": [
-      { "id": "lore_before", "ran": true, "reason": "empty", "reading": "D-273: a plain source block with empty text is 'empty' (§5.2), not 'source_empty'" },
+      { "id": "lore_before", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty' (§5.2), not 'source_empty'" },
       { "id": "crew_note", "ran": true, "reason": null },
       { "id": "crew_labels", "ran": true, "reason": null },
       { "id": "cargo_note", "ran": true, "reason": null },
@@ -87,7 +87,7 @@
       { "id": "aside", "ran": false, "reason": "toggle_off" },
       { "id": "coda", "ran": false, "reason": "toggle_off" },
       { "id": "manifest", "ran": true, "reason": null },
-      { "id": "lore_after", "ran": true, "reason": "empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "lore_after", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
       { "id": "history", "ran": true, "reason": null },
       { "id": "crew_check", "ran": true, "reason": null }
     ],

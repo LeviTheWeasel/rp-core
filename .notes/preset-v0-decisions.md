@@ -7,6 +7,8 @@ Inputs: the brief (task "MORS Preset v0 in rp-core, reference implementation, fi
 `test/fixtures/standards/preset-v0-spec.md` (sha256 d6aa9e27…), the schema `preset-v0.schema.json` (sha256
 84fc01d3…, vendored byte-identical), the Lantern example (CC0) with the sketch's harness input and golden. The
 Python sketch `mors_preset.py` is non-normative: it is read as a hint and is **never ported**, never vendored.
+(Since 2026-12-23 the spec, schema, Lantern and the conformance tests are vendored from MORS 7d8c3aa into
+`test/fixtures/mors/` at their upstream paths, see `VENDOR.md` there; the sketch's input and golden are retired.)
 
 ## The rule that decides everything else
 
@@ -35,7 +37,7 @@ src/mors/preset/
   types.ts          the file's types (§3–§10) and the run/case types below
   diagnostics.ts    MorsDiagnostic, codes (§14), a collector
   schema.ts         a JSON Schema 2020-12 subset interpreter (D-270)
-  preset-v0.schema.json   byte-identical copy of the vendored schema (hash-pinned by a test)
+  schema-0.1.json   byte-identical copy of the vendored schema (was preset-v0.schema.json; checked by vendor.test.ts)
   load.ts           parse → schema → static checks (§3, §4, §7.8, §10.4 captures) → LoadedPreset
   logic/scan.ts     tags, standalone lines, ~ trimming → a node tree with source positions
   logic/parse.ts    expressions (§7.2) → AST, with static facts (roots read, writes, random calls)
@@ -152,7 +154,7 @@ rp-core readings (spec silent):
   non-map intermediate → the write is skipped + `logic.type`. Declared-type mismatches store the value and warn
   (§9.2).
 
-The Logic tests are a **data table** (`test/fixtures/mors-preset/logic-cases.json`): each row `{id, template,
+The Logic tests are a **data table** (`test/fixtures/mors/tests/preset/logic-cases.json`, vendored): each row `{id, template,
 inputs?, seed?, expect: {output?, diagnostics?: [{code, pos?}], writes?, draws?}}`. It seeds the conformance suite.
 SplitMix64 vectors from the brief are rows too.
 
@@ -295,8 +297,8 @@ zone}, budget?, reply?: {text, includes_prefill, status, reasoning?}, expect?: {
 
 `expect` mirrors the result shape (messages, blocks, draws, writes, snapshot, commit, state_after, stored, display,
 diagnostics); a runner compares only what `expect` lists. The Lantern harness input is converted **once, by hand**
-into `test/fixtures/mors-preset/cases/lantern.case.json`; the vendored `preset-lantern.input.json` stays as the
-sketch wrote it.
+into `lantern.case.json` (now vendored from MORS, `test/fixtures/mors/tests/preset/cases/`); the sketch's
+`preset-lantern.input.json` was retired on 2026-12-23.
 
 ## D-278. Result and trace shape
 
@@ -320,8 +322,9 @@ Help text, usage and the USER-GUIDE command reference follow the existing verbs.
 
 ## D-280. Fixtures and tests
 
-- `test/fixtures/standards/`: the schema (byte-identical, hash test), the spec, the three Lantern files.
-- `test/fixtures/mors-preset/logic-cases.json` (D-272), `cases/*.case.json` (Lantern + 3–5 own presets in
+- `test/fixtures/mors/` (since 2026-12-23; vendored MORS 7d8c3aa at upstream paths, `VENDOR.md` with hashes): the
+  schema and spec, `examples/preset/lantern.json`, and under `tests/preset/` the following.
+- `logic-cases.json` (D-272), `cases/*.case.json` (Lantern + 3–5 own presets in
   `presets/*.json`, all CC0-style, written for this work), each with `expect` derived **by hand from the spec text**
   by someone who did not run rp-core, then compared with rp-core's run; every difference adjudicated by the spec.
 - The own presets cover what Lantern does not: multi-select with `min`, inactive options, `#each` over a map,

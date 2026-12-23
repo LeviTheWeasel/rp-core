@@ -1393,7 +1393,8 @@ build the same prompt in every app that implements it. A MORS preset is one JSON
 written in a small closed template language, **MORS Logic** (`{{ … }}`: conditions, loops, variables, seeded
 dice), chat variables that the model's replies update through tags in their text (captures), and regex transforms
 for the stored, sent and shown text. The draft, its JSON Schema and the example preset **Lantern** (CC0) are in
-`test/fixtures/standards/` (`preset-v0-spec.md`, `preset-v0.schema.json`, `preset-lantern.json`).
+`test/fixtures/mors/`, vendored from MORS at their upstream paths (`spec/preset/0.1/spec.md`,
+`schemas/preset/0.1/schema.json`, `examples/preset/lantern.json`; `VENDOR.md` there names the commit).
 
 rp-core implements the draft as a library and three commands: check a preset file, run one generation of it from
 a test case, and run a folder of test cases. **Your chats do not use MORS presets yet.** `new --preset`,
@@ -1401,8 +1402,8 @@ a test case, and run a folder of test cases. **Your chats do not use MORS preset
 file given to them is refused with a pointer to `rp-core preset check`:
 
 ```
-$ rp-core import test/fixtures/standards/preset-lantern.json
-rp-core: import failed: preset-lantern.json: a MORS preset ("format": "mors.preset"), which rp-core does not import; check it with `rp-core preset check <file>`
+$ rp-core import test/fixtures/mors/examples/preset/lantern.json
+rp-core: import failed: lantern.json: a MORS preset ("format": "mors.preset"), which rp-core does not import; check it with `rp-core preset check <file>`
 ```
 
 Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays text, and the check warns about it
@@ -1442,17 +1443,17 @@ fails the schema, only the schema errors are listed (and stderr says so): the ot
 run once those are fixed. Lantern has nothing to report:
 
 ```
-$ rp-core preset check test/fixtures/standards/preset-lantern.json
-test/fixtures/standards/preset-lantern.json: 0 errors, 0 warnings, 0 info
+$ rp-core preset check test/fixtures/mors/examples/preset/lantern.json
+test/fixtures/mors/examples/preset/lantern.json: 0 errors, 0 warnings, 0 info
 ```
 
 A warning does not make the preset invalid. This test preset has a transform whose pattern can be very slow on
 some text, so other apps may refuse it:
 
 ```
-$ rp-core preset check test/fixtures/mors-preset/presets/signpost.json
+$ rp-core preset check test/fixtures/mors/tests/preset/presets/signpost.json
 warning transform.not_portable laugh /transforms/3/find 1:1 Transform "laugh" is outside the portable profile (rule 2: a group with an unbounded quantifier inside is repeated by +); engines may refuse it.
-test/fixtures/mors-preset/presets/signpost.json: 0 errors, 1 warning, 0 info
+test/fixtures/mors/tests/preset/presets/signpost.json: 0 errors, 1 warning, 0 info
 ```
 
 And a preset with mistakes in it, `broken.json`:
@@ -1501,8 +1502,8 @@ A **test case** is a JSON file (`"format": "mors.preset.case"`, name it `*.case.
 generation needs, so that anyone can run it and get the same prompt: the preset (a path relative to the case, or
 the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
 history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
-and what the run must produce (`expect`). The cases rp-core tests itself with are in
-`test/fixtures/mors-preset/cases/`: Lantern and six cases written for rp-core.
+and what the run must produce (`expect`). The cases rp-core tests itself with are the MORS conformance cases,
+vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and six more.
 
 | Field | What it holds |
 |---|---|
@@ -1535,7 +1536,7 @@ nothing about rp-core's own chats, which do not run MORS presets.
 ### Running a case
 
 ```bash
-rp-core preset run test/fixtures/mors-preset/cases/lantern.case.json
+rp-core preset run test/fixtures/mors/tests/preset/cases/lantern.case.json
 ```
 
 `preset run` assembles the prompt (nothing is sent to a model) and prints every message with the block or
@@ -1544,7 +1545,7 @@ then runs the commit stage: the captures read the reply's tags, the state after 
 stored and as shown. On Lantern (22 messages; the middle ones are left out here):
 
 ```
-$ rp-core preset run test/fixtures/mors-preset/cases/lantern.case.json
+$ rp-core preset run test/fixtures/mors/tests/preset/cases/lantern.case.json
 case lantern-normal-01: 22 messages
 #1 system [main]
     You narrate a story set in the Lantern, a tavern at the edge of a harbour town. You write Mara, every other person, and the world. Ilya belongs to the user: never decide their words or choices.
@@ -1599,7 +1600,7 @@ display (sanitised):
     Mara leans closer. "They say the harbourmaster sold the lighthouse oil."
     <div class="sign" title="Mood: uneasy">Fog. Stay in.</div>
     She wipes the counter...
-test/fixtures/mors-preset/cases/lantern.case.json: 0 errors, 0 warnings, 0 info
+test/fixtures/mors/tests/preset/cases/lantern.case.json: 0 errors, 0 warnings, 0 info
 ```
 
 How to read it:
@@ -1630,14 +1631,14 @@ case cannot be read, is not a valid case or cannot run, 64 for a flag mistake.
 ### Running a suite of cases
 
 ```
-$ rp-core preset test test/fixtures/mors-preset/cases
-PASS test/fixtures/mors-preset/cases/ferry-options.case.json ferry-options-01
-PASS test/fixtures/mors-preset/cases/lantern.case.json lantern-normal-01
-PASS test/fixtures/mors-preset/cases/ledger-continue.case.json ledger-continue-01
-PASS test/fixtures/mors-preset/cases/ledger-state.case.json ledger-state-01
-PASS test/fixtures/mors-preset/cases/lighthouse-layout.case.json lighthouse-layout-01
-PASS test/fixtures/mors-preset/cases/signpost-transforms.case.json signpost-transforms-01
-PASS test/fixtures/mors-preset/cases/tinker-logic.case.json tinker-logic-01
+$ rp-core preset test test/fixtures/mors/tests/preset/cases
+PASS test/fixtures/mors/tests/preset/cases/ferry-options.case.json ferry-options-01
+PASS test/fixtures/mors/tests/preset/cases/lantern.case.json lantern-normal-01
+PASS test/fixtures/mors/tests/preset/cases/ledger-continue.case.json ledger-continue-01
+PASS test/fixtures/mors/tests/preset/cases/ledger-state.case.json ledger-state-01
+PASS test/fixtures/mors/tests/preset/cases/lighthouse-layout.case.json lighthouse-layout-01
+PASS test/fixtures/mors/tests/preset/cases/signpost-transforms.case.json signpost-transforms-01
+PASS test/fixtures/mors/tests/preset/cases/tinker-logic.case.json tinker-logic-01
 7 passed, 0 failed, 0 skipped
 ```
 

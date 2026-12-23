@@ -27,7 +27,7 @@ import type { Option, OptionValues, Selections } from '../../src/mors/preset/typ
 type Doc = Record<string, any>;
 
 const lantern = (): LoadedPreset => {
-  const r = loadPresetText(readFileSync(join(import.meta.dir, '..', 'fixtures', 'standards', 'preset-lantern.json'), 'utf8'));
+  const r = loadPresetText(readFileSync(join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json'), 'utf8'));
   if (r.status !== 'loaded') throw new Error(r.status);
   return r.loaded;
 };

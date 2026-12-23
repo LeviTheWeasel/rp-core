@@ -172,7 +172,7 @@
       {
         "id": "lore_after",
         "ran": true,
-        "reason": "empty"
+        "reason": "source_empty"
       },
       {
         "id": "history",

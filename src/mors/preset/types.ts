@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Types of a MORS Preset v0 file (spec §3–§12, test/fixtures/standards/preset-v0-spec.md) and the run-time
-// types the loader and the option resolver hand to the rest of the module (lead's note D-269, D-271, D-273).
-// The JSON Schema (`preset-v0.schema.json`, checked by `schema.ts`) is normative for shape; these types follow it,
+// Types of a MORS Preset 0.1 file (spec §3–§12, vendored at test/fixtures/mors/spec/preset/0.1/spec.md) and the
+// run-time types the loader and the option resolver hand to the rest of the module (lead's note D-269, D-271, D-273).
+// The JSON Schema (`schema-0.1.json`, checked by `schema.ts`) is normative for shape; these types follow it,
 // so a document that passed the schema can be read through them. Optional members keep the spec's defaults in
 // comments; nothing here applies a default.
 
