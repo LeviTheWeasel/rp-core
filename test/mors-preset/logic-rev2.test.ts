@@ -11,7 +11,8 @@
 //   (about 310+ digits) is not numeric, so "Infinity" never reaches output.
 // - G17 (§7.5 keys, §7.1 Loops): `keys()` and `#each` over a map follow UTF-16 code unit order.
 // - G27 (§7.2 grammar): postfix applies to names, calls, lists and parenthesised expressions, not to literals.
-// - I3 (§4.3, §7.8 roots table): computed members of `opt` (`opt[x]`) in an option `when` are a load error.
+// - I3 (§4.3, §7.8 roots table): computed members of `opt` (`opt[x]`) in an option `when` are a load error (and,
+//   since rev3 W2-3, a bare `opt` too; preset-rev3-logic.test.ts has the edges).
 // - N-7.5-1 (§7.5 matches): a literal pattern with lookaround or backreferences is a load error; a computed one is
 //   checked at run time wherever matches() runs (block content, option and capture `when`).
 // - N-7.7-1 (§7.7): dice notation may omit N (`d6` = `1d6`).
@@ -205,8 +206,10 @@ describe('I3: computed opt members in an option when are a load error (§4.3)', 
   test('named members, and indexing into a named member, stay legal', () => {
     expect(check("opt.a and opt.l[0] == 'x' and opt.m['k']").diagnostics).toEqual([]);
   });
-  test('a bare opt stays legal (rp-core reading: §4.3 names only computed members)', () => {
-    expect(check('len(opt) > 0').diagnostics).toEqual([]);
+  test('a bare opt is a load error too since rev3 (W2-3; reading R3-1: at the token after it)', () => {
+    expect(check('len(opt) > 0').diagnostics.map((d) => [d.code, d.pos?.col, (d.data as { check?: string }).check])).toEqual([
+      ['logic.parse', 8, 'bare_option_root'],
+    ]);
   });
   test('other kinds of unit may still use computed opt members', () => {
     expect(check("opt['p']", { kind: 'condition' }).diagnostics).toEqual([]);
@@ -243,7 +246,8 @@ describe('N-7.5-1: literal matches() patterns with lookaround or backreferences 
     const codes = (src: string): Array<[string, string | undefined, number | undefined]> =>
       compileTemplate(src, { check }).diagnostics.map((d) => [d.code, (d.data as { check?: string } | undefined)?.check, d.pos?.col]);
     expect(codes("{{ matches('aa', '(?:a+){2}') }}")).toEqual([['logic.parse', 'pattern_not_portable', 18]]);
-    expect(codes("{{ matches('a', 'a{1000001}') }}")).toEqual([['logic.parse', 'pattern_not_portable', 17]]);
+    // rev3 (N-7.5-4): a braced number above 1,000 is now §7.5's own parse error, which comes first (one report).
+    expect(codes("{{ matches('a', 'a{1000001}') }}")).toEqual([['logic.parse', undefined, 17]]);
     expect(codes("{{ matches('a', '[') }}")).toHaveLength(1);
     expect(codes("{{ matches('a', '(?i)a') }}")).toHaveLength(1);
   });

@@ -712,6 +712,9 @@ class Evaluator implements FnContext {
     if (isMap(y)) {
       if (typeof x === 'string') return Object.hasOwn(y, x);
       if (typeof x === 'number') return Object.hasOwn(y, numberText(x));
+      // §7.4 (rev3, D-3): "`null in` a map or string is false", with no diagnostic, as for a string; so
+      // `null not in map` is true.
+      if (x === null) return false;
       this.warn(offset, `a map key must be a string, got ${typeName(x)}`);
       return undefined;
     }

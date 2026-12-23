@@ -497,8 +497,10 @@ describe('§11.1 foreign templates', () => {
   });
 });
 
-describe('§12 reserved member names (W7)', () => {
-  test('every member named like connection data is preset.invalid, at any depth, native and extensions included', () => {
+describe('§12 reserved member names (W7; rev3 W2-36)', () => {
+  // rev3 (W2-36): the keys of a placement switch's `cases` and anything inside a variable's `default` are names the
+  // creator chooses and are not checked; every other place, native and extensions included, still is.
+  test('every member named like connection data is preset.invalid, at any depth, native and extensions included, except the two exempt places', () => {
     const d = base();
     d.api_key = 'x'; // an unknown top-level member
     d.native = { 'sillytavern@1.13': { proxy: { password: 'p' } } };
@@ -508,15 +510,14 @@ describe('§12 reserved member names (W7)', () => {
     d.blocks.push({ id: 'moving', content: 'x', placement: { by: 'conn', cases: { proxy: { position: 'sequence' } } } });
     const l = load(d);
     expect(only(l, 'reserved_name').map((x) => [x.code, x.level, x.path, x.id ?? null, x.data?.name])).toEqual([
-      ['preset.invalid', 'error', '/blocks/3/placement/cases/proxy', 'moving', 'proxy'],
       ['preset.invalid', 'error', '/api_key', null, 'api_key'],
       ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy', null, 'proxy'],
       ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy/password', null, 'password'],
       ['preset.invalid', 'error', '/extensions/vendor.x/0/base_url', null, 'base_url'],
       ['preset.invalid', 'error', '/extensions/vendor.x/1/endpoint', null, 'endpoint'],
-      ['preset.invalid', 'error', '/variables/0/default/apiKey', null, 'apiKey'],
-      ['preset.invalid', 'error', '/variables/0/default/nested/0/access_token', null, 'access_token'],
     ]);
+    // The switch block and the variable default produce nothing.
+    expect(only(l, 'reserved_name').filter((x) => x.path?.startsWith('/blocks/') || x.path?.startsWith('/variables/'))).toEqual([]);
     expect(l.hasErrors).toBe(true);
     // Nothing is skipped at run time: the names are a validator error, not a broken item.
     expect(l.invalid.blocks.size + l.invalid.options.size + l.invalid.switches.size).toBe(0);
@@ -535,8 +536,8 @@ describe('§12 reserved member names (W7)', () => {
 
   test('a ~ or / on the way to a reserved name is escaped in the pointer', () => {
     const d = base();
-    d.variables = [{ name: 'v', scope: 'chat', default: { 'a/b~c': { password: 1 } } }];
-    expect(only(load(d), 'reserved_name').map((x) => x.path)).toEqual(['/variables/0/default/a~1b~0c/password']);
+    d.extensions = { 'vendor.x': { 'a/b~c': { password: 1 } } };
+    expect(only(load(d), 'reserved_name').map((x) => x.path)).toEqual(['/extensions/vendor.x/a~1b~0c/password']);
   });
 });
 
@@ -571,7 +572,9 @@ describe('§13 derived profiles (W7)', () => {
     expect(logic((d) => void (d.blocks[0].content = '{{#set turn.n}}x{{/set}}'))).toEqual(['core', 'logic']);
     expect(logic((d) => void (d.blocks[0].content = "{{#if true}}{{#each x in ['a']}}{{ x }}{{/each}}{{/if}}"))).toEqual(['core', 'logic']);
     expect(logic((d) => void (d.blocks[0].evaluate = 'early'))).toEqual(['core', 'logic']);
-    expect(logic((d) => void (d.blocks[0].evaluate = 'normal'))).toEqual(['core', 'logic']); // the member is used, whatever its value
+    // rev3 (W2-37): a member present with its default value does not count.
+    expect(logic((d) => void (d.blocks[0].evaluate = 'normal'))).toEqual(['core']);
+    expect(logic((d) => void (d.blocks[0].evaluate = 'late'))).toEqual(['core', 'logic']);
     for (const call of ["random(['a', 'b'])", "weighted(['a'], [1])", 'randint(1, 6)', "roll('1d6')"]) {
       expect(logic((d) => void (d.blocks[0].content = `{{ ${call} }}`))).toEqual(['core', 'logic']);
     }
@@ -583,23 +586,24 @@ describe('§13 derived profiles (W7)', () => {
     ]);
   });
 
-  test('chat variables, #set chat.*, captures, pick and requires.state above S0 are State', () => {
-    expect(profiles((d) => void (d.variables = [{ name: 'm', scope: 'chat' }]))).toEqual(['core', 'state']);
-    expect(profiles((d) => void (d.blocks[0].content = '{{ chat.m }}'))).toEqual(['core', 'state']);
+  // rev3 (W2-37): derived sets are cumulative, so State always brings Logic.
+  test('chat variables, any read or write of chat, captures, pick and requires.state above S0 are State (and Logic)', () => {
+    expect(profiles((d) => void (d.variables = [{ name: 'm', scope: 'chat' }]))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = '{{ chat.m }}'))).toEqual(['core', 'logic', 'state']);
     expect(
       profiles((d) => {
         d.variables = [{ name: 'm', scope: 'chat' }];
         d.blocks[0].content = "{{#set chat.m = 'x'}}";
       }),
-    ).toEqual(['core', 'state']);
+    ).toEqual(['core', 'logic', 'state']);
     expect(
       profiles((d) => {
         d.variables = [{ name: 'm', scope: 'chat' }];
         d.captures = [{ id: 'cap', pattern: 'x', ops: [{ op: 'unset', var: 'chat.m' }] }];
       }),
-    ).toEqual(['core', 'state']);
-    expect(profiles((d) => void (d.blocks[0].content = "{{ pick(['a', 'b'], 'k') }}"))).toEqual(['core', 'state']);
-    expect(profiles((d) => void (d.requires = { state: 'S1' }))).toEqual(['core', 'state']);
+    ).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ pick(['a', 'b'], 'k') }}"))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.requires = { state: 'S1' }))).toEqual(['core', 'logic', 'state']);
     expect(profiles((d) => void (d.requires = { state: 'S0' }))).toEqual(['core']);
     expect(profiles((d) => void (d.variables = [{ name: 'g', scope: 'global' }]))).toEqual(['core']);
   });
@@ -612,6 +616,10 @@ describe('§13 derived profiles (W7)', () => {
 
   test('derived from the document, whatever requires.profiles declares, and without the default hooks', () => {
     expect(profiles((d) => void (d.requires = { profiles: ['core', 'logic', 'state', 'transforms'] }))).toEqual(['core']);
+    // A declared superset gets no preset.profiles warning.
+    const sup = base();
+    sup.requires = { profiles: ['core', 'logic', 'state', 'transforms'] };
+    expect(load(sup).diagnostics.filter((x) => x.code === 'preset.profiles')).toEqual([]);
     const noHooks = { checkTemplates: () => {}, checkPatterns: () => {} };
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}"), noHooks)).toEqual(['core', 'logic']);
     // A unit with a load error still counts for what it uses.

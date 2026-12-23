@@ -8,10 +8,11 @@
 // - compileExpr(src, opts): the same for a `when` condition (one expression, no tags).
 // - checkStatic(facts, ctx): the load-time checks that need the preset around the template (§7.8): random
 //   functions and `turn` reads in conditions and transform tags, the roots each kind of condition may read,
-//   computed `opt` members (`opt[x]`) in an option `when` (§4.3, item I3; a bare `opt` stays legal, an rp-core
-//   reading), writes to undeclared chat variables, `choice_label` / `choice_text` ids that name no choice option,
+//   any use of `opt` other than `opt.<id>` in an option `when` (§4.3 rev3, W2-3: a computed member `opt[x]` at
+//   its `[`, a bare `opt` as in `len(opt)` at the token after it; reading R3-1), writes to undeclared chat variables, `choice_label` / `choice_text` ids that name no choice option,
 //   `source` outside wrappers, literal `matches()` patterns that are not portable (§10.4). A literal pattern with
-//   lookaround or backreferences is already a parse error (§7.5, item N-7.5-1).
+//   lookaround, backreferences (§7.5, item N-7.5-1) or a braced number above 1,000 (§7.5 rev3, N-7.5-4) is already
+//   a parse error.
 // - evalTemplate(template, env) / evalExpr(expr, env): evaluation with the shared draw stream and limits.
 // Name substitution in data (§6.4) is not done here: it is applied to data before it becomes a root value.
 
@@ -45,9 +46,10 @@ export {
 export type StaticFacts = {
   /**
    * Root reads; `name` is the first member (`chat.mood` → mood) when it is a plain `.name`; `computed` is the
-   * position of the first segment when it is an index (`opt[x]`).
+   * position of the first segment when it is an index (`opt[x]`); `bare` is the position of the token after the
+   * root when the root has no member or index at all (`len(opt)`; the end of the source when the root is last).
    */
-  reads: Array<{ root: string; name?: string; computed?: MorsPos; pos: MorsPos }>;
+  reads: Array<{ root: string; name?: string; computed?: MorsPos; bare?: MorsPos; pos: MorsPos }>;
   /** `#set` targets. */
   writes: Array<{ scope: 'turn' | 'chat'; name: string; keys: string[]; pos: MorsPos }>;
   /** Calls to random functions (`random`, `weighted`, `randint`, `roll`, `pick`). */
@@ -96,7 +98,7 @@ export type CompileOptions = {
  * What kind of unit is checked and what the preset declares.
  * - `template`: block content (may draw, read `turn`, write `turn` / declared `chat`).
  * - `condition`: a block `when` (no random functions, no `turn`).
- * - `option_when`: an option `when` (reads `opt` only, and only as `opt.<id>`: no computed members).
+ * - `option_when`: an option `when` (reads `opt` only, and only as `opt.<id>`: no computed member, no bare `opt`).
  * - `capture_when`, `transform_when`: read `opt` and `chat` only.
  * - `transform`: an output tag in a transform's `find` / `replace` (reads `opt`, `chat`, `global`, `char`, `user`).
  */
@@ -140,6 +142,7 @@ function collectExpr(e: Expr, facts: StaticFacts, at: (o: number) => MorsPos): v
         const r: StaticFacts['reads'][number] = { root: e.root, pos: at(e.pos) };
         if (first && first.kind === 'member') r.name = first.name;
         else if (first && first.kind === 'index') r.computed = at(first.pos);
+        else if (!first && e.next !== undefined) r.bare = at(e.next);
         facts.reads.push(r);
       }
       segs(e.segs);
@@ -257,6 +260,11 @@ export function checkStatic(facts: StaticFacts, ctx: StaticContext, where: { id?
   if (ctx.kind === 'option_when') {
     for (const r of facts.reads) {
       if (r.root === 'opt' && r.computed) err(r.computed, 'an option when reads other options only as opt.<id>; computed members (opt[x]) are not allowed.', 'computed_option_member');
+      // §4.3 (rev3, W2-3): `opt` alone (`len(opt)`, `'a' in opt`) is a load error too, because the order of the
+      // options must be known before anything runs. Reading R3-1: reported at the token after `opt` (the token an
+      // option `when` cannot accept there, as with the `[` of `opt[x]`), or at the end of the source when `opt`
+      // is last (§14 end-of-input rule); one diagnostic per occurrence.
+      if (r.root === 'opt' && r.bare) err(r.bare, 'an option when reads other options only as opt.<id>; opt alone (as in len(opt)) is not allowed.', 'bare_option_root');
     }
   }
   if (ctx.wrapper === false) for (const r of facts.reads) if (r.root === 'source') err(r.pos, 'source is only bound in wrapper blocks (a block with both source and content).', 'source_outside_wrapper');

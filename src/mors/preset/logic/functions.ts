@@ -16,14 +16,16 @@
 // numbers or one list and give null when empty; `choice_text` skips choices without `text`; `len` of a number or
 // bool is null. Degenerate random calls (`random()`, `random([])`, `pick([], k)`, `weighted` with mismatched
 // lengths, a negative weight or a zero total, `randint` with lo > hi or non-integers, `roll` with bad notation,
-// N > 100 or S > 1000) consume no draw and return null with `logic.type`. A die maps u to 1 + floor(u·S).
+// N > 100, S > 1000 or a modifier above 1000 (rev3, D-2)) consume no draw and return null with `logic.type`. A die maps u to 1 + floor(u·S).
 //
 // `matches(s, pattern)` is an ECMAScript test with the `u` flag. It must answer synchronously and never hang,
 // so it runs on re2js (linear time): the pattern is first checked with the ECMAScript parser, then translated
 // to RE2 syntax with ECMAScript's meaning (`.`, `\s`, `\u{…}`, `[^]`, named groups); for a yes/no test the
 // two engines agree on every pattern that translates. §7.5 allows no lookaround and no backreferences: a literal
 // pattern that uses them is a load error (parse.ts, N-7.5-1); a computed one returns false with `logic.type` and
-// `data.reason: "needs_backtracking"`.
+// `data.reason: "needs_backtracking"`. Since rev3 (N-7.5-4) §7.5 also allows no number above 1,000 in a braced
+// quantifier (`{m}`, `{m,}`, `{m,n}`, leading zeros ignored; transforms and captures keep §10.4's 1,000,000): a
+// literal pattern is a load error, a computed one false with `logic.type` and `data.reason: "count_too_large"`.
 
 import { RE2JS } from 're2js';
 import { CHOICE_SEPARATOR_DEFAULT } from '../types.ts';
@@ -324,8 +326,9 @@ const IMPL: Record<string, Fn> = {
     const n = m[1] === '' ? 1 : Number(m[1]);
     const s = Number(m[2]);
     const mod = m[3] === undefined ? 0 : (m[3] === '-' ? -1 : 1) * Number(m[4]);
-    if (n < 1 || n > 100 || s < 1 || s > 1000 || !Number.isSafeInteger(mod)) {
-      return bad(ctx, pos, 'roll', `dice out of range in ${JSON.stringify(dice)}: 1 ≤ N ≤ 100, 1 ≤ S ≤ 1000 (no draw taken)`);
+    // §7.7 (rev3, D-2): `0 ≤ M ≤ 1000`, read as |M| ≤ 1000 for either sign of the modifier.
+    if (n < 1 || n > 100 || s < 1 || s > 1000 || !(Math.abs(mod) <= 1000)) {
+      return bad(ctx, pos, 'roll', `dice out of range in ${JSON.stringify(dice)}: 1 ≤ N ≤ 100, 1 ≤ S ≤ 1000, M ≤ 1000 (no draw taken)`);
     }
     let total = mod;
     for (let i = 0; i < n; i++) {
@@ -378,12 +381,19 @@ const ES_NON_SPACE =
   '\\x{2030}-\\x{205e}\\x{2060}-\\x{2fff}\\x{3001}-\\x{fefe}\\x{ff00}-\\x{10ffff}';
 
 /** The outcome of translating an ECMAScript (flag `u`) pattern to RE2 syntax. */
-export type Translation = { ok: true; re2: string } | { ok: false; reason: 'needs_backtracking' | 'unsupported'; detail: string };
+export type Translation = { ok: true; re2: string } | { ok: false; reason: 'needs_backtracking' | 'count_too_large' | 'unsupported'; detail: string };
+
+/** §7.5 (rev3, N-7.5-4): the largest number a braced quantifier may hold in a `matches()` pattern. */
+export const MATCHES_MAX_COUNT = 1000;
+
+/** A braced quantifier at `lastIndex` (sticky). */
+const BRACED = /\{([0-9]+)(?:,([0-9]*))?\}/y;
 
 /**
  * Translates a pattern that already compiles as ECMAScript with the `u` flag into RE2 syntax with the same
- * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking). `\s` and
- * `\S` become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
+ * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking). A braced
+ * quantifier with a number above MATCHES_MAX_COUNT is refused (count_too_large, §7.5 rev3). `\s` and `\S`
+ * become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
  */
 export function translatePattern(p: string): Translation {
   let out = '';
@@ -485,6 +495,25 @@ export function translatePattern(p: string): Translation {
       if (p.startsWith('(?<', i)) {
         out += '(?P<';
         i += 3;
+        continue;
+      }
+    }
+    if (c === '{') {
+      // Under `u` (the pattern already compiled) an unescaped `{` outside a class always starts a braced quantifier:
+      // `\{`, `\u{…}`, `\p{…}` were consumed as escapes above, and a lone `{` is a syntax error. §7.5 (rev3,
+      // N-7.5-4): every number in it is at most 1,000; leading zeros are ignored (`{01001}` is 1001), and a digit
+      // run too long for a double compares as Infinity, so it is refused too.
+      BRACED.lastIndex = i;
+      const q = BRACED.exec(p);
+      if (q) {
+        if ([q[1], q[2]].some((n) => n !== undefined && n !== '' && Number(n) > MATCHES_MAX_COUNT)) {
+          return { ok: false, reason: 'count_too_large', detail: q[0] };
+        }
+        // RE2 reads a number with a leading zero (`{0003}`) as literal text, ECMAScript as the number: the numbers
+        // are written out without leading zeros.
+        const lo = String(Number(q[1]));
+        out += q[2] === undefined ? `{${lo}}` : `{${lo},${q[2] === '' ? '' : String(Number(q[2]))}}`;
+        i += q[0].length;
         continue;
       }
     }

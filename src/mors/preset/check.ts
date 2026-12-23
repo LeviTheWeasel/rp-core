@@ -17,10 +17,10 @@
 // - every output tag in a transform `find` or `replace` reads only `opt`, `chat`, `global`, `char`, `user`, with
 //   the same bans; control tags, empty tags, unterminated tags and (in `find`) tags inside a character class are
 //   load errors;
-// - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; computed
-//   members (`opt[x]`) are themselves a load error in an option `when` (§4.3, revision 7d8c3aa; I3, reported by
-//   MORS Logic as `computed_option_member`), so the resolver's run-time cycle guard is never reached by a valid
-//   option. One diagnostic per strongly connected component: `data.cycle` is one walk through it, `data.members`
+// - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; any other
+//   use of `opt` is itself a load error in an option `when` (§4.3 rev3, W2-3: computed members `opt[x]` are
+//   `computed_option_member`, a bare `opt` as in `len(opt)` is `bare_option_root`, reading R3-1), so the
+//   resolver's run-time cycle guard is never reached by a valid option. One diagnostic per strongly connected component: `data.cycle` is one walk through it, `data.members`
 //   every option in it.
 // All of these are `logic.parse` errors (§14) with the item id, a JSON pointer and a position in the string; a
 // static option cycle is `preset.invalid` with `data.check: "option_cycle"`. The item they occur in is marked
@@ -82,7 +82,7 @@ function tagError(e: TagScanError, text: string, id: string, path: string): Mors
   return { code: 'logic.parse', level: 'error', message: e.message, id, path, pos: logicPosAt(lineStarts(text), e.offset), data: { check: e.check } };
 }
 
-/** Option ids whose `when` reads them, by name (`opt.x`); computed members are a load error of their own (I3). */
+/** Option ids whose `when` reads them, by name (`opt.x`); `opt[x]` and a bare `opt` are load errors of their own (W2-3). */
 function optionDeps(facts: StaticFacts, known: ReadonlySet<string>): string[] {
   const out: string[] = [];
   for (const r of facts.reads) if (r.root === 'opt' && r.name !== undefined && known.has(r.name) && !out.includes(r.name)) out.push(r.name);

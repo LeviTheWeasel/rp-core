@@ -20,9 +20,12 @@
 // - §12 (W7): every object member NAME equal to a reserved name (`api_key`, `apiKey`, `secret_key`, `access_token`,
 //   `password`, `proxy`, `proxy_password`, `reverse_proxy`, `endpoint`, `custom_url`, `api_url`, `base_url`) is
 //   `preset.invalid` with `data.check: "reserved_name"`, at any depth, `native` and `extensions` included; values
-//   are never checked. §12 names no code or level; this one is an rp-core reading. Nothing is marked invalid for it.
-// - §13 (W7): `LoadedPreset.profiles` is derived from what the preset uses, by the §13 table, whatever
-//   `requires.profiles` declares (no diagnostic when the two differ: no code exists for it).
+//   are never checked. Nothing is marked invalid for it. Since rev3 (W2-36) two places hold names the creator
+//   chooses and are not checked: the keys of a placement switch's `cases` and anything inside a variable's `default`.
+// - §13 (W7; rev3 W2-37): `LoadedPreset.profiles` is derived from what the preset uses, by the §13 table, whatever
+//   `requires.profiles` declares; a derived set is cumulative (State brings Logic), and `evaluate: "normal"` does
+//   not count. A declared `requires.profiles` that leaves out a derived profile gets one `preset.profiles`
+//   warning (rev3; readings R3-2, R3-3 at deriveProfiles / profilesLint).
 // - §4 (N-4-1): a choice's `max` defaults to `max(1, min)`; §4.2 (N-4-2): `option_default` reasons use its names.
 // - §6.3 (N-6.3-1): the anchor lint counts only valid blocks, so it runs after the hooks.
 // - §7.8 (N-7.8-5): a placement switch whose `by` is not a single choice is listed in `invalid.switches`; it
@@ -65,8 +68,9 @@ export type LoadedPreset = {
    */
   invalid: { blocks: Set<number>; captures: Set<number>; transforms: Set<number>; options: Set<string>; switches: Set<number> };
   /**
-   * The §13 profiles the preset uses, derived from the document (W7), in the order Core, Logic, State, Transforms.
-   * Derived whether or not `requires.profiles` is declared; Core is always there (every preset has blocks).
+   * The §13 profiles the preset uses, derived from the document (W7, rev3 W2-37), in the order Core, Logic, State,
+   * Transforms. Derived whether or not `requires.profiles` is declared; cumulative (State brings Logic); Core is
+   * always there (every preset has blocks).
    */
   profiles: Profile[];
   /** Every load diagnostic, in the order found (schema, static checks, then hooks). */
@@ -143,6 +147,7 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
   (hooks.checkPatterns ?? checkPatterns)(loaded, diags);
   characterAnchorLint(loaded, diags);
   loaded.profiles = deriveProfiles(loaded);
+  profilesLint(loaded, diags);
   loaded.hasErrors = diags.hasErrors;
   return { status: 'loaded', loaded, diagnostics: loaded.diagnostics };
 }
@@ -517,9 +522,16 @@ export const RESERVED_MEMBER_NAMES: ReadonlySet<string> = new Set([
  * Reports every object member whose name is reserved for connection data (§12; W7) as `preset.invalid` with
  * `data.check: "reserved_name"` and `data.name`, at the member's JSON pointer, in document order. Every depth is
  * walked, `native`, `extensions` and unknown members included; names are compared exactly, values never checked.
- * This also catches author data keyed by such a name (a placement case for a choice value `proxy`, a map default),
- * which §12 does not exempt.
+ *
+ * §12 (rev3, W2-36): "Two places hold names the creator chooses and are not checked: the keys of a placement
+ * switch's `cases` … and anything inside a variable's `default`." The two places are matched by their exact
+ * pointers (`/blocks/<i>/placement/cases`, `/variables/<i>/default`), so a `cases` or `default` member anywhere
+ * else (`native`, `extensions`, unknown members) is still walked. Reading R3-4: a switch that is invalid (its `by`
+ * is not a single choice, `invalid.switches`) is still a placement switch, so its `cases` keys stay exempt.
  */
+const CASES_AT = /^\/blocks\/\d+\/placement\/cases$/;
+const DEFAULT_AT = /^\/variables\/\d+\/default$/;
+
 function reservedNames(preset: Preset, diags: Diagnostics): void {
   const walk = (v: unknown, path: string, id: string | undefined): void => {
     if (Array.isArray(v)) {
@@ -528,9 +540,11 @@ function reservedNames(preset: Preset, diags: Diagnostics): void {
     }
     if (typeof v !== 'object' || v === null) return;
     const own = itemId(v, path, id);
+    const caseKeys = CASES_AT.test(path);
     for (const [k, x] of Object.entries(v)) {
       const at = `${path}/${pointerToken(k)}`;
-      if (RESERVED_MEMBER_NAMES.has(k)) {
+      if (DEFAULT_AT.test(at)) continue;
+      if (RESERVED_MEMBER_NAMES.has(k) && !caseKeys) {
         diags.add({
           code: 'preset.invalid',
           message: `The member name "${k}" is reserved for connection data, which a MORS preset must not hold (§12).`,
@@ -566,13 +580,17 @@ const hasEach = (nodes: readonly TemplateNode[]): boolean =>
 /**
  * The §13 profiles a preset uses (W7), by its derivation table:
  * - Core: options, blocks, sources, output tags, `#if`, comments, `#raw`, non-random functions. Always present.
- * - Logic: `#set turn.*`, `#each`, `evaluate` (the member on any block, whatever its value), `random`, `weighted`,
- *   `randint`, `roll`.
- * - State: declared `chat` variables or any read of `chat`, `#set chat.*`, a capture, `pick`, `requires.state`
- *   S1 or S2.
+ * - Logic: `#set turn.*`, `#each`, `evaluate` other than `"normal"` (rev3: a member present with its default value
+ *   does not count), `random`, `weighted`, `randint`, `roll`.
+ * - State: declared `chat` variables, any read or write of `chat` (in any unit: templates, every `when`, transform
+ *   tags), a capture, `pick`, `requires.state` S1 or S2.
  * - Transforms: a transform.
- * Every unit counts, valid or not (the facts are those `checkTemplates` compiled; without that hook the units are
- * compiled here, unchecked). `global` reads and declarations, and `turn` declarations without a `#set`, add nothing.
+ * The set is cumulative (rev3, §13 "a derived set includes the profiles a profile builds on (State brings
+ * Logic)"): State adds Logic; Logic builds on Core, which is always in; Transforms builds on nothing.
+ * Reading R3-2: every unit and item counts, valid or not (§13 is silent; the facts are those `checkTemplates`
+ * compiled; without that hook the units are compiled here, unchecked), unlike `requires.transforms: "portable"`,
+ * where §10.4 counts only valid transforms. `global` reads and declarations, and `turn` declarations without a
+ * `#set`, add nothing.
  */
 function deriveProfiles(loaded: LoadedPreset): Profile[] {
   const { preset } = loaded;
@@ -608,7 +626,7 @@ function deriveProfiles(loaded: LoadedPreset): Profile[] {
   const calls = new Set(facts.flatMap((f) => f.functions));
   const writes = facts.flatMap((f) => f.writes);
   const used = new Set<Profile>(['core']);
-  if (each || writes.some((w) => w.scope === 'turn') || preset.blocks.some((b) => b.evaluate !== undefined) || ['random', 'weighted', 'randint', 'roll'].some((f) => calls.has(f))) {
+  if (each || writes.some((w) => w.scope === 'turn') || preset.blocks.some((b) => b.evaluate !== undefined && b.evaluate !== 'normal') || ['random', 'weighted', 'randint', 'roll'].some((f) => calls.has(f))) {
     used.add('logic');
   }
   if (
@@ -622,5 +640,26 @@ function deriveProfiles(loaded: LoadedPreset): Profile[] {
     used.add('state');
   }
   if ((preset.transforms ?? []).length > 0) used.add('transforms');
+  if (used.has('state')) used.add('logic');
   return PROFILES.filter((p) => used.has(p));
+}
+
+/**
+ * §13 (rev3, W2-37): "Validators warn (`preset.profiles`) when a declared `requires.profiles` leaves out a profile
+ * the preset uses." Reading R3-3: the declared list is compared as written against the cumulative derived set
+ * (so `["core", "state"]` warns about Logic, and `[]` about Core); one warning at `/requires/profiles` for all the
+ * missing profiles, with informative `data.missing` in profile order (§14 names no normative data for it).
+ */
+function profilesLint(loaded: LoadedPreset, diags: Diagnostics): void {
+  const declared = loaded.preset.requires?.profiles;
+  if (declared === undefined) return;
+  const missing = loaded.profiles.filter((p) => !declared.includes(p));
+  if (missing.length === 0) return;
+  const names = missing.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  diags.add({
+    code: 'preset.profiles',
+    message: `requires.profiles leaves out ${names.join(', ')}, which the preset uses (§13; a derived set includes the profiles it builds on: State brings Logic).`,
+    path: '/requires/profiles',
+    data: { missing },
+  });
 }

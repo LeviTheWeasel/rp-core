@@ -15,8 +15,9 @@
 // nested groups (parentheses, list and index brackets, call arguments, ternary branches, prefix operators);
 // an expression nested deeper than 64 parses to a `too_deep` node that fails with `logic.limit` when it is
 // evaluated, as §7.8 makes limits runtime errors. `matches()` patterns given as a literal must compile as an
-// ECMAScript pattern with the `u` flag (the flag `matches` runs with) and must use no lookaround and no
-// backreferences (§7.5, item N-7.5-1); the §10.4 portable check of a literal pattern is checkStatic's.
+// ECMAScript pattern with the `u` flag (the flag `matches` runs with), must use no lookaround and no
+// backreferences (§7.5, item N-7.5-1) and no number above 1,000 in a braced quantifier (§7.5 rev3, N-7.5-4); the
+// §10.4 portable check of a literal pattern is checkStatic's.
 
 import { compileError, FUNCTION_ARITY, translatePattern } from './functions.ts';
 import type { Value } from './values.ts';
@@ -58,8 +59,12 @@ export type Seg = { kind: 'member'; name: string; pos: number } | { kind: 'index
 export type Expr =
   | { k: 'lit'; value: Value; pos: number }
   | { k: 'list'; items: Expr[]; pos: number }
-  /** A name and its member/index chain. `local` = a loop variable or `loop`, not a §7.3 root. */
-  | { k: 'path'; root: string; local: boolean; segs: Seg[]; pos: number }
+  /**
+   * A name and its member/index chain. `local` = a loop variable or `loop`, not a §7.3 root. `next` (roots only) is
+   * the offset of the token right after the name (the end-of-input offset when the name is last): where a bare
+   * `opt` in an option `when` is reported (§4.3, reading R3-1).
+   */
+  | { k: 'path'; root: string; local: boolean; segs: Seg[]; pos: number; next?: number }
   /** A member/index chain on something that is not a name (a call, a literal, a parenthesis). */
   | { k: 'post'; base: Expr; segs: Seg[]; pos: number }
   | { k: 'call'; fn: string; args: Expr[]; pos: number }
@@ -457,7 +462,7 @@ class Parser {
       // Recorded and parsing goes on, so one tag can report several errors.
       this.errors.push({ offset: pos, message: v === 'loop' ? "'loop' is only bound inside #each" : `unknown root '${v}'` });
     }
-    return { k: 'path', root: v, local: false, segs: [], pos };
+    return { k: 'path', root: v, local: false, segs: [], pos, next: this.peek().pos };
   }
 
   private call(fn: string, pos: number): Expr {
@@ -496,10 +501,13 @@ class Parser {
         const err = compileError(p.value);
         if (err) this.errors.push({ offset: p.pos, message: `matches() pattern does not compile: ${err}` });
         else {
-          // §7.5: no lookaround and no backreferences, so the test runs in linear time.
+          // §7.5: no lookaround and no backreferences, and (rev3, N-7.5-4) no number above 1,000 in a braced
+          // quantifier, so the test runs in linear time. One error per literal: the first problem in the pattern.
           const t = translatePattern(p.value);
           if (!t.ok && t.reason === 'needs_backtracking') {
             this.errors.push({ offset: p.pos, message: `matches() pattern uses ${t.detail}, which matches() does not allow (it must run in linear time)` });
+          } else if (!t.ok && t.reason === 'count_too_large') {
+            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows at most 1,000 in a braced quantifier` });
           }
         }
       }
@@ -571,7 +579,8 @@ function run<T>(src: string, base: number, scope: Scope, body: (p: Parser) => T)
 /** A `#set` target: `turn.<name>` or `chat.<name>` plus `.<key>` segments. */
 export type SetTarget = { scope: 'turn' | 'chat'; name: string; keys: string[]; pos: number };
 
-const KEY = /^[A-Za-z0-9_]+$/;
+/** §7.1 Targets (rev3, D-1): a key is 1 to 64 characters of `[A-Za-z0-9_]`, the grammar of capture `var` keys. */
+const KEY = /^[A-Za-z0-9_]{1,64}$/;
 
 /**
  * Parses the head of `#set`: a target, then either the end (block form) or `=` and an expression.
@@ -593,7 +602,7 @@ export function parseSetHead(
   if (root === 'turn' || root === 'chat') {
     if (segs.length === 0) errors.push({ offset: pos, message: `#set needs ${root}.<name>, not ${root} alone` });
     else if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(segs[0] as string)) errors.push({ offset: pos, message: `'${segs[0]}' is not a variable name` });
-    else if (!segs.every((s) => KEY.test(s))) errors.push({ offset: pos, message: 'bad key segment in #set target' });
+    else if (!segs.slice(1).every((s) => KEY.test(s))) errors.push({ offset: pos, message: 'bad key segment in #set target: a key is 1 to 64 characters of [A-Za-z0-9_]' });
     else target = { scope: root, name: segs[0] as string, keys: segs.slice(1), pos };
   } else if (ROOTS.has(root) || root === 'loop' || scope.locals.has(root)) {
     errors.push({ offset: pos, message: `'${root}' is read-only; #set writes turn.* or chat.*` });
