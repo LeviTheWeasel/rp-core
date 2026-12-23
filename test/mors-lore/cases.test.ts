@@ -28,7 +28,6 @@ import {
   NATIVE_POLICY,
   PORTABLE_CAPABILITIES,
   compareLoreCase,
-  floorProduct,
   findLoreCaseFiles,
   readLoreCase,
   runLoreCase,
@@ -312,12 +311,49 @@ describe('lore case adapter', () => {
     expect(native.diagnostics).toEqual([{ code: 'lore.invalid', level: 'error', check: 'regex_pattern', ref: 'town/lit' }]);
   });
 
-  test('portable: an unbound book leaves the run; its entries get no decisions (R4-4), its budget no unsupported', () => {
+  test('portable: an unbound book leaves the run; its entries are not checked and get no decisions (§3.1), its budget no unsupported', () => {
     const doc = caseOf([entry('mill', ['mill'])]);
-    const sea = { format: 'mors.lore', version: '0.1', book: { name: 'Sea' }, scan: { budget: { tokens: 3 } }, extensions: { x: { endpoint: 'e' } }, entries: [entry('bell', ['bell'])] };
+    // `bell` holds a reserved name of its own and `lamp` is duplicated: neither is reported, the book is not bound.
+    const bell = entry('bell', ['bell'], { extensions: { x: { proxy: 'p' } } });
+    const sea = { format: 'mors.lore', version: '0.1', book: { name: 'Sea' }, scan: { budget: { tokens: 3 } }, extensions: { x: { endpoint: 'e' } }, entries: [bell, entry('lamp', ['quay']), entry('lamp', ['mill'])] };
     const a = ran({ ...doc, books: [...doc.books, { binding: 'sea', kind: 'global', rank: 3, book: { inline: sea } }] });
     expect(a.decisions.map((x) => x.entry)).toEqual(['town/mill']);
     expect(a.diagnostics).toEqual([{ code: 'lore.invalid', level: 'error', check: 'reserved_name', ref: 'sea', path: '/extensions/x/endpoint' }]);
+  });
+
+  test('portable, L2-8: an entry without a usable id gets no decision; its diagnostics carry the binding and `index`', () => {
+    const a = ran(caseOf([entry('mill', ['mill']), { content: 'NO ID text.', parent: 'pantry', activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }] } }]));
+    expect(a.decisions.map((x) => x.entry)).toEqual(['town/mill']);
+    expect(a.by_slot).toEqual({ after_character: ['town/mill'] });
+    expect(a.diagnostics).toEqual([
+      { code: 'lore.invalid', level: 'error', check: 'schema', ref: 'town', index: 1, path: '/entries/1' },
+      { code: 'lore.lint', level: 'warning', check: 'unknown_parent', ref: 'town', index: 1, path: '/entries/1' },
+    ]);
+    expect(compareLoreCase({ diagnostics: [{ code: 'lore.invalid', check: 'schema', ref: 'town', index: 1 }, { code: 'lore.lint', check: 'unknown_parent', ref: 'town', index: 1 }] }, a)).toEqual([]);
+  });
+
+  test('portable, L2-10: an entry both disabled and invalid is reported `invalid`, never `disabled`', () => {
+    const mill = entry('mill', ['mill'], { enabled: false, activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], window: { min_messages: 3, max_messages: 1 } } });
+    expect(ran(caseOf([mill])).decisions).toEqual([{ entry: 'town/mill', result: 'stopped', stage: 'eligibility', reason: 'invalid' }]);
+  });
+
+  test('portable, L2-39 / L2-13: lints on invalid entries and empty_match reach the case; the empty-matching entry fires by regex', () => {
+    const quay = { id: 'quay', content: 'QUAY text.', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'q*' }] } };
+    const a = ran(caseOf([quay, entry('salt', ['mill'], { parent: 'pantry' }), entry('salt', ['bell'])]));
+    expect(a.decisions.find((x) => x.entry === 'town/quay')).toMatchObject({ result: 'delivered', via: 'regex', matched_keys: ['q*'] });
+    expect(a.diagnostics.map((x) => `${x.code} ${x.level} ${x.check} ${x.ref}`)).toEqual([
+      'lore.lint warning empty_match town/quay',
+      'lore.invalid error duplicate_id town/salt',
+      'lore.lint warning unknown_parent town/salt',
+      'lore.invalid error duplicate_id town/salt',
+    ]);
+  });
+
+  test('portable, D5-7: chat texts reach the scan as stored (not trimmed); native snapshots keep the engine\'s trim', () => {
+    const regex = { id: 'tail', content: 'TAIL text.', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'wet\\s' }] }, placement: { slot: 'after_character' } };
+    const doc = caseOf([regex], { chat: [{ id: 'm0', name: 'Mara', role: 'assistant', text: 'The quay is wet ' }] });
+    expect(ran(doc).decisions[0]).toMatchObject({ result: 'delivered', via: 'regex' });
+    expect(ran({ ...doc, policy: NATIVE_POLICY }).decisions[0]).toMatchObject({ result: 'stopped', stage: 'match' });
   });
 
   test('LS-8: a group runs on its effective select (first valid member), with a group_select lint', () => {
@@ -367,15 +403,15 @@ describe('lore case adapter', () => {
     expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['a context_fraction budget without the context size (FORMAT `context`): budget'] });
   });
 
-  test('D4-11: the context_fraction product is the decimal one, rounded down (0.29 × 100 is 29, not 28)', () => {
-    expect([floorProduct(0.29, 100), floorProduct(0.57, 100), floorProduct(0.25, 400), floorProduct(0.333, 10), floorProduct(0.5, 21)]).toEqual([29, 57, 100, 3, 10]);
-    const doc = caseOf([entry('mill', ['mill'], { order: 2 }), entry('bell', ['bell'], { order: 1 })], {
-      cost: { kind: 'fixed', costs: { 'town/mill': 14, 'town/bell': 14 } },
-      budget: { context_fraction: 0.29 },
-      context: { tokens: 100 },
-    });
-    // A room of 29: both fit (28 < 29); with ⌊28.999…⌋ = 28 the engine's strict check would cut the second.
-    expect(ran(doc).budget_used).toBe(28);
+  test('L2-41: the context_fraction product is the IEEE-754 double, rounded down (0.29 × 100 is 28, Lore §6 step 8)', () => {
+    // One entry costing 29 against 0.29 of 100: the double product 28.999999999999996 gives a room of 28, so the
+    // entry is cut and `cost.left` shows the 28 (a decimal product would give 29).
+    const doc = caseOf([entry('mill', ['mill'])], { cost: { kind: 'fixed', costs: { 'town/mill': 29 } }, budget: { context_fraction: 0.29 }, context: { tokens: 100 } });
+    const a = ran(doc);
+    expect(a.decisions[0]).toMatchObject({ entry: 'town/mill', result: 'stopped', stage: 'admission', reason: 'budget_cut', cost: { units: 29, left: 28 } });
+    expect(a.budget_used).toBe(0);
+    // Cost 27 fits a room of 28 under the engine's strict check (27 < 28).
+    expect(ran({ ...doc, cost: { kind: 'fixed', costs: { 'town/mill': 27 } } }).budget_used).toBe(27);
   });
 
   test('placement keeps the slot each fired entry asked for, and no delivery index (a lore case has no deliveries)', () => {

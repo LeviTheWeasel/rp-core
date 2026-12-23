@@ -8,10 +8,12 @@
 //
 // - static checks (portable cases only; native snapshots keep the native behaviour): before mapping, check.ts runs
 //   the schema, Lore §3.1, §3.2 and the §6.8 lints over the bound books. A book that is not bound leaves the run, and
-//   its entries get no decisions (R4-4). An invalid entry is taken out of the engine input and gets the decision
-//   {result: stopped, stage: eligibility, reason: invalid}, plus `regex_errors` (the failing patterns as written)
-//   when it failed `regex_pattern`; no pass, matched_keys, via or cost (Lore §6.9, Trace 0.2 rev 2 T1; LS-47). Its
-//   diagnostics are check.ts's (`lore.invalid` per entry and check, LS-44; `lore.lint`, LS-46 / LS-8), with levels.
+//   its entries are not checked and get no decisions (§3.1). An invalid entry is taken out of the engine input and
+//   gets the decision {result: stopped, stage: eligibility, reason: invalid}, plus `regex_errors` (the failing
+//   patterns as written) when it failed `regex_pattern`; no pass, matched_keys, via or cost (Lore §6.9, Trace 0.2 rev 2
+//   T1; LS-47). An entry without a usable id gets no decision at all (§3.1, L2-8). Its diagnostics are check.ts's
+//   (`lore.invalid` per entry and check, LS-44; `lore.lint` on valid and invalid entries alike, LS-46 / LS-8, §6.2
+//   `empty_match`), with levels; an id-less entry's carry `ref` = the binding id and `index` (FORMAT diagnostics).
 //   A portable regex trigger reaches the engine as the RE2 translation `matches()` uses (translatePattern), so it
 //   keeps its ECMAScript meaning (Lore §6.2); a pattern with no exact translation (`^` / `$` under `m`) or one the
 //   engine (re2js) still refuses is an rp-core limit: the case is unsupported.
@@ -28,7 +30,9 @@
 //   (Keyword runs §6 without the Extended steps, so there is no step 7). `lore` in `sources` is accepted and changes
 //   nothing (LS-18: text recursion never depended on it). Defaults are not a use of a condition (LS-50): an empty
 //   `greetings` and zero sticky / cooldown need nothing the engine lacks.
-// - chat: newest first, "{name}: {text}" when include_names; `activated` on message i → past fires at chat length i,
+// - chat: newest first (the engine's join, src/lore/scan.ts; Lore §6 step 1 joins oldest first, a documented adapter
+//   difference: report), "{name}: {text}" when include_names, each text as stored (portable: never trimmed, §6 step
+//   1; native cases keep the engine's trim); `activated` on message i → past fires at chat length i,
 //   and message i counts as a scan; chat length = message_count, else the chat's length. The list is the admitted
 //   set, taken as given (LS-63). A listed entry that was sticky at message i (in the engine's message unit, from the
 //   fires before it) is a sticky reinjection (why 'sticky'), which starts no window: stickiness cannot renew itself
@@ -37,8 +41,8 @@
 //   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free; a text it cannot split is an
 //   error, never a guess. The engine's strict `total < budget` check stays. Fixed costs must list every entry of
 //   every bound book, else the case is invalid (FORMAT `cost`; "needs" read statically, R4-2; D4-3). A merged
-//   `context_fraction` budget is ⌊fraction × context.tokens⌋ (Lore §6 step 8); without `context` the case is
-//   unsupported, never silently unlimited (D4-11).
+//   `context_fraction` budget is ⌊fraction × context.tokens⌋ with the product computed as an IEEE-754 double (Lore §6
+//   step 8: 0.29 of 100 is 28); without `context` the case is unsupported, never silently unlimited (D4-11).
 // - seed: the decimal u64 string's low 32 bits (the engine's seed is 32-bit, so roll values never match Lore §6.7).
 // - placement: placeLoreRefs/placeLore; `placed.outlets` (absent = all) decides which `named` outlets are sent, an
 //   unsent one stops its entries at placement (unbound_outlet, as the engine's trace says); `author_note: false`
@@ -365,23 +369,14 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
 
 const cp4 = (s: string): number => Math.ceil([...s].length / 4);
 
-/**
- * ⌊a × b⌋ of the decimal numbers as written: a binary product that lands within a hair of an integer (0.29 × 100 =
- * 28.999999999999996) is that integer. The text says "rounded down" and nothing about binary floating point (report).
- */
-export function floorProduct(a: number, b: number): number {
-  const v = a * b;
-  const r = Math.round(v);
-  return Math.abs(v - r) <= 1e-9 * Math.max(1, Math.abs(v)) ? r : Math.floor(v);
-}
-
 export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun {
   const policy = doc.policy ?? 'portable';
   if (policy !== 'portable' && policy !== NATIVE_POLICY) return { status: 'skipped', reason: `policy ${policy} is not implemented` };
   const raw = doc.books.map((b) => loadBook(b, baseDir));
   // Lore §3.1, §3.2, §6.8 before mapping, for portable cases only (native snapshots keep the native behaviour): an
-  // unbound book leaves the run (its entries get no decisions, R4-4); invalid entries leave the engine input and are
-  // reported at eligibility with `invalid` (LS-47, Trace 0.2 rev 2 T1).
+  // unbound book leaves the run (its entries are not checked and get no decisions, §3.1); invalid entries leave the
+  // engine input and are reported at eligibility with `invalid` (LS-47, Trace 0.2 rev 2 T1), except an entry without a
+  // usable id, which has no ref and so no decision (§3.1; Trace §3).
   const checked = policy === 'portable' ? checkLoreBooks(doc.books.map((b, i) => ({ binding: b.binding, rank: b.rank, doc: raw[i] }))) : undefined;
   const bound: BoundBook[] = [];
   const boundRaw: { b: LoreCaseBook; book: Obj }[] = [];
@@ -396,6 +391,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
       return;
     }
     for (const [j, f] of [...c.invalid].sort((x, y) => x[0] - y[0])) {
+      if (c.refs[j] === undefined) continue;
       invalidDecisions.push({ entry: c.refs[j], result: 'stopped', stage: 'eligibility', reason: 'invalid', ...(f.regexErrors.length ? { regex_errors: [...f.regexErrors] } : {}) });
     }
     bound.push({ b, book: { ...book, entries: (book.entries as unknown[]).filter((_, j) => !c.invalid.has(j)) } });
@@ -415,10 +411,10 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   }
   const m = mapBooks(doc, bound, checked);
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
-  // Lore §6 step 8: a context_fraction budget is that fraction of the context size, rounded down (D4-11), with the
-  // product taken as the decimal one: 0.29 × 100 is 29, not ⌊28.999…⌋ (floorProduct).
+  // Lore §6 step 8: a context_fraction budget is that fraction of the context size, "the product computed as an
+  // IEEE-754 double, rounded down (so 0.29 of 100 is 28)" (D4-11; JS `*` is that product).
   const budget =
-    doc.budget?.context_fraction !== undefined && doc.context?.tokens !== undefined ? floorProduct(doc.budget.context_fraction, doc.context.tokens) : (doc.budget?.tokens ?? Infinity);
+    doc.budget?.context_fraction !== undefined && doc.context?.tokens !== undefined ? Math.floor(doc.budget.context_fraction * doc.context.tokens) : (doc.budget?.tokens ?? Infinity);
   const label = (key: string): string => m.bindingOf.get(key) ?? key;
   const subst = (s: string): string => (doc.names ? s.replace(/\{\{char\}\}/gi, doc.names.char).replace(/\{\{user\}\}/gi, doc.names.user) : s);
 
@@ -480,7 +476,11 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   const seed = doc.seed === undefined ? 0 : Number(BigInt(doc.seed) & 0xffffffffn);
   const r = runLore({
     sources: m.sources,
-    scan: [...chat].reverse().map((msg) => (m.includeNames ? `${msg.name}: ${msg.text.trim()}` : msg.text.trim())),
+    // Lore §6 step 1: "each text as stored (not trimmed)" (portable; D5-7); native snapshots keep the engine's trim.
+    scan: [...chat].reverse().map((msg) => {
+      const text = checked ? msg.text : msg.text.trim();
+      return m.includeNames ? `${msg.name}: ${text}` : text;
+    }),
     chatLength: doc.message_count ?? chat.length,
     fires,
     scans,
@@ -570,7 +570,9 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
       return { status: 'unsupported', reasons: [`regex triggers the engine (re2js) cannot compile: ${[...new Set(r.regexErrors.map((e) => `${label(e.book)}/${e.id}`))].join(', ')}`] };
     }
     actual.decisions.push(...invalidDecisions);
-    for (const x of checked.diagnostics) actual.diagnostics.push({ code: x.code, level: x.level, check: x.check, ref: x.ref, ...(x.path !== undefined ? { path: x.path } : {}) });
+    for (const x of checked.diagnostics) {
+      actual.diagnostics.push({ code: x.code, level: x.level, check: x.check, ref: x.ref, ...(x.index !== undefined ? { index: x.index } : {}), ...(x.path !== undefined ? { path: x.path } : {}) });
+    }
   } else {
     // Native snapshots: the engine finds a broken pattern when it evaluates it (once per entry and key).
     for (const e of r.regexErrors) actual.diagnostics.push({ code: 'lore.invalid', level: 'error', check: 'regex_pattern', ref: `${label(e.book)}/${e.id}` });
