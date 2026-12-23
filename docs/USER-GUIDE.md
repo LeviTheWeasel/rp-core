@@ -1415,12 +1415,12 @@ Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays te
 
 | Part of the draft | In rp-core |
 |---|---|
-| The file (§3, §4, §12, §13, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth; the profiles the preset uses |
+| The file (§3, §4, §12, §13, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses, and a warning when a declared `requires.profiles` leaves one out |
 | MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
 | Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), the lore append slots and the Author's Note slots, name substitution, generation types, the budget |
 | State (§9) | Chat variables, `pick`, captures, the commit of each reply (none for a stopped reply, which is still stored), the state of any history replayed from its commits (swipes, `continue`, manual changes; an operation that no longer applies is skipped with `state.replay`), reprocess |
-| Transforms (§10) | The stored, prompt and display effects, the portable-pattern check, a time limit on every regex step (100 ms by default, `transform.timeout`), a size limit (a step may not grow a text past about a million characters), and `transform.error` for a transform that cannot run on a message (its `find` no longer compiles with the tag values in, or the regex runner failed): it is skipped for that message |
-| Not yet | Playing a MORS preset in a chat; reading a lorebook for the lore anchors (a test case gives their contents); converting other presets to MORS; comparing the profiles a preset uses with the `requires.profiles` it declares |
+| Transforms (§10) | The stored, prompt and display effects, the portable-pattern check, tags in `find` only where a single character could stand (anywhere else is an error when the preset loads), a time limit on every regex step (100 ms by default, `transform.timeout`; a capture that runs out fails its reply's captures with `capture.error` instead), a size limit (a step may not grow a text past about a million characters), and `transform.error` for a transform that cannot run on a message (the regex runner failed; a `find` that no longer compiles with the tag values in is caught too, although the load checks should make that impossible): it is skipped for that message |
+| Not yet | Playing a MORS preset in a chat; reading a lorebook for the lore anchors (a test case gives their contents); converting other presets to MORS |
 
 In the draft's terms rp-core implements **MORS Preset 0.1: Core, Logic, State (S2, library only), Transforms
 (portable)**: S2 holds for the library and the test cases, not for rp-core's chats, which do not run MORS presets.
@@ -1431,9 +1431,10 @@ a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); 
 marks it untrusted.
 
 Where the draft does not decide something, rp-core made a choice. These choices, and what is still unclear in the
-draft, are listed for its authors in [`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md)
-(the revision of 2026-12-23); the report on the first draft is
-[`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md).
+draft, are listed for its authors in [`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md)
+(revision 3); the reports on the earlier revisions are
+[`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md) (revision 2) and
+[`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft).
 
 ### Checking a preset
 
@@ -1446,8 +1447,11 @@ tag, and the regex rules. It evaluates nothing and writes nothing. It prints one
 `level code id path line:col message`, with `-` where a diagnostic has no id, path or position; the path is a
 JSON pointer into the file, and `line:col` a position inside that string. The counts go to stderr, followed by the
 **profiles** the preset uses, worked out from the file by the draft's table: Core (options, blocks, sources,
-templates), Logic (`#set turn.*`, `#each`, `evaluate`, the random functions), State (chat variables, captures,
-`pick`), Transforms. An app that implements fewer profiles cannot run the preset as written. While a file fails the
+templates), Logic (`#set turn.*`, `#each`, an `evaluate` other than `normal`, the random functions), State (chat
+variables, any read or write of `chat`, captures, `pick`), Transforms. A profile brings the ones it builds on, so a
+preset that uses State also uses Logic, and every preset uses Core. An app that implements fewer profiles cannot run
+the preset as written. If the file declares `requires.profiles` and the list leaves out a profile the preset uses,
+the check warns once (`preset.profiles`, at `/requires/profiles`). While a file fails the
 schema, only the schema errors are listed (and stderr says so, without profiles): the other checks need a valid
 shape and run once those are fixed. Lantern has nothing to report and uses every profile:
 
@@ -1462,7 +1466,7 @@ some text, so other apps may refuse it:
 ```
 $ rp-core preset check test/fixtures/mors/tests/preset/presets/signpost.json
 warning transform.not_portable laugh /transforms/3/find 1:1 Transform "laugh" is outside the portable profile (rule 2: a group with an unbounded quantifier inside is repeated by +); engines may refuse it.
-test/fixtures/mors/tests/preset/presets/signpost.json: 0 errors, 1 warning, 0 info; profiles Core, State, Transforms
+test/fixtures/mors/tests/preset/presets/signpost.json: 0 errors, 1 warning, 0 info; profiles Core, Logic, State, Transforms
 ```
 
 And a preset with mistakes in it, `broken.json`:
@@ -1496,14 +1500,15 @@ warning foreign_template tone /blocks/5/content 1:1 This text contains a "<% …
 error preset.invalid - /extensions/example.host/api_key - The member name "api_key" is reserved for connection data, which a MORS preset must not hold (§12).
 error logic.parse intro /blocks/0/content 2:8 chat.mood is not a declared chat variable.
 error logic.parse outro /blocks/4/content 1:30 Expected ')' but found the end of the expression.
-broken.json: 4 errors, 1 warning, 0 info; profiles Core, State
+broken.json: 4 errors, 1 warning, 0 info; profiles Core, Logic, State
 ```
 
 A chat variable must be declared (in `variables`) before a template writes it; options and blocks share their
 ids, as do captures and transforms. A preset never holds connection data: a member named `api_key`, `apiKey`,
 `secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`, `endpoint`, `custom_url`,
 `api_url` or `base_url` is an error wherever it stands, inside `native` and `extensions` too (the check reads
-names, never values). `--json` prints the diagnostics as one JSON array of
+names, never values), except in the two places where the names are the creator's own: the keys of a placement
+switch's `cases` (a choice answer may be called `proxy`) and anything inside a variable's `default`. `--json` prints the diagnostics as one JSON array of
 `{code, level, message, id?, path?, pos?, data?}` (`pos` is `{line, col, offset}`); for most static rules `data.check`
 names the rule (`duplicate_id` and `reserved_name` above).
 
@@ -1669,9 +1674,10 @@ old-chat.case.json: 0 errors, 1 warning, 0 info
 ```
 
 The stored transform still turned `!!!` into `!`, the `[LEVEL 5]` tag was neither captured nor removed, and the
-display badge reads the level from before the reply (3). A transform that cannot run on one message (its `find` no
-longer compiles once the tag values are in, or the regex runner failed) is skipped for that message and reported as
-`transform.error`; one that runs past its time budget is `transform.timeout`.
+display badge reads the level from before the reply (3). A transform that cannot run on one message (the regex
+runner failed) is skipped for that message and reported as `transform.error`; one that runs past its time budget is
+`transform.timeout`. A capture that runs past its budget, or whose matching cannot run, fails the reply's whole
+capture set with `capture.error` (reason `timeout` or `regex_error`), as a failing capture operation does.
 
 `--json` prints the whole result as one JSON object: `messages`, `diagnostics`, `extensions["rp-core"]` (the
 effective options, the seed and clock, every block's decision, every variable read and write, every draw with its

@@ -30,7 +30,8 @@ cite. The end of section A maps the working ids of the reader files to these.
 
 **Sections.** A. Problems in the Lore text. B. rp-core step by step against the portable rules; Annex A; portable
 mode. C. The case format: gaps and the proposal commit. D. The cases, the roll vectors and the native snapshots.
-E. The Preset §6.3 follow-up. F. Where things are. G. After review.
+E. The Preset §6.3 follow-up. F. Where things are. G. After review. H. After the editors' rename and Preset revision 3
+(dated 2026-12-23).
 
 **Counts.** A: 96 items (78 of the first reading, 18 new). B: 81 comparison rows, 10 Annex A rows audited and 13
 missing rows proposed. C: 14 format items (7 of the first reading, 7 new) and the 16 proposed members (14 in the
@@ -1448,3 +1449,35 @@ severity problem or an expectation that the Lore text contradicts. What changed:
   branch tip is consistent, and the lead may squash when opening the pull request.
 - The personal name in the header of `docs/ARCHITECTURE.md` predates this branch, which only changed the revision
   number on that line.
+
+## H. 2026-12-23: after the editors' rename and Preset revision 3
+
+**The native snapshots were renamed** (MORS `ca59428`, after the pull request with these cases was merged as
+`c1bb639`). The policy flagged in D.3 is now `native:sillybunny@3021edcae`, the folder `tests/lore/native/sillybunny/`
+and the ids `sillybunny-*`: `st-wi-positions-01`, `st-wi-keys-01`, `st-wi-budget-01`, `st-wi-recursion-01` and
+`st-depth-sources-01` in D.3 are now `sillybunny-wi-positions-01` and so on, with the same suffix. The CHANGELOG reserves
+`native:sillytavern@<version>` for snapshots of SillyTavern itself. This file keeps the old names where it was
+written; rp-core follows the new ones: it re-vendored the snapshots, its native-policy matcher is exactly
+`native:sillybunny@3021edcae` (any other native policy, `native:sillytavern@…` included, is skipped), the `KNOWN` key
+is `sillybunny-wi-keys-01`, and its own Trace `producer.policy` uses the same string. The five snapshots give the same
+results as before (four pass, one differs only by G-4).
+
+**Lore regex triggers now take two more rules.** §6.2 takes the rules of Preset `matches()` by reference (P§7.5,
+P§10.4), and Preset revision 3 changed both: a `matches()` pattern may have no number above 1,000 in a braced
+quantifier (P§7.5; transforms keep 1,000,000), and an unbounded quantifier on a group whose only content is a broad
+atom (`(.)*`, `(?:[\s\S])+`) is a broad wildcard for rule 3 (P§10.4). So `/a{1001}/` and `/(.)*(.)*/` are now static
+errors (3.1 `regex_pattern`) as Lore triggers. Two consequences for the Lore text:
+
+- *What.* §6.2 paraphrases the rules ("ECMAScript syntax evaluated with flag `u`, a portable pattern, no lookaround and
+  no backreferences") and the paraphrase does not mention the 1,000 cap, so a reader of Lore alone misses it.
+- *Where.* §6.2.
+- *Why it matters.* A Lore implementer who reads only the paraphrase accepts `a{1001}`; the editors' answer to LS-40
+  rests on the linear-time subset, which the cap is part of.
+- *Proposed.* "… no lookaround, no backreferences and no number above 1,000 in a braced quantifier (P§7.5)". The open
+  points of the Preset notes on these rules reach Lore too: the shape of a group-wrapped broad wildcard (rev3 notes
+  P3-22), `u` escapes (P3-20, P3-21) and the product of nested counted repeats (rev3 notes, section B).
+
+rp-core has no portable Lore evaluator (report only, section B), so nothing changes in code. Its lore engine already
+refuses counts above 1,000 (its regex library does), but then matches the key as literal text
+(`keys.regex_fallback_literal` in `docs/LORE-DEVIATIONS.md`) rather than skipping the trigger, and it applies no
+rule 3; both are among the step 4 differences of section B. Details: `feedback/preset-0.1-rev3-notes.md`, section E.

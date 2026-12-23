@@ -250,7 +250,9 @@ Assembly (§5, §6, §8):
   **fails** only when it is impossible: `push`/`remove`/`pop`/`shift` on a non-list (null counts as an empty list;
   *rev2:* stored as `[]`), `add` with non-numeric operands (*rev2, ST5:* null counts as 0; numeric strings may be
   signed), `append` to a non-string (null counts as ""), `as` conversion failure (`number`: numeric string; `bool`:
-  *rev2:* the text's truthiness, never fails — v0 accepted only `true`/`false`/`1`/`0`; `json`: must parse), `merge`
+  *rev3 (N-9.4-2, D-296):* `true/yes/on/1` or `false/no/off/0` after trim and ASCII lowercasing, anything else
+  fails with `not_bool` (R3-12) — rev2 read the text's truthiness, v0 accepted only `true`/`false`/`1`/`0`; `json`:
+  must parse; *rev3 (N-9.4-4):* `as` is not allowed on `append`, a schema error), `merge`
   of non-objects (*rev2, ST5:* null counts as `{}`), a failed or invalid `patch`, a non-map intermediate in a nested `var`. `unset` sets `null`.
   `pop`/`shift` on an empty list do nothing. `merge` is a deep merge of objects; lists of objects with `key` merge
   by that key, other lists are replaced. `patch` is RFC 6902 in full (add, remove, replace, move, copy, test).
@@ -284,12 +286,14 @@ Assembly (§5, §6, §8):
   The checker is a small tokenizer over pattern syntax, not a regex over the pattern.
 - Find tags: `{{ expr }}` in `find` are output tags evaluated against the transform's state; values are inserted
   escaped with the set `^ $ \ . * + ? ( ) [ ] { } | /` (valid with and without `u`); a tag inside a character class
-  is a load error (rp-core reading).
+  is a load error (rp-core reading). *rev3 (W2-26, D-296):* the text now says it, wider: a tag may stand only where an
+  atom may (class, escape, group name or opener, quantifier braces → `logic.parse` at the `{{`).
 - **Time budget**: every transform and capture runs in a **long-lived child process** (`Bun.spawn` of
   `process.execPath` on `regex/child.ts`, IPC), one job = one message's pipeline for one effect (or all captures of
   one reply). The parent arms a timer per job; on expiry it kills the child (SIGKILL), respawns lazily, and re-runs
   the job step by step to find the step that timed out; that step is skipped with `transform.timeout` (captures: the
-  whole capture set fails, `capture.error` + `transform.timeout`, nothing stripped). Budget default 100 ms per
+  whole capture set fails, nothing stripped; *rev3 (W2-18, D-296):* `capture.error` only, never `transform.timeout`,
+  each capture's matching its own step and budget). Budget default 100 ms per
   transform per message, configurable; a case can set it. Measured: warm IPC round trip ≈ 0.04 ms, kill 1.4 ms,
   respawn 5–18 ms; `Worker.terminate()` cannot interrupt a running JSC regex, so workers are not used.
   Results from a step that hit the deadline are discarded. Portable is a lint, not a speed guarantee: the budget
@@ -416,7 +420,9 @@ D-283…D-289, question 32. The feedback is `feedback/preset-0.1-rev2-notes.md`.
 - **D-286. W7.** §12 reserved member names at any depth (native and extensions included) → `preset.invalid`,
   `data.check: "reserved_name"`, error; values never checked. §13 profiles derived in load (`LoadedPreset.profiles`,
   literal set, order Core, Logic, State, Transforms), printed in the `preset check` stderr summary; `--json`
-  unchanged; no diagnostic when a declared `requires.profiles` differs.
+  unchanged; no diagnostic when a declared `requires.profiles` differs. *Superseded by D-295 (rev3):* no reserved-name
+  check in placement-switch `cases` keys or inside a variable's `default`; profiles cumulative, `evaluate: "normal"`
+  does not count, `preset.profiles` warning.
 - **D-287. New codes.** `transform.error` (warning; runner statuses ok | timed_out | too_large | error; the output cap
   stays `transform.timeout`); `state.replay` (warning; message id, pointer into the history, data {part, op,
   reason}).
@@ -429,6 +435,8 @@ D-283…D-289, question 32. The feedback is `feedback/preset-0.1-rev2-notes.md`.
   literals, which the text does not); load-error positions at the first character of the offending token; a case's
   `state` is the state before the first history message; with `includes_prefill` the prefill is removed from the
   reply's start first.
+  *Superseded by rev3 (D-295, D-296):* `as: bool` is the fixed list (N-9.4-2); a bare `opt` in an option `when` is a
+  load error (W2-3); only valid transforms count for `requires.transforms` (W2-34).
 - **D-289. Fixtures, feedback, docs.** Stale expectations regenerated from the text (two independent hand
   derivations, then compared with rp-core) on MORS branch `tests-rev2` (2cee7fb; not pushed yet), vendored into
   rp-core; readings kept only where an expectation still rests on one. Feedback `feedback/preset-0.1-rev2-notes.md`
@@ -437,3 +445,59 @@ D-283…D-289, question 32. The feedback is `feedback/preset-0.1-rev2-notes.md`.
   After review: MORS `ac777de` on `tests-rev2` (portable `matches()` rows, Logic readings, toll-depth-blocks and
   ledger-resume cases; 14 cases, 583 rows), re-vendored; rp-core fixes for `continue` state (declared vars, the
   target's manual commits) and for `matches()` portability in option and capture `when`; notes section G.
+
+## rev3: Preset 0.1 revision 3 (D-294…D-299)
+
+Status: lead's rulings for branch `mors-preset-rev3`, 2026-12-23, short form. Target MORS `main` `ca59428` (spec
+sha256 `0c803aa7…`, schema `ae336348…`). In ARCHITECTURE: revision 25, D-294…D-299, question 34. The feedback is
+`feedback/preset-0.1-rev3-notes.md`; readings are labelled `R3-n` in code and tests.
+
+- **D-294. The rule and the scope.** Explicit text wins; where it is silent or contradictory, rp-core takes a
+  labelled reading (code comment + test + feedback item) and fixtures sidestep the point or carry a `reading`. All 14
+  rows of the brief's table are built. Outside the table, a changed sentence that differs from rp-core is a spec
+  problem to report, except where it is rp-core's own earlier proposal that the editors adopted and rp-core never
+  built: D-1 (template keys 1–64), D-2 (dice `|M| ≤ 1000`), D-3 (`null in map` silent false), D-8 (comment tags as
+  nothing in the portable rules) are implemented and reported. Reported only: D-4 (nesting count; the vendored
+  long-chain row rests on rp-core's way), D-5 (size of the output form), D-6 (history-override SHOULD-warn, no code),
+  D-7 (empty `find` after interpolation), D-9 (Annex B splitter), D-10 (depth diagnostic count at load), `merge` with
+  a `null` source, the RE2 nested-repeat product.
+- **D-295. Options, profiles, reserved names.** W2-3: a bare `opt` in an option `when` is `logic.parse`
+  (`bare_option_root`) at the token after `opt` or the end of input, one per occurrence; other contexts keep bare `opt`
+  (R3-1). W2-37: `evaluate: "normal"` does not count; any read or write of `chat` is State; derived set cumulative
+  (State brings Logic, Core always); units count valid or not (R3-2); a declared `requires.profiles` is compared as
+  written; one `preset.profiles` warning at `/requires/profiles`, informative `data.missing` (R3-3). W2-36: no
+  reserved-name check for keys of `/blocks/<i>/placement/cases` or inside `/variables/<i>/default` (exact pointers);
+  an invalid switch keeps the exemption (R3-4).
+- **D-296. Regex and captures.** N-7.5-4: `matches()` refuses a braced number above 1,000 (leading zeros ignored;
+  literal `logic.parse` at the literal, computed `false` + `logic.type`); transforms keep 1,000,000. W2-26/27: tags in
+  `find` only where an atom may, judged by the `u` syntax (R3-5), comments included (R3-6), leftmost `{{` of a brace
+  run (R3-7); `logic.parse` at the tag's `{{`, one per mistake; such a transform is invalid, so it gets no
+  `transform.not_portable` and does not count for `requires`. W2-29: `\p`, `\P`, `\u{…}` without own `u` fail the
+  portable checks, list exhaustive (R3-8); `matches()`'s implicit `u` counts (R3-9). W2-32: a group of one
+  unquantified broad atom (nested such groups included) under an unbounded quantifier is broad (R3-10). W2-34: only
+  valid transforms count for `requires.transforms: "portable"`; the requires-level report stays separate (R3-11).
+  W2-18: one budget per capture; timeout or runner failure → `capture.error` only, `{capture, reason}`
+  (`timeout`/`regex_error`), commit and reprocess. N-9.4-2: `as: "bool"` list, trim + ASCII lowercase, else fails
+  with `not_bool` (R3-12), on set, push, remove. N-9.4-4: re-vendored schema (no `as` on `append`), `CaptureOp`
+  split; schema-invalid file refused whole (R3-13). W2-17: reasons from §9.4 (`not_a_map`, `path`, `not_numeric`,
+  `json`), `capture` in every `capture.error` data. W2-20 a: continue snapshot = baseline + template part + picks +
+  the target's manual commits, also without a commit; a failing manual commit skipped whole with `state.replay`,
+  reported by each stage that replays it (R3-16); the continue's captures still start from baseline + template part.
+- **D-297. Normative `data`.** `preset.invalid` `data.check` from §14 (`number_range`, `regex_pattern`; not JSON / not a
+  preset → `schema`, R3-14); overlapping checks keep one report, renamed. `logic.limit` carries `data.limit`
+  everywhere (transform tag over 1 MiB: `size`, R3-15). `NORMATIVE_DATA` in diagnostics.ts; the case runner and the
+  Logic table runner compare only the normative members of a listed `data`. Case runner after reconciliation: `pos`
+  compared on line and col; a refused preset is a result (`CaseRun.refused`, only `diagnostics` expected); further
+  `schema` diagnostics of a refused preset are not extra when the case lists a `schema` item.
+- **D-298. Vendoring and fixtures.** Spec, schema and `tests/**` from `ca59428` in one run; the new and changed
+  fixture files from MORS `tests-rev3` `3c7934f` with per-file `--at`; KNOWN_STALE and KNOWN empty. Fixtures on MORS
+  `tests-rev3` (from `ca59428`, not pushed): FORMAT proposals `8bc173e` (load errors compare listed normative `data`;
+  schema-diagnostic count), fixtures `3c7934f` (28 new cases, 11 changed, 42 Logic rows, 583 → 625). Expectations
+  derived from the text twice and independently, then compared with rp-core; disagreements settled by the text.
+  `\p{L}` without `u` and `as: "bool"` values are cases (FORMAT has no row kind).
+- **D-299. Lore/Trace follow-ups, feedback, docs.** Native lore policy matcher exactly `native:sillybunny@3021edcae`
+  (folder `tests/lore/native/sillybunny/`, KNOWN key `sillybunny-wi-keys-01`); rp-core's `TRACE_POLICY` the same
+  string; Trace stays unvendored. Feedback `feedback/preset-0.1-rev3-notes.md` (A table rows, B out-of-table, C
+  readings and problems `P3-n`, D fixtures, E Lore/Trace) and a dated section H in `feedback/lore-0.1-notes.md`
+  (rename; the `matches()` rules reach Lore regex triggers). ARCHITECTURE revision 25; USER-GUIDE follows the new
+  behaviour.
