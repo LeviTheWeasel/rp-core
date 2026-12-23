@@ -20,7 +20,8 @@
 //   same values.
 // - `find` tags: each output tag's text is inserted escaped inside `(?:…)` (regex/escape.ts), so a value never
 //   changes the pattern's structure; a pattern that does not compile once the values are in skips the transform
-//   for that message with `transform.error` (§10.3, TR6; `data.check: "find_pattern"`).
+//   for that message with `transform.error` (§10.3, TR6; `data.check: "find_pattern"`). Since tags may stand only
+//   where an atom may (W2-26, checked at load), no find that loads is known to reach that path; it stays as a guard.
 // - `replace` (§10.3): `$0` / `$&` / `{{match}}` (after `trim`), `$1`…`$99`, `$<name>`, `$$` follow the runner's
 //   ECMAScript rules (regex/runner.ts `expandTemplate`); name tokens (§6.4) and output tags become literal text.
 // - Time budget (§10.4, D-275): one message's pipeline for one effect is one job of the shared regex runner (a child

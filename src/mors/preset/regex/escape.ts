@@ -4,12 +4,13 @@
 // Literal insertion into regex patterns and the scanners for `{{ … }}` tags in transform `find` and `replace`
 // (MORS Preset 0.1 §7.1, §10.3, §10.4; lead's note D-275, D-276). A tag ends at the first `}}` that is not inside a
 // string literal; a comment tag (`{{// … }}`) ends at the first `}}` even inside quotes (§7.1, N-10.3-1). For the
-// portable checks each tag stands for one literal character (`tagsAsCharacters`, §10.4, R2). A value produced by an
-// output tag in `find` is inserted escaped with
+// portable checks each output tag stands for one literal character and each comment tag for nothing
+// (`tagsAsCharacters`, §10.4). A value produced by an output tag in `find` is inserted escaped with
 // exactly `^ $ \ . * + ? ( ) [ ] { } | /`, which is valid both with and without the `u` flag, inside a
-// non-capturing group `(?:…)` (rp-core reading, so that a value can never change the pattern's structure: escaping
+// non-capturing group `(?:…)` (§10.3), so that a value can never change the pattern's structure: escaping
 // alone lets a leading digit extend a backreference before it, and lets a quantifier after the tag bind to the
-// value's last character). A tag inside a character class is a load error (rp-core reading). `replace` is
+// value's last character. A tag may stand only where an atom may (§10.3, W2-26): a tag inside a character class, an
+// escape, a group name or opener, or quantifier braces is a load error (`scanFindTags`). `replace` is
 // split into author template text (interpreted later by runner.ts with the ECMAScript `$` rules), the whole-match
 // token `{{match}}`, the name tokens of §6.4 and output tags; output tags and name tokens are resolved by the caller
 // per message and handed to the runner as literal parts, so no code ever reaches the regex child process.
@@ -41,7 +42,7 @@ export type ScannedTag = {
 };
 
 export type TagScanError = {
-  check: 'tag_in_class' | 'unterminated_tag' | 'control_tag' | 'empty_tag';
+  check: 'tag_in_class' | 'tag_in_escape' | 'tag_in_group_name' | 'tag_in_group' | 'tag_in_quantifier' | 'unterminated_tag' | 'control_tag' | 'empty_tag';
   message: string;
   offset: number;
 };
@@ -110,9 +111,32 @@ export type FindTemplate = {
   errors: TagScanError[];
 };
 
+/** The message of each misplaced-tag error (§10.3: "a tag may stand only where an atom may"). */
+const MISPLACED: Readonly<Record<'tag_in_class' | 'tag_in_escape' | 'tag_in_group_name' | 'tag_in_group' | 'tag_in_quantifier', string>> = {
+  tag_in_class: 'A {{ }} tag inside a character class is not allowed; write \\{ for a literal brace.',
+  tag_in_escape: 'A {{ }} tag inside an escape (\\c, \\k, \\p, \\P, \\x, \\u) is not allowed; a tag stands only where an atom may.',
+  tag_in_group_name: 'A {{ }} tag inside a group name is not allowed; a tag stands only where an atom may.',
+  tag_in_group: 'A {{ }} tag inside a group opener such as (?: is not allowed; a tag stands only where an atom may.',
+  tag_in_quantifier: 'A {{ }} tag inside quantifier braces is not allowed; write \\{ for a literal brace.',
+};
+
+const HEX = /[0-9a-fA-F]/;
+
 /**
- * Scans a transform `find` pattern for `{{ … }}` tags. The scan follows regex syntax far enough to know what is an
- * escape (`\{\{` is never a tag) and what is inside a character class (a tag there is a load error).
+ * Scans a transform `find` pattern for `{{ … }}` tags (§10.3). A tag may stand only where an atom may; a tag
+ * anywhere else is a load error, judged by the syntax rules of the `u` flag whatever the pattern's own flags
+ * (reading R3-5), so that a position means the same in every pattern:
+ * - inside a character class (`tag_in_class`);
+ * - inside an escape before its `u` form is complete (`tag_in_escape`): directly after `\c`, `\k`, `\p` or `\P`;
+ *   after `\x` with fewer than two hex digits; after `\u` with fewer than four, or anywhere inside `\u{…}`,
+ *   `\p{…}` or `\P{…}`;
+ * - inside a group name, `(?<…>` or `\k<…>` (`tag_in_group_name`), or inside a group opener before the group's
+ *   content starts, as in `(?{{ x }}:…)` (`tag_in_group`);
+ * - inside quantifier braces (`tag_in_quantifier`): under `u` an unescaped `{` that does not start a tag always
+ *   opens a braced quantifier, which runs to the next `}` (or to the end of the pattern).
+ * Comment tags fall under the same rule (reading R3-6). In a run of three or more braces the leftmost `{{` starts the
+ * tag (§7.1; reading R3-7: `a{{{ n }}}` is the tag `{{{ n }}` and an expression error). One misplaced tag gives one
+ * error at its `{{`, and the tag is skipped (it stays pattern text; the transform is invalid anyway).
  */
 export function scanFindTags(find: string): FindTemplate {
   const parts: FindTemplate['parts'] = [];
@@ -124,22 +148,77 @@ export function scanFindTags(find: string): FindTemplate {
   const flushText = (upto: number) => {
     if (upto > textStart) parts.push({ t: 'text', s: find.slice(textStart, upto), offset: textStart });
   };
+  const isTag = (k: number): boolean => find[k] === '{' && find[k + 1] === '{';
+  /** Reports the misplaced tag at `k` and returns the offset just past it. */
+  const misplaced = (k: number, check: keyof typeof MISPLACED): number => {
+    errors.push({ check, message: MISPLACED[check], offset: k });
+    const end = findTagEnd(find, k);
+    return end < 0 ? find.length : end;
+  };
+  /** Scans from `k` to just past the next `close` (or the end), reporting every tag on the way as `check`. */
+  const until = (k: number, close: string, check: keyof typeof MISPLACED): number => {
+    while (k < find.length) {
+      if (isTag(k)) k = misplaced(k, check);
+      else if (find[k] === '\\') k += 2;
+      else if (find[k] === close) return k + 1;
+      else k++;
+    }
+    return k;
+  };
+  /** Reads up to `n` hex digits from `k`; a tag where a digit is still due is misplaced. */
+  const hex = (k: number, n: number): number => {
+    let read = 0;
+    while (read < n && HEX.test(find[k] ?? '')) {
+      k++;
+      read++;
+    }
+    return read < n && isTag(k) ? misplaced(k, 'tag_in_escape') : k;
+  };
+  /** The end of the escape at `k` (pointing at `\`) in its `u` form, reporting tags inside it. */
+  const escape = (k: number): number => {
+    const n = find[k + 1];
+    const j = k + 2;
+    if (n === undefined) return j;
+    if (n === 'c' || n === 'k' || n === 'p' || n === 'P' || n === 'x' || n === 'u') {
+      if (isTag(j)) return misplaced(j, 'tag_in_escape');
+    }
+    if (n === 'c') return /[A-Za-z]/.test(find[j] ?? '') ? j + 1 : j;
+    if (n === 'k') return find[j] === '<' ? until(j + 1, '>', 'tag_in_group_name') : j;
+    if (n === 'p' || n === 'P') return find[j] === '{' ? until(j + 1, '}', 'tag_in_escape') : j;
+    if (n === 'x') return hex(j, 2);
+    if (n === 'u') return find[j] === '{' ? until(j + 1, '}', 'tag_in_escape') : hex(j, 4);
+    return j;
+  };
+  /** The offset where the content of the group opened at `k` (pointing at `(`) starts, reporting tags in its opener. */
+  const groupOpener = (k: number): number => {
+    if (find[k + 1] !== '?') return k + 1;
+    let j = k + 2;
+    if (isTag(j)) return misplaced(j, 'tag_in_group');
+    const c = find[j];
+    if (c === ':' || c === '=' || c === '!') return j + 1;
+    if (c === '<') return find[j + 1] === '=' || find[j + 1] === '!' ? j + 2 : until(j + 1, '>', 'tag_in_group_name');
+    // Anything else (modifier groups such as `(?i:…)`, newer than ES2018, or a syntax error): the opener runs over
+    // letters and `-` up to the `:`.
+    while (j < find.length) {
+      if (isTag(j)) j = misplaced(j, 'tag_in_group');
+      else if (/[A-Za-z-]/.test(find[j]!)) j++;
+      else break;
+    }
+    return find[j] === ':' ? j + 1 : j;
+  };
   while (i < find.length) {
     const c = find[i]!;
-    if (c === '\\') {
-      i += 2;
+    if (inClass) {
+      if (c === '\\') i += 2;
+      else if (c === ']') {
+        inClass = false;
+        i++;
+      } else if (isTag(i)) i = misplaced(i, 'tag_in_class');
+      else i++;
       continue;
     }
-    if (inClass) {
-      if (c === ']') inClass = false;
-      else if (c === '{' && find[i + 1] === '{') {
-        errors.push({ check: 'tag_in_class', message: 'A {{ }} tag inside a character class is not allowed; write \\{ for a literal brace.', offset: i });
-        // Skip the tag so one mistake gives one error.
-        const end = findTagEnd(find, i);
-        i = end < 0 ? find.length : end;
-        continue;
-      }
-      i++;
+    if (c === '\\') {
+      i = escape(i);
       continue;
     }
     if (c === '[') {
@@ -147,7 +226,15 @@ export function scanFindTags(find: string): FindTemplate {
       i++;
       continue;
     }
-    if (c === '{' && find[i + 1] === '{') {
+    if (c === '(') {
+      i = groupOpener(i);
+      continue;
+    }
+    if (c === '{' && !isTag(i)) {
+      i = until(i + 1, '}', 'tag_in_quantifier');
+      continue;
+    }
+    if (isTag(i)) {
       const end = findTagEnd(find, i);
       if (end < 0) {
         errors.push({ check: 'unterminated_tag', message: 'A {{ tag is not closed with }}.', offset: i });
@@ -174,15 +261,16 @@ export function scanFindTags(find: string): FindTemplate {
 export const TAG_PLACEHOLDER = 'x';
 
 /**
- * The pattern the portable rules read (§10.4, R2): each tag, comments included, replaced by one literal character,
- * and a map from each offset of the result back to the original string (a tag's character maps to its `{{`; the
- * extra last entry is the original length).
+ * The pattern the portable rules read (§10.4): each output tag replaced by one literal character and each comment
+ * tag by nothing (D-8), and a map from each offset of the result back to the original string (an output tag's
+ * character maps to its `{{`; the extra last entry is the original length).
  */
 export function tagsAsCharacters(find: string, scan: FindTemplate = scanFindTags(find)): { text: string; origin: number[] } {
   let text = '';
   const origin: number[] = [];
   for (const p of scan.parts) {
     if (p.t === 'tag') {
+      if (p.tag.kind === 'comment') continue;
       origin.push(p.tag.start);
       text += TAG_PLACEHOLDER;
       continue;

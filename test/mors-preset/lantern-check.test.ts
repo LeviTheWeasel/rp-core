@@ -191,6 +191,12 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
     invalid: ['capture:cap'],
   },
   { name: 'capture not portable', edit: (d) => (d.captures = [capture({ pattern: 'x(a+)+' })]), diags: ['error preset.invalid cap /captures/0/pattern 1:2 capture_not_portable'], invalid: ['capture:cap'] },
+  {
+    name: 'capture with \\p{L} and no u flag (W2-29)',
+    edit: (d) => (d.captures = [capture({ pattern: 'x\\p{L}+' })]),
+    diags: ['error preset.invalid cap /captures/0/pattern 1:2 capture_not_portable'],
+    invalid: ['capture:cap'],
+  },
   { name: 'capture pattern that does not compile', edit: (d) => (d.captures = [capture({ pattern: '(' })]), diags: ['error preset.invalid cap /captures/0/pattern - capture_pattern'], invalid: ['capture:cap'] },
   // Transforms.
   { name: 'random in a transform when', edit: (d) => (d.transforms = [transform({ when: 'randint(1, 2) == 1' })]), diags: ['error logic.parse tr /transforms/0/when 1:1 random_in_condition'], invalid: ['transform:tr'] },
@@ -204,6 +210,24 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
     name: 'a find tag inside a character class',
     edit: (d) => (d.transforms = [transform({ find: '[{{ chat.v }}]' })]),
     diags: ['error logic.parse tr /transforms/0/find 1:2 tag_in_class'],
+    invalid: ['transform:tr'],
+  },
+  {
+    name: 'a find tag inside a group name (W2-26)',
+    edit: (d) => (d.transforms = [transform({ find: '(?<{{ chat.v }}>a)' })]),
+    diags: ['error logic.parse tr /transforms/0/find 1:4 tag_in_group_name'],
+    invalid: ['transform:tr'],
+  },
+  {
+    name: 'a find tag inside quantifier braces (W2-26)',
+    edit: (d) => (d.transforms = [transform({ find: 'a{1,{{ chat.v }}}' })]),
+    diags: ['error logic.parse tr /transforms/0/find 1:5 tag_in_quantifier'],
+    invalid: ['transform:tr'],
+  },
+  {
+    name: 'a comment tag inside an escape (W2-26, R3-6)',
+    edit: (d) => (d.transforms = [transform({ find: '\\x4{{// note }}1' })]),
+    diags: ['error logic.parse tr /transforms/0/find 1:4 tag_in_escape'],
     invalid: ['transform:tr'],
   },
   {
@@ -227,6 +251,8 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
   { name: 'find pattern that does not compile', edit: (d) => (d.transforms = [transform({ find: '(' })]), diags: ['error preset.invalid tr /transforms/0/find - transform_pattern'], invalid: ['transform:tr'] },
   // Warnings: the item still runs.
   { name: 'transform outside the portable profile', edit: (d) => (d.transforms = [transform({ find: 'q(.*)+x' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:2 -'], invalid: [] },
+  { name: 'transform with group-wrapped wildcards side by side (W2-32)', edit: (d) => (d.transforms = [transform({ find: 'q(.)*(.)*' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:6 -'], invalid: [] },
+  { name: 'transform with \\u{…} and no u flag (W2-29)', edit: (d) => (d.transforms = [transform({ find: 'q\\u{41}' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:2 -'], invalid: [] },
   // N-10.4-1: a transform declared native that passes the portable checks is reported at level info (§10.4).
   { name: 'transform declared native', edit: (d) => (d.transforms = [transform({ profile: 'native' })]), diags: ['info transform.not_portable tr /transforms/0/profile - -'], invalid: [] },
   { name: 'set into a text variable', edit: (d) => (d.blocks[0].content = '{{#set chat.mood.k = 1}}'), diags: ['warning logic.type main /blocks/0/content 1:8 set_var_type'], invalid: [] },

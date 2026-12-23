@@ -5,26 +5,29 @@
 // when it is valid under the syntax rules of the `u` flag (no Annex B forms) and uses no syntax newer than ES2018
 // (R15: reason `syntax`), and passes the four rules of §10.4. A small tokenizer over ECMAScript 2018 pattern syntax
 // (groups including named groups and lookaround, character classes, escapes, quantifiers including lazy ones and
-// `{m,n}`) builds a tree, and the rules are applied literally to the pattern after REPLACING each `{{ … }}` tag,
-// comments included, by one literal character (R2; regex/escape.ts `tagsAsCharacters`):
+// `{m,n}`) builds a tree, and the rules are applied literally to the pattern after replacing each `{{ … }}` output
+// tag by one literal character and each comment tag by nothing (§10.4, D-8; regex/escape.ts `tagsAsCharacters`):
 //   1. at most 1000 UTF-16 code units;
 //   2. no group that contains an unbounded quantifier (`*`, `+`, `{n,}`) is itself repeated by a quantifier whose
 //      maximum is greater than 1 (`*`, `+`, `{n}`, `{n,}`, `{m,n}` with n > 1; R1): `?`, `{1}`, `{0,1}` pass;
 //   3. at most two broad wildcards (an unbounded quantifier on `.`, `\s`, `\S`, `\w`, `\W`, `\d`, `\D`, `[\s\S]` and
-//      the other complementary two-class sets, `[^]`), no two adjacent on the token sequence; group delimiters and a
-//      group's own quantifier are transparent for adjacency, alternation bars and assertions are not;
+//      the other complementary two-class sets, `[^]`, or on a group whose only content is one of these, unquantified,
+//      nested groups of that shape included: `(.)*`, `((.))*`, W2-32, reading R3-10), no two adjacent on the token
+//      sequence; group delimiters and a group's own quantifier are transparent for adjacency, alternation bars and
+//      assertions are not;
 //   4. every number in a braced quantifier is at most 1,000,000 (`{n}`, `{n,}` and `{m,n}`; R6).
-// The syntax checks compile the pattern as it runs (an output tag as one character, a comment as nothing): once
-// with its own flags (a failure makes the pattern invalid) and once with `u` added (a failure is the reason
-// `syntax`; the pattern stays valid and runs with its own flags). Newer syntax that the host engine accepts
-// (modifier groups, duplicate group names) is found by the tokenizer and is also the reason `syntax`. A `\p{…}`
-// without `u` is read as the escapes it is without `u` (rp-core reading; see the feedback on §10.4).
+// The syntax checks compile that same pattern: once with its own flags (a failure makes the pattern invalid) and
+// once with `u` added (a failure is the reason `syntax`; the pattern stays valid and runs with its own flags). Newer
+// syntax that the host engine accepts (modifier groups, duplicate group names) is found by the tokenizer and is also
+// the reason `syntax`, and so is an escape whose meaning depends on `u` (`\p`, `\P`, `\u{…}`, inside a class too)
+// in a pattern whose own flags lack `u` (W2-29; the list is read as exhaustive, reading R3-8). `matches()` patterns
+// always run with `u`, which counts as their own flags (reading R3-9).
 // The checker also reports, without failing the pattern, the holes it sees in those rules (ambiguous repeated
 // alternation, nested bounded repetition, …): the rules are a lint, never a speed guarantee; the runner's time
 // budget is the guard. Captures accept flags from `imsu` (matching is always global); transforms from `gimsu`; `y`,
 // `d`, `v` are refused.
 
-import { scanFindTags, tagsAsCharacters, TAG_PLACEHOLDER } from './escape.ts';
+import { scanFindTags, tagsAsCharacters } from './escape.ts';
 
 export const MAX_PORTABLE_LENGTH = 1000;
 export const MAX_PORTABLE_BOUND = 1_000_000;
@@ -48,11 +51,11 @@ export type PortableReport = {
   holes: PortableHole[];
   flagErrors: string[];
   tagErrors: string[];
-  /** Compile error of the pattern with its own flags (an output tag as one character, a comment as nothing), if any. */
+  /** Compile error of `ruleSource` with the pattern's own flags, if any. */
   syntaxError?: string;
   /** Compile error of the same pattern with `u` added, when it compiles without (R15: not portable, still valid). */
   uSyntaxError?: string;
-  /** The pattern the rules were applied to (each tag replaced by one literal character, R2). */
+  /** The pattern the rules were applied to and that was compiled (output tag = one literal character, comment = nothing). */
   ruleSource: string;
   /** `ruleSource.length` (UTF-16 code units). */
   length: number;
@@ -112,6 +115,8 @@ class Parser {
   groupCount = 0;
   named: string[] = [];
   newer: string[] = [];
+  /** Offsets of `\p`, `\P` and `\u{` read without `u` (their meaning depends on `u`; W2-29). */
+  uEscapes: number[] = [];
   constructor(
     readonly src: string,
     readonly unicode: boolean,
@@ -226,6 +231,7 @@ class Parser {
     this.i += 2;
     if (n === undefined) return inClass ? { k: 'char' } : { k: 'otheresc', raw: '\\' };
     if ('dDsSwW'.includes(n)) return inClass ? { k: 'esc', letter: n } : { k: 'esc', letter: n, raw: s.slice(start, this.i) };
+    if (!this.unicode && (n === 'p' || n === 'P' || (n === 'u' && s[this.i] === '{'))) this.uEscapes.push(start);
     if ((n === 'p' || n === 'P') && this.unicode && s[this.i] === '{') {
       const close = s.indexOf('}', this.i);
       const end = close < 0 ? s.length : close + 1;
@@ -391,7 +397,18 @@ function isNearBroadAtom(a: Atom): boolean {
   return a.k === 'class' && a.negated && a.items.length > 0 && a.items.length <= 2 && a.items.every((x) => x.k === 'char');
 }
 
-const isBroadTerm = (t: Term): boolean => isUnbounded(t.quant) && isBroadAtom(t.atom);
+/**
+ * A group (not a lookaround) whose only content is one unquantified broad atom, or a group of that same shape
+ * (`(.)`, `(?:[\s\S])`, `((.))`; W2-32, reading R3-10). Other shapes, such as `(.{2})` or `(.|\s)`, are not.
+ */
+function wrapsBroad(a: Atom): boolean {
+  if (a.k !== 'group' || isLookaround(a.group) || a.group.alts.length !== 1 || a.group.alts[0]!.length !== 1) return false;
+  const inner = a.group.alts[0]![0]!;
+  return inner.quant === undefined && (isBroadAtom(inner.atom) || wrapsBroad(inner.atom));
+}
+
+/** A broad wildcard of rule 3: an unbounded quantifier on a broad atom or on a group that only wraps one. */
+const isBroadTerm = (t: Term): boolean => isUnbounded(t.quant) && (isBroadAtom(t.atom) || wrapsBroad(t.atom));
 
 function containsQuant(g: Group, pred: (q: Quant) => boolean): boolean {
   for (const alt of g.alts) {
@@ -416,8 +433,9 @@ function eachTerm(g: Group, f: (t: Term) => void): void {
 const isLookaround = (g: Group): boolean => g.kind === 'lookahead' || g.kind === 'neglookahead' || g.kind === 'lookbehind' || g.kind === 'neglookbehind';
 
 /**
- * The token sequences for adjacency. Group delimiters and group quantifiers are transparent; a lookaround is one
- * zero-width token in its sequence, and its own content is a separate sequence.
+ * The token sequences for adjacency. Group delimiters and group quantifiers are transparent; a group that is itself
+ * a broad wildcard (`(.)*`) is one token; a lookaround is one zero-width token in its sequence, and its own content
+ * is a separate sequence.
  */
 function flatten(g: Group, out: Flat[], seqs: Flat[][]): void {
   g.alts.forEach((alt, ai) => {
@@ -428,7 +446,7 @@ function flatten(g: Group, out: Flat[], seqs: Flat[][]): void {
         const inner: Flat[] = [];
         seqs.push(inner);
         flatten(t.atom.group, inner, seqs);
-      } else if (t.atom.k === 'group') flatten(t.atom.group, out, seqs);
+      } else if (t.atom.k === 'group' && !isBroadTerm(t)) flatten(t.atom.group, out, seqs);
       else if (t.atom.k === 'assert') out.push({ k: 'assert', term: t });
       else out.push({ k: 'term', term: t });
     }
@@ -509,8 +527,8 @@ function compileFlags(flags: string): string {
 
 /**
  * Checks a pattern against the portable profile (§10.4). `kind` selects the flag set; in a transform pattern each
- * `{{ … }}` tag stands for one literal character in the rules (R2) and compiles as one character (output tag) or
- * nothing (comment). Captures have no tags: their pattern is regex source as written.
+ * output tag stands for one literal character and each comment tag for nothing, both in the rules and in the
+ * compile checks. Captures have no tags: their pattern is regex source as written.
  */
 export function checkPortable(pattern: string, opts: { flags?: string; kind?: PatternKind } = {}): PortableReport {
   const kind = opts.kind ?? 'transform';
@@ -519,27 +537,25 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
   const tagErrors: string[] = [];
   let ruleSource = pattern;
   let origin: number[] | undefined;
-  let compileSrc = pattern;
   if (kind === 'transform') {
     const scan = scanFindTags(pattern);
     for (const e of scan.errors) tagErrors.push(`${e.message} (offset ${e.offset})`);
     const lit = tagsAsCharacters(pattern, scan);
     ruleSource = lit.text;
     origin = lit.origin;
-    compileSrc = scan.parts.map((p) => (p.t === 'text' ? p.s : p.tag.kind === 'output' ? TAG_PLACEHOLDER : '')).join('');
   }
   const unicode = flags.includes('u');
   const own = compileFlags(flags);
   let syntaxError: string | undefined;
   let uSyntaxError: string | undefined;
   try {
-    new RegExp(compileSrc, own);
+    new RegExp(ruleSource, own);
   } catch (e) {
     syntaxError = (e as Error).message;
   }
   if (syntaxError === undefined && !unicode) {
     try {
-      new RegExp(compileSrc, own + 'u');
+      new RegExp(ruleSource, own + 'u');
     } catch (e) {
       uSyntaxError = (e as Error).message;
     }
@@ -555,11 +571,15 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
   if (syntaxError === undefined && tagErrors.length === 0) {
     if (uSyntaxError !== undefined) reasons.push({ rule: 'syntax', message: `the pattern is not valid under the u flag (${uSyntaxError})` });
     for (const n of parser.newer) reasons.push({ rule: 'syntax', message: `${n} is newer than ECMAScript 2018` });
+    // W2-29: `\p`, `\P`, `\u{…}` mean something else without `u`; the pattern's own flags must include it.
+    for (const off of parser.uEscapes) {
+      reasons.push({ rule: 'syntax', message: `the escape ${ruleSource.slice(off, off + 2)} depends on the u flag, which the pattern's own flags lack`, offset: at(off) });
+    }
   }
 
   // Rule 1.
   if (ruleSource.length > MAX_PORTABLE_LENGTH) {
-    reasons.push({ rule: 1, message: `the pattern is ${ruleSource.length} UTF-16 code units long, each tag counted as one (at most ${MAX_PORTABLE_LENGTH})` });
+    reasons.push({ rule: 1, message: `the pattern is ${ruleSource.length} UTF-16 code units long, each output tag counted as one (at most ${MAX_PORTABLE_LENGTH})` });
   }
 
   // Rules 2 and 4, and the repetition holes.
@@ -589,8 +609,10 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
         seen.add(f);
       }
     }
-    if (isUnbounded(q) && g.alts.length === 1 && g.alts[0]!.length === 1 && !g.alts[0]![0]!.quant && isBroadAtom(g.alts[0]![0]!.atom)) {
-      holes.push({ kind: 'group_wrapped_wildcard', message: `${q.raw} on a group holding only a wildcard is not counted as a broad wildcard by rule 3`, offset: at(t.start) });
+    // Shapes close to a group-wrapped wildcard that rule 3 does not count (R3-10): every alternative one broad atom
+    // (or group-wrapped one) under a bounded quantifier or none, as in `(.{2})*`, `(.?)*`, `(.|\s)*`.
+    if (isUnbounded(q) && !isLookaround(g) && !wrapsBroad(t.atom) && g.alts.every((alt) => alt.length === 1 && !isUnbounded(alt[0]!.quant) && (isBroadAtom(alt[0]!.atom) || wrapsBroad(alt[0]!.atom)))) {
+      holes.push({ kind: 'group_wrapped_wildcard', message: `${q.raw} on a group holding only wildcards, not in the one shape rule 3 counts, is not a broad wildcard`, offset: at(t.start) });
     }
   });
 

@@ -3,9 +3,11 @@
 //
 // The portable profile checker and the find/replace scanners (MORS Preset 0.1 §7.1, §10.3, §10.4, flags §9.4/§10;
 // lead's note D-275). A table of patterns with the rules each one breaks (rule numbers of §10.4, applied literally
-// after replacing each `{{ … }}` tag by one literal character, R2; `syntax` = not valid under the `u` flag or newer
-// than ES2018, R15), rule 2 on every outer quantifier whose maximum is over 1 (R1), rule 4 on every braced number
-// (R6), the holes reported without failing, flag sets for transforms and captures, and tags refused. Then literal
+// after replacing each `{{ … }}` output tag by one literal character and each comment tag by nothing, D-8; `syntax` =
+// not valid under the `u` flag, newer than ES2018, R15, or `\p`/`\P`/`\u{…}` without `u` in the own flags, W2-29),
+// rule 2 on every outer quantifier whose maximum is over 1 (R1), rule 3 on group-wrapped wildcards (W2-32, R3-10),
+// rule 4 on every braced number (R6), the holes reported without failing, flag sets for transforms and captures, and
+// tags refused where an atom may not stand (W2-26, R3-5..R3-7). Then literal
 // insertion: every escaped value matches itself, with and without `u`; comment tags end at the first `}}` (N-10.3-1).
 import { describe, expect, test } from 'bun:test';
 import { checkFlags, checkPortable, type PatternKind, type PortableHole } from '../../src/mors/preset/regex/portable.ts';
@@ -54,8 +56,9 @@ const TABLE: Row[] = [
   { p: R(501, '😀'), flags: 'gu', rules: [1] },
   { p: R(989) + '{{ chat.word }}' + R(10), rules: [], note: 'R2: the tag counts as one character' },
   { p: R(990) + '{{ chat.word }}' + R(10), rules: [1], note: 'R2: 1001 with the tag as one character' },
-  { p: R(989) + '{{// a note }}' + R(10), rules: [], note: 'R2: a comment tag counts as one character too' },
-  { p: R(990) + '{{// a note }}' + R(10), rules: [1] },
+  { p: R(989) + '{{// a note }}' + R(10), rules: [], note: 'D-8: a comment tag counts as nothing (999 units)' },
+  { p: R(990) + '{{// a note }}' + R(10), rules: [], note: 'D-8: 1000 units with the comment as nothing' },
+  { p: R(991) + '{{// a note }}' + R(10), rules: [1], note: 'D-8: 1001 units' },
   // Rule 2: nested repetition, every outer quantifier with a maximum over 1 (R1).
   { p: '(a+)+$', rules: [2] },
   { p: '(a*)*', rules: [2] },
@@ -112,11 +115,27 @@ const TABLE: Row[] = [
   { p: '.*(?=y).*', rules: [], holes: ['broad_separated_by_zero_width'] },
   { p: '(?=.*.*)x', rules: [3], note: 'adjacency inside a lookaround' },
   { p: '(?<=\\s*)\\s*x', rules: [], note: 'a lookaround is one zero-width token' },
-  { p: '(?:.)*x', rules: [], holes: ['group_wrapped_wildcard'] },
+  // W2-32: an unbounded quantifier on a group whose only content is one unquantified broad atom (R3-10).
+  { p: '(?:.)*x', rules: [], note: 'one broad wildcard' },
+  { p: '(.)*(.)*(.)*', rules: [3], note: 'W2-32: three broad wildcards, adjacent too' },
+  { p: '(.)*(.)*', rules: [3], note: 'W2-32: adjacent group-wrapped wildcards' },
+  { p: '(.)*x(.)*', rules: [], note: 'W2-32: two, not adjacent' },
+  { p: '(?:[\\s\\S])+.*', rules: [3], note: 'W2-32: adjacent to a bare one' },
+  { p: '(.)*|(.)*', rules: [], note: 'W2-32: an alternation bar separates' },
+  { p: '(?<n>.)+.*', rules: [3], note: 'W2-32: named groups count' },
+  { p: '(.)+?x(.){2,}y(.)*', rules: [3], note: 'W2-32: lazy and {n,} are unbounded' },
+  { p: '((.))*.*', rules: [3], note: 'R3-10: nested groups of that shape count' },
+  { p: '((?:.))*x((.))*y.*', rules: [3], note: 'R3-10: three, nesting included' },
+  { p: '(.{2})*.*', rules: [], holes: ['nested_bounded_repetition', 'group_wrapped_wildcard'], note: 'R3-10: a quantified inner atom is not that shape' },
+  { p: '(.?)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: 'R3-10' },
+  { p: '(.|\\s)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: 'R3-10: an alternation of broad atoms is not that shape' },
+  { p: '(.).*', rules: [], note: 'an unquantified group is not broad' },
+  { p: '(.*)*', rules: [2], note: 'rule 2, not a group-wrapped wildcard' },
   { p: '.{0,1000}.{0,1000}', rules: [], note: 'bounded: not broad' },
   { p: '.{2,}.*', rules: [3], note: '{n,} on . is broad' },
   { p: '.*{{ chat.x }}.*', rules: [], note: 'R2: the tag is one literal character between them' },
-  { p: '.*{{// c }}.*', rules: [], note: 'R2: a comment tag too (literal reading)' },
+  { p: '.*{{// c }}.*', rules: [3], note: 'D-8: a comment tag is nothing, so the two are adjacent' },
+  { p: '.*{{// c }}x.*', rules: [] },
   { p: '({{ chat.x }}+)+', rules: [2], note: 'R2: a quantified tag is a quantified character' },
   { p: '\\s*{{ chat.x }}x\\s*', rules: [] },
   // Rule 4: bounds.
@@ -141,6 +160,22 @@ const TABLE: Row[] = [
   { p: 'a{{ x', rules: [], valid: false },
   { p: '{{// a comment }}abc', rules: [] },
   { p: '{{ chat.x }}+', rules: [], note: 'compiles with the value in place' },
+  // Tags only where an atom may (§10.3, W2-26; judged by the u syntax, R3-5; comment tags too, R3-6).
+  { p: '(?<{{ chat.x }}>a)', rules: [], valid: false },
+  { p: '\\k<{{ chat.x }}>(?<x>a)', rules: [], valid: false },
+  { p: 'a{2,{{ chat.x }}}', rules: [], valid: false },
+  { p: 'a{ {{ chat.x }} }', rules: [], valid: false, note: 'R3-5: under u a lone { opens quantifier braces' },
+  { p: '\\c{{ chat.x }}', rules: [], valid: false },
+  { p: '\\x{{ chat.x }}', rules: [], valid: false },
+  { p: '\\u{{ chat.x }}', rules: [], valid: false },
+  { p: '\\p{L{{ chat.x }}}', flags: 'gu', rules: [], valid: false },
+  { p: '(?{{ chat.x }}:a)', rules: [], valid: false },
+  { p: 'a{2{{// c }}}', rules: [], valid: false, note: 'R3-6: a comment tag too' },
+  { p: '({{ chat.x }}?:a)', rules: [], note: 'the tag is the group\'s first atom' },
+  { p: '(?<={{ chat.x }})a', rules: [] },
+  { p: '\\x41{{ chat.x }}', rules: [], note: 'the escape is complete' },
+  { p: 'a{2}{{ chat.x }}', rules: [] },
+  { p: 'a{{{ chat.x }}}', rules: ['syntax'], note: 'R3-7: the leftmost {{ starts the tag; its expression fails in Logic, not here' },
   // Syntax and flags.
   { p: '(abc', rules: [], valid: false },
   { p: 'a**', rules: [], valid: false },
@@ -170,6 +205,17 @@ const TABLE: Row[] = [
   { p: 'x', kind: 'capture', flags: 'imsu', rules: [] },
   { p: '{{x}}', kind: 'capture', flags: '', rules: ['syntax'], note: 'R15: literal braces compile without u but are not valid under u' },
   { p: '{{x}}', kind: 'capture', flags: 'u', rules: [], valid: false },
+  // W2-29: `\p`, `\P`, `\u{…}` need `u` in the pattern's own flags (the list read as exhaustive, R3-8).
+  { p: '\\p{L}+', rules: ['syntax'] },
+  { p: '\\P{L}', rules: ['syntax'] },
+  { p: '\\u{41}', rules: ['syntax'] },
+  { p: '[\\p{L}]', rules: ['syntax'], note: 'inside a class too' },
+  { p: '\\p{L}+', flags: 'gu', rules: [] },
+  { p: '[\\p{L}\\u{41}]', flags: 'gu', rules: [] },
+  { p: '\\u0041\\x41', rules: [], note: 'R3-8: not in the list' },
+  { p: '\\\\p{L}', rules: ['syntax'], note: 'an escaped backslash, then a lone brace (not valid under u)' },
+  { p: '\\p{L}', kind: 'capture', flags: 'i', rules: ['syntax'] },
+  { p: '\\p{L}', kind: 'capture', flags: 'iu', rules: [] },
   { p: '(\\w+)+:', kind: 'capture', flags: '', rules: [2] },
 ];
 
@@ -199,8 +245,10 @@ describe('portable profile (§10.4)', () => {
     expect(r.ruleSource).toBe('x(a+)+');
     expect(r.length).toBe(6);
     const c = checkPortable('a{{// note }}.*.*');
-    expect(c.ruleSource).toBe('ax.*.*');
+    expect(c.ruleSource).toBe('a.*.*');
     expect(c.reasons).toEqual([{ rule: 3, message: expect.any(String), offset: 15 }]);
+    // W2-29 reasons point at the backslash of the escape.
+    expect(checkPortable('{{ chat.x }}a\\p{L}').reasons).toEqual([{ rule: 'syntax', message: expect.any(String), offset: 13 }]);
   });
 
   test('group count and named groups', () => {
@@ -226,6 +274,10 @@ describe('portable profile (§10.4)', () => {
   test('broad wildcard count', () => {
     expect(checkPortable('.*a\\s+b[^]*c').broadWildcards).toBe(3);
     expect(checkPortable('(.*)|(\\d+)').broadWildcards).toBe(2);
+    // W2-32: a group-wrapped wildcard counts once (the inner atom is unquantified).
+    expect(checkPortable('(.)*x(.)*').broadWildcards).toBe(2);
+    expect(checkPortable('((.))*').broadWildcards).toBe(1);
+    expect(checkPortable('(.{2})*').broadWildcards).toBe(0);
   });
 
   test('flag sets', () => {
@@ -304,10 +356,49 @@ describe('tag scanners', () => {
     expect(scanFindTags("{{ len('}}') }}").tags.map((t) => t.expr)).toEqual(["len('}}')"]);
   });
 
-  test('tagsAsCharacters replaces each tag by one character and keeps an origin map (R2)', () => {
+  test('find: a tag stands only where an atom may (§10.3, W2-26; u syntax, R3-5)', () => {
+    const errs = (p: string) => scanFindTags(p).errors.map((e) => [e.check, e.offset]);
+    // Group names and openers.
+    expect(errs('(?<{{x}}>a)')).toEqual([['tag_in_group_name', 3]]);
+    expect(errs('(?<a{{x}}>a)')).toEqual([['tag_in_group_name', 4]]);
+    expect(errs('\\k<{{x}}>(?<x>a)')).toEqual([['tag_in_group_name', 3]]);
+    expect(errs('(?{{x}}:a)')).toEqual([['tag_in_group', 2]]);
+    expect(errs('(?i{{x}}:a)')).toEqual([['tag_in_group', 3]]);
+    // Escapes before their u form is complete.
+    expect(errs('\\c{{x}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\k{{x}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\x{{x}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\x4{{x}}')).toEqual([['tag_in_escape', 3]]);
+    expect(errs('\\u{{x}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\u00{{x}}')).toEqual([['tag_in_escape', 4]]);
+    expect(errs('\\u{{{x}}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\u{4{{x}}}')).toEqual([['tag_in_escape', 4]]);
+    expect(errs('\\p{{{x}}}')).toEqual([['tag_in_escape', 2]]);
+    expect(errs('\\P{L{{x}}}')).toEqual([['tag_in_escape', 4]]);
+    // Quantifier braces: under u a `{` that does not start a tag opens them, up to the next `}`.
+    expect(errs('a{2,{{x}}}')).toEqual([['tag_in_quantifier', 4]]);
+    expect(errs('a{{{x}},5}')).toEqual([]); // R3-7: the leftmost {{ starts the tag `{{{x}}`
+    expect(errs('a{ {{x}} }')).toEqual([['tag_in_quantifier', 3]]);
+    expect(errs('a{2 {{x}}')).toEqual([['tag_in_quantifier', 4]]);
+    // Comment tags fall under the rule too (R3-6).
+    expect(errs('a{2{{// c }}}')).toEqual([['tag_in_quantifier', 3]]);
+    expect(errs('[{{// c }}]')).toEqual([['tag_in_class', 1]]);
+    expect(errs('(?<{{// c }}n>a)')).toEqual([['tag_in_group_name', 3]]);
+    // One error per mistake, and scanning goes on after it.
+    expect(errs('(?<{{x}}>a){{y}}[{{z}}]')).toEqual([['tag_in_group_name', 3], ['tag_in_class', 17]]);
+    expect(scanFindTags('(?<{{x}}>a){{y}}').tags.map((t) => t.expr)).toEqual(['y']);
+    expect(errs('\\x{{ "}}')).toEqual([['tag_in_escape', 2]]);
+    // Atom positions: no error.
+    for (const p of ['({{x}}?:a)', '(?<={{x}})', '(?<!{{x}})', '(?={{x}})', '(?!{{x}})', '(?:{{x}})', '(?<n>{{x}})', '\\1{{x}}', '\\0{{x}}', '\\{{{x}}', '\\x41{{x}}', '\\u0041{{x}}', '\\u{41}{{x}}', '\\p{L}{{x}}', '\\cA{{x}}', '\\k<n>{{x}}', 'a{2}{{x}}', 'a{2,}{{x}}', '{{x}}{2}', '[a]{{x}}', '\\b{{x}}', '(a)|{{x}}']) {
+      expect([p, errs(p)]).toEqual([p, []]);
+      expect([p, scanFindTags(p).tags.length]).toEqual([p, 1]);
+    }
+  });
+
+  test('tagsAsCharacters replaces each output tag by one character, each comment by nothing, and keeps an origin map (D-8)', () => {
     const r = tagsAsCharacters('ab{{ x }}cd{{// c }}e');
-    expect(r.text).toBe('abxcdxe');
-    expect(r.origin).toEqual([0, 1, 2, 9, 10, 11, 20, 21]);
+    expect(r.text).toBe('abxcde');
+    expect(r.origin).toEqual([0, 1, 2, 9, 10, 20, 21]);
   });
 
   test("comment tags end at the first }} even inside quotes (§7.1, N-10.3-1)", () => {
@@ -367,6 +458,12 @@ describe('matches() literal patterns follow the same profile (R1, R6, R15)', () 
     expect(isPortableMatchPattern('(?:a+)?')).toBe(true);
     expect(isPortableMatchPattern('(?i:a)')).toBe(false);
     expect(isPortableMatchPattern('(?<x>a)|(?<x>b)')).toBe(false);
+    // W2-32 reaches matches(): group-wrapped wildcards count.
+    expect(isPortableMatchPattern('(.)*(.)*(.)*')).toBe(false);
+    expect(isPortableMatchPattern('(.)*(.)*')).toBe(false);
+    expect(isPortableMatchPattern('(.)*x(.)*')).toBe(true);
+    // W2-29 does not: matches() always runs with u, its own flags (R3-9).
+    expect(isPortableMatchPattern('\\p{L}+\\u{41}')).toBe(true);
   });
 });
 
@@ -389,7 +486,9 @@ describe('captures must be portable: the new checks reach load (R1, R6, R15)', (
     ['(\\w){2000000}', [4]],
     ['\\[MOOD\\: (\\w+)\\]', ['syntax']],
     ['(?i:MOOD) (\\w+)', ['syntax']],
-  ] as const) {
+    ['\\[MOOD: (\\p{L}+)\\]', ['syntax'], 'W2-29: \\p without u in the own flags'],
+    ['(.)*(.)*', [3], 'W2-32'],
+  ] as ReadonlyArray<readonly [string, ReadonlyArray<number | string> | null, string?]>) {
     test(`/${pattern}/ → ${rules ? JSON.stringify(rules) : 'portable'}`, () => {
       const r = loadCapture(pattern);
       if (r.status !== 'loaded') throw new Error(r.status);

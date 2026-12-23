@@ -15,8 +15,9 @@
 //   and transform `when` read only `opt` and `chat`. A block `when` is decided before evaluation (§8.1 step 4),
 //   so `source` is not bound there (rp-core reading);
 // - every output tag in a transform `find` or `replace` reads only `opt`, `chat`, `global`, `char`, `user`, with
-//   the same bans; control tags, empty tags, unterminated tags and (in `find`) tags inside a character class are
-//   load errors;
+//   the same bans; control tags, empty tags and unterminated tags are load errors, and so is a tag in `find` that
+//   stands where an atom may not (inside a character class, an escape, a group name or opener, or quantifier braces;
+//   §10.3, W2-26, judged by the `u` syntax, readings R3-5..R3-7; regex/escape.ts `scanFindTags`);
 // - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; any other
 //   use of `opt` is itself a load error in an option `when` (§4.3 rev3, W2-3: computed members `opt[x]` are
 //   `computed_option_member`, a bare `opt` as in `len(opt)` is `bare_option_root`, reading R3-1), so the
@@ -32,12 +33,14 @@
 // - a capture pattern that does not compile is `preset.invalid` (`capture_pattern`); one that compiles but is
 //   outside the portable profile (rules 1–4, or not valid under `u` / newer than ES2018: `rules` holds `syntax`,
 //   R15) is `preset.invalid` (`capture_not_portable`, D-275). Both disable the capture;
-// - a transform `find` that does not compile (output tags replaced by one literal character) is `preset.invalid`
-//   (`transform_pattern`) and disables the transform; a transform outside the profile gets `transform.not_portable`
-//   (warning) whatever its `profile` says, and still runs (D-275); a passing transform declared
-//   `profile: "native"` gets `transform.not_portable` at level info (N-10.4-1);
-// - `requires.transforms: "portable"` while some transform is not portable (invalid ones included) is
-//   `transform.not_portable` (warning) at `/requires/transforms`, `data.transforms` listing them (I5/W9).
+// - a transform `find` that does not compile (output tags replaced by one literal character, comment tags by
+//   nothing) is `preset.invalid` (`transform_pattern`) and disables the transform; a find with tag errors is not
+//   compiled again here (checkTemplates has reported it and disabled the transform); a transform outside the profile
+//   gets `transform.not_portable` (warning) whatever its `profile` says, and still runs (D-275); a passing transform
+//   declared `profile: "native"` gets `transform.not_portable` at level info (N-10.4-1);
+// - `requires.transforms: "portable"` while some valid transform is not portable is `transform.not_portable`
+//   (warning) at `/requires/transforms`, `data.transforms` listing them (I5/W9; §10.4 rev3, W2-34: an invalid
+//   transform does not count, reading R3-11).
 
 import type { Diagnostics, MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
@@ -326,17 +329,19 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     }
   });
 
-  const notPortable: string[] = [];
+  const reports: PortableReport[] = [];
   (preset.transforms ?? []).forEach((t, i) => {
     const r = checkPortable(t.find, { kind: 'transform', flags: t.flags ?? 'g' });
+    reports[i] = r;
     if (compiled?.transforms[i]) compiled.transforms[i]!.report = r;
-    if (!r.portable) notPortable.push(t.id);
     const path = `/transforms/${i}/find`;
-    // Tag errors are reported by checkTemplates (logic.parse); only a pattern that doesn't compile is left here.
-    if (r.syntaxError !== undefined || r.flagErrors.length > 0) {
+    // Tag errors are reported by checkTemplates (logic.parse) and disable the transform; with a misplaced tag left in
+    // the text the compile check means nothing, so only flag errors and a tag-free pattern that doesn't compile are
+    // reported here (one mistake, one error).
+    if (r.flagErrors.length > 0 || (r.syntaxError !== undefined && r.tagErrors.length === 0)) {
       diags.add({
         code: 'preset.invalid',
-        message: `The find pattern of transform "${t.id}" is not a valid ECMAScript pattern: ${[...r.flagErrors, r.syntaxError].filter(Boolean).join('; ')}.`,
+        message: `The find pattern of transform "${t.id}" is not a valid ECMAScript pattern: ${[...r.flagErrors, r.tagErrors.length === 0 ? r.syntaxError : undefined].filter(Boolean).join('; ')}.`,
         id: t.id,
         path,
         data: { check: 'transform_pattern' },
@@ -362,7 +367,9 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     }
   });
 
-  // I5/W9: the preset says its transforms are portable while some are not (every transform counts, invalid ones too).
+  // I5/W9: the preset says its transforms are portable while some valid one is not (§10.4, W2-34, R3-11). Built after
+  // the loop: checkTemplates and the loop above have marked every invalid transform by now.
+  const notPortable = (preset.transforms ?? []).filter((t, i) => !reports[i]!.portable && !loaded.invalid.transforms.has(i)).map((t) => t.id);
   if (preset.requires?.transforms === 'portable' && notPortable.length > 0) {
     const one = notPortable.length === 1;
     diags.add({

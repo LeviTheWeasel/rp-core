@@ -218,10 +218,38 @@ describe('§10.3 find tags are escaped literals', () => {
     expect((await displayText('aa0 a\b', ctx(l, { state: { chat: { word: '0' } } }))).text).toBe('[X] a\b');
   });
 
-  test('a tag inside a character class is a load error (rp-core reading)', () => {
+  test('a tag inside a character class is a load error (§10.3)', () => {
     const l = load([T('c', '[{{ chat.word }}]', '')], { variables: VARS });
     expect(l.diagnostics.some((d) => d.code === 'logic.parse' && (d.data as { check?: string } | undefined)?.check === 'tag_in_class')).toBe(true);
     expect(l.invalid.transforms.has(0)).toBe(true);
+  });
+
+  test('a tag where an atom may not stand is one load error at its {{ and disables the transform (§10.3, W2-26)', () => {
+    for (const [find, check, col] of [
+      ['(?<{{ chat.word }}>a)', 'tag_in_group_name', 4],
+      ['(?{{ chat.word }}:a)', 'tag_in_group', 3],
+      ['a{2,{{ chat.word }}}', 'tag_in_quantifier', 5],
+      ['\\x{{ chat.word }}', 'tag_in_escape', 3],
+      ['\\c{{ chat.word }}', 'tag_in_escape', 3],
+      ['\\u{{ chat.word }}', 'tag_in_escape', 3],
+      ['a{2{{// note }}}', 'tag_in_quantifier', 4],
+    ] as const) {
+      const l = load([T('c', find, '')], { variables: VARS, requires: { transforms: 'portable' } });
+      // One diagnostic: no compile error for the same mistake, no per-transform transform.not_portable (the
+      // transform is invalid, critic M-3) and nothing at /requires/transforms (only valid transforms count, W2-34).
+      const mine = l.diagnostics.filter((d) => d.path?.startsWith('/transforms') || d.path?.startsWith('/requires'));
+      expect([find, mine.map((d) => [d.code, d.level, d.id, d.path, `${d.pos?.line}:${d.pos?.col}`, (d.data as { check?: string } | undefined)?.check])]).toEqual([
+        find,
+        [['logic.parse', 'error', 'c', '/transforms/0/find', `1:${col}`, check]],
+      ]);
+      expect(l.invalid.transforms.has(0)).toBe(true);
+    }
+  });
+
+  test('at run time the old silent meanings are gone: a valid tag next to an escape is an atom of its own', async () => {
+    // `\x41` is complete, so the tag after it is an atom: the value is matched literally after "A".
+    const l = clean([T('x', '\\x41{{ chat.word }}', '<$&>')], { variables: VARS });
+    expect((await displayText('A2 A', ctx(l, { state: { chat: { word: '2' } } }))).text).toBe('<A2> A');
   });
 });
 
@@ -394,9 +422,40 @@ describe('§10.4 budget and portability', () => {
     expect(load([T('fine', 'c', 'C')], { requires: { transforms: 'portable' } }).diagnostics.filter((d) => d.code === 'transform.not_portable')).toEqual([]);
   });
 
+  test('requires.transforms "portable" counts only valid transforms (§10.4, W2-34, R3-11)', () => {
+    const invalid = [
+      // Invalid through its `when` (a load error there); the per-transform warning stays.
+      T('bad_when', '(a+)+', 'X', { when: 'turn.x' }),
+      // A duplicate id: the second one is invalid.
+      T('dup', 'c', 'C'),
+      T('dup', '(b+)+', 'X'),
+      // A find that does not compile, and one with a misplaced tag.
+      T('broken', '(a+)+(', 'X'),
+      T('tagged', '(a+)+{2,{{ chat.word }}}', 'X'),
+    ];
+    const l = load(invalid, { variables: VARS, requires: { transforms: 'portable' } });
+    expect(l.diagnostics.filter((d) => d.path === '/requires/transforms')).toEqual([]);
+    expect([...l.invalid.transforms].sort()).toEqual([0, 2, 3, 4]);
+    expect(l.diagnostics.filter((d) => d.code === 'transform.not_portable').map((d) => [d.id, d.path])).toEqual([
+      ['bad_when', '/transforms/0/find'],
+      ['dup', '/transforms/2/find'],
+    ]);
+    // One valid transform that is not portable brings the requires-level warning back, listing only that one.
+    const more = load([...invalid, T('valid', '(c+)+', 'X')], { variables: VARS, requires: { transforms: 'portable' } });
+    const req = more.diagnostics.filter((d) => d.path === '/requires/transforms');
+    expect(req.map((d) => [d.code, d.level, d.data])).toEqual([['transform.not_portable', 'warning', { requires: 'portable', transforms: ['valid'] }]]);
+    // A disabled transform is still a valid one, so it counts.
+    const off = load([T('off', '(c+)+', 'X', { enabled: false })], { requires: { transforms: 'portable' } });
+    expect(off.diagnostics.filter((d) => d.path === '/requires/transforms').map((d) => (d.data as { transforms: string[] }).transforms)).toEqual([['off']]);
+  });
+
   test('a find that does not compile with its tag values in is skipped for that message with transform.error (TR6)', async () => {
-    // Load compiles `(?<x>a)` (the tag as one character); at run time the value is a group, `(?<(?:mood)>a)`.
-    const l = clean([T('named', '(?<{{ chat.word }}>a)', 'X'), T('next', 'a', 'B')], { variables: VARS });
+    // Since W2-26 no find that passes load fails to compile at run time (a tag stands only where an atom may, its
+    // value is one escaped atom, comments are nothing in both), so the defensive path is reached through a compiled
+    // find edited after load: `(?<` + tag + `>a)` builds `(?<(?:mood)>a)`.
+    const l = clean([T('named', '{{ chat.word }}', 'X'), T('next', 'a', 'B')], { variables: VARS });
+    const scan = l.compiled!.transforms[0]!.find!.scan;
+    scan.parts = [{ t: 'text', s: '(?<', offset: 0 }, scan.parts[0]!, { t: 'text', s: '>a)', offset: 15 }];
     const diags = new Diagnostics();
     const r = await applyEffect('display', [{ input: 'assistant', text: 'aa', id: 'm1' }], ctx(l, { state: { chat: { word: 'mood' } }, diagnostics: diags }));
     expect(r.texts).toEqual(['BB']);
