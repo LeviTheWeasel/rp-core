@@ -17,16 +17,20 @@
 // - every output tag in a transform `find` or `replace` reads only `opt`, `chat`, `global`, `char`, `user`, with
 //   the same bans; control tags, empty tags and unterminated tags are load errors, and so is a tag in `find` that
 //   stands where an atom may not (inside a character class, an escape, a group name or opener, or quantifier braces;
-//   §10.3, W2-26, judged by the `u` syntax, readings R3-5..R3-7; regex/escape.ts `scanFindTags`);
+//   §10.3 rev 4, P3-16: judged by the `u` syntax, comments included; §7.1 rev 4, P3-18: in a run of three or more `{`
+//   the leftmost `{{` starts the tag; regex/escape.ts `scanFindTags`);
 // - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; any other
 //   use of `opt` is itself a load error in an option `when` (§4.3 rev3, W2-3: computed members `opt[x]` are
-//   `computed_option_member`, a bare `opt` as in `len(opt)` is `bare_option_root`, reading R3-1), so the
-//   resolver's run-time cycle guard is never reached by a valid option. One diagnostic per strongly connected component: `data.cycle` is one walk through it, `data.members`
-//   every option in it.
+//   `computed_option_member`, a bare `opt` as in `len(opt)` is `bare_option_root`, §4.3 rev 4), so the resolver's
+//   run-time cycle guard is never reached by a valid option. One diagnostic per strongly connected component:
+//   `data.cycle` is one walk through it, `data.members` every option in it;
+// - every unit (block content and `when`, option `when`, capture and transform `when`, find and replace tags) gets the
+//   §4.1 lint (rev 4, P3-30/D-6): `==` / `!=` between a multi-select `opt.<id>` and a string literal is a
+//   `logic.type` warning at the operator (reading R4-13), and leaves the item valid.
 // All of these are `logic.parse` errors (§14) with the item id, a JSON pointer and a position in the string; a
 // static option cycle is `preset.invalid` with `data.check: "option_cycle"`. The item they occur in is marked
-// invalid: blocks are skipped, options read as inactive, captures and transforms are disabled (rp-core reading
-// where §7.8 names only blocks). A `#set` with key segments into a variable declared as neither `map` nor `any`
+// invalid (§7.8: an item is invalid when an engine that runs the preset skips it, "a load error in one of its
+// expressions or templates"): blocks are skipped, options read as inactive, captures and transforms are disabled. A `#set` with key segments into a variable declared as neither `map` nor `any`
 // is a `logic.type` lint (`data.check: "set_var_type"`), as the capture `var` lint in load.ts.
 //
 // Patterns (`checkPatterns`, §9.4, §10.4; the profile itself is regex/portable.ts):
@@ -39,8 +43,8 @@
 //   gets `transform.not_portable` (warning) whatever its `profile` says, and still runs (D-275); a passing transform
 //   declared `profile: "native"` gets `transform.not_portable` at level info (N-10.4-1);
 // - `requires.transforms: "portable"` while some valid transform is not portable is `transform.not_portable`
-//   (warning) at `/requires/transforms`, `data.transforms` listing them (I5/W9; §10.4 rev3, W2-34: an invalid
-//   transform does not count, reading R3-11).
+//   (warning) at `/requires/transforms`, `data.transforms` listing them (I5/W9; §10.4: "while a valid transform
+//   isn't", so an invalid transform does not count).
 
 import type { Diagnostics, MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
@@ -48,6 +52,7 @@ import { compileExpr, compileTemplate, type CompiledExpr, type CompiledTemplate,
 import { lineStarts, posAt as logicPosAt } from './logic/eval.ts';
 import { parseReplaceTemplate, scanFindTags, type FindTemplate, type ReplaceTemplatePart, type TagScanError } from './regex/escape.ts';
 import { checkPortable, type PortableReport } from './regex/portable.ts';
+import { choiceBounds } from './options.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
 
@@ -157,6 +162,9 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
   const { preset } = loaded;
   const chatVars = [...loaded.variables.chat.keys()];
   const choiceOptions = loaded.options.filter((d) => d.option.type === 'choice').map((d) => d.id);
+  // §4.1 (rev 4): multi-select options for the equality lint. Reading R4-13: an option counts by its declared max
+  // (max(1, min) when absent), also when the option is itself invalid (`choice_range`).
+  const multiOptions = loaded.options.filter((d) => d.option.type === 'choice' && choiceBounds(d.option).max > 1).map((d) => d.id);
   const compiled: CompiledPreset = { blocks: [], options: new Map(), captures: [], transforms: [] };
   loaded.compiled = compiled;
 
@@ -174,7 +182,7 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
     extra: Partial<StaticContext> = {},
     at?: { offset: number; lineStarts: number[] },
   ): { unit: CompiledExpr; bad: boolean } => {
-    const r = compileExpr(src, { id, path, ...(at ? { at } : {}), check: { kind, choiceOptions, isPortable: isPortableMatchPattern, ...(kind === 'condition' ? { wrapper: false } : {}), ...extra } });
+    const r = compileExpr(src, { id, path, ...(at ? { at } : {}), check: { kind, choiceOptions, multiOptions, isPortable: isPortableMatchPattern, ...(kind === 'condition' ? { wrapper: false } : {}), ...extra } });
     return { unit: r.expr, bad: report(r.diagnostics) };
   };
 
@@ -193,7 +201,7 @@ export function checkTemplates(loaded: LoadedPreset, diags: Diagnostics): void {
       const r = compileTemplate(b.content, {
         id: b.id,
         path,
-        check: { kind: 'template', chatVars, choiceOptions, wrapper: b.source !== undefined, isPortable: isPortableMatchPattern },
+        check: { kind: 'template', chatVars, choiceOptions, multiOptions, wrapper: b.source !== undefined, isPortable: isPortableMatchPattern },
       });
       unit.content = r.template;
       bad = report(r.diagnostics) || bad;
@@ -349,9 +357,10 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
       loaded.invalid.transforms.add(i);
       return;
     }
-    // Reading R3-17: a transform whose `find` has a load error (a misplaced or malformed tag; flag and compile
-    // errors are reported above) gets no portable verdict, although §10.4 says validators report every transform
-    // that fails the checks; a transform invalid for another reason (its `when`, a duplicate id) keeps its report.
+    // §10.4 (rev 4, R3-17): every transform that fails the portable checks is reported, valid or not, "except one
+    // whose `find` cannot be checked: a tag where an atom may not stand, a control, empty or unterminated tag, or a
+    // pattern that does not compile". A transform invalid for another reason (its `when`, a duplicate id) keeps its
+    // report.
     if (!r.valid) return;
     if (!r.portable || t.profile === 'native') {
       const message = !r.portable
@@ -363,6 +372,8 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
         ...(r.portable ? { level: 'info' as const } : {}),
         message,
         id: t.id,
+        // §14 (rev 4, P3-31): the `find` string for a pattern problem. A passing transform declared native is not a
+        // pattern problem, so its info stays at `/profile` (rp-core's choice; reported in the feedback).
         path: !r.portable ? path : `/transforms/${i}/profile`,
         ...(r.reasons[0]?.offset !== undefined ? { pos: logicPosAt(lineStarts(t.find), r.reasons[0].offset) } : {}),
         data: { portable: r.portable, rules: r.reasons.map((x) => x.rule), ...(t.profile !== undefined ? { declared: t.profile } : {}) },
@@ -370,7 +381,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     }
   });
 
-  // I5/W9: the preset says its transforms are portable while some valid one is not (§10.4, W2-34, R3-11). Built after
+  // I5/W9: the preset says its transforms are portable while some valid one is not (§10.4). Built after
   // the loop: checkTemplates and the loop above have marked every invalid transform by now.
   const notPortable = (preset.transforms ?? []).filter((t, i) => !reports[i]!.portable && !loaded.invalid.transforms.has(i)).map((t) => t.id);
   if (preset.requires?.transforms === 'portable' && notPortable.length > 0) {

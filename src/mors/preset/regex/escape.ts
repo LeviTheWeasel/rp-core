@@ -125,7 +125,7 @@ const HEX = /[0-9a-fA-F]/;
 /**
  * Scans a transform `find` pattern for `{{ … }}` tags (§10.3). A tag may stand only where an atom may; a tag
  * anywhere else is a load error, judged by the syntax rules of the `u` flag whatever the pattern's own flags
- * (reading R3-5), so that a position means the same in every pattern:
+ * (§10.3 rev 4, P3-16), so that a position means the same in every pattern:
  * - inside a character class (`tag_in_class`);
  * - inside an escape before its `u` form is complete (`tag_in_escape`): directly after `\c`, `\k`, `\p` or `\P`;
  *   after `\x` with fewer than two hex digits; after `\u` with fewer than four, or anywhere inside `\u{…}`,
@@ -134,8 +134,9 @@ const HEX = /[0-9a-fA-F]/;
  *   content starts, as in `(?{{ x }}:…)` (`tag_in_group`);
  * - inside quantifier braces (`tag_in_quantifier`): under `u` an unescaped `{` that does not start a tag always
  *   opens a braced quantifier, which runs to the next `}` (or to the end of the pattern).
- * Comment tags fall under the same rule (reading R3-6). In a run of three or more braces the leftmost `{{` starts the
- * tag (§7.1; reading R3-7: `a{{{ n }}}` is the tag `{{{ n }}` and an expression error). One misplaced tag gives one
+ * Comment tags fall under the same rule (§10.3: "A tag of any kind, comments included"). In a run of three or more
+ * braces the leftmost `{{` starts the tag (§7.1 rev 4, P3-18: `a{{{ n }}}` is the tag `{{{ n }}` and an expression
+ * error). One misplaced tag gives one
  * error at its `{{`, and the tag is skipped (it stays pattern text; the transform is invalid anyway).
  */
 export function scanFindTags(find: string): FindTemplate {

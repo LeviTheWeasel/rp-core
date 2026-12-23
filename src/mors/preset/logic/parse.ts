@@ -10,14 +10,16 @@
 // applies to names, calls, lists and parenthesised expressions, not to literals: `1.x` and `'abc'[0]` are parse
 // errors at the `.` or `[` (§7.2, item G27; the position is an rp-core reading).
 //
-// Readings (feedback items): after `.` a member name may be a reserved word (`opt.in`); sums, products,
-// concatenations and `and`/`or` are n-ary chains, so a long chain is not deep; the nesting depth of §7.8 counts
-// nested groups (parentheses, list and index brackets, call arguments, ternary branches, prefix operators);
-// an expression nested deeper than 64 parses to a `too_deep` node that fails with `logic.limit` when it is
+// After `.` a member name may be a reserved word (`opt.in`; a reading, feedback item). Sums, products,
+// concatenations and `and`/`or` are n-ary chains, so a long chain is not deep; the nesting depth counts what §7.8
+// (rev 4, D-4) lists: parentheses, list and index brackets, call arguments, ternary branches, and the operand of a
+// prefix `-` or `not`; an expression nested deeper than 64 parses to a `too_deep` node that fails with `logic.limit` when it is
 // evaluated, as §7.8 makes limits runtime errors. `matches()` patterns given as a literal must compile as an
 // ECMAScript pattern with the `u` flag (the flag `matches` runs with), must use no lookaround and no
-// backreferences (§7.5, item N-7.5-1) and no number above 1,000 in a braced quantifier (§7.5 rev3, N-7.5-4); the
-// §10.4 portable check of a literal pattern is checkStatic's.
+// backreferences (§7.5, item N-7.5-1), no number above 1,000 in a braced quantifier (§7.5 rev3, N-7.5-4) and no
+// product above 1,000 along a chain of nested braced quantifiers (§7.5 rev 4, D-RE2; functions.ts repeatCountError);
+// the §10.4 portable check of a literal pattern is checkStatic's. End-of-input errors point just after the last
+// character that is not whitespace (§14 rev 4, P3-11).
 
 import { compileError, FUNCTION_ARITY, translatePattern } from './functions.ts';
 import type { Value } from './values.ts';
@@ -62,7 +64,7 @@ export type Expr =
   /**
    * A name and its member/index chain. `local` = a loop variable or `loop`, not a §7.3 root. `next` (roots only) is
    * the offset of the token right after the name (the end-of-input offset when the name is last): where a bare
-   * `opt` in an option `when` is reported (§4.3, reading R3-1).
+   * `opt` in an option `when` is reported (§4.3).
    */
   | { k: 'path'; root: string; local: boolean; segs: Seg[]; pos: number; next?: number }
   /** A member/index chain on something that is not a name (a call, a literal, a parenthesis). */
@@ -159,7 +161,12 @@ function tokenize(src: string, base: number): Tok[] {
     }
     throw new Fail(pos, `unexpected character ${JSON.stringify(c)}`);
   }
-  toks.push({ t: 'eof', pos: base + src.length });
+  // §14 (rev4, P3-11): an error at the end of an expression points just after its last character that is not
+  // whitespace, so trailing whitespace (`"opt "`, `"1 + "`) does not move the end-of-input position. Whitespace is the
+  // tokenizer's own test above; an all-whitespace source ends at `base`.
+  let end = src.length;
+  while (end > 0 && /\s/.test(src[end - 1] as string)) end--;
+  toks.push({ t: 'eof', pos: base + end });
   return toks;
 }
 
@@ -508,6 +515,9 @@ class Parser {
             this.errors.push({ offset: p.pos, message: `matches() pattern uses ${t.detail}, which matches() does not allow (it must run in linear time)` });
           } else if (!t.ok && t.reason === 'count_too_large') {
             this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows at most 1,000 in a braced quantifier` });
+          } else if (!t.ok && t.reason === 'product_too_large') {
+            // §7.5 (rev 4, D-RE2): the product rule, checked at load for a literal (logic.parse at the literal).
+            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows a product of at most 1,000` });
           }
         }
       }

@@ -225,7 +225,7 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
     invalid: ['transform:tr'],
   },
   {
-    name: 'a comment tag inside an escape (W2-26, R3-6)',
+    name: 'a comment tag inside an escape (W2-26, §10.3 rev 4)',
     edit: (d) => (d.transforms = [transform({ find: '\\x4{{// note }}1' })]),
     diags: ['error logic.parse tr /transforms/0/find 1:4 tag_in_escape'],
     invalid: ['transform:tr'],

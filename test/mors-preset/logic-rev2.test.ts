@@ -206,7 +206,7 @@ describe('I3: computed opt members in an option when are a load error (§4.3)', 
   test('named members, and indexing into a named member, stay legal', () => {
     expect(check("opt.a and opt.l[0] == 'x' and opt.m['k']").diagnostics).toEqual([]);
   });
-  test('a bare opt is a load error too since rev3 (W2-3; reading R3-1: at the token after it)', () => {
+  test('a bare opt is a load error too since rev3 (W2-3; §4.3: at the token after it)', () => {
     expect(check('len(opt) > 0').diagnostics.map((d) => [d.code, d.pos?.col, (d.data as { check?: string }).check])).toEqual([
       ['logic.parse', 8, 'bare_option_root'],
     ]);

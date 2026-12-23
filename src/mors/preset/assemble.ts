@@ -18,7 +18,9 @@
 //    never reported (P63-1, P63-3): an explicit `lore` block naming one takes its entries (P63-4, reading A),
 //    otherwise they ride the `author_note` source (top, note, bottom joined by "\n", empty parts left out; P63-2);
 //    either way they are dropped, without a diagnostic, when the host leaves the note out (`author_note` null or
-//    absent; P63-5, P63-6).
+//    absent; P63-5, P63-6). Which entries are dropped is decided before the prompt transforms run, and dropped
+//    entries are not transformed (§6.3 rev 4, P63-12). An entry whose text is "" at join time (after the transforms)
+//    is not joined (Lore §5; reading R4-3).
 // 4. Run decisions (§5.1), before anything is evaluated: `on` (`generation_type`), the block toggle (`toggle_off`),
 //    `when` (`when_false`), read against the snapshot only. Invalid blocks (§7.8) never run (`invalid`).
 // 5. Evaluation in three passes (early, normal, late), document order inside a pass, one draw stream. Sources are
@@ -614,10 +616,31 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   const anchorNames = (Object.keys(lore.anchors ?? {}) as SlotName[]).sort((x, y) => anchorRank(x) - anchorRank(y) || compareCodePoints(x, y));
   for (const a of anchorNames) slots.push({ anchor: a, entries: lore.anchors![a] ?? [] });
   for (const o of Object.keys(lore.named ?? {}).sort(compareCodePoints)) slots.push({ anchor: 'named', outlet: o, entries: lore.named![o] ?? [] });
-  // Every entry text (anchors, outlets, at depth) gets name substitution, then the prompt transforms.
-  const loreTexts: Array<{ entry: LoreEntry; text: string }> = [];
-  for (const s of slots) for (const e of s.entries) loreTexts.push({ entry: e, text: names(e.content) });
-  for (const e of lore.at_depth ?? []) loreTexts.push({ entry: e, text: names(e.content) });
+  const isAppendSlot = (a: string): a is LoreAppendSlot => (LORE_APPEND_SLOTS as readonly string[]).includes(a);
+  const isNoteSlot = (a: string): a is AuthorNoteSlot => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(a);
+  const isPlaced = (s: LoreSlot): boolean => (s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor));
+  const characterAnchor = placedAnchors.has('after_character') || placedAnchors.has('before_character');
+  // §6.3 (rev 4, P63-12): "Entries that are dropped are not transformed", so the drop set is decided before the
+  // prompt transforms run: a named outlet that is not placed; an Author's Note slot while the note is left out
+  // (placed by a block or not); an ordinary anchor that is not placed when neither character anchor is placed (no
+  // fallback). An ordinary anchor that falls back is not dropped. The append slots are never dropped (§6.3 "never
+  // unplaced"), nor Author's Note slots riding a note that is in, even when no valid block reads the field or the
+  // source: they are transformed and their text goes nowhere (a reading; feedback). At-depth entries are never dropped.
+  const dropped = (s: LoreSlot): boolean =>
+    s.anchor === 'named' ? !isPlaced(s) : isNoteSlot(s.anchor) ? noteText === null : !isAppendSlot(s.anchor) && !isPlaced(s) && !characterAnchor;
+  // Every entry text that is delivered (anchors, outlets, at depth) gets name substitution, then the prompt
+  // transforms. `index` is the entry's place in the full list (slots in order, then at depth), dropped entries
+  // included, so `lore:<index>` refs do not shift when entries are dropped.
+  const loreTexts: Array<{ entry: LoreEntry; text: string; index: number }> = [];
+  let entryIndex = 0;
+  for (const s of slots) {
+    const drop = dropped(s);
+    for (const e of s.entries) {
+      if (!drop) loreTexts.push({ entry: e, text: names(e.content), index: entryIndex });
+      entryIndex++;
+    }
+  }
+  for (const e of lore.at_depth ?? []) loreTexts.push({ entry: e, text: names(e.content), index: entryIndex++ });
 
   // Prompt transforms on history and lore (one batch).
   // Default: transforms.ts with the assembly's snapshot for every message (createPromptTransforms takes per-message states).
@@ -634,8 +657,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (m.id !== undefined) t.id = m.id;
     targets.push(t);
   });
-  loreTexts.forEach((l, i) => {
-    const t: PromptTransformTarget = { kind: 'lore', input: 'lore', text: l.text, distance: null, index: i };
+  loreTexts.forEach((l) => {
+    const t: PromptTransformTarget = { kind: 'lore', input: 'lore', text: l.text, distance: null, index: l.index };
     if (l.entry.id !== undefined) t.id = l.entry.id;
     targets.push(t);
   });
@@ -656,7 +679,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   const slotText = new Map<string, string[]>();
   const slotKey = (anchor: string, outlet?: string): string => (anchor === 'named' ? `named:${outlet}` : anchor);
   for (const s of slots) {
-    const texts = s.entries.map(() => loreOut[li++]!);
+    // A dropped slot has no texts (its entries were not transformed); the report below counts its entries.
+    const texts = dropped(s) ? [] : s.entries.map(() => loreOut[li++]!);
     slotText.set(slotKey(s.anchor, s.outlet), texts);
   }
   const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
@@ -669,9 +693,6 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   const anchorTexts = new Map<string, string[]>();
   const appendTexts: Record<LoreAppendSlot, string[]> = { personality_append: [], scenario_append: [] };
   const noteSlotTexts: Record<AuthorNoteSlot, string[]> = { author_note_top: [], author_note_bottom: [] };
-  const isAppendSlot = (a: string): a is LoreAppendSlot => (LORE_APPEND_SLOTS as readonly string[]).includes(a);
-  const isNoteSlot = (a: string): a is AuthorNoteSlot => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(a);
-  const isPlaced = (s: LoreSlot): boolean => (s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor));
   for (const s of slots) {
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
@@ -693,13 +714,15 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (isPlaced(s) || isAppendSlot(s.anchor) || isNoteSlot(s.anchor)) continue;
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
-    if (texts.length === 0) continue;
-    const count = `${texts.length} ${texts.length === 1 ? 'entry is' : 'entries are'}`;
+    // Counted on the slot's entries: a dropped slot has no transformed texts (P63-12).
+    const n = s.entries.length;
+    if (n === 0) continue;
+    const count = `${n} ${n === 1 ? 'entry is' : 'entries are'}`;
     if (s.anchor === 'named') {
       diags.add({
         code: 'lore.unbound_anchor',
         message: `The preset places no outlet "${s.outlet}"; its ${count} dropped (named outlets are never moved).`,
-        data: { anchor: 'named', outlet: s.outlet!, fallback: null, entries: texts.length },
+        data: { anchor: 'named', outlet: s.outlet!, fallback: null, entries: n },
       });
       continue;
     }
@@ -709,18 +732,22 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       message:
         to === null
           ? `The preset places no lore at ${key} and no character anchor; its ${count} dropped.`
-          : `The preset places no lore at ${key}; its ${texts.length === 1 ? 'entry goes' : 'entries go'} to ${to}.`,
-      data: { anchor: s.anchor, fallback: to, entries: texts.length },
+          : `The preset places no lore at ${key}; its ${n === 1 ? 'entry goes' : 'entries go'} to ${to}.`,
+      data: { anchor: s.anchor, fallback: to, entries: n },
     });
     if (to !== null) anchorTexts.set(to, [...(anchorTexts.get(to) ?? []), ...texts]);
   }
+  // Lore §5: an entry whose content is empty "is not joined into its slot's text". Reading R4-3: emptiness is judged
+  // at join time, after name substitution and prompt transforms, so an entry a transform empties is left out too
+  // (no stray joiner); "empty" is "", whitespace counts as text.
+  const joinEntries = (texts: readonly string[]): string => texts.filter((t) => t !== '').join(joiner);
   // Card fields with the append slots (§6.3): the field after its name substitution, then "\n\n" and the slot's text
   // (its entries already substituted and transformed, joined by the joiner) when the field is not empty after trimming
   // (P63-7, P63-8); otherwise the slot's text alone. A slot text that is empty after trimming appends nothing, as
   // empty Author's Note parts are left out (P63-2). Nothing is substituted twice (P63-10). The `card` root is
   // rebuilt here, before any `when` or content reads it (steps 4 and 5).
   const withAppend = (field: string, texts: string[]): string => {
-    const text = texts.join(joiner);
+    const text = joinEntries(texts);
     return text.trim() === '' ? field : field.trim() === '' ? text : `${field}\n\n${text}`;
   };
   const personalityText = withAppend(names(card.personality ?? ''), appendTexts.personality_append);
@@ -731,7 +758,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   const authorNoteText =
     noteText === null
       ? ''
-      : [noteSlotTexts.author_note_top.join(joiner), noteText, noteSlotTexts.author_note_bottom.join(joiner)].filter((t) => t.trim() !== '').join('\n');
+      : [joinEntries(noteSlotTexts.author_note_top), noteText, joinEntries(noteSlotTexts.author_note_bottom)].filter((t) => t.trim() !== '').join('\n');
 
   // History messages (after prompt transforms).
   const historyBlock = loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? loaded.historyBlock : undefined;
@@ -836,7 +863,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       case 'memory':
         return input.memory ?? '';
       case 'lore':
-        return (anchorTexts.get(slotKey(s.anchor, s.outlet)) ?? []).join(joiner);
+        return joinEntries(anchorTexts.get(slotKey(s.anchor, s.outlet)) ?? []);
       case 'channel': {
         const ch = input.channels;
         if (ch && Object.hasOwn(ch, s.name) && typeof ch[s.name] === 'string') return ch[s.name]!;

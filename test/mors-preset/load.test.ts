@@ -45,7 +45,7 @@ const checks = (l: LoadedPreset | PresetLoad): string[] => {
 const only = (l: LoadedPreset, check: string): MorsDiagnostic[] => l.diagnostics.filter((d) => d.data?.check === check);
 
 describe('refusals before the schema', () => {
-  // §14 rev3 lists no check name for these two; rp-core reports `schema` (reading R3-14); `status` tells them apart.
+  // §14 (rev 4): `schema` covers a file that is not JSON or not a MORS preset; `status` tells them apart.
   test('not JSON', () => {
     const r = loadPresetText('{ "format": "mors.preset", ');
     expect(r.status).toBe('not_json');
@@ -623,8 +623,22 @@ describe('§13 derived profiles (W7)', () => {
     expect(load(sup).diagnostics.filter((x) => x.code === 'preset.profiles')).toEqual([]);
     const noHooks = { checkTemplates: () => {}, checkPatterns: () => {} };
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}"), noHooks)).toEqual(['core', 'logic']);
-    // A unit with a load error still counts for what it uses.
-    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core', 'logic']);
+    // §13 rev 4 (D4-4, reading R4-1): a template or expression that does not parse adds nothing of its own; a parser
+    // error is a syntax error, an unknown root or function, an arity error. A static-rule error still counts.
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ 1 + }}"))).toEqual(['core']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{#each x in [1]}}{{ x }}{{/each}}{{#if}}"))).toEqual(['core']);
+    expect(profiles((d) => void (d.blocks[0].when = "roll('2d6') > 3"))).toEqual(['core', 'logic']); // random_in_condition: static
+    expect(profiles((d) => void (d.blocks[0].when = "roll('2d6') >"))).toEqual(['core']);
+    // An item still counts by presence when its unit does not parse (a transform), and each tag is its own expression.
+    expect(
+      profiles((d) => void (d.transforms = [{ id: 't', find: "{{ chat.a }}{{ 1 + }}", inputs: ['assistant'], effects: ['display'] }])),
+    ).toEqual(['core', 'logic', 'state', 'transforms']);
+    expect(
+      profiles((d) => void (d.transforms = [{ id: 't', find: "x", replace: "{{ chat.a ~ }}", inputs: ['assistant'], effects: ['display'] }])),
+    ).toEqual(['core', 'transforms']);
+    // Without the default hooks the units are compiled here and the same rule holds.
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ 1 + }}"), noHooks)).toEqual(['core']);
   });
 });
 

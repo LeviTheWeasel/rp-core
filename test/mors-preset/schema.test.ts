@@ -225,7 +225,7 @@ const BROKEN: [string, Mutate, string][] = [
   ['capture var outside chat', (d) => (d.captures[0].ops[0].var = 'turn.mood'), '/captures/0/ops/0'],
   ['capture set without value', (d) => delete d.captures[0].ops[0].value, '/captures/0/ops/0'],
   ['capture add with as', (d) => (d.captures[0].ops[0] = { op: 'add', var: 'chat.visits', value: '$1', as: 'number' }), '/captures/0/ops/0'],
-  // N-9.4-4: `as` on `append` fails the schema; the file is then refused whole (reading R3-13, state.test.ts).
+  // N-9.4-4: `as` on `append` fails the schema; the file is then refused whole (§7.8, state.test.ts).
   ['capture append with as', (d) => (d.captures[0].ops[0] = { op: 'append', var: 'chat.mood', value: '$1', as: 'text' }), '/captures/0/ops/0'],
   ['capture unset with value', (d) => (d.captures[0].ops[0] = { op: 'unset', var: 'chat.mood', value: '' }), '/captures/0/ops/0'],
   ['capture merge with empty key', (d) => (d.captures[0].ops[0] = { op: 'merge', var: 'chat.mood', value: '{}', key: '' }), '/captures/0/ops/0'],

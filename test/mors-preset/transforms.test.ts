@@ -236,7 +236,7 @@ describe('§10.3 find tags are escaped literals', () => {
     ] as const) {
       const l = load([T('c', find, '')], { variables: VARS, requires: { transforms: 'portable' } });
       // One diagnostic: no compile error for the same mistake, no per-transform transform.not_portable (reading
-      // R3-17: a find with a load error gets no portable verdict; critic M-3) and nothing at /requires/transforms (only valid transforms count, W2-34).
+      // §10.4 rev 4: a find with a load error gets no portable verdict; critic M-3) and nothing at /requires/transforms (only valid transforms count, W2-34).
       const mine = l.diagnostics.filter((d) => d.path?.startsWith('/transforms') || d.path?.startsWith('/requires'));
       expect([find, mine.map((d) => [d.code, d.level, d.id, d.path, `${d.pos?.line}:${d.pos?.col}`, (d.data as { check?: string } | undefined)?.check])]).toEqual([
         find,
@@ -432,14 +432,14 @@ describe('§10.4 budget and portability', () => {
     expect(load([T('fine', 'c', 'C')], { requires: { transforms: 'portable' } }).diagnostics.filter((d) => d.code === 'transform.not_portable')).toEqual([]);
   });
 
-  test('requires.transforms "portable" counts only valid transforms (§10.4, W2-34, R3-11)', () => {
+  test('requires.transforms "portable" counts only valid transforms (§10.4, W2-34)', () => {
     const invalid = [
       // Invalid through its `when` (a load error there); the per-transform warning stays.
       T('bad_when', '(a+)+', 'X', { when: 'turn.x' }),
       // A duplicate id: the second one is invalid.
       T('dup', 'c', 'C'),
       T('dup', '(b+)+', 'X'),
-      // A find that does not compile, and one with a misplaced tag (no per-transform report either, R3-17).
+      // A find that does not compile, and one with a misplaced tag (no per-transform report either, §10.4).
       T('broken', '(a+)+(', 'X'),
       T('tagged', '(a+)+{2,{{ chat.word }}}', 'X'),
     ];

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The functions of MORS Logic (MORS Preset 0.1 spec §7.5 and §7.7, vendored at MORS ca59428, revision 3; lead's note D-272).
+// The functions of MORS Logic (MORS Preset 0.1 spec §7.5 and §7.7, vendored at MORS ff1831c, revision 4; lead's note D-272).
 // Every function is pure except the random ones, which take draws from the shared stream through the context. A
 // wrong number of arguments is a load error (parse.ts checks FUNCTION_ARITY); a wrong argument type at run time
 // returns null and reports `logic.type`.
@@ -24,8 +24,11 @@
 // two engines agree on every pattern that translates. §7.5 allows no lookaround and no backreferences: a literal
 // pattern that uses them is a load error (parse.ts, N-7.5-1); a computed one returns false with `logic.type` and
 // `data.reason: "needs_backtracking"`. Since rev3 (N-7.5-4) §7.5 also allows no number above 1,000 in a braced
-// quantifier (`{m}`, `{m,}`, `{m,n}`, leading zeros ignored; transforms and captures keep §10.4's 1,000,000): a
-// literal pattern is a load error, a computed one false with `logic.type` and `data.reason: "count_too_large"`.
+// quantifier (`{m}`, `{m,}`, `{m,n}`, leading zeros ignored; transforms and captures keep §10.4's 1,000,000), and
+// since rev 4 (D-RE2) no product of counts above 1,000 along a chain of nested braced quantifiers (repeatCountError,
+// shared with the Lore static check; readings R4-15): a literal pattern is a load error (`logic.parse` at the
+// literal), a computed one false with `logic.type` and `data.reason` `count_too_large` or `product_too_large`. The
+// matcher is re2js (linear), so the time budget §7.5 asks of a backtracking matcher does not apply.
 
 import { RE2JS } from 're2js';
 import { CHOICE_SEPARATOR_DEFAULT } from '../types.ts';
@@ -381,26 +384,138 @@ const ES_NON_SPACE =
   '\\x{2030}-\\x{205e}\\x{2060}-\\x{2fff}\\x{3001}-\\x{fefe}\\x{ff00}-\\x{10ffff}';
 
 /** The outcome of translating an ECMAScript (flag `u`) pattern to RE2 syntax. */
-export type Translation = { ok: true; re2: string } | { ok: false; reason: 'needs_backtracking' | 'count_too_large' | 'unsupported'; detail: string };
+export type Translation =
+  | { ok: true; re2: string }
+  | { ok: false; reason: 'needs_backtracking' | 'count_too_large' | 'product_too_large' | 'unsupported'; detail: string };
 
-/** §7.5 (rev3, N-7.5-4): the largest number a braced quantifier may hold in a `matches()` pattern. */
+/**
+ * §7.5: the largest number a braced quantifier may hold in a `matches()` pattern (rev3, N-7.5-4), and (rev 4, D-RE2)
+ * the largest product of counts along a chain of nested braced quantifiers.
+ */
 export const MATCHES_MAX_COUNT = 1000;
 
 /** A braced quantifier at `lastIndex` (sticky). */
 const BRACED = /\{([0-9]+)(?:,([0-9]*))?\}/y;
 
+/** Why a pattern's braced quantifiers are refused, and where (the UTF-16 offset of the quantifier's `{`). */
+export type RepeatCountError = { reason: 'count_too_large' | 'product_too_large'; detail: string; offset: number };
+
+/**
+ * The braced-quantifier rules of MORS Preset §7.5 (rev 4, D-RE2), which MORS Lore §6.2 applies to regex triggers too
+ * (E-2): no number above 1,000 in a braced quantifier, and along any chain of nested braced quantifiers a product of
+ * counts of at most 1,000. The count of `{n}` and `{n,}` is n, of `{m,n}` it is n (the larger number); a count of 0
+ * counts as 1. Shared by `matches()` (translatePattern, at load and at run time) and the Lore static check.
+ *
+ * Readings (R4-15): an unbraced quantifier (`*`, `+`, `?`) is transparent: it neither counts nor breaks the chain, so
+ * `(?:(?:a{100})*){11}` is refused like `(?:a{100}){11}`. A group's value is the largest product of any chain inside
+ * it, and it reaches the enclosing group even when the group itself has no quantifier, so `(?:(?:a{100})){11}` and
+ * `(?:x(?:a{100})y){11}` are refused (1,100). The single-number rule runs first: when some braced number is above
+ * 1,000 that is the one error (`count_too_large`, the first such quantifier); otherwise the first quantifier whose
+ * product passes 1,000 (`product_too_large`). Numbers ignore leading zeros, and a digit run too long for a double is
+ * Infinity (refused).
+ *
+ * The pattern is read with the syntax of the `u` flag: escapes (`\u{…}`, `\p{…}`, `\k<…>` included) and character
+ * classes are single atoms, and an unescaped `{` outside a class starts a braced quantifier when one follows (a `{`
+ * that does not, which only a pattern without `u` may hold, is a literal character). The caller checks that the
+ * pattern compiles; nothing here compiles it, and re2js is not a stand-in (it drops `x{0}` before its own count).
+ */
+export function repeatCountError(p: string): RepeatCountError | undefined {
+  type Frame = { max: number };
+  const stack: Frame[] = [{ max: 1 }];
+  const top = (): Frame => stack[stack.length - 1]!;
+  let last = 1; // the value of the latest atom: 1, or a closed group's value, or a braced repeat's product
+  let tooLarge: RepeatCountError | undefined;
+  let product: RepeatCountError | undefined;
+  const atom = (v: number): void => {
+    last = v;
+    top().max = Math.max(top().max, v);
+  };
+  let i = 0;
+  while (i < p.length) {
+    const c = p[i]!;
+    if (c === '\\') {
+      const rest = p.slice(i + 1);
+      const m = /^(?:u\{[0-9A-Fa-f]*\}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|c[A-Za-z]|[pP]\{[^}]*\}|k<[^>]*>)/.exec(rest);
+      i += 1 + (m ? m[0].length : rest.length > 0 ? 1 : 0);
+      atom(1);
+      continue;
+    }
+    if (c === '[') {
+      // A class runs to the first unescaped `]` (`[]` and `[^]` are complete classes, as in ECMAScript).
+      let j = i + 1;
+      if (p[j] === '^') j++;
+      while (j < p.length && p[j] !== ']') j += p[j] === '\\' ? 2 : 1;
+      i = j + 1;
+      atom(1);
+      continue;
+    }
+    if (c === '(') {
+      // The opener: `(`, `(?:`, `(?=`, `(?!`, `(?<=`, `(?<!` or `(?<name>`.
+      const m = /^\((?:\?(?::|=|!|<=|<!|<[^>]*>))?/.exec(p.slice(i))!;
+      i += m[0].length;
+      stack.push({ max: 1 });
+      last = 1;
+      continue;
+    }
+    if (c === ')') {
+      i++;
+      if (stack.length > 1) {
+        const f = stack.pop()!;
+        atom(f.max);
+      } else atom(1);
+      continue;
+    }
+    if (c === '|') {
+      i++;
+      last = 1;
+      continue;
+    }
+    if (c === '*' || c === '+' || c === '?') {
+      i++; // transparent (R4-15); a lazy `?` after a quantifier lands here too
+      continue;
+    }
+    if (c === '{') {
+      BRACED.lastIndex = i;
+      const q = BRACED.exec(p);
+      if (q) {
+        const lo = Number(q[1]);
+        const hi = q[2] === undefined || q[2] === '' ? undefined : Number(q[2]);
+        if (tooLarge === undefined && (lo > MATCHES_MAX_COUNT || (hi !== undefined && hi > MATCHES_MAX_COUNT))) {
+          tooLarge = { reason: 'count_too_large', detail: q[0], offset: i };
+        }
+        const count = Math.max(hi ?? lo, 1);
+        const v = count * last;
+        if (product === undefined && v > MATCHES_MAX_COUNT) {
+          product = { reason: 'product_too_large', detail: `${q[0]} (the counts along a chain of nested braced quantifiers multiply to ${v})`, offset: i };
+        }
+        atom(v);
+        i += q[0].length;
+        continue;
+      }
+    }
+    i++;
+    atom(1);
+  }
+  return tooLarge ?? product;
+}
+
 /**
  * Translates a pattern that already compiles as ECMAScript with the `u` flag into RE2 syntax with the same
- * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking). A braced
- * quantifier with a number above MATCHES_MAX_COUNT is refused (count_too_large, §7.5 rev3). `\s` and `\S`
- * become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
+ * meaning for a yes/no test. Lookaround and backreferences cannot be expressed (needs_backtracking). Braced
+ * quantifiers follow repeatCountError (§7.5: a number above MATCHES_MAX_COUNT is count_too_large; rev 4, D-RE2, a
+ * product of nested counts above it is product_too_large). One reason per pattern: the first problem in the pattern,
+ * where a repeat-count problem sits at its quantifier (a number above 1,000 is preferred over a product problem).
+ * `\s` and `\S` become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
  */
 export function translatePattern(p: string): Translation {
   let out = '';
   let i = 0;
   let inClass = false;
   const hex = (cp: number): string => `\\x{${cp.toString(16)}}`;
+  const rc = repeatCountError(p);
   while (i < p.length) {
+    // Both walks read the same structure, so `i` reaches the refused quantifier's `{` exactly.
+    if (rc && i >= rc.offset) return { ok: false, reason: rc.reason, detail: rc.detail };
     const c = p[i] as string;
     if (c === '\\') {
       const e = p[i + 1] as string;
@@ -506,9 +621,7 @@ export function translatePattern(p: string): Translation {
       BRACED.lastIndex = i;
       const q = BRACED.exec(p);
       if (q) {
-        if ([q[1], q[2]].some((n) => n !== undefined && n !== '' && Number(n) > MATCHES_MAX_COUNT)) {
-          return { ok: false, reason: 'count_too_large', detail: q[0] };
-        }
+        // The counts were checked by repeatCountError above.
         // RE2 reads a number with a leading zero (`{0003}`) as literal text, ECMAScript as the number: the numbers
         // are written out without leading zeros.
         const lo = String(Number(q[1]));
@@ -565,7 +678,3 @@ function testPattern(s: string, p: string, ctx: FnContext, pos: number): Value {
   return c.test(s);
 }
 
-/** Whether a weight is above the size limit (used for lists built by templates). */
-export function tooHeavy(v: Value): boolean {
-  return weight(v) > OUTPUT_LIMIT_BYTES;
-}

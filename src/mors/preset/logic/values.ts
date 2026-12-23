@@ -20,7 +20,7 @@
 export type Value = null | boolean | number | string | Value[] | ValueMap;
 export type ValueMap = { [key: string]: Value };
 
-/** The 1 MiB per-block output limit (§7.8), also applied to any single string a template builds. */
+/** The 1 MiB per-block output limit (§7.8), also applied to any value a template builds (outputBytes). */
 export const OUTPUT_LIMIT_BYTES = 1_048_576;
 
 export function isList(v: unknown): v is Value[] {
@@ -272,6 +272,80 @@ export function typeName(v: Value | undefined): string {
   if (typeof v === 'boolean') return 'bool';
   if (typeof v === 'number') return 'number';
   return 'string';
+}
+
+/**
+ * §7.8 (rev 4, D-5): the `size` limit measures a value "as the UTF-8 length of its output form (7.6)": a string its
+ * UTF-8 length; a number its Number::toString text; `true` / `false` 4 / 5; null 0 (it outputs nothing); a list its
+ * items' output joined by ", " (a null item still has its separators); a map its RFC 8785 JSON, quotes, colons,
+ * commas and escapes included (canonical JSON of a string: `"` and `\` and the controls \b \f \n \r \t take 2
+ * bytes, other controls and lone surrogates 6, as `JSON.stringify` writes them).
+ *
+ * The result is capped: any value above `cap` (default OUTPUT_LIMIT_BYTES) gives `cap + 1`, so a check reads
+ * `outputBytes(v) > OUTPUT_LIMIT_BYTES`. Containers are memoised (one cache per form), so a structure with shared parts
+ * is measured in time proportional to its distinct nodes, and a scan stops as soon as it passes the cap.
+ */
+export function outputBytes(v: Value): number {
+  return sizeOf(v, false);
+}
+
+/** The UTF-8 length of the RFC 8785 JSON of `v` (canonicalText), capped like outputBytes. */
+export function jsonBytes(v: Value): number {
+  return sizeOf(v, true);
+}
+
+const outputSizes = new WeakMap<object, number>();
+const jsonSizes = new WeakMap<object, number>();
+const SIZE_CAP = OUTPUT_LIMIT_BYTES + 1;
+
+function sizeOf(v: Value, json: boolean): number {
+  if (v === null) return json ? 4 : 0;
+  if (typeof v === 'boolean') return v ? 4 : 5;
+  if (typeof v === 'number') return json && !Number.isFinite(v) ? 4 : numberText(v).length;
+  if (typeof v === 'string') return json ? jsonStringBytes(v) : v.length > OUTPUT_LIMIT_BYTES ? SIZE_CAP : Math.min(utf8Length(v), SIZE_CAP);
+  const cache = json ? jsonSizes : outputSizes;
+  const known = cache.get(v);
+  if (known !== undefined) return known;
+  let n: number;
+  if (Array.isArray(v)) {
+    // Output: items joined by ", "; JSON: "[" items joined by "," "]".
+    n = json ? 2 : 0;
+    const sep = json ? 1 : 2;
+    for (let i = 0; i < v.length && n <= OUTPUT_LIMIT_BYTES; i++) n += (i > 0 ? sep : 0) + sizeOf(v[i] as Value, json);
+  } else if (!json) n = sizeOf(v, true);
+  else {
+    const keys = Object.keys(v);
+    n = 2;
+    for (let i = 0; i < keys.length && n <= OUTPUT_LIMIT_BYTES; i++) {
+      const k = keys[i]!;
+      n += (i > 0 ? 1 : 0) + jsonStringBytes(k) + 1 + sizeOf(v[k] as Value, true);
+    }
+  }
+  n = Math.min(n, SIZE_CAP);
+  cache.set(v, n);
+  return n;
+}
+
+/** The UTF-8 length of `JSON.stringify(s)` (capped), counted without building it. */
+function jsonStringBytes(s: string): number {
+  if (s.length > OUTPUT_LIMIT_BYTES) return SIZE_CAP;
+  let n = 2;
+  for (let i = 0; i < s.length && n <= OUTPUT_LIMIT_BYTES; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 0x22 || c === 0x5c || c === 0x08 || c === 0x0c || c === 0x0a || c === 0x0d || c === 0x09) n += 2;
+    else if (c < 0x20) n += 6;
+    else if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      const d = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        n += 4;
+        i++;
+      } else n += 6;
+    } else if (c >= 0xdc00 && c <= 0xdfff) n += 6;
+    else n += 3;
+  }
+  return Math.min(n, SIZE_CAP);
 }
 
 /**

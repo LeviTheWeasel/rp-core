@@ -5,9 +5,10 @@
 // describe per item id, with the edge positions the readings fix.
 //
 // - W2-3 (§4.3, §7.8 roots table): in an option `when`, any use of `opt` other than `opt.<id>` is a load error.
-//   Reading R3-1: a bare `opt` is reported at the token after it (the end of the source when it is last).
+//   §4.3 (rev 4 states reading R3-1): a bare `opt` is reported at the token after it (just after it when it is last).
 // - W2-37 (§13): `evaluate: "normal"` does not count; derived sets are cumulative; `preset.profiles` when a declared
-//   `requires.profiles` leaves out a used profile. Readings R3-2 (invalid units count), R3-3 (compared as written).
+//   `requires.profiles` leaves out a used profile. §13 rev 4 states both (invalid items count; compared as written)
+//   and adds that a unit that does not parse adds nothing (D4-4, reading R4-1: preset-rev4.test.ts, load.test.ts).
 // - W2-36 (§12): reserved names are not checked in placement-switch `cases` keys or inside a variable's `default`.
 //   Reading R3-4: an invalid switch keeps the exemption.
 // - N-7.5-4 (§7.5): `matches()` allows no number above 1,000 in a braced quantifier (literal: `logic.parse` at the
@@ -75,7 +76,7 @@ function load(doc: Doc): LoadedPreset {
 
 // ---------------------------------------------------------------------------------------------------- W2-3
 
-describe('W2-3: an option when uses opt only as opt.<id> (§4.3; reading R3-1)', () => {
+describe('W2-3: an option when uses opt only as opt.<id> (§4.3)', () => {
   test('a bare opt is reported at the token after it', () => {
     expect(rows(optionWhen('len(opt) > 0').diagnostics)).toEqual([['logic.parse', 1, 8, 'bare_option_root']]);
     expect(rows(optionWhen('opt == null').diagnostics)).toEqual([['logic.parse', 1, 5, 'bare_option_root']]);
@@ -130,7 +131,7 @@ describe('W2-3: an option when uses opt only as opt.<id> (§4.3; reading R3-1)',
 
 // ---------------------------------------------------------------------------------------------------- W2-37
 
-describe('W2-37: profiles (§13; readings R3-2, R3-3)', () => {
+describe('W2-37: profiles (§13)', () => {
   const profiles = (edit: (d: Doc) => void): { profiles: string[]; warn: Array<[string, string, string | undefined, unknown]> } => {
     const d = base();
     edit(d);
@@ -153,7 +154,7 @@ describe('W2-37: profiles (§13; readings R3-2, R3-3)', () => {
       profiles((d) => void (d.transforms = [{ id: 't', find: 'x', replace: '{{ chat.m }}', inputs: ['assistant'], effects: ['display'] }])).profiles,
     ).toEqual(['core', 'logic', 'state', 'transforms']);
   });
-  test('reading R3-2: an invalid unit still counts (a chat read in an option when, which may read only opt)', () => {
+  test('§13: an invalid unit that parses still counts (a chat read in an option when, which may read only opt; R4-1)', () => {
     const r = loadPresetValue({ ...base(), options: [{ id: 'o', type: 'toggle', label: 'O', when: "chat.m == 'x'" }] });
     if (r.status !== 'loaded') throw new Error(r.status);
     expect(r.loaded.invalid.options.has('o')).toBe(true);

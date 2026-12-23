@@ -2,9 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; vendored at
-// test/fixtures/mors/spec/preset/0.1/spec.md, MORS ca59428 (revision 3; earlier work against 7d8c3aa); tests/FORMAT.md for the case hooks; lead's note
-// .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2,
-// N-9.4-5; rev3 (MORS ca59428) W2-17, W2-18, W2-20 a, N-9.4-2, readings R3-12, R3-16): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
+// test/fixtures/mors/spec/preset/0.1/spec.md, MORS ff1831c (revision 4; earlier work against ca59428 and 7d8c3aa);
+// tests/FORMAT.md for the case hooks; lead's note .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items
+// ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17, W2-18, W2-20 a, N-9.4-2, reading R3-16;
+// rev 4 P3-1, P3-3, D-11, reading R4-14): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
 // (captures, strip, tidy, stored transforms), reprocess and manual commits. Everything here is a pure function of its
 // inputs, except that capture patterns run in the regex child process (regex/runner.ts) under a time budget.
 //
@@ -27,7 +28,7 @@
 //   working copy; any failing op, or a regex step that times out or fails (each capture's matching is its own step
 //   with its own budget), cancels every capture op of the reply (template writes and picks still commit;
 //   `capture.error` only, never `transform.timeout`, W2-18; data {capture, match?, op?, reason}, reason from §9.4
-//   step 3's list, W2-17, or `not_bool`, reading R3-12) and strips
+//   step 3's list, W2-17, `not_bool` included since rev 4, P3-1) and strips
 //   nothing (ST4b); otherwise the union of the match ranges of `strip: true` captures is removed from R, then, only
 //   when something was removed, the tidy: trailing spaces and tabs on the lines that contained a removed range, runs
 //   of three or more line breaks to two, leading and trailing whitespace trimmed; then the `stored` transforms, and
@@ -39,8 +40,9 @@
 //   numeric string, reason `not_numeric`; `json`: must parse, reason `json`; `bool`: after trim and ASCII lowercasing
 //   one of true/yes/on/1 or false/no/off/0, reason `not_bool`, N-9.4-2), `merge` with a non-map on either side
 //   (`not_a_map`), a failed or invalid `patch` (RFC 6902 in full), a non-map on the way of a nested `var` (`path`). `null`
-//   counts as 0 for `add`, {} for `merge`, [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop /
-//   shift on null store []). `unset` sets null. pop / shift on an empty list do nothing. `merge` is a deep merge of
+//   counts as 0 for `add`, {} for `merge` on either side (§9.4 rev 4, D-11: a `null` source changes nothing; null into
+//   null gives {}, reading R4-14), [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop / shift on null
+//   store []). `unset` sets null. pop / shift on an empty list do nothing. `merge` is a deep merge of
 //   objects; lists of objects merge element by element on `key` (equal `key` values deep-merge, others are appended),
 //   other lists are replaced.
 // - Capture templates: `$0`, `$1`…`$99` (the ECMAScript rule for two digits), `$<name>` (unknown → ""), `$$`; nothing
@@ -53,8 +55,9 @@
 //   assembly staged itself join them: §9.4 rev3), and its capture part comes from the captures re-run over the
 //   raw original followed by the raw continuation, from the baseline plus that template part (no manual commits,
 //   §9.4). It replaces the target's commit, so nothing is applied twice; `state_after` replays the manual commits
-//   after it (§9.6), while the stored and display text read the state after the commit alone, as before. A discarded
-//   continue leaves the target as it was; a stopped one stores the continuation alone (§9.3 rev3).
+//   after it (§9.6), and the stored and display text read that same state (rev 4, P3-3: §10.3 has transforms read
+//   "the state for the history that ends at the message", which by §9.6 is the commit and then the message's manual
+//   commits). A discarded continue leaves the target as it was; a stopped one stores the continuation alone (§9.3).
 // - R is the text the model returned, without the prefill (N-9.4-5): a case whose reply says `includes_prefill`
 //   has the assembled prefill removed from its start (a case error when it does not start with it); the stored
 //   message is made from R (§9.4 rev3).
@@ -294,7 +297,9 @@ export function applyCommitOp(chat: ValueMap, op: CommitOp, types: Readonly<Reco
       break;
     }
     case 'merge': {
-      const v = clone(op.value);
+      // §9.4 (rev 4, D-11): "`null` on either side counts as `{}`, so a `null` source changes nothing". Reading R4-14:
+      // a `null` variable merged with a `null` source becomes `{}` (both sides count as `{}`).
+      const v = op.value === null ? newMap() : clone(op.value);
       const into = cur === null ? newMap() : cur;
       if (!isMap(into)) return fail('not_a_map', `merge into ${op.var}, which holds a ${typeName(cur)}, not a map.`);
       if (!isMap(v)) return fail('not_a_map', `merge into ${op.var} needs a JSON object, got a ${typeName(v)}.`);
@@ -497,7 +502,8 @@ const BOOL_FALSE: ReadonlySet<string> = new Set(['false', 'no', 'off', '0']);
 
 /**
  * The `capture.error` reason of a failed `as` conversion (§9.4 step 3, W2-17): `number` → `not_numeric`, `json` →
- * `json`. §9.4's closed list has no entry for `bool`; rp-core reports `not_bool` (reading R3-12, outside the list).
+ * `json`, `bool` → `not_bool` (in the list since rev 4, P3-1: "A failed `as` gives the reason `not_numeric`
+ * (`number`), `json` (`json`) or `not_bool` (`bool`)").
  */
 const AS_REASON: Readonly<Record<CaptureConversion, string>> = { text: 'not_text', number: 'not_numeric', json: 'json', bool: 'not_bool' };
 
@@ -1182,8 +1188,9 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   for (const d of cap.diagnostics) diags.add(d);
   const commit: Commit = { ...parts, captures: cap.ok ? (level === 'S0' ? [] : cap.ops) : null };
   if (cap.error) commit.capture_error = cap.error;
-  // The captures and the stored text read the state after this reply's own commit; `state_after` is the state for
-  // the history ending at this reply, so for a continue the target's manual commits replay after it (§9.6, §9.7).
+  // The captures read the baseline plus the template part (above). `state_after` is the state for the history ending
+  // at this reply, so for a continue the target's manual commits replay after the new commit (§9.6, §9.7); the stored
+  // and display transforms read that state too (§10.3, rev 4 P3-3), so a manual change keeps the last word there.
   const ownAfter = applyCommit(before, commit, types, declared).state;
   const after = cont ? withManual(ownAfter) : ownAfter;
   const stripped = stripAndTidy(raw, cap.strip);
@@ -1197,7 +1204,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     stripped: mergeRanges(cap.strip),
     diagnostics: diags.list,
   };
-  await storeAndShow(stripped.text, ownAfter, out);
+  await storeAndShow(stripped.text, after, out);
   if (args.gen.type === 'continue' && ext.target) out.replaces = ext.target.id ?? ext.target.index;
   return out;
 }

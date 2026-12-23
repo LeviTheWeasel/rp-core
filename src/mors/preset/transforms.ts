@@ -22,6 +22,8 @@
 //   changes the pattern's structure; a pattern that does not compile once the values are in skips the transform
 //   for that message with `transform.error` (§10.3, TR6; `data.check: "find_pattern"`). Since tags may stand only
 //   where an atom may (W2-26, checked at load), no find that loads is known to reach that path; it stays as a guard.
+//   A find made only of tags whose output tags all give "" does nothing for that message (§10.3 rev 4, D-7; reading
+//   R4-16: its replace tags are not evaluated and nothing is recorded).
 // - `replace` (§10.3): `$0` / `$&` / `{{match}}` (after `trim`), `$1`…`$99`, `$<name>`, `$$` follow the runner's
 //   ECMAScript rules (regex/runner.ts `expandTemplate`); name tokens (§6.4) and output tags become literal text.
 // - Time budget (§10.4, D-275): one message's pipeline for one effect is one job of the shared regex runner (a child
@@ -49,7 +51,7 @@ import { isPortableMatchPattern } from './check.ts';
 import { Diagnostics, type MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
 import { createRun, evalExpr, fromJson, MemoryStore, outputText, truthy, type ChoiceInfo, type CompiledExpr, type LogicEnv, type RootName, type Value } from './logic/index.ts';
-import { TooLarge } from './logic/values.ts';
+import { OUTPUT_LIMIT_BYTES, outputBytes, TooLarge } from './logic/values.ts';
 import { choiceInfo } from './options.ts';
 import { buildFindPattern } from './regex/escape.ts';
 import { DEFAULT_STEP_BUDGET_MS, regexRunner, runJobSafely, type RegexRunner, type ReplacePart, type ReplaceStep } from './regex/runner.ts';
@@ -200,6 +202,8 @@ function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: M
   for (const d of r.diagnostics) local.push(diags.add(d));
   if (r.limitHit) return undefined;
   try {
+    // §7.8 (rev 4, D-5): the 1 MiB bound is the UTF-8 length of the value's output form (7.6).
+    if (outputBytes(r.value) > OUTPUT_LIMIT_BYTES) throw new TooLarge();
     return outputText(r.value);
   } catch (e) {
     if (!(e instanceof TooLarge)) throw e;
@@ -207,7 +211,8 @@ function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: M
       diags.add({
         code: 'logic.limit',
         message: 'A transform tag produced more than 1 MiB of text; the transform is skipped for this message.',
-        // §7.8 / §14 rev3: a tag's value is a value a template builds, not a block's output (reading R3-15).
+        // §7.8: a tag's value is a value a template builds, not a block's output ("which also bounds the text of each
+        // transform tag", `size`).
         data: { limit: 'size' },
         ...(unit.id !== undefined ? { id: unit.id } : {}),
         ...(unit.path !== undefined ? { path: unit.path } : {}),
@@ -288,6 +293,11 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         values.push(v);
       }
       if (!ok) continue;
+      // §10.3 (rev 4, D-7): "A `find` made only of tags (output and comment tags, nothing else) whose output tags all
+      // give "" does nothing for that message." Reading R4-16: nothing at all: no `(?:)` run, the `replace` tags are
+      // not evaluated (so they report nothing), and the transform is not recorded as applied to that message. A find
+      // with any pattern text (`{{ x }}+`) still runs.
+      if (find.scan.parts.every((p) => p.t === 'tag') && find.scan.tags.every((tag, k) => tag.kind !== 'output' || values[k] === '')) continue;
       const pattern = buildFindPattern(find.scan, values);
       const flags = t.flags ?? 'g';
       try {

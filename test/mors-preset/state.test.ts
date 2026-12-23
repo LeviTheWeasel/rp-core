@@ -3,7 +3,7 @@
 //
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; tests/FORMAT.md `state`;
 // lead's note D-274, D-275; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17,
-// W2-18, W2-20 a, N-9.4-2, readings R3-12, R3-16): replay of commits over a history (swipes, continue, manual commits)
+// W2-18, W2-20 a, N-9.4-2, reading R3-16; rev 4 P3-1, P3-3, D-11): replay of commits over a history (swipes, continue, manual commits)
 // and `state.replay` for ops that no longer apply, every capture op and its failure rules and §9.4 reasons (null as
 // 0, {}, [] and ""), conversions (`bool` from a fixed list), nested `var` paths, RFC 6902
 // patches, capture templates, the commit stage (atomic captures that strip nothing on failure, the strip union,
@@ -320,6 +320,27 @@ describe('§9.4 ops: semantics and failure rules', () => {
     expect(deepMerge({ a: 1 } as ValueMap, { a: null } as ValueMap)).toEqual({ a: null });
   });
 
+  test('merge: a null source counts as {} and changes nothing; null into null gives {} (§9.4 rev 4, D-11; reading R4-14)', () => {
+    const nul = null as unknown as Record<string, never>;
+    expect(ok({ world: { a: 1 } }, { op: 'merge', var: 'chat.world', value: nul })).toEqual({ world: { a: 1 } });
+    expect(ok({ world: {} }, { op: 'merge', var: 'chat.world', value: nul })).toEqual({ world: {} });
+    expect(ok({ world: null }, { op: 'merge', var: 'chat.world', value: nul })).toEqual({ world: {} });
+    expect(ok({ world: { town: { pop: 3 } } }, { op: 'merge', var: 'chat.world.town', value: nul })).toEqual({ world: { town: { pop: 3 } } });
+    // Anything else that is not a map still fails, on either side.
+    expect(failReason({ world: { a: 1 } }, { op: 'merge', var: 'chat.world', value: 'x' as unknown as Record<string, never> })).toBe('not_a_map');
+    expect(failReason({ world: 3 }, { op: 'merge', var: 'chat.world', value: nul })).toBe('not_a_map');
+  });
+
+  test('merge: a captured "null" (merge parses its value as JSON) commits and changes nothing (§9.4 rev 4, D-11)', async () => {
+    const loaded = load({ captures: [{ id: 'w', pattern: '\\[W: ?([^\\]]{1,200})\\]', ops: [{ op: 'merge', var: 'chat.world', value: '$1' }] }] });
+    const r = await commitText(loaded, 'Night falls. [W: null]', { snapshot: { chat: { world: { gate: 'shut' } }, picks: {} } });
+    expect(r.status).toBe('committed');
+    expect(r.commit!.captures).toEqual([{ op: 'merge', var: 'chat.world', value: null }]);
+    expect(r.commit!.capture_error).toBeUndefined();
+    expect(r.state_after.chat.world).toEqual({ gate: 'shut' });
+    expect(r.stored).toBe('Night falls.');
+  });
+
   test('a declared-type mismatch is stored and warned about, not a failure', () => {
     const r = apply({ hp: 10 }, { op: 'set', var: 'chat.hp', value: 'lots' });
     expect(r.ok && r.chat.hp).toBe('lots');
@@ -386,8 +407,8 @@ describe('§9.4 capture templates and conversions', () => {
     expect(conv('number', ' 12')).toBe('fail:not_numeric');
     expect(conv('number', '1e3')).toBe('fail:not_numeric');
     // N-9.4-2 (§9.4 rev3): one of true/false/yes/no/on/off/1/0, ASCII case-insensitive after trimming
-    // (String.prototype.trim, §5.2); the first of each pair is true. Anything else fails; §9.4's reason list has no
-    // entry for it, so rp-core says `not_bool` (reading R3-12).
+    // (String.prototype.trim, §5.2); the first of each pair is true. Anything else fails with `not_bool`, which §9.4
+    // lists since rev 4 (P3-1).
     for (const t of ['TRUE', 'true', 'yes', 'Yes', 'on', 'ON', '1', ' 1 ', '\tyes\n', '\u00a0on\u3000']) expect(conv('bool', t)).toBe(true);
     for (const t of ['false', 'FaLsE', 'no', 'NO', 'off', 'OFF', '0', ' 0 ']) expect(conv('bool', t)).toBe(false);
     for (const t of ['', ' ', 'maybe', '00', '01', '+1', '1.0', 'y', 't', 'n', 'nope', 'truE!', 'on off', 'Ｏｎ']) expect(conv('bool', t)).toBe('fail:not_bool');
@@ -404,7 +425,7 @@ describe('§9.4 capture templates and conversions', () => {
     expect(app.ok && app.op).toEqual({ op: 'append', var: 'chat.notes', value: '[3]' });
   });
 
-  test('`as` on append is refused by the schema: the whole file fails (N-9.4-4; R3-13)', () => {
+  test('`as` on append is refused by the schema: the whole file fails (N-9.4-4; §7.8)', () => {
     const r = loadPreset({
       format: 'mors.preset',
       version: '0.1',
@@ -658,7 +679,7 @@ describe('commit stage (§9.3–§9.5)', () => {
   });
 
   // N-9.4-2 (§9.4 rev3): `as: "bool"` on set, push and remove; a value outside the list fails the whole capture set.
-  test('as: "bool" on set, push and remove: the listed words convert; anything else fails the capture set (not_bool, R3-12)', async () => {
+  test('as: "bool" on set, push and remove: the listed words convert; anything else fails the capture set (not_bool, §9.4 rev 4)', async () => {
     const caps = [
       { id: 'flag', pattern: '\\[FLAG: ?([^\\]]{0,20})\\]', ops: [{ op: 'set', var: 'chat.flag', value: '$1', as: 'bool' }] },
       { id: 'seen', pattern: '\\[SEEN:([^\\]]{0,20})\\]', ops: [{ op: 'push', var: 'chat.items', value: '$1', as: 'bool' }] },
@@ -896,9 +917,9 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     const hooks: StateHooks = { ...NO_TEXT_HOOKS, applyStored: (t, ctx) => (seen.push(ctx.state.chat.visits), t) };
     const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more [V]' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks });
     expect(r.commit!.captures).toEqual([{ op: 'add', var: 'chat.visits', value: 10 }]);
-    // The stored transforms read the state after the new commit alone (11), as before; state_after replays the
-    // manual commit (50).
-    expect(seen).toEqual([11]);
+    // state_after replays the manual commit (50), and the stored transforms read that state (§10.3 + §9.6, rev 4
+    // P3-3: the state for the history that ends at the message includes its manual commits).
+    expect(seen).toEqual([50]);
     expect(r.state_after.chat.visits).toBe(50);
   });
 });

@@ -7,7 +7,7 @@
 // not valid under the `u` flag, newer than ES2018, R15, or `\p`/`\P`/`\u{…}` without `u` in the own flags, W2-29),
 // rule 2 on every outer quantifier whose maximum is over 1 (R1), rule 3 on group-wrapped wildcards (W2-32, R3-10),
 // rule 4 on every braced number (R6), the holes reported without failing, flag sets for transforms and captures, and
-// tags refused where an atom may not stand (W2-26, R3-5..R3-7). Then literal
+// tags refused where an atom may not stand (W2-26; §10.3 and §7.1 rev 4). Then literal
 // insertion: every escaped value matches itself, with and without `u`; comment tags end at the first `}}` (N-10.3-1).
 import { describe, expect, test } from 'bun:test';
 import { checkFlags, checkPortable, type PatternKind, type PortableHole } from '../../src/mors/preset/regex/portable.ts';
@@ -160,22 +160,22 @@ const TABLE: Row[] = [
   { p: 'a{{ x', rules: [], valid: false },
   { p: '{{// a comment }}abc', rules: [] },
   { p: '{{ chat.x }}+', rules: [], note: 'compiles with the value in place' },
-  // Tags only where an atom may (§10.3, W2-26; judged by the u syntax, R3-5; comment tags too, R3-6).
+  // Tags only where an atom may (§10.3, W2-26; judged by the u syntax, comment tags too: §10.3 rev 4, P3-16).
   { p: '(?<{{ chat.x }}>a)', rules: [], valid: false },
   { p: '\\k<{{ chat.x }}>(?<x>a)', rules: [], valid: false },
   { p: 'a{2,{{ chat.x }}}', rules: [], valid: false },
-  { p: 'a{ {{ chat.x }} }', rules: [], valid: false, note: 'R3-5: under u a lone { opens quantifier braces' },
+  { p: 'a{ {{ chat.x }} }', rules: [], valid: false, note: '§10.3: under u a lone { opens quantifier braces' },
   { p: '\\c{{ chat.x }}', rules: [], valid: false },
   { p: '\\x{{ chat.x }}', rules: [], valid: false },
   { p: '\\u{{ chat.x }}', rules: [], valid: false },
   { p: '\\p{L{{ chat.x }}}', flags: 'gu', rules: [], valid: false },
   { p: '(?{{ chat.x }}:a)', rules: [], valid: false },
-  { p: 'a{2{{// c }}}', rules: [], valid: false, note: 'R3-6: a comment tag too' },
+  { p: 'a{2{{// c }}}', rules: [], valid: false, note: '§10.3: a comment tag too' },
   { p: '({{ chat.x }}?:a)', rules: [], note: 'the tag is the group\'s first atom' },
   { p: '(?<={{ chat.x }})a', rules: [] },
   { p: '\\x41{{ chat.x }}', rules: [], note: 'the escape is complete' },
   { p: 'a{2}{{ chat.x }}', rules: [] },
-  { p: 'a{{{ chat.x }}}', rules: ['syntax'], note: 'R3-7: the leftmost {{ starts the tag; its expression fails in Logic, not here' },
+  { p: 'a{{{ chat.x }}}', rules: ['syntax'], note: '§7.1 rev 4 (P3-18): the leftmost {{ starts the tag; its expression fails in Logic, not here' },
   // Syntax and flags.
   { p: '(abc', rules: [], valid: false },
   { p: 'a**', rules: [], valid: false },
@@ -356,7 +356,7 @@ describe('tag scanners', () => {
     expect(scanFindTags("{{ len('}}') }}").tags.map((t) => t.expr)).toEqual(["len('}}')"]);
   });
 
-  test('find: a tag stands only where an atom may (§10.3, W2-26; u syntax, R3-5)', () => {
+  test('find: a tag stands only where an atom may (§10.3, W2-26; u syntax)', () => {
     const errs = (p: string) => scanFindTags(p).errors.map((e) => [e.check, e.offset]);
     // Group names and openers.
     expect(errs('(?<{{x}}>a)')).toEqual([['tag_in_group_name', 3]]);
@@ -377,10 +377,10 @@ describe('tag scanners', () => {
     expect(errs('\\P{L{{x}}}')).toEqual([['tag_in_escape', 4]]);
     // Quantifier braces: under u a `{` that does not start a tag opens them, up to the next `}`.
     expect(errs('a{2,{{x}}}')).toEqual([['tag_in_quantifier', 4]]);
-    expect(errs('a{{{x}},5}')).toEqual([]); // R3-7: the leftmost {{ starts the tag `{{{x}}`
+    expect(errs('a{{{x}},5}')).toEqual([]); // §7.1: the leftmost {{ starts the tag `{{{x}}`
     expect(errs('a{ {{x}} }')).toEqual([['tag_in_quantifier', 3]]);
     expect(errs('a{2 {{x}}')).toEqual([['tag_in_quantifier', 4]]);
-    // Comment tags fall under the rule too (R3-6).
+    // Comment tags fall under the rule too (§10.3).
     expect(errs('a{2{{// c }}}')).toEqual([['tag_in_quantifier', 3]]);
     expect(errs('[{{// c }}]')).toEqual([['tag_in_class', 1]]);
     expect(errs('(?<{{// c }}n>a)')).toEqual([['tag_in_group_name', 3]]);

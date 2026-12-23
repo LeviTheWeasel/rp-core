@@ -24,7 +24,7 @@
 // Runtime type problems never abort: they give null or false and a `logic.type` warning with the position.
 
 import type { MorsDiagnostic, MorsPos } from '../diagnostics.ts';
-import { callFunction, tooHeavy, type ChoiceInfo, type FnContext } from './functions.ts';
+import { callFunction, type ChoiceInfo, type FnContext } from './functions.ts';
 import type { Expr, Seg, SetTarget } from './parse.ts';
 import { drawU } from './rng.ts';
 import type { TNode } from './scan.ts';
@@ -41,6 +41,7 @@ import {
   define,
   numberText,
   OUTPUT_LIMIT_BYTES,
+  outputBytes,
   outputText,
   overLimit,
   TooLarge,
@@ -355,7 +356,8 @@ class Evaluator implements FnContext {
   }
 
   checkSize(v: Value): Value {
-    if (typeof v === 'string' ? overLimit(v) : (isList(v) || isMap(v)) && tooHeavy(v)) throw new LimitHit('size', -1);
+    // §7.8 (rev 4, D-5): a string by its UTF-8 length, a list or map by the UTF-8 length of its output form (7.6).
+    if (typeof v === 'string' ? overLimit(v) : (isList(v) || isMap(v)) && outputBytes(v) > OUTPUT_LIMIT_BYTES) throw new LimitHit('size', -1);
     return v;
   }
 

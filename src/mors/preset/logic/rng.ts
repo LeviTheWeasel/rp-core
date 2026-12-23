@@ -4,8 +4,10 @@
 // The draw stream of MORS Logic (MORS Preset v0 spec §7.7; lead's note D-272). Draw k of a generation is
 // u = (x_k >> 11) / 2^53, where x_k is the k-th output (0-based) of SplitMix64 seeded with the generation's
 // 64-bit seed: the state seed + (k + 1) * 0x9E3779B97F4A7C15 (wrapping) passed through the SplitMix64 mixing
-// function. Everything is BigInt so the 64-bit arithmetic is exact; a draw is a pure function of (seed, k), so
-// a draw index fixes its value whatever else happened in the assembly.
+// function, which §7.7 (rev 4) spells out: z ← (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9; z ← (z ⊕ (z >> 27)) ×
+// 0x94D049BB133111EB; the result z ⊕ (z >> 31), modulo 2^64 with logical shifts (the constants below). Everything
+// is BigInt so the 64-bit arithmetic is exact; a draw is a pure function of (seed, k), so a draw index fixes its value
+// whatever else happened in the assembly.
 
 const MASK = (1n << 64n) - 1n;
 const GOLDEN = 0x9e3779b97f4a7c15n;

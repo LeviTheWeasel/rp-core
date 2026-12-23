@@ -3,7 +3,7 @@
 //
 // Loading a MORS Preset 0.1 file: JSON text → schema check (§3; D-270) → static checks that need no template
 // parsing (§3, §4, §5, §9.2, §9.4, §11, §12) → the Logic and regex hooks → the checks that need the hooks' results
-// (§6.3 anchor lint, §13 profiles) → a LoadedPreset with diagnostics (§14; lead's note D-269, D-271).
+// (§6.3 anchor lint, §5.4 depth lint, §13 profiles) → a LoadedPreset with diagnostics (§14; lead's note D-269, D-271).
 // Checks that need MORS Logic (template parse errors, roots, functions, writes, `when` purity, option `when`
 // reading only `opt` and acyclic, `choice_label` / `choice_text` ids) and the regex checks (capture portability,
 // transform profile) live in check.ts; they run last as LoadHooks (`checkTemplates`, `checkPatterns`, overridable)
@@ -12,9 +12,10 @@
 // Static checks the schema can't express are reported as `preset.invalid` with `data.check` naming the check
 // (D-271): duplicate_id, duplicate_variable, duplicate_group, unknown_group, group_cycle, duplicate_choice,
 // choice_range, number_range, option_default, placement_switch, history_blocks, capture_var, reserved_name (the
-// names of §14 rev3, N-7.8-3/W2-39; a file that is not JSON or not a `mors.preset` is `schema`, reading R3-14). Lints
-// use their §14 codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var`
-// with key segments into a variable not declared as a map), `block.depth_without_history` (§5.4, static form),
+// names of §14, N-7.8-3/W2-39; a file that is not JSON or not a `mors.preset` is `schema`, §14 rev 4). Lints use
+// their §14 codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var` with
+// key segments into a variable not declared as a map), `block.override_ignored` (§5.3 rev 4, D-6: `override` on a
+// history block), `block.depth_without_history` (§5.4 / §14 rev 4, D-10: at load, without a valid history block),
 // `lore.unbound_anchor` (§6.3: no valid block places before_character / after_character), `foreign_template` (§11.1).
 //
 // Revision 7d8c3aa (MORS Preset 0.1, vendored at test/fixtures/mors/spec/preset/0.1/spec.md):
@@ -26,7 +27,7 @@
 // - §13 (W7; rev3 W2-37): `LoadedPreset.profiles` is derived from what the preset uses, by the §13 table, whatever
 //   `requires.profiles` declares; a derived set is cumulative (State brings Logic), and `evaluate: "normal"` does
 //   not count. A declared `requires.profiles` that leaves out a derived profile gets one `preset.profiles`
-//   warning (rev3; readings R3-2, R3-3 at deriveProfiles / profilesLint).
+//   warning (rev3; §13 rev 4 states both points, and D4-4 / reading R4-1 at deriveProfiles).
 // - §4 (N-4-1): a choice's `max` defaults to `max(1, min)`; §4.2 (N-4-2): `option_default` reasons use its names.
 // - §6.3 (N-6.3-1): the anchor lint counts only valid blocks, so it runs after the hooks.
 // - §7.8 (N-7.8-5): a placement switch whose `by` is not a single choice is listed in `invalid.switches`; it
@@ -138,8 +139,7 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
     return { status: 'not_preset', message, diagnostics: [diag('preset.invalid', message, { path: '/format', data: { check: 'schema' } })] };
   }
   const schemaErrors = presetSchema().validate(doc);
-  // Reading R3-13: a file that fails the schema is refused as a whole (§7.8's list of what an engine skips in an
-  // invalid preset is silent on schema errors).
+  // §7.8 (rev 4, P3-28): "A file that is not JSON or fails the schema is refused as a whole: nothing in it runs."
   if (schemaErrors.length > 0) {
     return { status: 'invalid_shape', diagnostics: schemaErrors.map((e) => schemaDiag(doc as Record<string, unknown>, e)) };
   }
@@ -149,6 +149,7 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
   (hooks.checkTemplates ?? checkTemplates)(loaded, diags);
   (hooks.checkPatterns ?? checkPatterns)(loaded, diags);
   characterAnchorLint(loaded, diags);
+  depthWithoutHistoryLint(loaded, diags);
   loaded.profiles = deriveProfiles(loaded);
   profilesLint(loaded, diags);
   loaded.hasErrors = diags.hasErrors;
@@ -377,20 +378,21 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
     invalid.blocks.add(i);
   });
 
-  // §5.4, static form: depth placements without a history block.
-  if (historyBlock === undefined) {
-    preset.blocks.forEach((b, i) => {
-      if (placements(b).some((p) => p.position === 'depth')) {
-        diags.add({
-          code: 'block.depth_without_history',
-          message: `Block "${b.id}" can be placed at a depth, but the preset has no history block; its insertions would go after the last sequence message before any trailing assistant messages.`,
-          id: b.id,
-          path: `/blocks/${i}/placement`,
-          data: { check: 'static' },
-        });
-      }
+  // §5.3 (rev 4, D-6): "The history block can't be overridden: `override` on it is ignored, and validators warn
+  // (`block.override_ignored`)", at `/blocks/<i>/override` (§14). Reading R4-12: one warning on each block whose
+  // source is history and that carries `override` (an extra, invalid history block included: its override is
+  // ignored too). A load diagnostic only; assembly never applies it (assemble.ts skips the history block) and
+  // reports nothing more.
+  preset.blocks.forEach((b, i) => {
+    if (b.source?.from !== 'history' || b.override === undefined) return;
+    diags.add({
+      code: 'block.override_ignored',
+      message: `Block "${b.id}" is the history block; history can't be overridden, so its override ("${b.override}") is ignored.`,
+      id: b.id,
+      path: `/blocks/${i}/override`,
+      data: { override: b.override },
     });
-  }
+  });
 
   // §9.4: capture ops write declared chat variables (`chat.<name>` plus `.<key>` segments into a map).
   (preset.captures ?? []).forEach((c, i) => {
@@ -435,8 +437,9 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
 // ---------------------------------------------------------------------------------------------------- §6.3
 
 /**
- * Validators SHOULD warn when a preset places neither `before_character` nor `after_character` (§6.3). An anchor
- * is placed when a valid block names it, so this runs after the hooks, which may mark blocks invalid (N-6.3-1).
+ * §6.3 (rev 4, P3-30): "Validators warn (with the same code) when a preset places neither `before_character` nor
+ * `after_character`" (§14: `lore.unbound_anchor` "also at load"). An anchor is placed when a valid block names it, so
+ * this runs after the hooks, which may mark blocks invalid (N-6.3-1). §14 names no path for it: `/blocks`.
  */
 function characterAnchorLint(loaded: LoadedPreset, diags: Diagnostics): void {
   const anchors = new Set(loaded.preset.blocks.flatMap((b, i) => (b.source?.from === 'lore' && !loaded.invalid.blocks.has(i) ? [b.source.anchor] : [])));
@@ -446,6 +449,33 @@ function characterAnchorLint(loaded: LoadedPreset, diags: Diagnostics): void {
     message: 'No valid block places the before_character or the after_character lore anchor, so unplaced lore has nowhere to fall back to.',
     path: '/blocks',
     data: { check: 'no_character_anchor' },
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------- §5.4
+
+/**
+ * §14 (rev 4, D-10): `block.depth_without_history` "also at load, once for each block with a depth placement (a
+ * placement switch counts once) in a preset without a valid history block" (§5.4: "An invalid history block counts as
+ * absent"). Validity is known only after the hooks, so this runs after them. A block in `invalid.switches` uses its
+ * `default`, else `sequence`, and never reads `cases` (§7.8), so only that placement counts for it. Reading R4-17: an
+ * invalid block with a depth placement still counts (the letter: "each block with a depth placement"). At
+ * `/blocks/<i>/placement`; informative `data.check: "static"`.
+ */
+function depthWithoutHistoryLint(loaded: LoadedPreset, diags: Diagnostics): void {
+  const { preset } = loaded;
+  if (preset.blocks.some((b, i) => b.source?.from === 'history' && !loaded.invalid.blocks.has(i))) return;
+  preset.blocks.forEach((b, i) => {
+    const p = b.placement;
+    const ps = loaded.invalid.switches.has(i) && isSwitch(p) ? [p.default ?? { position: 'sequence' as const }] : placements(b);
+    if (!ps.some((x) => x.position === 'depth')) return;
+    diags.add({
+      code: 'block.depth_without_history',
+      message: `Block "${b.id}" can be placed at a depth, but the preset has no valid history block; its insertions would go after the last sequence message before any trailing assistant messages.`,
+      id: b.id,
+      path: `/blocks/${i}/placement`,
+      data: { check: 'static' },
+    });
   });
 }
 
@@ -588,42 +618,50 @@ const hasEach = (nodes: readonly TemplateNode[]): boolean =>
  * - State: declared `chat` variables, any read or write of `chat` (in any unit: templates, every `when`, transform
  *   tags), a capture, `pick`, `requires.state` S1 or S2.
  * - Transforms: a transform.
- * The set is cumulative (rev3, §13 "a derived set includes the profiles a profile builds on (State brings
- * Logic)"): State adds Logic; Logic builds on Core, which is always in; Transforms builds on nothing.
- * Reading R3-2: every unit and item counts, valid or not (§13 is silent; the facts are those `checkTemplates`
- * compiled; without that hook the units are compiled here, unchecked), unlike `requires.transforms: "portable"`,
- * where §10.4 counts only valid transforms. `global` reads and declarations, and `turn` declarations without a
- * `#set`, add nothing.
+ * The set is cumulative (§13 "a derived set includes the profiles a profile builds on (State brings Logic)"): State
+ * adds Logic; Logic builds on Core, which is always in; Transforms builds on nothing.
+ * §13 (rev 4): a member counts "whether or not its item is valid; a template or expression that does not parse adds
+ * nothing of its own" (D4-4). Reading R4-1: "does not parse" is an error of the parser (syntax, string escapes,
+ * unknown roots and functions, arity, a literal `matches()` pattern; `parsed: false` on the compiled unit), not a
+ * static-rule error such as a root the unit may not read, a random call in a condition or an undeclared chat
+ * variable. The unit's facts are dropped whole; its item still counts by presence (a capture, a transform). Each
+ * tag of a transform's find or replace is its own expression. The facts are those `checkTemplates` compiled; without
+ * that hook the units are compiled here, unchecked. Unlike `requires.transforms: "portable"`, where §10.4 counts only
+ * valid transforms. `global` reads and declarations, and `turn` declarations without a `#set`, add nothing.
  */
 function deriveProfiles(loaded: LoadedPreset): Profile[] {
   const { preset } = loaded;
   const facts: StaticFacts[] = [];
   let each = false;
   const c = loaded.compiled;
+  // §13 (rev 4, D4-4): "a template or expression that does not parse adds nothing of its own".
+  const add = (u: { parsed: boolean; facts: StaticFacts }): void => {
+    if (u.parsed) facts.push(u.facts);
+  };
   preset.blocks.forEach((b, i) => {
     const unit = c?.blocks[i];
     if (b.content !== undefined) {
       const t = unit?.content ?? compileTemplate(b.content).template;
-      facts.push(t.facts);
-      each ||= hasEach(t.nodes);
+      add(t);
+      if (t.parsed) each ||= hasEach(t.nodes);
     }
-    if (b.when !== undefined) facts.push((unit?.when ?? compileExpr(b.when).expr).facts);
+    if (b.when !== undefined) add(unit?.when ?? compileExpr(b.when).expr);
   });
   for (const d of loaded.options) {
-    if (d.option.when !== undefined) facts.push((c?.options.get(d.id) ?? compileExpr(d.option.when).expr).facts);
+    if (d.option.when !== undefined) add(c?.options.get(d.id) ?? compileExpr(d.option.when).expr);
   }
   (preset.captures ?? []).forEach((cap, i) => {
-    if (cap.when !== undefined) facts.push((c?.captures[i]?.when ?? compileExpr(cap.when).expr).facts);
+    if (cap.when !== undefined) add(c?.captures[i]?.when ?? compileExpr(cap.when).expr);
   });
   (preset.transforms ?? []).forEach((t, i) => {
     const unit = c?.transforms[i];
-    if (t.when !== undefined) facts.push((unit?.when ?? compileExpr(t.when).expr).facts);
+    if (t.when !== undefined) add(unit?.when ?? compileExpr(t.when).expr);
     if (unit?.find && unit.replace) {
-      for (const e of [...unit.find.exprs, ...unit.replace.exprs]) if (e) facts.push(e.facts);
+      for (const e of [...unit.find.exprs, ...unit.replace.exprs]) if (e) add(e);
       return;
     }
-    for (const tag of scanFindTags(t.find).tags) if (tag.kind === 'output') facts.push(compileExpr(tag.expr).expr.facts);
-    for (const part of parseReplaceTemplate(t.replace ?? '').parts) if (part.t === 'expr') facts.push(compileExpr(part.tag.expr).expr.facts);
+    for (const tag of scanFindTags(t.find).tags) if (tag.kind === 'output') add(compileExpr(tag.expr).expr);
+    for (const part of parseReplaceTemplate(t.replace ?? '').parts) if (part.t === 'expr') add(compileExpr(part.tag.expr).expr);
   });
 
   const calls = new Set(facts.flatMap((f) => f.functions));
@@ -648,10 +686,10 @@ function deriveProfiles(loaded: LoadedPreset): Profile[] {
 }
 
 /**
- * §13 (rev3, W2-37): "Validators warn (`preset.profiles`) when a declared `requires.profiles` leaves out a profile
- * the preset uses." Reading R3-3: the declared list is compared as written against the cumulative derived set
- * (so `["core", "state"]` warns about Logic, and `[]` about Core); one warning at `/requires/profiles` for all the
- * missing profiles, with informative `data.missing` in profile order (§14 names no normative data for it).
+ * §13: "Validators warn once (`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves
+ * out a profile the preset uses. The declared list is compared as written with the derived set" (so `["core",
+ * "state"]` warns about Logic, and `[]` about Core); one warning for all the missing profiles, with informative
+ * `data.missing` in profile order (§14 names no normative data for it).
  */
 function profilesLint(loaded: LoadedPreset, diags: Diagnostics): void {
   const declared = loaded.preset.requires?.profiles;
