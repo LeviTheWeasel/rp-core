@@ -106,7 +106,7 @@ describe('rp-core preset check', () => {
       expect(card.stderr).toContain('not a MORS preset');
       const cardJson = await run(['preset', 'check', file('card.json', JSON.stringify({ name: 'Jay' })), '--json']);
       expect(cardJson.code).toBe(5);
-      expect((JSON.parse(cardJson.stdout) as Array<{ data: unknown }>).map((d) => d.data)).toEqual([{ check: 'format' }]);
+      expect((JSON.parse(cardJson.stdout) as Array<{ data: unknown }>).map((d) => d.data)).toEqual([{ check: 'schema' }]);
       const notJson = await run(['preset', 'check', file('x.json', '{"format": "mors.preset",')]);
       expect(notJson.code).toBe(5);
       expect(notJson.stderr).toContain('not valid JSON');

@@ -197,7 +197,7 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
     diags: ['error preset.invalid cap /captures/0/pattern 1:2 capture_not_portable'],
     invalid: ['capture:cap'],
   },
-  { name: 'capture pattern that does not compile', edit: (d) => (d.captures = [capture({ pattern: '(' })]), diags: ['error preset.invalid cap /captures/0/pattern - capture_pattern'], invalid: ['capture:cap'] },
+  { name: 'capture pattern that does not compile', edit: (d) => (d.captures = [capture({ pattern: '(' })]), diags: ['error preset.invalid cap /captures/0/pattern - regex_pattern'], invalid: ['capture:cap'] },
   // Transforms.
   { name: 'random in a transform when', edit: (d) => (d.transforms = [transform({ when: 'randint(1, 2) == 1' })]), diags: ['error logic.parse tr /transforms/0/when 1:1 random_in_condition'], invalid: ['transform:tr'] },
   {
@@ -248,7 +248,7 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
     diags: ['error logic.parse tr /transforms/0/replace 1:4 random_in_condition'],
     invalid: ['transform:tr'],
   },
-  { name: 'find pattern that does not compile', edit: (d) => (d.transforms = [transform({ find: '(' })]), diags: ['error preset.invalid tr /transforms/0/find - transform_pattern'], invalid: ['transform:tr'] },
+  { name: 'find pattern that does not compile', edit: (d) => (d.transforms = [transform({ find: '(' })]), diags: ['error preset.invalid tr /transforms/0/find - regex_pattern'], invalid: ['transform:tr'] },
   // Warnings: the item still runs.
   { name: 'transform outside the portable profile', edit: (d) => (d.transforms = [transform({ find: 'q(.*)+x' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:2 -'], invalid: [] },
   { name: 'transform with group-wrapped wildcards side by side (W2-32)', edit: (d) => (d.transforms = [transform({ find: 'q(.)*(.)*' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:6 -'], invalid: [] },

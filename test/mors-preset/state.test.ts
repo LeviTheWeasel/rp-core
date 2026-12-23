@@ -2,9 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; tests/FORMAT.md `state`;
-// lead's note D-274, D-275; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5): replay of commits
-// over a history (swipes, continue, manual commits) and `state.replay` for ops that no longer apply, every capture op
-// and its failure rules (null as 0, {}, [] and ""), conversions (`bool` as truthiness), nested `var` paths, RFC 6902
+// lead's note D-274, D-275; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17,
+// W2-18, W2-20 a, N-9.4-2, readings R3-12, R3-16): replay of commits over a history (swipes, continue, manual commits)
+// and `state.replay` for ops that no longer apply, every capture op and its failure rules and §9.4 reasons (null as
+// 0, {}, [] and ""), conversions (`bool` from a fixed list), nested `var` paths, RFC 6902
 // patches, capture templates, the commit stage (atomic captures that strip nothing on failure, the strip union,
 // tidy, zero-length matches, discarded generations, a kept stopped reply, S0), `continue` keeping the target's
 // template part and picks, reprocess and manual commits, and the case integration (the snapshot replayed from the
@@ -256,8 +257,9 @@ describe('§9.4 ops: semantics and failure rules', () => {
     expect(ok({ mood: 'a' }, { op: 'unset', var: 'chat.mood' })).toEqual({ mood: null });
     expect(ok({ world: null }, { op: 'set', var: 'chat.world.town.name', value: 'Port' })).toEqual({ world: { town: { name: 'Port' } } });
     expect(ok({ world: { town: { pop: 3 } } }, { op: 'unset', var: 'chat.world.town.pop' })).toEqual({ world: { town: { pop: null } } });
-    expect(failReason({ world: { town: 'Port' } }, { op: 'set', var: 'chat.world.town.name', value: 'x' })).toBe('not_a_map');
-    expect(failReason({ world: 5 }, { op: 'push', var: 'chat.world.list', value: 'x' })).toBe('not_a_map');
+    // §9.4 step 3 (W2-17): a non-map in the way of a key path is `path`.
+    expect(failReason({ world: { town: 'Port' } }, { op: 'set', var: 'chat.world.town.name', value: 'x' })).toBe('path');
+    expect(failReason({ world: 5 }, { op: 'push', var: 'chat.world.list', value: 'x' })).toBe('path');
     expect(ok({ world: {} }, { op: 'push', var: 'chat.world.list', value: 'x' })).toEqual({ world: { list: ['x'] } });
   });
 
@@ -312,8 +314,9 @@ describe('§9.4 ops: semantics and failure rules', () => {
     // ST5 (§9.4 "null counts as … {} for merge").
     expect(ok({ world: null }, { op: 'merge', var: 'chat.world', value: { a: { b: 1 } } })).toEqual({ world: { a: { b: 1 } } });
     expect(ok({ world: {} }, { op: 'merge', var: 'chat.world.town', value: { pop: 3 } })).toEqual({ world: { town: { pop: 3 } } });
-    expect(failReason({ world: [] }, { op: 'merge', var: 'chat.world', value: { a: 1 } })).toBe('not_an_object');
-    expect(failReason({ world: {} }, { op: 'merge', var: 'chat.world', value: [1] })).toBe('not_an_object');
+    // §9.4 step 3 (W2-17): `merge` with a non-map on either side is `not_a_map`.
+    expect(failReason({ world: [] }, { op: 'merge', var: 'chat.world', value: { a: 1 } })).toBe('not_a_map');
+    expect(failReason({ world: {} }, { op: 'merge', var: 'chat.world', value: [1] })).toBe('not_a_map');
     expect(deepMerge({ a: 1 } as ValueMap, { a: null } as ValueMap)).toEqual({ a: null });
   });
 
@@ -373,26 +376,23 @@ describe('§9.4 capture templates and conversions', () => {
     expect(noGroups.ok && (noGroups.op as { value: unknown }).value).toBe('!');
   });
 
-  test('as: number (numeric strings only), bool (the text\'s truthiness, N-9.4-2), json (must parse), text', () => {
+  test('as: number (numeric strings only), bool (a fixed list, N-9.4-2 rev3), json (must parse), text', () => {
     const conv = (as: string, text: string) => {
       const r = resolveCaptureOp(op({ value: '$1', as }), match(text, [text]));
       return r.ok ? (r.op as { value: unknown }).value : `fail:${r.reason}`;
     };
     expect(conv('number', '-12.5')).toBe(-12.5);
-    expect(conv('number', ' 12')).toBe('fail:as_number');
-    expect(conv('number', '1e3')).toBe('fail:as_number');
-    // N-9.4-2 (§9.4 "`bool` is the text's truthiness", §7.4): "", "0" and "false" (any case) are false, every other
-    // text is true, so the conversion never fails and "no" is true.
-    expect(conv('bool', 'TRUE')).toBe(true);
-    expect(conv('bool', '0')).toBe(false);
-    expect(conv('bool', 'FaLsE')).toBe(false);
-    expect(conv('bool', '')).toBe(false);
-    expect(conv('bool', 'yes')).toBe(true);
-    expect(conv('bool', 'no')).toBe(true);
-    expect(conv('bool', '00')).toBe(true);
-    expect(conv('bool', '1')).toBe(true);
+    // §9.4 step 3 (W2-17): a failed `as: number` is `not_numeric`, a failed `as: json` is `json`.
+    expect(conv('number', ' 12')).toBe('fail:not_numeric');
+    expect(conv('number', '1e3')).toBe('fail:not_numeric');
+    // N-9.4-2 (§9.4 rev3): one of true/false/yes/no/on/off/1/0, ASCII case-insensitive after trimming
+    // (String.prototype.trim, §5.2); the first of each pair is true. Anything else fails; §9.4's reason list has no
+    // entry for it, so rp-core says `not_bool` (reading R3-12).
+    for (const t of ['TRUE', 'true', 'yes', 'Yes', 'on', 'ON', '1', ' 1 ', '\tyes\n', '\u00a0on\u3000']) expect(conv('bool', t)).toBe(true);
+    for (const t of ['false', 'FaLsE', 'no', 'NO', 'off', 'OFF', '0', ' 0 ']) expect(conv('bool', t)).toBe(false);
+    for (const t of ['', ' ', 'maybe', '00', '01', '+1', '1.0', 'y', 't', 'n', 'nope', 'truE!', 'on off', 'Ｏｎ']) expect(conv('bool', t)).toBe('fail:not_bool');
     expect(conv('json', '{"a":[1,null]}')).toEqual({ a: [1, null] });
-    expect(conv('json', '{a:1}')).toBe('fail:as_json');
+    expect(conv('json', '{a:1}')).toBe('fail:json');
     expect(conv('text', '42')).toBe('42');
     // add needs a numeric value; merge / patch need JSON.
     expect(resolveCaptureOp({ op: 'add', var: 'chat.hp', value: '$1' }, match('x', ['x'])).ok).toBe(false);
@@ -620,7 +620,67 @@ describe('commit stage (§9.3–§9.5)', () => {
     expect(r.commit!.captures).toBeNull();
     expect(r.commit!.capture_error).toMatchObject({ capture: 'item', reason: 'timeout' });
     expect(r.stored).toBe('[MOOD:glad] [ITEM:rope]');
-    expect(r.diagnostics.map((d) => d.code)).toEqual(['transform.timeout', 'capture.error']);
+    // W2-18 (§9.4 step 3): `capture.error` only, never `transform.timeout`; data {capture, reason}, no match / op.
+    expect(r.diagnostics.map((d) => [d.code, d.id, d.path, d.data])).toEqual([['capture.error', 'item', '/captures/1/pattern', { capture: 'item', reason: 'timeout' }]]);
+  });
+
+  test('a regex step that cannot run is capture.error with reason regex_error (W2-18)', async () => {
+    const loaded = load({ captures: CAPTURES });
+    const broken: RegexMatcher = async (job) => {
+      const r = await inProcess(job);
+      r.steps[0] = { index: 0, kind: 'match', status: 'error', ms: 0, error: 'the child exited', failure: 'exited' };
+      return r;
+    };
+    const r = await commitText(loaded, '[MOOD:glad] [ITEM:rope]', { hooks: { ...NO_TEXT_HOOKS, match: broken } });
+    expect(r.commit!.captures).toBeNull();
+    expect(r.commit!.capture_error).toMatchObject({ capture: 'mood', reason: 'regex_error' });
+    expect(r.commit!.capture_error!.match).toBeUndefined();
+    expect(r.stored).toBe('[MOOD:glad] [ITEM:rope]');
+    expect(r.diagnostics.map((d) => [d.code, d.data])).toEqual([['capture.error', { capture: 'mood', reason: 'regex_error' }]]);
+  });
+
+  test('every capture\'s matching has its own budget (W2-18): one match step per capture, each with the whole budget', async () => {
+    const loaded = load({ captures: CAPTURES });
+    const jobs: RegexJob[] = [];
+    const spy: RegexMatcher = async (job) => (jobs.push(job), inProcess(job));
+    await commitText(loaded, '[MOOD:glad] [ITEM:rope] [HP:2]', { hooks: { ...NO_TEXT_HOOKS, match: spy } });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.steps.map((st) => st.kind)).toEqual(['match', 'match', 'match']);
+    expect(jobs[0]!.stepBudgetMs).toBe(100);
+  });
+
+  test('an op failure names the capture, match and op, with a §9.4 reason (W2-17)', async () => {
+    const loaded = load({ captures: [{ id: 'note', pattern: 'N:([a-z]{1,9})', ops: [{ op: 'set', var: 'chat.world.town', value: '$1' }, { op: 'push', var: 'chat.mood', value: '$1' }] }] });
+    const r = await commitText(loaded, 'N:a N:b');
+    expect(r.commit!.captures).toBeNull();
+    expect(r.commit!.capture_error).toMatchObject({ capture: 'note', match: 0, op: 1, reason: 'not_a_list' });
+    expect(r.diagnostics.map((d) => [d.code, d.path, d.data])).toEqual([['capture.error', '/captures/0/ops/1', { capture: 'note', match: 0, op: 1, reason: 'not_a_list' }]]);
+  });
+
+  // N-9.4-2 (§9.4 rev3): `as: "bool"` on set, push and remove; a value outside the list fails the whole capture set.
+  test('as: "bool" on set, push and remove: the listed words convert; anything else fails the capture set (not_bool, R3-12)', async () => {
+    const caps = [
+      { id: 'flag', pattern: '\\[FLAG: ?([^\\]]{0,20})\\]', ops: [{ op: 'set', var: 'chat.flag', value: '$1', as: 'bool' }] },
+      { id: 'seen', pattern: '\\[SEEN:([^\\]]{0,20})\\]', ops: [{ op: 'push', var: 'chat.items', value: '$1', as: 'bool' }] },
+      { id: 'unseen', pattern: '\\[UNSEEN:([^\\]]{0,20})\\]', ops: [{ op: 'remove', var: 'chat.items', value: '$1', as: 'bool' }] },
+    ];
+    const loaded = load({ captures: caps });
+    const good = await commitText(loaded, 'A [FLAG: yes] B [SEEN:OFF] [SEEN: 1 ] [SEEN:no] [UNSEEN:false]');
+    expect(good.commit!.captures).toEqual([
+      { op: 'set', var: 'chat.flag', value: true },
+      { op: 'push', var: 'chat.items', value: false },
+      { op: 'push', var: 'chat.items', value: true },
+      { op: 'push', var: 'chat.items', value: false },
+      { op: 'remove', var: 'chat.items', value: false },
+    ]);
+    expect(good.state_after.chat).toMatchObject({ flag: true, items: [true] });
+    expect(good.stored).toBe('A  B');
+    const bad = await commitText(loaded, 'A [FLAG: maybe] [SEEN:on]');
+    expect(bad.commit!.captures).toBeNull();
+    expect(bad.commit!.capture_error).toMatchObject({ capture: 'flag', match: 0, op: 0, reason: 'not_bool' });
+    expect(bad.stored).toBe('A [FLAG: maybe] [SEEN:on]');
+    expect(bad.state_after.chat).toMatchObject({ flag: false, items: [] });
+    expect(bad.diagnostics.map((d) => [d.code, d.path, d.data])).toEqual([['capture.error', '/captures/0/ops/0', { capture: 'flag', match: 0, op: 0, reason: 'not_bool' }]]);
   });
 
   test('the default matcher is the regex child process; stored and display hooks see the state after the commit', async () => {
@@ -782,8 +842,10 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     const baseline = initialSnapshot(loaded);
     const target = { id: 'a1', commit, manual: [{ ops: [{ op: 'set', var: 'chat.mood', value: 'sleepy' }] }, { ops: [{ op: 'add', var: 'chat.mood', value: 1 }] }] };
     const cs = continueSnapshot(loaded, baseline, target, '/history/0');
-    // §8.2: the snapshot leaves the manual commits out.
-    expect(cs.snapshot.chat.mood).not.toBe('sleepy');
+    // §8.2 rev3 (W2-20 a): the snapshot includes the manual commits after the template part and picks; the second
+    // (add 1 to the text "sleepy") does not apply and is skipped whole with state.replay.
+    expect(cs.snapshot.chat).toMatchObject({ visits: 1, mood: 'sleepy' });
+    expect(cs.diagnostics.map((d) => [d.code, d.path, d.id])).toEqual([['state.replay', '/history/0/manual/1/ops/0', 'a1']]);
     expect(cs.manual).toHaveLength(2);
     expect(cs.manualAt).toEqual(['/history/0/manual/0', '/history/0/manual/1']);
     expect(continueSnapshot(loaded, baseline, { id: 'a1', manual: { ops: [] } }, '/history/0').manualAt).toEqual(['/history/0/manual']);
@@ -793,12 +855,51 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
     // The continue's own template write sets mood "cont"; the manual commit replays after it.
     expect(r.state_after.chat.mood).toBe('sleepy');
+    // R3-16: the manual commit that does not apply is reported by each stage that replays it (here the commit stage).
     expect(r.diagnostics.filter((d) => d.code === 'state.replay').map((d) => [d.path, d.id])).toEqual([['/history/0/manual/1/ops/0', 'a1']]);
     // The same as a §9.6 replay of the history with the new commit in place.
     expect(replaySnapshot(loaded, [{ ...target, commit: r.commit }]).snapshot).toEqual(r.state_after);
     // Discarded: the kept commit, then the manual commits.
     const d = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' cut', status: 'stopped' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
     expect(d.state_after).toEqual(replaySnapshot(loaded, [target]).snapshot);
+  });
+
+  // W2-20 a (§8.2 rev3): baseline + template part + picks + manual commits, in order, also without a commit; the
+  // captures of the continue still run from baseline + template part, without the manual commits (§9.4 Continue).
+  test('continueSnapshot applies the manual commits in order, also when the target has no commit', async () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    const baseline = initialSnapshot(loaded);
+    const noCommit = continueSnapshot(loaded, baseline, { id: 'a1', manual: [{ ops: [{ op: 'set', var: 'chat.hp', value: 3 }] }, { ops: [{ op: 'add', var: 'chat.hp', value: 4 }] }] }, '/history/2');
+    expect(noCommit.commit).toBeNull();
+    expect(noCommit.snapshot.chat).toMatchObject({ hp: 7, visits: 0 });
+    expect(noCommit.diagnostics).toEqual([]);
+    const one = continueSnapshot(loaded, baseline, { id: 'a1', manual: { ops: [{ op: 'push', var: 'chat.items', value: 'map' }] } }, '/history/2');
+    expect(one.snapshot.chat.items).toEqual(['map']);
+    // On swipes the active swipe's manual commits count, after its commit.
+    const sw = continueSnapshot(loaded, baseline, { id: 'a1', active: 1, swipes: [{ content: 'a', manual: { ops: [{ op: 'set', var: 'chat.hp', value: 1 }] } }, { content: 'b', commit: { template: [{ op: 'set', var: 'chat.hp', value: 2 }] }, manual: { ops: [{ op: 'add', var: 'chat.hp', value: 5 }] } }] }, '/history/2');
+    expect(sw.snapshot.chat.hp).toBe(7);
+    // A manual commit that fails is skipped whole (its first op does not stay applied).
+    const whole = continueSnapshot(loaded, baseline, { id: 'a1', manual: { ops: [{ op: 'set', var: 'chat.hp', value: 1 }, { op: 'push', var: 'chat.hp', value: 2 }] } }, '/history/2');
+    expect(whole.snapshot.chat.hp).toBe(10);
+    expect(whole.diagnostics.map((d) => [d.code, d.path, (d.data as { reason: string }).reason])).toEqual([['state.replay', '/history/2/manual/ops/1', 'not_a_list']]);
+
+    // The captures of the continue read baseline + template part (no manual commits): an `add` capture counts from
+    // the template part's visits (1), not from the manual commit's (50); state_after then replays the manual commit.
+    const commit: Commit = { template: [{ op: 'set', var: 'chat.visits', value: 1 }], picks: {}, captures: [] };
+    const target = { id: 'a1', commit, manual: { ops: [{ op: 'set', var: 'chat.visits', value: 50 }] } };
+    const cs = continueSnapshot(loaded, baseline, target, '/history/0');
+    expect(cs.snapshot.chat.visits).toBe(50);
+    const history: HistoryMessage[] = [{ id: 'a1', role: 'assistant', content: 'Start and' }];
+    const asm = await assembleFor(loaded, { snapshot: cs.snapshot, history, gen: { type: 'continue', target: 'a1' } });
+    const continued = { baseline, commit, manual: cs.manual, manualAt: cs.manualAt, id: 'a1' };
+    const seen: unknown[] = [];
+    const hooks: StateHooks = { ...NO_TEXT_HOOKS, applyStored: (t, ctx) => (seen.push(ctx.state.chat.visits), t) };
+    const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more [V]' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks });
+    expect(r.commit!.captures).toEqual([{ op: 'add', var: 'chat.visits', value: 10 }]);
+    // The stored transforms read the state after the new commit alone (11), as before; state_after replays the
+    // manual commit (50).
+    expect(seen).toEqual([11]);
+    expect(r.state_after.chat.visits).toBe(50);
   });
 });
 
@@ -837,7 +938,31 @@ describe('§9.7 reprocess and manual commits', () => {
     expect(r.status).toBe('kept');
     expect(r.commit).toBe(old);
     expect(r.after).toEqual(r.before);
-    expect(r.diagnostics.map((d) => d.code)).toEqual(['capture.error']);
+    expect(r.diagnostics.map((d) => [d.code, d.data])).toEqual([['capture.error', { capture: 'bad', match: 0, op: 0, reason: 'not_numeric' }]]);
+  });
+
+  // Critic M-6: reprocess runs the same capture runner, so W2-18, W2-17 and N-9.4-2 hold there too (§9.7 "If a
+  // capture fails or times out, the old commit stays and `capture.error` is reported").
+  test('reprocess: a timeout is capture.error only (no transform.timeout) and keeps the old commit', async () => {
+    const timeout: RegexMatcher = async (job) => {
+      const r = await inProcess(job);
+      r.steps[0] = { index: 0, kind: 'match', status: 'timed_out', ms: 100 };
+      return { ...r, timedOut: true };
+    };
+    const r = await reprocess({ loaded, baseline, commit: old, text: '[MOOD:cross]', options: {}, match: timeout });
+    expect(r.status).toBe('kept');
+    expect(r.commit).toBe(old);
+    expect(r.diagnostics.map((d) => [d.code, d.path, d.data])).toEqual([['capture.error', '/captures/0/pattern', { capture: 'mood', reason: 'timeout' }]]);
+  });
+
+  test('reprocess: as "bool" converts the listed words and fails on anything else (not_bool)', async () => {
+    const l = load({ captures: [{ id: 'flag', pattern: '\\[FLAG:([^\\]]{0,20})\\]', ops: [{ op: 'set', var: 'chat.flag', value: '$1', as: 'bool' }] }] });
+    const yes = await reprocess({ loaded: l, baseline: initialSnapshot(l), commit: old, text: '[FLAG:On]', options: {}, match: inProcess });
+    expect(yes.status).toBe('replaced');
+    expect(yes.after.chat.flag).toBe(true);
+    const maybe = await reprocess({ loaded: l, baseline: initialSnapshot(l), commit: old, text: '[FLAG:maybe]', options: {}, match: inProcess });
+    expect(maybe.status).toBe('kept');
+    expect(maybe.diagnostics.map((d) => [d.code, d.data])).toEqual([['capture.error', { capture: 'flag', match: 0, op: 0, reason: 'not_bool' }]]);
   });
 
   test('manual commits: all or nothing, declared variables only, before and after recorded, type mismatches warned', () => {

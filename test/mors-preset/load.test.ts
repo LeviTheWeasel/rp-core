@@ -45,17 +45,18 @@ const checks = (l: LoadedPreset | PresetLoad): string[] => {
 const only = (l: LoadedPreset, check: string): MorsDiagnostic[] => l.diagnostics.filter((d) => d.data?.check === check);
 
 describe('refusals before the schema', () => {
+  // §14 rev3 lists no check name for these two; rp-core reports `schema` (reading R3-14); `status` tells them apart.
   test('not JSON', () => {
     const r = loadPresetText('{ "format": "mors.preset", ');
     expect(r.status).toBe('not_json');
-    expect(checks(r)).toEqual(['preset.invalid:json']);
+    expect(checks(r)).toEqual(['preset.invalid:schema']);
   });
 
   test('JSON that is not a mors.preset document', () => {
     for (const doc of ['[]', '"x"', 'null', '{"name": "A card", "description": "x"}', '{"format": "mors.lore"}']) {
       const r = loadPresetText(doc);
       expect(r.status).toBe('not_preset');
-      expect(checks(r)).toEqual(['preset.invalid:format']);
+      expect(checks(r)).toEqual(['preset.invalid:schema']);
     }
   });
 });
@@ -269,7 +270,7 @@ describe('§4 options', () => {
   test('a number option that allows no value is invalid', () => {
     expect(withOption({ id: 'n', type: 'number', label: 'N', minimum: 5, maximum: 1 }).invalid.options).toEqual(new Set(['n']));
     const l = withOption({ id: 'n', type: 'number', label: 'N', minimum: 0.2, maximum: 0.8, integer: true });
-    expect(checks(l)).toEqual(['preset.invalid:option_range']);
+    expect(checks(l)).toEqual(['preset.invalid:number_range']);
     expect(checks(withOption({ id: 'n', type: 'number', label: 'N', minimum: 0.2, maximum: 1.8, integer: true, default: 1 }))).toEqual([]);
   });
 

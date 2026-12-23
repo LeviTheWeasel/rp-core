@@ -30,11 +30,11 @@
 // is a `logic.type` lint (`data.check: "set_var_type"`), as the capture `var` lint in load.ts.
 //
 // Patterns (`checkPatterns`, §9.4, §10.4; the profile itself is regex/portable.ts):
-// - a capture pattern that does not compile is `preset.invalid` (`capture_pattern`); one that compiles but is
+// - a capture pattern that does not compile is `preset.invalid` (`regex_pattern`, §14 rev3); one that compiles but is
 //   outside the portable profile (rules 1–4, or not valid under `u` / newer than ES2018: `rules` holds `syntax`,
 //   R15) is `preset.invalid` (`capture_not_portable`, D-275). Both disable the capture;
 // - a transform `find` that does not compile (output tags replaced by one literal character, comment tags by
-//   nothing) is `preset.invalid` (`transform_pattern`) and disables the transform; a find with tag errors is not
+//   nothing) is `preset.invalid` (`regex_pattern`) and disables the transform; a find with tag errors is not
 //   compiled again here (checkTemplates has reported it and disabled the transform); a transform outside the profile
 //   gets `transform.not_portable` (warning) whatever its `profile` says, and still runs (D-275); a passing transform
 //   declared `profile: "native"` gets `transform.not_portable` at level info (N-10.4-1);
@@ -311,7 +311,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
         message: `The pattern of capture "${c.id}" is not a valid ECMAScript pattern: ${[...r.flagErrors, ...r.tagErrors, r.syntaxError].filter(Boolean).join('; ')}.`,
         id: c.id,
         path,
-        data: { check: 'capture_pattern' },
+        data: { check: 'regex_pattern' },
       });
       loaded.invalid.captures.add(i);
       return;
@@ -344,7 +344,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
         message: `The find pattern of transform "${t.id}" is not a valid ECMAScript pattern: ${[...r.flagErrors, r.tagErrors.length === 0 ? r.syntaxError : undefined].filter(Boolean).join('; ')}.`,
         id: t.id,
         path,
-        data: { check: 'transform_pattern' },
+        data: { check: 'regex_pattern' },
       });
       loaded.invalid.transforms.add(i);
       return;

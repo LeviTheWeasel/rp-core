@@ -11,7 +11,8 @@
 //
 // Static checks the schema can't express are reported as `preset.invalid` with `data.check` naming the check
 // (D-271): duplicate_id, duplicate_variable, duplicate_group, unknown_group, group_cycle, duplicate_choice,
-// choice_range, option_range, option_default, placement_switch, history_blocks, capture_var, reserved_name. Lints
+// choice_range, number_range, option_default, placement_switch, history_blocks, capture_var, reserved_name (the
+// names of §14 rev3, N-7.8-3/W2-39; a file that is not JSON or not a `mors.preset` is `schema`, reading R3-14). Lints
 // use their §14 codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var`
 // with key segments into a variable not declared as a map), `block.depth_without_history` (§5.4, static form),
 // `lore.unbound_anchor` (§6.3: no valid block places before_character / after_character), `foreign_template` (§11.1).
@@ -125,7 +126,7 @@ export function loadPresetText(text: string, hooks: LoadHooks = {}): PresetLoad 
     doc = JSON.parse(text);
   } catch (e) {
     const message = `The file is not valid JSON: ${(e as Error).message}`;
-    return { status: 'not_json', message, diagnostics: [diag('preset.invalid', message, { path: '', data: { check: 'json' } })] };
+    return { status: 'not_json', message, diagnostics: [diag('preset.invalid', message, { path: '', data: { check: 'schema' } })] };
   }
   return loadPresetValue(doc, hooks);
 }
@@ -134,7 +135,7 @@ export function loadPresetText(text: string, hooks: LoadHooks = {}): PresetLoad 
 export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad {
   if (typeof doc !== 'object' || doc === null || Array.isArray(doc) || (doc as Record<string, unknown>).format !== 'mors.preset') {
     const message = 'The document is not a MORS preset: it needs to be a JSON object with "format": "mors.preset".';
-    return { status: 'not_preset', message, diagnostics: [diag('preset.invalid', message, { path: '/format', data: { check: 'format' } })] };
+    return { status: 'not_preset', message, diagnostics: [diag('preset.invalid', message, { path: '/format', data: { check: 'schema' } })] };
   }
   const schemaErrors = presetSchema().validate(doc);
   if (schemaErrors.length > 0) {
@@ -320,7 +321,7 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
       const hi = o.maximum ?? Infinity;
       const empty = lo > hi || (o.integer === true && Math.ceil(lo) > Math.floor(hi));
       if (empty) {
-        err('option_range', `Option "${o.id}" allows no value: minimum ${o.minimum ?? '-'}, maximum ${o.maximum ?? '-'}${o.integer ? ', integer' : ''}.`, at, o.id);
+        err('number_range', `Option "${o.id}" allows no value: minimum ${o.minimum ?? '-'}, maximum ${o.maximum ?? '-'}${o.integer ? ', integer' : ''}.`, at, o.id);
         invalid.options.add(o.id);
         continue;
       }

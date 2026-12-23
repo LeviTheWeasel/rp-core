@@ -2,10 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Diagnostics of the MORS Preset 0.1 module (spec §14, MORS 7d8c3aa; lead's note .notes/preset-v0-decisions.md D-271;
-// rev2 items TR6 `transform.error`, ST10 `state.replay`). Every stage (load, Logic, assembly, state, transforms)
-// reports through one collector, so a run's diagnostics come out in the order they were found. A diagnostic names the
-// item it is about (block, option, capture, transform or variable id), a JSON pointer into the preset file, and for
-// templates a source position.
+// rev2 items TR6 `transform.error`, ST10 `state.replay`; rev3 N-7.8-3 / W2-39: the normative `data` members). Every
+// stage (load, Logic, assembly, state, transforms) reports through one collector, so a run's diagnostics come out in
+// the order they were found. A diagnostic names the item it is about (block, option, capture, transform or variable
+// id), a JSON pointer into the preset file, and for templates a source position.
 
 /** Severity, as §14 gives it per code. */
 export type MorsLevel = 'error' | 'warning' | 'info';
@@ -51,6 +51,29 @@ export const CODE_LEVELS: Readonly<Record<string, MorsLevel>> = {
   foreign_template: 'warning',
   'import.connection_dropped': 'info',
 };
+
+/**
+ * The normative `data` members of each code (§14 rev3, N-7.8-3 / W2-39): "conformance compares only them". Every
+ * other member, and every member of a code not listed here, is informative.
+ */
+export const NORMATIVE_DATA: Readonly<Record<string, readonly string[]>> = {
+  'option.invalid_selection': ['reason'],
+  'capture.error': ['capture', 'match', 'op', 'reason'],
+  'logic.limit': ['limit'],
+  'preset.invalid': ['check'],
+};
+
+/**
+ * Whether an actual diagnostic `data` matches an expected one on the normative members of `code` the expectation
+ * lists (tests/FORMAT.md: each only when the expected item lists it); listed informative members are ignored. A
+ * listed member that is null expects it absent. `same` is the caller's value equality.
+ */
+export function normativeDataDiffs(code: unknown, expected: unknown, actual: unknown, same: (a: unknown, b: unknown) => boolean): string[] {
+  const members = typeof code === 'string' ? (NORMATIVE_DATA[code] ?? []) : [];
+  const exp = typeof expected === 'object' && expected !== null && !Array.isArray(expected) ? (expected as Record<string, unknown>) : {};
+  const act = typeof actual === 'object' && actual !== null && !Array.isArray(actual) ? (actual as Record<string, unknown>) : {};
+  return members.filter((m) => Object.hasOwn(exp, m) && !same(exp[m], act[m]));
+}
 
 /** Collects diagnostics in the order they are found. */
 export class Diagnostics {

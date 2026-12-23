@@ -361,11 +361,11 @@ describe('rules schema 0.1 leaves to the text are load errors', () => {
   };
 
   test('a repeated capture flag (§9.4: a subset of "imsu"; schema 0.1 no longer checks repeats)', () => {
-    expect(loadErrors((d) => (d.captures[0].flags = 'ii'))).toEqual(['preset.invalid /captures/0/pattern capture_pattern']);
+    expect(loadErrors((d) => (d.captures[0].flags = 'ii'))).toEqual(['preset.invalid /captures/0/pattern regex_pattern']);
   });
 
   test('a repeated transform flag (§10: each flag at most once)', () => {
-    expect(loadErrors((d) => (d.transforms[0].flags = 'gg'))).toEqual(['preset.invalid /transforms/0/find transform_pattern']);
+    expect(loadErrors((d) => (d.transforms[0].flags = 'gg'))).toEqual(['preset.invalid /transforms/0/find regex_pattern']);
   });
 
   test('a capture pattern over 1,000 UTF-16 code units is not portable (§10.4 rule 1; captures must be portable)', () => {

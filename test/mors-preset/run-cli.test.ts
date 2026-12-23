@@ -177,6 +177,43 @@ describe('mors.preset.case', () => {
     const r = await runCase(doc, { hooks: { commit: () => ({ stored: 'ok', display: '<b>ok</b>', diagnostics: [{ code: 'capture.error', level: 'error', message: 'x' }] }) } });
     expect(compareCase({ stored: 'ok', display: '<b>ok</b>', diagnostics: [{ code: 'capture.error' }] }, r)).toEqual([]);
   });
+
+  // §14 rev3 (N-7.8-3 / W2-39): "These members are normative, and conformance compares only them".
+  test('compareCase: a listed diagnostic data is compared only on the normative members of its code', async () => {
+    const doc = caseDoc({ reply: { text: 'ok' } }) as unknown as CaseDocument;
+    const diag = (code: string, data: Record<string, unknown>) => ({ code, level: 'error' as const, message: 'x', data });
+    const r = await runCase(doc, {
+      hooks: {
+        commit: () => ({
+          stored: 'ok',
+          diagnostics: [
+            diag('option.invalid_selection', { reason: 'count', stored: ['a', 'b'], value: 'a' }),
+            diag('capture.error', { capture: 'c', match: 0, op: 1, reason: 'not_a_list' }),
+            diag('logic.limit', { limit: 'size' }),
+            diag('preset.invalid', { check: 'schema', keyword: 'enum' }),
+            diag('logic.parse', { check: 'computed_option_member' }),
+          ],
+        }),
+      },
+    });
+    const all = (over: Record<number, Record<string, unknown>> = {}) =>
+      [
+        { code: 'option.invalid_selection', data: { reason: 'count', stored: 'listed informative members are ignored' } },
+        { code: 'capture.error', data: { capture: 'c', match: 0, op: 1, reason: 'not_a_list' } },
+        { code: 'logic.limit', data: { limit: 'size' } },
+        { code: 'preset.invalid', data: { check: 'schema', keyword: 'other' } },
+        { code: 'logic.parse', data: { check: 'a different, informative name' } },
+      ].map((e, i) => ({ ...e, ...(over[i] ?? {}) }));
+    expect(compareCase({ diagnostics: all() }, r)).toEqual([]);
+    // A listed subset of the normative members is enough; an empty data compares nothing.
+    expect(compareCase({ diagnostics: all({ 1: { data: { reason: 'not_a_list' } }, 2: { data: {} } }) }, r)).toEqual([]);
+    // A differing normative member fails, and so does a normative member listed as absent (null) that is present.
+    const changes: Array<Record<number, Record<string, unknown>>> = [{ 0: { data: { reason: 'unknown' } } }, { 1: { data: { op: 0 } } }, { 2: { data: { limit: 'output' } } }, { 3: { data: { check: 'regex_pattern' } } }, { 1: { data: { match: null } } }];
+    for (const over of changes) {
+      const diffs = compareCase({ diagnostics: all(over) }, r);
+      expect(diffs.map((d) => d.path)).toEqual(['/diagnostics', '/diagnostics']);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------- CLI

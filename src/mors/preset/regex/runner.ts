@@ -25,7 +25,7 @@
 // limit §10.4 lets an engine skip with `transform.timeout`); `error` with a `failure`: `compile` (the pattern or its
 // flags don't compile), `exception` (the regex engine threw while matching), `exited` (the child died twice on this
 // step) or `unavailable` (the runner could not run the job at all). Callers map `error` to `transform.error`
-// (transforms) or `capture.error` (captures).
+// (transforms) or `capture.error` (captures; a capture's `timed_out` too, never `transform.timeout`).
 //
 // No code crosses the process boundary: a replacement is data, a list of parts — author template text
 // (interpreted here with the `$` rules), literal text (output tags and name tokens the caller evaluated per message)
@@ -42,7 +42,10 @@
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 
-/** Default budget per step (one transform or one capture set on one message), in milliseconds. */
+/**
+ * Default budget per step, in milliseconds: one transform on one message, or one capture's matching on one reply
+ * (each capture has its own, §9.4 step 3, W2-18).
+ */
 export const DEFAULT_STEP_BUDGET_MS = 100;
 
 /** One piece of a replacement: author template text, a literal, or the whole match (after `trim`). */

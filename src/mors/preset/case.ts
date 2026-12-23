@@ -20,9 +20,9 @@
 // defaults, then each message's commit (the active swipe's, for swipes) and manual commits in order. A malformed
 // commit is a case error; an op that no longer applies is skipped and reported as `state.replay` (ST10), and those
 // diagnostics come between the load's and the assembly's. For `continue` the snapshot also holds the target's own
-// template part and picks (ST8, state.ts continueSnapshot), and the commit hook gets the target's baseline and commit
-// (`continued`). The commit stage (§9.3–§9.5: captures, strip, stored and display text) runs through the `commit`
-// hook when the case has a reply: a `stopped` reply is kept (stored, no commit: `commit` null, `state_after` the
+// template part and picks, then its manual commits (ST8, W2-20 a: state.ts continueSnapshot), and the commit hook
+// gets the target's baseline, commit and manual commits (`continued`). The commit stage (§9.3–§9.5: captures, strip,
+// stored and display text) runs through the `commit` hook when the case has a reply: a `stopped` reply is kept (stored, no commit: `commit` null, `state_after` the
 // unchanged state; ST12), and with `includes_prefill` the assembled prefill is removed from the reply's start before
 // captures (N-9.4-5; a reply that does not start with it is a case error). A history message may carry `raw`, its
 // raw reply text, which a `continue` re-reads (§9.4); without it the content is used. The default hooks
@@ -41,7 +41,9 @@
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
-// extra diagnostics; `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
+// extra diagnostics, a listed `data` compared only on the §14 normative members of its code that it lists
+// (diagnostics.ts NORMATIVE_DATA: `option.invalid_selection` reason; `capture.error` capture, match, op, reason;
+// `logic.limit` limit; `preset.invalid` check), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
 // lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
 // commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex) the listed fields of each
@@ -71,7 +73,7 @@ import {
   type Snapshot,
 } from './assemble.ts';
 import { countCodepointsQuarter } from './budget.ts';
-import type { MorsDiagnostic } from './diagnostics.ts';
+import { normativeDataDiffs, type MorsDiagnostic } from './diagnostics.ts';
 import { loadPresetText, loadPresetValue, type LoadedPreset } from './load.ts';
 import { parseSeed } from './logic/index.ts';
 import { isObject, pointerToken } from './schema.ts';
@@ -462,7 +464,8 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       const r = replayResult(await hooks.replay(loaded, baseline, doc));
       snapshot = r.snapshot;
       out.diagnostics.push(...r.diagnostics);
-      // ST8 (§8.2): a continue's snapshot also holds the target's own template part and picks.
+      // ST8, W2-20 a (§8.2 rev3): a continue's snapshot also holds the target's own template part and picks, then
+      // the target's manual commits.
       if (continuing) {
         const base = snapshot ?? initialSnapshot(loaded);
         const c = continueSnapshot(loaded, base, continuing, `/history/${target!.index}`);
@@ -614,6 +617,17 @@ function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, un
   return out;
 }
 
+/**
+ * fieldDiffs for a diagnostic: a listed `data` is compared only on the §14 normative members of the code
+ * (diagnostics.ts NORMATIVE_DATA) that it lists; its informative members are ignored (§14 rev3, N-7.8-3 / W2-39).
+ */
+function diagnosticDiffs(expected: Record<string, unknown>, actual: Record<string, unknown>): string[] {
+  const { data, ...rest } = expected;
+  const out = fieldDiffs(rest, actual);
+  if (data !== undefined && normativeDataDiffs(expected.code ?? actual.code, data, actual.data, same).length > 0) out.push('data');
+  return out;
+}
+
 function compareItems(name: string, expected: Array<Record<string, unknown>>, actual: ReadonlyArray<object>, diffs: CaseDifference[]): void {
   if (expected.length !== actual.length) diffs.push({ path: `/${name}`, message: `${actual.length} ${name}, expected ${expected.length}.`, expected: expected.length, actual: actual.length });
   expected.forEach((e, i) => {
@@ -658,7 +672,7 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
   if (expect.diagnostics) {
     const left = [...run.diagnostics] as unknown as Array<Record<string, unknown>>;
     for (const e of expect.diagnostics) {
-      const i = left.findIndex((d) => fieldDiffs(e, d).length === 0);
+      const i = left.findIndex((d) => diagnosticDiffs(e, d).length === 0);
       if (i < 0) diffs.push({ path: '/diagnostics', message: `no diagnostic matches ${canonicalJson(e)}.`, expected: e });
       else left.splice(i, 1);
     }

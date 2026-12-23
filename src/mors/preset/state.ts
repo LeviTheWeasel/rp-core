@@ -4,7 +4,7 @@
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; vendored at
 // test/fixtures/mors/spec/preset/0.1/spec.md, MORS 7d8c3aa; tests/FORMAT.md for the case hooks; lead's note
 // .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2,
-// N-9.4-5): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
+// N-9.4-5; rev3 (MORS ca59428) W2-17, W2-18, W2-20 a, N-9.4-2, readings R3-12, R3-16): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
 // (captures, strip, tidy, stored transforms), reprocess and manual commits. Everything here is a pure function of its
 // inputs, except that capture patterns run in the regex child process (regex/runner.ts) under a time budget.
 //
@@ -24,8 +24,10 @@
 //   reading), reading the unchanged state. Otherwise captures (§9.4) run over the raw reply R: every capture whose `when` is truthy
 //   (reading `opt` and the baseline plus staged writes), in document order, finds all its matches in the same R (one
 //   regex job for the reply); ops run captures in document order, matches in text order, ops in listed order on a
-//   working copy; any failing op, or a regex step that times out or fails, cancels every capture op of the reply
-//   (template writes and picks still commit, `capture.error`; a timeout also `transform.timeout`, D-275) and strips
+//   working copy; any failing op, or a regex step that times out or fails (each capture's matching is its own step
+//   with its own budget), cancels every capture op of the reply (template writes and picks still commit;
+//   `capture.error` only, never `transform.timeout`, W2-18; data {capture, match?, op?, reason}, reason from §9.4
+//   step 3's list, W2-17, or `not_bool`, reading R3-12) and strips
 //   nothing (ST4b); otherwise the union of the match ranges of `strip: true` captures is removed from R, then, only
 //   when something was removed, the tidy: trailing spaces and tabs on the lines that contained a removed range, runs
 //   of three or more line breaks to two, leading and trailing whitespace trimmed; then the `stored` transforms, and
@@ -34,8 +36,9 @@
 // - Op semantics (§9.4): a declared-type mismatch only warns (`logic.type`); an op fails only when it is impossible:
 //   push / remove / pop / shift on a non-list, `add` with a non-numeric operand, `append` to a non-string (`append`
 //   takes its text unconverted: the schema refuses `as` on it, N-9.4-4), an `as` conversion that fails (`number`: a
-//   numeric string; `json`: must parse; `bool` is the text's truthiness, §7.4, and never fails, N-9.4-2), `merge` of
-//   non-objects, a failed or invalid `patch` (RFC 6902 in full), a non-map on the way of a nested `var`. `null`
+//   numeric string, reason `not_numeric`; `json`: must parse, reason `json`; `bool`: after trim and ASCII lowercasing
+//   one of true/yes/on/1 or false/no/off/0, reason `not_bool`, N-9.4-2), `merge` with a non-map on either side
+//   (`not_a_map`), a failed or invalid `patch` (RFC 6902 in full), a non-map on the way of a nested `var` (`path`). `null`
 //   counts as 0 for `add`, {} for `merge`, [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop /
 //   shift on null store []). `unset` sets null. pop / shift on an empty list do nothing. `merge` is a deep merge of
 //   objects; lists of objects merge element by element on `key` (equal `key` values deep-merge, others are appended),
@@ -43,11 +46,14 @@
 // - Capture templates: `$0`, `$1`…`$99` (the ECMAScript rule for two digits), `$<name>` (unknown → ""), `$$`; nothing
 //   else (regex/runner.ts `expandTemplate`, dialect `capture`). Zero-length matches advance as ECMAScript global
 //   matching does (one code point with `u`, one code unit without); they remove nothing.
-// - `continue` (§8.2, §9.4, ST8): the continue assembly's snapshot is the target's baseline plus the target's own
-//   template part and picks (continueSnapshot). The new commit keeps the target's template part and appends this
-//   assembly's writes, keeps the target's picks (picks this assembly staged itself join them: rp-core reading), and
-//   its capture part comes from the captures re-run over the raw original followed by the raw continuation, from the
-//   baseline plus that template part. It replaces the target's commit, so nothing is applied twice. A discarded
+// - `continue` (§8.2, §9.4, ST8, W2-20 a): the continue assembly's snapshot is the target's baseline plus the
+//   target's own template part and picks, then the target's manual commits in order, also when the target has no
+//   commit (continueSnapshot; a manual commit that does not apply is skipped whole with `state.replay`). The new
+//   commit keeps the target's template part and appends this assembly's writes, keeps the target's picks (picks this
+//   assembly staged itself join them: rp-core reading), and its capture part comes from the captures re-run over the
+//   raw original followed by the raw continuation, from the baseline plus that template part (no manual commits,
+//   §9.4). It replaces the target's commit, so nothing is applied twice; `state_after` replays the manual commits
+//   after it (§9.6), while the stored and display text read the state after the commit alone, as before. A discarded
 //   continue leaves the target as it was; a stopped one stores the continuation alone (rp-core reading).
 // - R is the text the model returned, without the prefill (N-9.4-5): a case whose reply says `includes_prefill`
 //   has the assembled prefill removed from its start (a case error when it does not start with it); the stored
@@ -249,7 +255,7 @@ export function applyCommitOp(chat: ValueMap, op: CommitOp, types: Readonly<Reco
   if (declared && !declared.has(name)) return fail('undeclared', `chat.${name} is not a declared chat variable.`);
   const top = mapGet(chat, name) ?? null;
   const cur = getPath(top, keys);
-  if (cur === undefined) return fail('not_a_map', `${op.var}: a value on the way is not a map.`);
+  if (cur === undefined) return fail('path', `${op.var}: a value on the way is not a map.`);
   let next: Value;
   switch (op.op) {
     case 'set':
@@ -290,8 +296,8 @@ export function applyCommitOp(chat: ValueMap, op: CommitOp, types: Readonly<Reco
     case 'merge': {
       const v = clone(op.value);
       const into = cur === null ? newMap() : cur;
-      if (!isMap(into)) return fail('not_an_object', `merge into ${op.var}, which holds a ${typeName(cur)}, not a map.`);
-      if (!isMap(v)) return fail('not_an_object', `merge into ${op.var} needs a JSON object, got a ${typeName(v)}.`);
+      if (!isMap(into)) return fail('not_a_map', `merge into ${op.var}, which holds a ${typeName(cur)}, not a map.`);
+      if (!isMap(v)) return fail('not_a_map', `merge into ${op.var} needs a JSON object, got a ${typeName(v)}.`);
       next = deepMerge(into, v, op.key);
       break;
     }
@@ -305,7 +311,7 @@ export function applyCommitOp(chat: ValueMap, op: CommitOp, types: Readonly<Reco
       return fail('op', `unknown op "${String((op as { op: unknown }).op)}".`);
   }
   const whole = setPath(top, keys, next);
-  if (whole === undefined) return fail('not_a_map', `${op.var}: a value on the way is not a map.`);
+  if (whole === undefined) return fail('path', `${op.var}: a value on the way is not a map.`);
   const out = mapWith(chat, name, whole);
   const type = Object.hasOwn(types, name) ? types[name] : undefined;
   if (!fitsType(whole, type)) return { ok: true, chat: out, warning: `chat.${name} is declared ${type} but gets a ${typeName(whole)}; stored anyway` };
@@ -486,6 +492,15 @@ export function jsonPatch(doc: Value, patch: Value): { ok: true; value: Value } 
 
 // ---------------------------------------------------------------------------------------------------- captures: ops
 
+const BOOL_TRUE: ReadonlySet<string> = new Set(['true', 'yes', 'on', '1']);
+const BOOL_FALSE: ReadonlySet<string> = new Set(['false', 'no', 'off', '0']);
+
+/**
+ * The `capture.error` reason of a failed `as` conversion (§9.4 step 3, W2-17): `number` → `not_numeric`, `json` →
+ * `json`. §9.4's closed list has no entry for `bool`; rp-core reports `not_bool` (reading R3-12, outside the list).
+ */
+const AS_REASON: Readonly<Record<CaptureConversion, string>> = { text: 'not_text', number: 'not_numeric', json: 'json', bool: 'not_bool' };
+
 /** The `as` conversion of captured text (§9.4); undefined when it fails. Without `as` the text is kept. */
 export function convertCaptured(text: string, as: CaptureConversion | undefined): Value | undefined {
   switch (as ?? 'text') {
@@ -493,9 +508,14 @@ export function convertCaptured(text: string, as: CaptureConversion | undefined)
       return text;
     case 'number':
       return isNumericString(text) ? Number(text) : undefined;
-    case 'bool':
-      // N-9.4-2: the text's truthiness (§7.4); never fails.
-      return truthy(text);
+    case 'bool': {
+      // N-9.4-2 (§9.4 rev3): a fixed list after trimming (String.prototype.trim, §5.2) and ASCII-only lowercasing;
+      // anything else fails the operation.
+      const t = text.trim().replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+      if (BOOL_TRUE.has(t)) return true;
+      if (BOOL_FALSE.has(t)) return false;
+      return undefined;
+    }
     case 'json':
       try {
         return fromJson(JSON.parse(text));
@@ -534,7 +554,7 @@ export function resolveCaptureOp(op: CaptureOp, m: RegexMatch): { ok: true; op: 
     default: {
       const text = expandTemplate(op.value, view, 'capture');
       const v = convertCaptured(text, op.as);
-      if (v === undefined) return fail(`as_${op.as}`, `${op.op} ${op.var}: ${JSON.stringify(text)} does not convert to ${op.as}.`);
+      if (v === undefined) return fail(AS_REASON[op.as ?? 'text'], `${op.op} ${op.var}: ${JSON.stringify(text)} does not convert to ${op.as}.`);
       return { ok: true, op: { op: op.op, var: op.var, value: v as JsonValue } };
     }
   }
@@ -946,14 +966,13 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
   if (bad) {
     const a = active[bad.index]!;
     a.trace.regex = bad.status === 'timed_out' ? 'timed_out' : 'error';
-    if (bad.status === 'timed_out') {
-      diags.add({ code: 'transform.timeout', message: `Capture ${a.capture.id} ran longer than its ${budget} ms budget and was stopped.`, id: a.capture.id, path: `/captures/${a.index}/pattern`, data: { budget_ms: budget } });
-    }
+    // W2-18 (§9.4 step 3, §10.4): each capture's matching has its own budget (one match step each); a timeout or a
+    // runner failure is `capture.error` only, never `transform.timeout`.
     const reason = bad.status === 'timed_out' ? 'timeout' : 'regex_error';
-    const message = bad.status === 'timed_out' ? `the pattern of ${a.capture.id} timed out` : `the pattern of ${a.capture.id} failed: ${bad.error ?? 'error'}`;
+    const message = bad.status === 'timed_out' ? `the pattern of ${a.capture.id} ran longer than its ${budget} ms budget` : `the pattern of ${a.capture.id} failed: ${bad.error ?? 'error'}`;
     out.ok = false;
     out.error = { capture: a.capture.id, reason, message };
-    diags.add({ code: 'capture.error', message: `The captures of this reply failed (${message}); no capture op is applied and nothing is stripped.`, id: a.capture.id, path: `/captures/${a.index}`, data: { reason } });
+    diags.add({ code: 'capture.error', message: `The captures of this reply failed (${message}); no capture op is applied and nothing is stripped.`, id: a.capture.id, path: `/captures/${a.index}/pattern`, data: { capture: a.capture.id, reason } });
     return out;
   }
   active.forEach((a, k) => {
@@ -995,7 +1014,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
             message: `Capture ${a.capture.id}, match ${mi + 1}, op ${oi + 1} (${spec.op}) failed: ${applied.message} No capture op of this reply is applied.`,
             id: a.capture.id,
             path,
-            data: { match: mi, op: oi, reason: applied.reason },
+            data: { capture: a.capture.id, match: mi, op: oi, reason: applied.reason },
           });
           break outer;
         }
@@ -1094,7 +1113,8 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   // longer declares (the target's template part may carry one) is skipped in the state, as in the snapshot.
   const declared = new Set(loaded.variables.chat.keys());
   // ST8: a continue's commit applies to the target's baseline (the assembly's snapshot also holds the target's
-  // template part and picks, which the commit carries again).
+  // template part and picks, which the commit carries again, and its manual commits, which replay after the commit:
+  // a caller whose target has manual commits must pass `continued`, or they end up inside the baseline).
   const cont = args.gen.type === 'continue' ? args.continued : undefined;
   const start = cont ? cont.baseline : ext.snapshot;
   const before: Snapshot = { chat: clone(start.chat) as Record<string, JsonValue>, picks: clone(start.picks) as Record<string, JsonValue> };
@@ -1211,7 +1231,9 @@ export type ReprocessOutcome = {
 
 /**
  * Reprocess (§9.7): captures steps 1–3 over the message's current text against its baseline plus its own template
- * writes; the capture part of the commit is replaced, the template part and picks kept. Nothing is stripped.
+ * writes; the capture part of the commit is replaced, the template part and picks kept. Nothing is stripped. It
+ * shares runCaptures with the commit stage, so a failed op or matching (timeout, runner failure, an `as: "bool"`
+ * outside the list) keeps the old commit and reports `capture.error` alone, with the same `data` (critic M-6).
  */
 export async function reprocess(args: ReprocessArgs): Promise<ReprocessOutcome> {
   const types = chatTypes(args.loaded);
@@ -1268,12 +1290,15 @@ export type ContinueTarget = {
 };
 
 /**
- * The snapshot of a `continue` (§8.2, ST8): the target's baseline plus the target's own template part and picks
- * (its capture part is left out: the captures re-run). `target` is the history message (for swipes, the active
- * swipe's commit counts) and `at` its JSON pointer. A malformed commit throws StateInputError; a template op that no
- * longer applies is skipped and reported as `state.replay` (ST10). Returns the target's commit (null without one) and
- * its manual commits (left out of the snapshot, §8.2; the commit stage replays them after the new commit, §9.6) with
- * the pointer of each (`manualAt`, as replaySnapshot reports them).
+ * The snapshot of a `continue` (§8.2 rev3, ST8, W2-20 a): the target's baseline, plus the target's own template part
+ * and picks (its capture part is left out: the captures re-run), then the target's manual commits in order (§9.7),
+ * also when the target has no commit of its own. `target` is the history message (for swipes, the active swipe's
+ * commit and manual commits count) and `at` its JSON pointer. A malformed commit throws StateInputError; a template
+ * op that no longer applies is skipped and reported as `state.replay` (ST10), and so is a manual commit that does not
+ * apply, whole (§9.6). Reading R3-16: such a manual commit is reported each time a stage replays it, so the commit
+ * stage, which replays the manual commits again after the new commit for `state_after` (§9.6), may report it a
+ * second time. Returns the target's commit (null without one) and its manual commits with the pointer of each
+ * (`manualAt`, as replaySnapshot reports them); the commit stage needs both.
  */
 export function continueSnapshot(
   loaded: LoadedPreset,
@@ -1291,12 +1316,28 @@ export function continueSnapshot(
     manual = m.manual;
     manualAt = manual.map((_, j) => (Array.isArray(s.manual) ? `${s.at}/manual/${j}` : `${s.at}/manual`));
   }
-  if (s.commit === undefined || s.commit === null) return { snapshot: baseline, commit: null, manual, manualAt, diagnostics: [] };
-  const r = readCommit(s.commit, `${s.at}/commit`);
-  const first = r.errors[0];
-  if (first || !r.commit) throw new StateInputError(`reading the commit of the continued message: ${first?.message ?? 'malformed'}`, first?.path ?? `${s.at}/commit`);
-  const a = applyCommit(baseline, { template: r.commit.template, picks: r.commit.picks, captures: [] }, chatTypes(loaded), new Set(loaded.variables.chat.keys()));
-  return { snapshot: a.state, commit: r.commit, manual, manualAt, diagnostics: a.failures.map((f) => replayDiagnostic(target, `${s.at}/commit/${f.part}/${f.op}`, f)) };
+  const types = chatTypes(loaded);
+  const declared = new Set(loaded.variables.chat.keys());
+  const diagnostics: MorsDiagnostic[] = [];
+  let snapshot = baseline;
+  let commit: Commit | null = null;
+  if (s.commit !== undefined && s.commit !== null) {
+    const r = readCommit(s.commit, `${s.at}/commit`);
+    const first = r.errors[0];
+    if (first || !r.commit) throw new StateInputError(`reading the commit of the continued message: ${first?.message ?? 'malformed'}`, first?.path ?? `${s.at}/commit`);
+    commit = r.commit;
+    const a = applyCommit(baseline, { template: r.commit.template, picks: r.commit.picks, captures: [] }, types, declared);
+    snapshot = a.state;
+    for (const f of a.failures) diagnostics.push(replayDiagnostic(target, `${s.at}/commit/${f.part}/${f.op}`, f));
+  }
+  // §8.2 rev3: "and then the target's manual commits (9.7)", applied on baseline + template part + picks (without the
+  // capture part the manual commits were recorded after: the text is literal here, see the rev3 notes).
+  manual.forEach((man, j) => {
+    const a = applyManual(snapshot, man, types, declared);
+    snapshot = a.state;
+    for (const f of a.failures) diagnostics.push(replayDiagnostic(target, `${manualAt[j]}/ops/${f.op}`, f));
+  });
+  return { snapshot, commit, manual, manualAt, diagnostics };
 }
 
 /** What the case replay hook gives: the snapshot and the replay's `state.replay` diagnostics (ST10). */

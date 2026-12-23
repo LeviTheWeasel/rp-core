@@ -17,13 +17,14 @@
 // KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
 // why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
 // every other row must pass. The list is empty: no vendored row contradicts Preset 0.1 revision 3 (MORS main
-// ca59428), and every row passes. Row-level `note` and `reading` are annotations and are never compared.
+// ca59428), and every row passes. Row-level `note` and `reading` are annotations and are never compared; a row's
+// diagnostic `data` is compared only on the §14 normative members of its code (diagnostics.ts NORMATIVE_DATA).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPortableMatchPattern } from '../../src/mors/preset/check.ts';
-import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
+import { NORMATIVE_DATA, type MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import {
   checkStatic,
   compileExpr,
@@ -119,7 +120,13 @@ function checkDiagnostics(actual: MorsDiagnostic[], wanted: Array<{ code: string
     expect(a.message.length).toBeGreaterThan(0);
     expect(a.level).toBe(w.code === 'logic.type' ? 'warning' : 'error');
     if (w.pos) expect({ line: a.pos?.line, col: a.pos?.col }).toEqual(w.pos);
-    if (w.data) expect(a.data).toMatchObject(w.data);
+    // §14 rev3 (N-7.8-3 / W2-39): only the normative members of the code that the row lists are compared (in this
+    // table, `logic.limit`'s `limit`); the table's `logic.parse` `check` and `logic.type` `reason` are informative.
+    if (w.data) {
+      const listed = (NORMATIVE_DATA[w.code] ?? []).filter((m) => Object.hasOwn(w.data!, m));
+      const pick = (d: Record<string, unknown> | undefined): Record<string, unknown> => Object.fromEntries(listed.map((m) => [m, d?.[m] ?? null]));
+      expect(pick(a.data)).toEqual(pick(w.data));
+    }
   });
 }
 

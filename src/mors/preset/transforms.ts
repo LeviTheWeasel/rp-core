@@ -207,6 +207,8 @@ function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: M
       diags.add({
         code: 'logic.limit',
         message: 'A transform tag produced more than 1 MiB of text; the transform is skipped for this message.',
+        // §7.8 / §14 rev3: a tag's value is a value a template builds, not a block's output (reading R3-15).
+        data: { limit: 'size' },
         ...(unit.id !== undefined ? { id: unit.id } : {}),
         ...(unit.path !== undefined ? { path: unit.path } : {}),
       }),
