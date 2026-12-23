@@ -87,7 +87,12 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each
   expected item lists, and must have the same length. `blocks` compares the listed blocks by id.
 - `diagnostics` compares as a multiset of the listed fields; no extra diagnostic is allowed. Load errors compare
-  their code and first position only.
+  their code and first position only; proposed (rp-core, 2026-12-23): they also compare the normative `data` members
+  of Preset §14 that the expected item lists, so that a case can check `data.check` of `preset.invalid`, which §14
+  makes normative for a load error. Also proposed (rp-core, 2026-12-23): the text does not say how many
+  diagnostics one schema violation gives, and validators differ (one, a summary and the closest shape's detail, or
+  one per alternative of a `oneOf`), so a case lists one `preset.invalid` item with `data.check` `schema` per
+  violation, and further `schema` diagnostics of a preset the schema refuses are not extra.
 - A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
   means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
   `display` are compared, and there are no `captures`.

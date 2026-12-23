@@ -193,7 +193,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect/commit": "§9.3: a stopped reply that the host keeps gets no commit. Reading: `commit: null` expresses 'no commit attached' (FORMAT does not say how an absent commit is written).",
     "/expect/staged": "Reading: `staged` describes the assembly (the writes it staged); §9.3 discards them when the reply is stopped, so they are absent from state_after."
   }
 }

@@ -1,0 +1,204 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-invalid-02",
+  "description": "§4 static checks, one mistake each: a duplicate choice value, a choice range the choices cannot meet (max 3 of 2; min 0, so the implicit default [] still fits), a declared default with two values where max is 1, and a number option whose implicit default (the minimum 1.5) is not an integer although `integer` is set and no default is declared.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-invalid-2",
+      "name": "Gate invalid 2 (conformance fixture)",
+      "description": "Option declaration mistakes, one of each kind. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "flag",
+          "type": "choice",
+          "label": "Flag",
+          "choices": [
+            {
+              "value": "red",
+              "label": "Red"
+            },
+            {
+              "value": "red",
+              "label": "Red again"
+            }
+          ]
+        },
+        {
+          "id": "crew",
+          "type": "choice",
+          "label": "Crew",
+          "min": 0,
+          "max": 3,
+          "choices": [
+            {
+              "value": "pilot",
+              "label": "Pilot"
+            },
+            {
+              "value": "cook",
+              "label": "Cook"
+            }
+          ]
+        },
+        {
+          "id": "tide_set",
+          "type": "choice",
+          "label": "Tide",
+          "min": 1,
+          "max": 1,
+          "choices": [
+            {
+              "value": "ebb",
+              "label": "Ebb"
+            },
+            {
+              "value": "flow",
+              "label": "Flow"
+            }
+          ],
+          "default": [
+            "ebb",
+            "flow"
+          ]
+        },
+        {
+          "id": "knots",
+          "type": "number",
+          "label": "Knots",
+          "minimum": 1.5,
+          "maximum": 3,
+          "integer": true
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Choose your crossing."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "flag",
+        "data": {
+          "check": "duplicate_choice"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "crew",
+        "data": {
+          "check": "choice_range"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "tide_set",
+        "data": {
+          "check": "option_default"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "knots",
+        "data": {
+          "check": "option_default"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics/3": "Reading: `knots` declares no default and its implicit default (the minimum 1.5) is not an integer although `integer` is set (§4 'MUST declare default'); §14 has no check name for exactly this, read as option_default. The range [1.5, 3] holds integers, so there is no number_range."
+  }
+}

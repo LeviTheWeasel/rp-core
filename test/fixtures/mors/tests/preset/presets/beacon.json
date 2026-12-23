@@ -1,0 +1,100 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.beacon",
+  "name": "Beacon (conformance fixture)",
+  "description": "A lighthouse log: lamp state and signal flags captured with `as: \"bool\"` through set, push and remove. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": {
+    "state": "S2"
+  },
+  "variables": [
+    {
+      "name": "lit",
+      "scope": "chat",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "name": "signals",
+      "scope": "chat",
+      "type": "list",
+      "default": []
+    },
+    {
+      "name": "nights",
+      "scope": "chat",
+      "type": "number",
+      "default": 0
+    }
+  ],
+  "blocks": [
+    {
+      "id": "counter",
+      "evaluate": "early",
+      "on": [
+        "normal"
+      ],
+      "content": "{{#set chat.nights = chat.nights + 1}}"
+    },
+    {
+      "id": "main",
+      "content": "Lamp lit: {{ chat.lit }}. Signals: [{{ chat.signals }}]. Night {{ chat.nights }}."
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    }
+  ],
+  "captures": [
+    {
+      "id": "lamp",
+      "pattern": "\\[LAMP:([^\\]\\n]{1,12})\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.lit",
+          "value": "$1",
+          "as": "bool"
+        }
+      ]
+    },
+    {
+      "id": "signal",
+      "pattern": "\\[SIGNAL:([^\\]\\n]{1,12})\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.signals",
+          "value": "$1",
+          "as": "bool"
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "pattern": "\\[DROP:([^\\]\\n]{1,12})\\]",
+      "ops": [
+        {
+          "op": "remove",
+          "var": "chat.signals",
+          "value": "$1",
+          "as": "bool"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,344 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "global": {},
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "id": "ledger-continue-manual-04",
+  "description": "A continue of m2 whose manual commit was made on top of its capture part: m2's capture part patched quest.stage to 2, and the manual commit is a JSON Patch that tests stage 2 and sets 3. The snapshot applies the manual commit on baseline + template part + picks (stage 1), where it does not apply: skipped whole with state.replay (§9.6). The re-run captures restore stage 2 from the raw original, so on replay after the new commit the manual commit applies.",
+  "preset": {
+    "path": "../presets/ledger.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "card": {
+    "name": "Tamsin",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Tamsin unrolls the ledger on the counter."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything for a traveller?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Tamsin opens the strongbox and",
+      "raw": "<quest>[{\"op\":\"replace\",\"path\":\"/stage\",\"value\":2}]</quest> Tamsin opens the strongbox and",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.visits",
+            "value": 1
+          }
+        ],
+        "picks": {
+          "clerk": "Sef",
+          "weather": "fog"
+        },
+        "captures": [
+          {
+            "op": "patch",
+            "var": "chat.quest",
+            "value": [
+              {
+                "op": "replace",
+                "path": "/stage",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "patch",
+              "var": "chat.quest",
+              "value": [
+                {
+                  "op": "test",
+                  "path": "/stage",
+                  "value": 2
+                },
+                {
+                  "op": "replace",
+                  "path": "/stage",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Tamsin",
+    "target": "m2"
+  },
+  "seed": "99",
+  "reply": {
+    "text": " counts out a rope.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "visits": 1,
+        "coins": 10,
+        "mood": "calm",
+        "bag": [],
+        "inv": {
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ],
+          "cart": "small"
+        },
+        "quest": {
+          "stage": 1,
+          "log": []
+        },
+        "ledger": {}
+      },
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Ledger of Tamsin's stall. Clerk: Sef. Weather: fog.\nCoins: 10. Mood: calm. Bag: []. Visit 1."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin unrolls the ledger on the counter."
+      },
+      {
+        "role": "user",
+        "content": "Anything for a traveller?"
+      },
+      {
+        "role": "system",
+        "content": "Stock: {\"cart\":\"small\",\"items\":[{\"id\":\"rope\",\"n\":1}]}\nQuest: {\"log\":[],\"stage\":1}\nDebts: {}\nMark changes with [MOOD: word], [COINS n], <stock>{json}</stock>, <quest>[json patch]</quest> or [BRAM OWES n]."
+      },
+      {
+        "role": "system",
+        "content": "Continue Tamsin's last reply from where it stops."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin opens the strongbox and"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "counter",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "status",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "continue_nudge",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [],
+    "draws": [],
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "mood",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "coins",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "trade",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "stock",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "quest",
+        "matches": [
+          "<quest>[{\"op\":\"replace\",\"path\":\"/stage\",\"value\":2}]</quest>"
+        ],
+        "ranges": [
+          [
+            0,
+            59
+          ]
+        ],
+        "ops": [
+          {
+            "op": "patch",
+            "var": "chat.quest",
+            "value": [
+              {
+                "op": "replace",
+                "path": "/stage",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debt",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.visits",
+          "value": 1
+        }
+      ],
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      },
+      "captures": [
+        {
+          "op": "patch",
+          "var": "chat.quest",
+          "value": [
+            {
+              "op": "replace",
+              "path": "/stage",
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "visits": 1,
+        "coins": 10,
+        "mood": "calm",
+        "bag": [],
+        "inv": {
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ],
+          "cart": "small"
+        },
+        "quest": {
+          "stage": 3,
+          "log": []
+        },
+        "ledger": {}
+      },
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
+    },
+    "stored": "Tamsin opens the strongbox and counts out a rope.",
+    "diagnostics": [
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": "m2"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: replaying a manual commit for the continue's snapshot (§8.2) is a replay in the sense of §9.6, so a manual commit that does not apply there is skipped whole and reported there; the text does not say how often one record that fails is reported within one run. `path` is not listed: §9.6 names 'a path to the operation in the host's record', which a case has no form for."
+  }
+}

@@ -203,9 +203,6 @@
     "status": "completed",
     "reasoning": null
   },
-  "readings": {
-    "/expect/commit": "Reading: capture_error is compared on capture, match and op only, with match and op as 0-based indexes (the first match of `trade`, its first operation). §9.5 does not fix the base of these indexes and defines no vocabulary for reason, so reason and the prose message are not compared."
-  },
   "expect": {
     "snapshot": {
       "chat": {
@@ -344,7 +341,8 @@
       "capture_error": {
         "capture": "trade",
         "match": 0,
-        "op": 0
+        "op": 0,
+        "reason": "not_a_list"
       }
     },
     "state_after": {
@@ -452,7 +450,13 @@
       {
         "code": "capture.error",
         "level": "error",
-        "id": "trade"
+        "id": "trade",
+        "data": {
+          "capture": "trade",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
       }
     ]
   }

@@ -1,0 +1,217 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "quay-capture-escapes-01",
+  "description": "§10.4 and §9.4: captures MUST be portable; \\p{Lu} and \\u{41} without `u` in the capture's own flags are not, so those two captures are preset.invalid (check capture_not_portable) and skipped; the same escape with `u` is portable and runs.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.quay-names",
+      "name": "Quay names (conformance fixture)",
+      "description": "Captures with property and code-point escapes: two without `u` (not portable), one with `u`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "name",
+          "scope": "chat",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "code",
+          "scope": "chat",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Name: {{ chat.name }}. Code: {{ chat.code }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "name_plain",
+          "pattern": "\\[NAME: (\\p{Lu}[a-z]{1,8})\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.name",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "code_plain",
+          "pattern": "\\[CODE: (\\u{41}[0-9]{1,3})\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.code",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "name_u",
+          "pattern": "\\[CALL: (\\p{Lu}[a-z]{1,8})\\]",
+          "flags": "u",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.name",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corran",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbourmaster opens the register."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Who came in?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corran",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "[NAME: Ilsa] [CODE: A12] [CALL: Ilsa] The register is signed.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Name: . Code: ."
+      },
+      {
+        "role": "assistant",
+        "content": "The harbourmaster opens the register."
+      },
+      {
+        "role": "user",
+        "content": "Who came in?"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.name",
+          "value": "Ilsa"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "name": "Ilsa",
+        "code": ""
+      },
+      "picks": {}
+    },
+    "stored": "[NAME: Ilsa] [CODE: A12]  The register is signed.",
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "name_plain",
+        "data": {
+          "check": "capture_not_portable"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "code_plain",
+        "data": {
+          "check": "capture_not_portable"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: the escapes §10.4 lists (`\\p`, `\\P`, `\\u{…}`) are the whole list. Both patterns compile with and without `u`, so there is no regex_pattern. `path` is not listed: the text does not say whether it names the capture, its `pattern` or its `flags`."
+  }
+}

@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: sixteen generation cases:
+- `preset/cases/*.case.json`: forty-four generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -19,24 +19,45 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
   - depth insertions without a history block, from the card and lore (`toll-no-history-01`) and from depth
     placements in the preset (`toll-depth-blocks-01`);
   - the §6.3 lore slots of the 01fa16b revision: append slots, Author's Note slots and a dropped named outlet
-    (`wharf-lore-slots-01`), and the same with the Author's Note left out (`wharf-note-off-01`).
-- `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`).
-- `preset/logic-cases.json`: 583 MORS Logic rows.
+    (`wharf-lore-slots-01`), and the same with the Author's Note left out (`wharf-note-off-01`);
+  - added for the spec revision 3 text (2026-12-23):
+    - a continue whose target has manual commits (§8.2, §9.4 Continue, §9.6): in order, as text the captures
+      don't see, without a commit of its own, one that applies only after the new commit, and one that never
+      applies (`ledger-continue-manual-01` to `-05`);
+    - capture conversion `as: "bool"` (§9.4): accepted words, trimming and ASCII case (`beacon-bool-01`), and
+      values outside the list that fail the capture set (`beacon-bool-fail-01`, `-02`);
+    - the portable checks of §10.4 on transforms: `\p` / `\P` / `\u{…}` without `u`, group-wrapped broad
+      wildcards (`buoy-portable-01`); `requires.transforms: "portable"` counting valid transforms only
+      (`buoy-requires-01`, `-02`); tags in `find` / `replace` outside an atom position (`buoy-tags-01`);
+    - non-portable captures (`quay-capture-escapes-01`);
+    - reserved member names in the places §12 exempts (`gate-reserved-exempt-01`), and the `data.check` names
+      of `preset.invalid` (§14) for static checks and schema failures (`gate-invalid-01` to `-03`,
+      `gate-schema-01`, `-02`);
+    - derived profiles and the `preset.profiles` warning (§13) (`tide-profiles-01` to `-08`);
+    - a non-integer number option, reason `range` (`ferry-options-02`).
+- `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
+  inline in its case instead, so that every file here loads cleanly.
+- `preset/logic-cases.json`: 625 MORS Logic rows.
 
 First written by the rp-core implementation from the Preset 0.1 draft text (expectations derived by hand, then
 compared with rp-core and with an earlier sketch), and released here under CC0.
 
 ### Status
 
-The fixtures match the spec revision of 2026-12-23. After that revision they were regenerated from the revised text:
-expectations were derived by hand from the text, independently twice, and then compared with rp-core, which passes
-every case and every Logic row. No expectation is known to be stale.
+The fixtures follow the spec revision 3 text of 2026-12-23 (spec sha256 `0c803aa7…`). The rows and cases added for
+it were derived by hand from that text, independently twice, and the two derivations were adjudicated against the
+text before they were compared with any implementation; readings that revision 3 now settles were removed from the older fixtures.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
-Two readings hold for the whole Logic table and are stated once, in its `description`, rather than on each row: the
-position of a load error (`logic.parse`) is the token the table puts it at, and the `check`, `reason` and `limit`
-members of a diagnostic's `data` use the table's own names, since the text names no such vocabulary.
+The Logic table states once, in its `description`, how its load-error positions and `data` names are read. Preset §14
+makes some `data` members normative (`reason` of `option.invalid_selection`; `reason`, `capture`, `match` and `op` of
+`capture.error`; `limit` of `logic.limit`; `check` of `preset.invalid`); conformance compares only those, and the
+cases list them. Other `data` members in the fixtures (such as `check` on a `logic.parse` row) are informative.
+
+Two of the revision 3 points have no Logic row kind, so they are cases: `as: "bool"` values (`beacon-*`) and `\p{L}`
+without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases
+compare `data.check` on load errors, which rests on a proposed FORMAT change (see FORMAT.md, "What passes means").
 
 ## Lore
 

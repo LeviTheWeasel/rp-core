@@ -1,0 +1,201 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-invalid-01",
+  "description": "§3 and §12 static checks, one mistake each: a duplicate id (blocks), a duplicate chat variable, a duplicate group, an undeclared group, and reserved member names inside `native` and `extensions`. Each is preset.invalid with its §14 data.check.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-invalid-1",
+      "name": "Gate invalid 1 (conformance fixture)",
+      "description": "Namespace and name mistakes, one of each kind. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "groups": [
+        {
+          "id": "deck",
+          "label": "Deck"
+        },
+        {
+          "id": "deck",
+          "label": "Deck again"
+        }
+      ],
+      "variables": [
+        {
+          "name": "tally",
+          "scope": "chat",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "tally",
+          "scope": "chat",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The gate is shut."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "main",
+          "content": "A second block with the same id."
+        },
+        {
+          "id": "note",
+          "group": "hold",
+          "content": "A note filed in an undeclared group."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "native": {
+        "example@1.0": {
+          "proxy": "none"
+        }
+      },
+      "extensions": {
+        "org.example.gate": {
+          "endpoint": "none"
+        }
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_group"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_variable"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "main",
+        "data": {
+          "check": "duplicate_id"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "note",
+        "data": {
+          "check": "unknown_group"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "path": "/native/example@1.0/proxy",
+        "data": {
+          "check": "reserved_name"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "path": "/extensions/org.example.gate/endpoint",
+        "data": {
+          "check": "reserved_name"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: one preset.invalid per violation. `path` is listed only where the text fixes it (§12: a reserved name is reported 'at the member's path'); for a duplicate the text does not say which of the two items it names, nor for the undeclared group whether it names the block or its `group` member."
+  }
+}

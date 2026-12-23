@@ -1,0 +1,184 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-invalid-03",
+  "description": "§5, §5.4 and §9.4 static checks, one mistake each: a second history block, a placement switch whose `by` names a toggle rather than a single choice (its case key `proxy` is still exempt from the reserved-name check, a reading), and a capture writing an undeclared chat variable.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-invalid-3",
+      "name": "Gate invalid 3 (conformance fixture)",
+      "description": "Block and capture mistakes, one of each kind; the invalid placement switch has a case key `proxy`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "options": [
+        {
+          "id": "lamp_on",
+          "type": "toggle",
+          "label": "Lamp",
+          "default": true
+        }
+      ],
+      "variables": [
+        {
+          "name": "seen",
+          "scope": "chat",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The gate is shut."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "history_again",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lamp_note",
+          "content": "A lamp burns.",
+          "placement": {
+            "by": "lamp_on",
+            "cases": {
+              "proxy": {
+                "position": "sequence",
+                "order": 5
+              }
+            }
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "who",
+          "pattern": "\\[WHO: ([a-z]{1,12})\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.visitor",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "history_again",
+        "data": {
+          "check": "history_blocks"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "lamp_note",
+        "data": {
+          "check": "placement_switch"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "who",
+        "data": {
+          "check": "capture_var"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: §12 exempts the keys of a placement switch's `cases` without condition, so the key `proxy` of this invalid switch gives no reserved_name."
+  }
+}

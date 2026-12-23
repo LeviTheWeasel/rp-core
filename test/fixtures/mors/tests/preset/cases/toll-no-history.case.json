@@ -155,8 +155,5 @@
         "level": "warning"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "How often block.depth_without_history is reported at run time: once per assembly, however many depth insertions it places (§5.4 says only 'The engine reports block.depth_without_history', with no frequency)."
   }
 }

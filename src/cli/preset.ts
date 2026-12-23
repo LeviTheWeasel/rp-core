@@ -180,8 +180,10 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
     unhook();
   }
   if (r.errors.length > 0 || !r.run || !r.run.assembly) {
-    if (json) io.out.write(`${JSON.stringify({ case: r.doc?.id ?? r.id ?? null, errors: r.errors, diagnostics: r.run?.diagnostics ?? [] })}\n`);
-    for (const e of r.errors) io.err.write(`rp-core: ${terminalSafe(file)}: ${e.path === '' ? '' : `${terminalSafe(e.path)}: `}${terminalSafe(e.message)}\n`);
+    // A refused preset (case with `expect`) comes back without errors of its own: they are the run's.
+    const errs = r.errors.length > 0 ? r.errors : (r.run?.errors ?? []);
+    if (json) io.out.write(`${JSON.stringify({ case: r.doc?.id ?? r.id ?? null, errors: errs, diagnostics: r.run?.diagnostics ?? [] })}\n`);
+    for (const e of errs) io.err.write(`rp-core: ${terminalSafe(file)}: ${e.path === '' ? '' : `${terminalSafe(e.path)}: `}${terminalSafe(e.message)}\n`);
     return EXIT.refused;
   }
   const run = r.run;
@@ -318,7 +320,7 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
     const r = await runCaseFile(file, args.hooks);
     const id = r.doc?.id ?? r.id ?? null;
     let res: PresetTestResult;
-    if (r.errors.length > 0 || !r.run?.ran) res = { file, case: id, status: 'fail', errors: r.errors.length > 0 ? r.errors : [{ path: '', message: 'the case did not run.' }] };
+    if (r.errors.length > 0 || (!r.run?.ran && !r.run?.refused)) res = { file, case: id, status: 'fail', errors: r.errors.length > 0 ? r.errors : [{ path: '', message: 'the case did not run.' }] };
     else if (!r.doc?.expect) res = { file, case: id, status: 'skip' };
     else {
       const differences = r.differences ?? [];

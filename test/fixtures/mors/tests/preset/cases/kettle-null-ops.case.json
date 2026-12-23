@@ -311,8 +311,5 @@
     "stored": "The kettle sings!\n\nShe sets out cups.",
     "display": "The kettle sings!\n\nShe sets out cups.",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/state_after": "§9.4: null counts as [] for list operations. Reading: remove, pop and shift on null run on [] and write their result, [] ('pop and shift on an empty list do nothing' is read as 'take nothing from the list', not as 'leave the variable untouched'). The text does not say whether the variable stays null."
   }
 }

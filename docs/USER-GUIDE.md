@@ -1713,6 +1713,11 @@ FAIL lantern.case.json lantern-normal-01: /state_after: state_after differs.
 0 passed, 1 failed, 0 skipped
 ```
 
+A case whose preset does not load (not JSON, not a preset, or schema errors) is still compared: its expected
+diagnostics are checked against the load errors, and any other expectation is a difference, since nothing was
+assembled. One schema mistake may give more than one `schema` error (a summary and the detail); the extra ones are
+allowed when the case lists a `schema` error. A diagnostic position is compared on line and column.
+
 A case without `expect` is a `SKIP`; a case that cannot be read or run is a `FAIL` with its first error. `--json`
 prints one array of `{file, case, status, errors?, differences?}`. Exit 0 when every compared case passed, 1 when
 any failed, 5 when a path cannot be read, a folder holds no case file, or no case has `expect` (so an empty suite

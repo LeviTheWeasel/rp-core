@@ -216,7 +216,8 @@
       "capture_error": {
         "capture": "level",
         "match": 0,
-        "op": 0
+        "op": 0,
+        "reason": "not_numeric"
       }
     },
     "state_after": {
@@ -235,11 +236,14 @@
       {
         "code": "capture.error",
         "level": "error",
-        "id": "level"
+        "id": "level",
+        "data": {
+          "capture": "level",
+          "match": 0,
+          "op": 0,
+          "reason": "not_numeric"
+        }
       }
     ]
-  },
-  "readings": {
-    "/expect/commit": "Reading: capture_error is compared on capture, match and op only, with match and op as 0-based indexes (the first match of `level`, its first operation). §9.5 does not fix the base of these indexes and defines no vocabulary for reason, so reason and the prose message are not compared."
   }
 }

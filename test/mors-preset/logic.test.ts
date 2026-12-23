@@ -17,7 +17,7 @@
 // KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
 // why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
 // every other row must pass. The list is empty: no vendored row contradicts Preset 0.1 revision 3 (MORS main
-// ca59428), and every row passes. Row-level `note` and `reading` are annotations and are never compared; a row's
+// ca59428; the table itself from MORS tests-rev3 3c7934f, 625 rows), and every row passes. Row-level `note` and `reading` are annotations and are never compared; a row's
 // diagnostic `data` is compared only on the §14 normative members of its code (diagnostics.ts NORMATIVE_DATA).
 
 import { describe, expect, test } from 'bun:test';

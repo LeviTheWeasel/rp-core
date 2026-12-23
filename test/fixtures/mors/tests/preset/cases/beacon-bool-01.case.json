@@ -1,0 +1,230 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "beacon-bool-01",
+  "description": "Capture conversion `as: \"bool\"` (§9.4 Operations) on set, push and remove: `yes`, `OFF` (ASCII case), ` 1 ` (trimmed), `No` on a remove, and a lamp value padded with U+00A0 and U+3000 (whitespace is what String.prototype.trim removes, §5.2). Every value is in the list, so the capture set applies.",
+  "preset": {
+    "path": "../presets/beacon.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brannoc",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The lamp room is cold."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any ships tonight?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Brannoc",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Two hulls on the horizon. [SIGNAL: yes] [SIGNAL:OFF] [SIGNAL: 1 ] [DROP:No] [LAMP: on　]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Lamp lit: false. Signals: []. Night 1."
+      },
+      {
+        "role": "assistant",
+        "content": "The lamp room is cold."
+      },
+      {
+        "role": "user",
+        "content": "Any ships tonight?"
+      }
+    ],
+    "staged": {
+      "chat": {
+        "nights": 1
+      },
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "lamp",
+        "matches": [
+          "[LAMP: on　]"
+        ],
+        "ranges": [
+          [
+            76,
+            87
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.lit",
+            "value": true
+          }
+        ]
+      },
+      {
+        "id": "signal",
+        "matches": [
+          "[SIGNAL: yes]",
+          "[SIGNAL:OFF]",
+          "[SIGNAL: 1 ]"
+        ],
+        "ranges": [
+          [
+            26,
+            39
+          ],
+          [
+            40,
+            52
+          ],
+          [
+            53,
+            65
+          ]
+        ],
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.signals",
+            "value": true
+          },
+          {
+            "op": "push",
+            "var": "chat.signals",
+            "value": false
+          },
+          {
+            "op": "push",
+            "var": "chat.signals",
+            "value": true
+          }
+        ]
+      },
+      {
+        "id": "drop",
+        "matches": [
+          "[DROP:No]"
+        ],
+        "ranges": [
+          [
+            66,
+            75
+          ]
+        ],
+        "ops": [
+          {
+            "op": "remove",
+            "var": "chat.signals",
+            "value": false
+          }
+        ]
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.nights",
+          "value": 1
+        }
+      ],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.lit",
+          "value": true
+        },
+        {
+          "op": "push",
+          "var": "chat.signals",
+          "value": true
+        },
+        {
+          "op": "push",
+          "var": "chat.signals",
+          "value": false
+        },
+        {
+          "op": "push",
+          "var": "chat.signals",
+          "value": true
+        },
+        {
+          "op": "remove",
+          "var": "chat.signals",
+          "value": false
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "lit": true,
+        "signals": [
+          true,
+          true
+        ],
+        "nights": 1
+      },
+      "picks": {}
+    },
+    "stored": "Two hulls on the horizon.",
+    "display": "Two hulls on the horizon.",
+    "diagnostics": []
+  }
+}

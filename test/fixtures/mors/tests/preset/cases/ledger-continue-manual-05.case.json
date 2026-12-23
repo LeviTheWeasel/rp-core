@@ -1,0 +1,355 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "global": {},
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "id": "ledger-continue-manual-05",
+  "description": "A continue of m2 whose manual commit can never apply (it adds a number to the text in `mood`, as after a preset change). It is skipped whole with state.replay wherever it is replayed: in the snapshot (§8.2) and after the new commit (§9.6). How often it is reported rests on a reading.",
+  "preset": {
+    "path": "../presets/ledger.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "card": {
+    "name": "Tamsin",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Tamsin unrolls the ledger on the counter."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything for a traveller?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Tamsin opens the strongbox and",
+      "raw": "[COINS -2] Tamsin opens the strongbox and",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.visits",
+            "value": 1
+          }
+        ],
+        "picks": {
+          "clerk": "Sef",
+          "weather": "fog"
+        },
+        "captures": [
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -2
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.mood",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Tamsin",
+    "target": "m2"
+  },
+  "seed": "99",
+  "reply": {
+    "text": " counts out a lamp. [COINS -3] for a lamp",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "visits": 1,
+        "coins": 10,
+        "mood": "calm",
+        "bag": [],
+        "inv": {
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ],
+          "cart": "small"
+        },
+        "quest": {
+          "stage": 1,
+          "log": []
+        },
+        "ledger": {}
+      },
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Ledger of Tamsin's stall. Clerk: Sef. Weather: fog.\nCoins: 10. Mood: calm. Bag: []. Visit 1."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin unrolls the ledger on the counter."
+      },
+      {
+        "role": "user",
+        "content": "Anything for a traveller?"
+      },
+      {
+        "role": "system",
+        "content": "Stock: {\"cart\":\"small\",\"items\":[{\"id\":\"rope\",\"n\":1}]}\nQuest: {\"log\":[],\"stage\":1}\nDebts: {}\nMark changes with [MOOD: word], [COINS n], <stock>{json}</stock>, <quest>[json patch]</quest> or [BRAM OWES n]."
+      },
+      {
+        "role": "system",
+        "content": "Continue Tamsin's last reply from where it stops."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin opens the strongbox and"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "counter",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "status",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "continue_nudge",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [],
+    "draws": [],
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "mood",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "coins",
+        "matches": [
+          "[COINS -2]",
+          "[COINS -3]"
+        ],
+        "ranges": [
+          [
+            0,
+            10
+          ],
+          [
+            61,
+            71
+          ]
+        ],
+        "ops": [
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -2
+          },
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -3
+          }
+        ]
+      },
+      {
+        "id": "trade",
+        "matches": [
+          "-3] for a lamp"
+        ],
+        "ranges": [
+          [
+            68,
+            82
+          ]
+        ],
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.bag",
+            "value": "lamp"
+          }
+        ]
+      },
+      {
+        "id": "stock",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "quest",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      },
+      {
+        "id": "debt",
+        "matches": [],
+        "ranges": [],
+        "no_match": true
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.visits",
+          "value": 1
+        }
+      ],
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      },
+      "captures": [
+        {
+          "op": "add",
+          "var": "chat.coins",
+          "value": -2
+        },
+        {
+          "op": "add",
+          "var": "chat.coins",
+          "value": -3
+        },
+        {
+          "op": "push",
+          "var": "chat.bag",
+          "value": "lamp"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "visits": 1,
+        "coins": 5,
+        "mood": "calm",
+        "bag": [
+          "lamp"
+        ],
+        "inv": {
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ],
+          "cart": "small"
+        },
+        "quest": {
+          "stage": 1,
+          "log": []
+        },
+        "ledger": {}
+      },
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
+    },
+    "stored": "Tamsin opens the strongbox and counts out a lamp.",
+    "diagnostics": [
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": "m2"
+      },
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": "m2"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: replaying a manual commit for the continue's snapshot (§8.2) is a replay in the sense of §9.6, so a manual commit that does not apply there is skipped whole and reported there; the text does not say how often one record that fails is reported within one run. `path` is not listed: §9.6 names 'a path to the operation in the host's record', which a case has no form for. Here the commit fails both times it is replayed: for the snapshot and after the new commit (§9.6), so it is reported twice."
+  }
+}

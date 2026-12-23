@@ -64,7 +64,7 @@
     ],
     "staged": { "chat": { "rounds": 1 }, "picks": {} },
     "diagnostics": [
-      { "code": "logic.limit", "level": "error", "id": "limit_hit" }
+      { "code": "logic.limit", "level": "error", "id": "limit_hit", "data": { "limit": "loops" } }
     ],
     "state_after": {
       "chat": { "rounds": 1, "flag": "unset", "inventory": { "Apple": 3, "lamp": 1, "rope": 2 } },

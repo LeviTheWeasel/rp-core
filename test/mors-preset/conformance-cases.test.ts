@@ -2,16 +2,18 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ca59428, see test/fixtures/mors/VENDOR.md; lead's note
-// D-277, D-280) runs with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are
-// pinned here too: `reading` annotations on expected items and the top-level `readings` map are never compared, and
-// an expected `commit.capture_error` is compared on the fields it lists (§9.4 step 3, D-274).
+// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ca59428 plus the revision 3 fixtures of MORS tests-rev3
+// 3c7934f, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs with rp-core's default hooks and matches
+// its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on expected items
+// and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared on the fields
+// it lists (§9.4 step 3, D-274), a diagnostic's `pos` on line and col, and a preset refused at load is a result whose
+// load diagnostics are compared (further `schema` diagnostics not extra: FORMAT proposal, rp-core 2026-12-23).
 //
 // KNOWN lists the case pointers whose vendored expectation rp-core knowingly does not meet. A difference is
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 3 (MORS main ca59428), and every case passes.
+// revision 3 (MORS main ca59428, fixtures tests-rev3 3c7934f), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -107,5 +109,44 @@ describe('comparison rules the cases rely on', () => {
     // Left out, the run's capture_error makes the commit differ (JSON equality).
     delete commit.capture_error;
     expect(paths()).toEqual(['/commit']);
+  });
+
+  test('a diagnostic `pos` is compared on line and col; rp-core\'s `offset` is not', async () => {
+    const doc = JSON.parse(readFileSync(join(CASES, 'buoy-requires-01.case.json'), 'utf8')) as CaseDocument;
+    const run = await runCase(doc, { baseDir: CASES });
+    const exp = structuredClone(doc.expect!);
+    const paths = (): string[] => uncovered('buoy-requires-01.case.json', compareCase(exp, run).map((d) => d.path));
+    expect(paths()).toEqual([]);
+    expect(run.diagnostics.find((d) => d.id === 'tag_bad')?.pos).toEqual({ line: 1, col: 11, offset: 10 });
+    // A wrong column is a difference (the item no longer matches, and the run's diagnostic is then extra).
+    const tag = exp.diagnostics!.find((d) => d.id === 'tag_bad') as Record<string, unknown>;
+    tag.pos = { line: 1, col: 12 };
+    expect(paths()).toEqual(['/diagnostics', '/diagnostics']);
+  });
+
+  test('a preset refused at load is a result: its load diagnostics are compared', async () => {
+    const doc = JSON.parse(readFileSync(join(CASES, 'gate-schema-01.case.json'), 'utf8')) as CaseDocument;
+    const r = await runCaseFile(join(CASES, 'gate-schema-01.case.json'));
+    expect(r.errors).toEqual([]);
+    expect(r.run!.refused).toBe(true);
+    expect(r.run!.assembly).toBeUndefined();
+    expect(r.differences).toEqual([]);
+    // rp-core reports this one violation as a `oneOf` summary plus the closest shape's detail: two `schema` items,
+    // one listed; the other is not extra (FORMAT proposal, rp-core 2026-12-23).
+    expect(r.run!.diagnostics.map((d) => [d.code, d.data?.check])).toEqual([
+      ['preset.invalid', 'schema'],
+      ['preset.invalid', 'schema'],
+    ]);
+    const run = r.run!;
+    const exp = structuredClone(doc.expect!);
+    // Another listed expectation is a difference: nothing was assembled.
+    exp.messages = [];
+    expect(compareCase(exp, run).map((d) => d.path)).toEqual(['/messages']);
+    delete exp.messages;
+    // A wrong check, or no `schema` item listed, fails: the run's diagnostics are then unmatched and extra.
+    exp.diagnostics = [{ code: 'preset.invalid', data: { check: 'number_range' } }];
+    expect(compareCase(exp, run).map((d) => d.path)).toEqual(['/diagnostics', '/diagnostics', '/diagnostics']);
+    exp.diagnostics = [];
+    expect(compareCase(exp, run).map((d) => d.path)).toEqual(['/diagnostics', '/diagnostics']);
   });
 });

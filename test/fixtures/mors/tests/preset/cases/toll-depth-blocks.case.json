@@ -159,9 +159,5 @@
         "level": "warning"
       }
     ]
-  },
-  "readings": {
-    "/expect/messages": "Across depths, the deeper insertion comes first, as it would stand in the history (a depth-d insertion has d history messages after it); §5.4 says the insertions are placed 'in the order above', which spells out the order at one depth and, for insertions deeper than the history, deepest first.",
-    "/expect/diagnostics": "How often block.depth_without_history is reported: once at load for each depth placement in the preset (§14 'for any depth placement in a preset without a history block'), and once per assembly at run time (§5.4 says only 'The engine reports block.depth_without_history', with no frequency)."
   }
 }

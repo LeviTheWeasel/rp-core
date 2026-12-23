@@ -7,11 +7,12 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `ca59428dfb01a74e4150d1b78db84a3a2f91720b` (the default source commit)
-- Note: everything from main ca59428 (Preset 0.1 revision 3; the native lore snapshots renamed to native:sillybunny@3021edcae, tests/lore/native/sillybunny/)
+- Note: spec, schema and tests from main ca59428 (Preset 0.1 revision 3); the 44 new or changed fixture files (Preset 0.1 revision 3 fixtures, FORMAT proposals) from MORS tests-rev3 3c7934f
 
 Source commits:
 
 - `ca59428` = `ca59428dfb01a74e4150d1b78db84a3a2f91720b` (Tests: name the native lore snapshots for their build, native:sillybunny@3021edcae), committed 2026-12-23T10:19:08+02:00; every file not listed with another commit
+- `3c7934f` = `3c7934ff5110a7de1a5fb05ae0ea17517acc58da` (Tests: Preset 0.1 revision 3 fixtures), committed 2026-12-23T11:32:19+02:00
 
 ## Licences
 
@@ -42,8 +43,8 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `schemas/preset/0.1/schema.json` | CC0 1.0 | `ca59428` | `ae3363486289854593dc5e29bd6a0b683359fa6e863185297c344afdccc2b64d` |
 | `spec/lore/0.1/spec.md` | CC BY 4.0 | `ca59428` | `0e0411dc5e5f73c8858bbebab5aea748be71ff374a623fe2da310907fc597d39` |
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `ca59428` | `0c803aa7f315186f196690993c98bcba377d5b0d885e917bba1d888823031d26` |
-| `tests/FORMAT.md` | CC0 1.0 | `ca59428` | `cdc84414a7b908822ed781e2dc1c627bc6939a678ee90fea1703b3842b37b481` |
-| `tests/README.md` | CC0 1.0 | `ca59428` | `e5c600f373f982e4fd22ffcebd139052c7de48c51b3a468469158ff0140a2e5b` |
+| `tests/FORMAT.md` | CC0 1.0 | `3c7934f` | `b6340e4bdc9162ddec8d602bc5e44f511e7decfa89a2e7be22f53291eed472a9` |
+| `tests/README.md` | CC0 1.0 | `3c7934f` | `de8e8f5bca1648a89600908ac44734ada2466edf74d4ebe22da94b18824bb2a6` |
 | `tests/lore/README.md` | CC0 1.0 | `ca59428` | `6a0632ed2cd2132a1d7ad4d5542bba2261428a827b05f6aca082bd9942303b79` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `ca59428` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
 | `tests/lore/books/bindings-chat.json` | CC0 1.0 | `ca59428` | `4a825a8099d4478bf658872b2a35cfc64ec2b08804fd406b3b14773bdf8deaf1` |
@@ -143,23 +144,53 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `tests/lore/native/sillybunny/cases/wi-positions.case.json` | CC0 1.0 | `ca59428` | `461920018b6ad0cb3420430c4be1f7d433d33c8a00fd5109607c2db62133d67c` |
 | `tests/lore/native/sillybunny/cases/wi-recursion.case.json` | CC0 1.0 | `ca59428` | `f7986748f08756b9f73fc77b600c964a152f7e8c2fcbfd072a74ab56bf5a8866` |
 | `tests/lore/roll-vectors.json` | CC0 1.0 | `ca59428` | `fec1a753a7f02fa3d5533132063a5f3ccc28adf0714a845b35902cce2c14f986` |
-| `tests/preset/cases/ferry-options.case.json` | CC0 1.0 | `ca59428` | `90b75465dfe0c22ef27ab62fccdee0b1d8596c8350c688dad78f8230bc17340f` |
-| `tests/preset/cases/kettle-null-ops.case.json` | CC0 1.0 | `ca59428` | `0a25b1ef48cc0cacffbad19297565196454c7555a22011777ad341ab59f6ece0` |
+| `tests/preset/cases/beacon-bool-01.case.json` | CC0 1.0 | `3c7934f` | `93e6b5c7c10e9d9020671724390820e8c63b36f5165dcc0778defc646d3f9c51` |
+| `tests/preset/cases/beacon-bool-fail-01.case.json` | CC0 1.0 | `3c7934f` | `c3ea277fe5e451ffbc9e284b21c3ca376710e5266d4d577b22b666e57f7e8e0e` |
+| `tests/preset/cases/beacon-bool-fail-02.case.json` | CC0 1.0 | `3c7934f` | `ec17ac49add342c6c5d92943c9b669b0bcf6a26d5c40b41db854c5243ae82779` |
+| `tests/preset/cases/buoy-portable-01.case.json` | CC0 1.0 | `3c7934f` | `b35cf070a4e2c2cb9b11766a50485667a478831f3ac934aa2dcf778794c7ff68` |
+| `tests/preset/cases/buoy-requires-01.case.json` | CC0 1.0 | `3c7934f` | `0129857854e99b3b53f46e42b847f3c6e85146fbc18439947278c7cc4cd26f8b` |
+| `tests/preset/cases/buoy-requires-02.case.json` | CC0 1.0 | `3c7934f` | `418122de04a4376da273ca7c2cf791b9f10860a2c42491d81ba0335803cf1bea` |
+| `tests/preset/cases/buoy-tags-01.case.json` | CC0 1.0 | `3c7934f` | `7c17c80ac66adeaff707ea3d542e7136a1365dc43a186033adff6ce61369b30d` |
+| `tests/preset/cases/ferry-options-02.case.json` | CC0 1.0 | `3c7934f` | `0d381a90550d9b99420e43f2ff67eb63d77b82a7ba6adf76ef2a04beed87b605` |
+| `tests/preset/cases/ferry-options.case.json` | CC0 1.0 | `3c7934f` | `2e51bed0c2dff9011b75c6209e8e8d67a2215a3831d484b8bb2b27f5f29c319d` |
+| `tests/preset/cases/gate-invalid-01.case.json` | CC0 1.0 | `3c7934f` | `67715a144f5fd90b07fbc097c0a5bc6691183bc53c01cda4e6d94f878a3002a7` |
+| `tests/preset/cases/gate-invalid-02.case.json` | CC0 1.0 | `3c7934f` | `369a3b57b44218bde96ceac357f08b4a3c9f02afbaf3acdcee120c2d63a3bcf5` |
+| `tests/preset/cases/gate-invalid-03.case.json` | CC0 1.0 | `3c7934f` | `f115b67790142aee2275e27ad2ccd652a532927b497d3c3569e626dbe574ce3e` |
+| `tests/preset/cases/gate-reserved-exempt-01.case.json` | CC0 1.0 | `3c7934f` | `3847a1f17390a01f868908a4a9b1b791faee024d07b14d595f2a8955ae09f969` |
+| `tests/preset/cases/gate-schema-01.case.json` | CC0 1.0 | `3c7934f` | `f77c566d228d9a2d62d41840e7570e567a9c9ab15253e02ef3592401295f501c` |
+| `tests/preset/cases/gate-schema-02.case.json` | CC0 1.0 | `3c7934f` | `b0893b2c6f296162068362fb13e3760c7508834566fbe6e0ef22c59b4e057365` |
+| `tests/preset/cases/kettle-null-ops.case.json` | CC0 1.0 | `3c7934f` | `eb93ee84e21512e57009c86d2a2421ce3a9634f06e5213980bd42a56f6f00099` |
 | `tests/preset/cases/lantern.case.json` | CC0 1.0 | `ca59428` | `69e74a43c155005e9650cd069e8ca9892e698a9dfcf68e62b0401b61828bb551` |
-| `tests/preset/cases/ledger-continue.case.json` | CC0 1.0 | `ca59428` | `7942525df7ef4197c3016ca4fd83101b32aa7ee4aac880b1d688cd6d24e121aa` |
+| `tests/preset/cases/ledger-continue-manual-01.case.json` | CC0 1.0 | `3c7934f` | `0847c8fb110db420c15b2e892edaeda09beb7435e220ea91dc296caae2dff5d0` |
+| `tests/preset/cases/ledger-continue-manual-02.case.json` | CC0 1.0 | `3c7934f` | `fa4f19d1b15c469557e1321957607ff83c9130cb0c44e3909641ee9303f54cf0` |
+| `tests/preset/cases/ledger-continue-manual-03.case.json` | CC0 1.0 | `3c7934f` | `51c6eeda2e464a097348341017613133383719f05ab7d2ce418951e70052e8ac` |
+| `tests/preset/cases/ledger-continue-manual-04.case.json` | CC0 1.0 | `3c7934f` | `e79f54c69af582717cbd27e42012a2871f853273cc437fc55dee96f2618bd323` |
+| `tests/preset/cases/ledger-continue-manual-05.case.json` | CC0 1.0 | `3c7934f` | `216f248fe8b1e29aa55ded375a8ce6b67143f421e15e01e1a34449bdb8dce0e2` |
+| `tests/preset/cases/ledger-continue.case.json` | CC0 1.0 | `3c7934f` | `62dfb57578d06d5aac95556745f20be96821178919ba3abf7eb7a47c091917e3` |
 | `tests/preset/cases/ledger-resume.case.json` | CC0 1.0 | `ca59428` | `f7306f54d14c27ebbeefd3c41f17c580490a0ec84905e586c4001b01d34d1a22` |
-| `tests/preset/cases/ledger-state.case.json` | CC0 1.0 | `ca59428` | `8aa2bd130b504cc8546928fd241fb475dc554cc63f69298f1fa81393d37f6122` |
+| `tests/preset/cases/ledger-state.case.json` | CC0 1.0 | `3c7934f` | `3cc9cd1bfb25db3fc82e1efbe392add156852edc8a3885695113acdb516bb54b` |
 | `tests/preset/cases/lighthouse-layout.case.json` | CC0 1.0 | `ca59428` | `8037484a33c82eac533c19cb52bf0d0c47cb3c90b0324d9027dd024fb0268987` |
-| `tests/preset/cases/lock-capture-fail.case.json` | CC0 1.0 | `ca59428` | `b956899ef03d734111eb7af6a0e7ea840620641929b908b4ae1046731d0dd197` |
-| `tests/preset/cases/lock-stopped.case.json` | CC0 1.0 | `ca59428` | `971f7488cf53faf047a674f20a4a75e5c514dfd1ce2e41f1a8fc07c0664e91ec` |
-| `tests/preset/cases/quay-empty-sources.case.json` | CC0 1.0 | `ca59428` | `0be9a7f6056303f41062b5295f007a14feb97c48013aaa1f049c11049a532e19` |
-| `tests/preset/cases/signpost-transforms.case.json` | CC0 1.0 | `ca59428` | `0ed53d681f1089e24dffed97f2189107bf82d8d41b2c277bd62ca7349186fc58` |
-| `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `ca59428` | `9d33e5aa175deb28f71c0ac96ac4fead2ed287eec3cb47b05990a49bdd9726cd` |
-| `tests/preset/cases/toll-depth-blocks.case.json` | CC0 1.0 | `ca59428` | `d05076a576c5953c2d9062ac07fd671f00e7d0d9851ea031aebdaa3e2befa14e` |
-| `tests/preset/cases/toll-no-history.case.json` | CC0 1.0 | `ca59428` | `fcb33b000fe5ce382aa18489bbc7a93bbaf97c33b4df4fcee2229e63fe602aee` |
+| `tests/preset/cases/lock-capture-fail.case.json` | CC0 1.0 | `3c7934f` | `290495d57774d358093ddb38890601bf6a56edd44fe8be730e3c5666001a388b` |
+| `tests/preset/cases/lock-stopped.case.json` | CC0 1.0 | `3c7934f` | `037188100137e54aea09f63b565ef28abfcb731d082eedac604224ee7bc7df04` |
+| `tests/preset/cases/quay-capture-escapes-01.case.json` | CC0 1.0 | `3c7934f` | `12696794448ec46561444cd0b0d1acf9e3a4ce46b90926227bab8dfca96a8b5e` |
+| `tests/preset/cases/quay-empty-sources.case.json` | CC0 1.0 | `3c7934f` | `ac0237d96bed6a5f50d7bebd81ef832ddbadfe88e047559c627faf6f33aa07f6` |
+| `tests/preset/cases/signpost-transforms.case.json` | CC0 1.0 | `3c7934f` | `5ba116effdb0f9455d4c933f5fe317b7157bb51677a9e85267b2810da802e1f9` |
+| `tests/preset/cases/tide-profiles-01.case.json` | CC0 1.0 | `3c7934f` | `81c42e0f2a7d655bfb0e9491ec9fff17fc10440061f9ec82d1f64a61d67f44ef` |
+| `tests/preset/cases/tide-profiles-02.case.json` | CC0 1.0 | `3c7934f` | `33cd5959d946011cbd83fdab2cd743afd8102a4d681ff0dd4bac70b167169c9e` |
+| `tests/preset/cases/tide-profiles-03.case.json` | CC0 1.0 | `3c7934f` | `f424580b44d8d1d43a9c071ece8fd88eed3cc772744259da33179e4388870cac` |
+| `tests/preset/cases/tide-profiles-04.case.json` | CC0 1.0 | `3c7934f` | `5a2530a08fcf681b3307a9d0204539fadfcfb13503e0668c13bc839950c2364a` |
+| `tests/preset/cases/tide-profiles-05.case.json` | CC0 1.0 | `3c7934f` | `3b99f9634469453dc9f67c517f23278432536ffb3d03745cd9662ad45433904d` |
+| `tests/preset/cases/tide-profiles-06.case.json` | CC0 1.0 | `3c7934f` | `e01d81139281b44e79d1e81fd4bb462c65895830da0117594c04733fb0d9b8dc` |
+| `tests/preset/cases/tide-profiles-07.case.json` | CC0 1.0 | `3c7934f` | `5b5eede86fd4d8de39027695ba7432bcaf64c5c92f2d89afa74a097e7e6aa34f` |
+| `tests/preset/cases/tide-profiles-08.case.json` | CC0 1.0 | `3c7934f` | `abc330a2497f36ce354d5f5d20382aed4b2dde93f13f689577bd96dd72aef64a` |
+| `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `3c7934f` | `7ad77e5472f0213ae639bb8c2982d40354d9dd22c11502f470b247e66d9cc9de` |
+| `tests/preset/cases/toll-depth-blocks.case.json` | CC0 1.0 | `3c7934f` | `32230365416c52dead8490db4cf3d52f9c868a9d5ae556c200818c13cdacee13` |
+| `tests/preset/cases/toll-no-history.case.json` | CC0 1.0 | `3c7934f` | `82a30ee4c012c4f15e5c7502aad6994797a61e47bf6a824daa3c1ee7d611d2b6` |
 | `tests/preset/cases/wharf-lore-slots.case.json` | CC0 1.0 | `ca59428` | `d6b61f6982a3024faa45fb81f675b6bfcb3d18f3106f760290600756d39216d3` |
 | `tests/preset/cases/wharf-note-off.case.json` | CC0 1.0 | `ca59428` | `4b364f794b98a4b57a449037800ebd5fea4e877b2487d29a5c316e3a66fed19b` |
-| `tests/preset/logic-cases.json` | CC0 1.0 | `ca59428` | `4a93713a3693a68f2afbbf57cde35367cc2770f0c3d65735db544352f600fb6f` |
+| `tests/preset/logic-cases.json` | CC0 1.0 | `3c7934f` | `7712f5614d80e57f7f964ce1d2fe5ee453e54c6eaab2ff6e437ecd1a865705b2` |
+| `tests/preset/presets/beacon.json` | CC0 1.0 | `3c7934f` | `dced4a0524f5ac524b406a0cdfab1a47e93ec34f3a9e8f379632cff8aa60db1f` |
+| `tests/preset/presets/buoy.json` | CC0 1.0 | `3c7934f` | `f0ebb0f943efd1bfcd201bc8082b9cf65f43a054aa84c76870020e62e0e51c2d` |
 | `tests/preset/presets/ferry-options.json` | CC0 1.0 | `ca59428` | `0334fdd3fe6e203505a46303455b2bd45b11923164cf4ccaba1fd228bac94170` |
 | `tests/preset/presets/kettle.json` | CC0 1.0 | `ca59428` | `8bd0641d54f65c0dcca6a5693c1a0c129fbe55e5954ea465cf6d6d20603938df` |
 | `tests/preset/presets/ledger.json` | CC0 1.0 | `ca59428` | `ad1ed6aac2a9df2795478a8de7f22347b00efcb0b4ceef5ef7a13383dbe8ae28` |
@@ -181,7 +212,51 @@ None.
 From the rp-core root, with a MORS checkout that has the commits. This set was made with:
 
 ```sh
-bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ca59428dfb01a74e4150d1b78db84a3a2f91720b
+bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ca59428dfb01a74e4150d1b78db84a3a2f91720b \
+  --at tests/FORMAT.md@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/README.md@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/beacon-bool-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/beacon-bool-fail-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/beacon-bool-fail-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/buoy-portable-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/buoy-requires-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/buoy-requires-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/buoy-tags-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ferry-options-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ferry-options.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-invalid-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-invalid-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-invalid-03.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-reserved-exempt-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-schema-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/gate-schema-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/kettle-null-ops.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue-manual-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue-manual-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue-manual-03.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue-manual-04.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue-manual-05.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-continue.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/ledger-state.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/lock-capture-fail.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/lock-stopped.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/quay-capture-escapes-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/quay-empty-sources.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/signpost-transforms.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-01.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-02.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-03.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-04.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-05.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-06.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-07.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tide-profiles-08.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/tinker-logic.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/toll-depth-blocks.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/cases/toll-no-history.case.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/logic-cases.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/presets/beacon.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da \
+  --at tests/preset/presets/buoy.json@3c7934ff5110a7de1a5fb05ae0ea17517acc58da
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 ```
 

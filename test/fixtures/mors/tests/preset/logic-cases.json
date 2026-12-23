@@ -1,7 +1,7 @@
 {
  "format": "mors.preset.logic-cases",
  "version": "0.1",
- "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. Two readings hold for the whole table and are not repeated on each row: a load error (logic.parse) is reported at the token where the table puts it (the text does not say which token a load error points at), and the 'check' and 'reason' members of an expected logic diagnostic's 'data' use the table's own names (Preset §14 makes them informative); 'limit' uses the names of Preset §7.8. Written for this work; free to copy (CC0).",
+ "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. A load error (logic.parse) points at the first character of the token that cannot be accepted, or just after the last character at the end of an expression (Preset §7.8, §14); where that rule leaves the token open (an empty or unterminated tag), the table's position is a reading that holds for the whole table. The 'check' member of an expected logic.parse 'data' and the 'reason' member of an expected logic.type 'data' use the table's own names; Preset §14 makes them informative, so they are not compared. 'limit' uses the names of Preset §7.8, which §14 makes normative. Written for this work; free to copy (CC0).",
  "defaults": {
   "seed": "42",
   "roots": {
@@ -915,7 +915,6 @@
     }
    },
    "note": "s (400 nines) overflows a double, f (300 nines) does not",
-   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
    "expect": {
     "output": "false/true/true"
    }
@@ -1139,7 +1138,6 @@
      }
     }
    },
-   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
    "expect": {
     "output": "[false]",
     "diagnostics": [
@@ -1438,7 +1436,6 @@
      }
     }
    },
-   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
    "expect": {
     "output": "[]",
     "diagnostics": [
@@ -1981,7 +1978,6 @@
    "id": "parse.member_on_null_literal",
    "template": "[{{ null.x }}]",
    "note": "§7.2: postfix does not apply to literals; '.x on null' (§7.3) is about null values",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -1997,7 +1993,6 @@
   {
    "id": "parse.member_on_true_literal",
    "template": "[{{ true.x }}]",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2131,7 +2126,6 @@
   {
    "id": "parse.index_on_string_literal",
    "template": "[{{ 'abc'[0] }}]",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2169,7 +2163,6 @@
   {
    "id": "root.index_null",
    "template": "[{{ global.none[0] }}]",
-   "reading": "Indexing a missing member (null) is silent, as '.x on null' is (§7.3 says '.x' on null is silent; for indexing it says 'anything else null with logic.type', which could also be read to cover a null receiver).",
    "expect": {
     "output": "[]"
    }
@@ -2723,7 +2716,6 @@
    "id": "parse.member_on_number_literal",
    "template": "[{{ 1.x }}]",
    "note": "§7.2: '1.x is a parse error'",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2740,7 +2732,6 @@
    "id": "parse.member_on_fraction_literal",
    "template": "{{ 1.5.x }}",
    "note": "'1.5' is one number literal; the second '.' is a postfix on it",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2756,7 +2747,6 @@
   {
    "id": "parse.index_on_number_literal",
    "template": "{{ 1[0] }}",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2772,7 +2762,6 @@
   {
    "id": "parse.member_on_string_literal",
    "template": "{{ 'ab'.x }}",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2788,7 +2777,6 @@
   {
    "id": "parse.member_on_false_literal",
    "template": "{{ false.x }}",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -2804,7 +2792,6 @@
   {
    "id": "parse.index_on_null_literal",
    "template": "{{ null[0] }}",
-   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -4540,6 +4527,7 @@
   {
    "id": "fn.matches_escapes",
    "template": "{{ matches('A', '\\\\u{41}') }} {{ matches('é', '\\\\p{L}') }} {{ matches('ab', '(?<n>a)b') }}",
+   "reading": "matches() always runs with flag `u` (§7.5); that implicit `u` is read as the pattern's own flags for the §10.4 rule on `\\p`, `\\P` and `\\u{…}`.",
    "expect": {
     "output": "true true true"
    }
@@ -4554,7 +4542,6 @@
   {
    "id": "parse.matches_literal_lookahead",
    "template": "{{ matches('x', '(?=x)') }}",
-   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -4570,7 +4557,6 @@
   {
    "id": "parse.matches_literal_backreference",
    "template": "{{ matches('aa', '(a)\\\\1') }}",
-   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -4586,7 +4572,6 @@
   {
    "id": "parse.matches_literal_lookbehind",
    "template": "{{ matches('ab', '(?<=a)b') }}",
-   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -4603,7 +4588,6 @@
    "id": "parse.matches_literal_not_portable",
    "template": "{{ matches('aa', '(?:a+){2}') }}",
    "note": "a literal pattern must be portable (§7.5, §10.4 rule 2: a group with an unbounded quantifier repeated by a quantifier whose maximum is greater than 1)",
-   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
     "diagnostics": [
      {
@@ -4619,8 +4603,7 @@
   {
    "id": "parse.matches_literal_quantifier_too_large",
    "template": "{{ matches('a', 'a{1000001}') }}",
-   "note": "a literal pattern must be portable (§7.5, §10.4 rule 4: every number in a braced quantifier is at most 1,000,000)",
-   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
+   "note": "a literal pattern may have no number above 1,000 in a braced quantifier (§7.5); 1,000,001 also breaks §10.4 rule 4",
    "expect": {
     "diagnostics": [
      {
@@ -4730,7 +4713,7 @@
      "p": "a{1000001}"
     }
    },
-   "note": "a computed pattern must be portable too, checked at run time: false + logic.type (§7.5, §10.4 rule 4)",
+   "note": "a computed pattern is checked at run time: false + logic.type (§7.5: no number above 1,000; 1,000,001 also breaks §10.4 rule 4)",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -4865,7 +4848,6 @@
   {
    "id": "fn.number_not_numeric_is_null",
    "template": "[{{ number('x') }}{{ number(true) }}{{ number(' 1') }}]",
-   "reading": "number(x) takes any value: '…, else null' (§7.5) is the function's own result, so a boolean is not an argument of the wrong type and gives null silently.",
    "expect": {
     "output": "[]"
    }
@@ -4896,7 +4878,6 @@
      }
     }
    },
-   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
    "expect": {
     "output": "[]/true"
    }
@@ -4979,7 +4960,6 @@
   {
    "id": "fn.min_max",
    "template": "{{ min(3, 1, 2) }} {{ max(3, 1, 2) }} {{ min([4, 2]) }} {{ max(['10', '9']) }} {{ min(5) }}",
-   "reading": "min and max also take a single list, of numbers or numeric strings, as their arguments (§7.5 lists them as 'min(…)', 'max(…)' and does not say whether one list argument is its elements or an argument of the wrong type).",
    "expect": {
     "output": "1 3 2 10 5"
    }
@@ -4987,7 +4967,6 @@
   {
    "id": "fn.min_empty",
    "template": "[{{ min([]) }}]",
-   "reading": "min and max also take a single list as their arguments, so min([]) is 'min of nothing': null, silently (§7.5 does not say whether one list argument is its elements or an argument of the wrong type).",
    "expect": {
     "output": "[]"
    }
@@ -5373,7 +5352,6 @@
   {
    "id": "fn.get_list_wrong_type",
    "template": "{{ get([1, 2], 1) }}|{{ get([1, 2], -1) }}|{{ get([1, 2], 5, 'd') }}",
-   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
    "expect": {
     "output": "||",
     "diagnostics": [
@@ -5412,7 +5390,6 @@
      ]
     }
    },
-   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
    "expect": {
     "output": "[]",
     "diagnostics": [
@@ -5429,7 +5406,6 @@
   {
    "id": "fn.get_list_bad_index",
    "template": "[{{ get([1], 'x') }}]",
-   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
    "expect": {
     "output": "[]",
     "diagnostics": [
@@ -6476,7 +6452,6 @@
    "id": "rand.roll_omitted_count",
    "template": "[{{ roll('d6') }}]",
    "note": "d6 = 1d6: 1 + floor(0.7416 * 6) = 5",
-   "reading": "'N may be omitted for 1' (§7.7) is taken as written, although the notation '^N d S ([+-] M)?$' shows N as required.",
    "expect": {
     "output": "[5]",
     "draws": [
@@ -6492,7 +6467,6 @@
    "id": "rand.roll_omitted_count_modifier",
    "template": "{{ roll('d20+3') }}",
    "note": "as 1d20+3: 1 + floor(0.7416 * 20) = 15, plus 3",
-   "reading": "'N may be omitted for 1' (§7.7) is taken as written, although the notation '^N d S ([+-] M)?$' shows N as required.",
    "expect": {
     "output": "18",
     "draws": [
@@ -7676,6 +7650,720 @@
    "expect": {
     "output": "",
     "reads": []
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_len",
+   "template": "len(opt) > 0",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: `opt` alone inside a call in an option when",
+   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_alone",
+   "template": "opt",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: `opt` alone as the whole expression (it ends the input)",
+   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_in",
+   "template": "'a' in opt",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: `opt` alone as the right operand of `in`, last in the input",
+   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 11
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_after_member",
+   "template": "opt.a and opt",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: a legal `opt.a` followed by a bare `opt`; only the second use is wrong",
+   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 14
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_twice",
+   "template": "opt == null or len(opt) > 1",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: two bare uses in one expression (one diagnostic per use)",
+   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     },
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 23
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_computed_member",
+   "template": "opt['a']",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3: a computed member `opt[x]` is a load error",
+   "reading": "As cond.option_when_bare_opt_len: the token after `opt`, here the `[`.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_member_then_index",
+   "template": "opt.muses[0] == 'cook'",
+   "inputs": {
+    "opt": {
+     "muses": [
+      "cook",
+      "pilot"
+     ]
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "indexing the value of opt.<id> is still a read as opt.<id>",
+   "expect": {
+    "value": true,
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "cond.condition_bare_opt",
+   "template": "len(opt) > 0",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "condition"
+   },
+   "note": "outside an option when a bare `opt` is an ordinary map (§7.8 roots)",
+   "expect": {
+    "value": true,
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "cond.capture_when_bare_opt",
+   "template": "len(opt) > 0",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "kind": "expr",
+   "check": {
+    "kind": "capture_when"
+   },
+   "note": "outside an option when a bare `opt` is an ordinary map",
+   "expect": {
+    "value": true,
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "cond.template_bare_opt",
+   "template": "{{ len(opt) }}",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "note": "a block template may read `opt` alone",
+   "expect": {
+    "output": "1",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_literal_count_1000",
+   "template": "{{ matches(global.s, '^a{1000}$') }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1000
+      ]
+     }
+    }
+   },
+   "note": "§7.5: 1,000 is the largest allowed count",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_1001",
+   "template": "{{ matches('a', 'a{1001}') }}",
+   "note": "§7.5: a count above 1,000 in a literal pattern",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_1000000",
+   "template": "{{ matches('a', 'a{1000000}') }}",
+   "note": "allowed by §10.4 rule 4 (portable), refused by the §7.5 cap",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_open_1001",
+   "template": "{{ matches('a', 'a{1001,}') }}",
+   "note": "§7.5 'every number': the lower bound of {n,}",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_range_max_1001",
+   "template": "{{ matches('a', 'a{0,1001}') }}",
+   "note": "§7.5: the upper bound of {m,n}",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_leading_zeros_1001",
+   "template": "{{ matches('a', 'a{0001001}') }}",
+   "note": "§7.5: the number is 1001 whatever its leading zeros",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_count_leading_zeros_1000",
+   "template": "{{ matches(global.s, '^a{01000}$') }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1000
+      ]
+     }
+    }
+   },
+   "note": "§7.5: leading zeros do not change the number: 1000 is allowed",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_literal_count_range_1000",
+   "template": "{{ matches('aaa', '^a{2,1000}$') }}",
+   "note": "both bounds within the cap",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_literal_count_open_1000",
+   "template": "{{ matches(global.s, '^a{1000,}$') }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1001
+      ]
+     }
+    }
+   },
+   "note": "{1000,} is within the cap",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_count_1000",
+   "template": "{{ matches(global.s, global.p) }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1000
+      ]
+     },
+     "p": "^a{1000}$"
+    }
+   },
+   "note": "computed pattern at the cap",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_count_1001",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "a{1001}"
+    }
+   },
+   "note": "computed pattern over the cap (§7.5: run time)",
+   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_count_1000000",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "a{1000000}"
+    }
+   },
+   "note": "computed pattern: portable by rule 4, over the §7.5 cap",
+   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_count_open_1001",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "a{1001,}"
+    }
+   },
+   "note": "computed {n,} over the cap",
+   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_escaped_braces_not_quantifier",
+   "template": "{{ matches('a{1001}', '^a\\\\{1001\\\\}$') }}",
+   "note": "escaped braces are literal text, not a braced quantifier",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_braces_in_class_not_quantifier",
+   "template": "{{ matches('1', '^[{1001}]$') }}",
+   "note": "braces inside a class are not a quantifier",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_broad_one",
+   "template": "{{ matches('abx', '^(.)*x$') }}",
+   "note": "one group-wrapped broad wildcard: portable",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_broad_two_separated",
+   "template": "{{ matches('axb', '^(.)*x(.)*$') }}",
+   "note": "two group-wrapped broad wildcards, not adjacent: portable",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_group_broad_adjacent",
+   "template": "{{ matches('ab', '^(.)*(.)*$') }}",
+   "note": "§10.4 rule 3: two adjacent broad wildcards",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_group_broad_three",
+   "template": "{{ matches('axbyc', '(.)*x(.)*y(.)*') }}",
+   "note": "§10.4 rule 3: three broad wildcards",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 21
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_noncapturing_broad_adjacent",
+   "template": "{{ matches('ab', '(?:[\\\\s\\\\S])+.*') }}",
+   "note": "§10.4 rule 3's own example (?:[\\s\\S])+ next to .*",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_group_broad_braced",
+   "template": "{{ matches('ab', '(.){2,}(.)*') }}",
+   "note": "{n,} is unbounded",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_group_broad_lazy",
+   "template": "{{ matches('ab', '(.)+?(.)*') }}",
+   "note": "a lazy unbounded quantifier is still unbounded",
+   "reading": "A lazy `+?` counts as the unbounded quantifier `+` (§10.4 lists the unbounded quantifiers without their lazy forms).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_named_group_broad",
+   "template": "{{ matches('ab ', '(?<c>\\\\w)+\\\\s*') }}",
+   "note": "a named group around \\w, next to \\s*",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 19
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_group_broad",
+   "template": "{{ matches('ab', '((.))*(.)*') }}",
+   "note": "§10.4 rule 3: a group whose only content is a group of that shape counts too",
+   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_group_two_atoms_not_broad",
+   "template": "{{ matches('abcd', '^(..)*(.)*$') }}",
+   "note": "a group of two atoms is not a group-wrapped broad wildcard",
+   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_counted_not_broad",
+   "template": "{{ matches('abcd', '^(.{2})*(.)*$') }}",
+   "note": "a group whose content is quantified is not a group-wrapped broad wildcard",
+   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_alternation_not_broad",
+   "template": "{{ matches('a b', '^(.|\\\\s)*(.)*$') }}",
+   "note": "an alternation inside the group is not a group-wrapped broad wildcard",
+   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_broad_alternatives_separated",
+   "template": "{{ matches('ab', '^(.)*$|^(.)*b$') }}",
+   "note": "`|` separates broad wildcards (§10.4 rule 3)",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_group_unquantified_not_broad",
+   "template": "{{ matches('ab', '^(.)(.)*$') }}",
+   "note": "an unquantified group is not a broad wildcard",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_group_broad_one",
+   "template": "{{ matches('abx', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "^(.)*x$"
+    }
+   },
+   "note": "computed, one broad wildcard",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_group_broad_adjacent",
+   "template": "{{ matches('ab', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "^(.)*(.)*$"
+    }
+   },
+   "note": "computed, two adjacent: not portable at run time",
+   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_negated_property_implicit_u",
+   "template": "{{ matches('1', '^\\\\P{L}$') }}",
+   "note": "matches() runs with flag u (§7.5)",
+   "reading": "matches() always runs with flag `u` (§7.5); that implicit `u` is read as the pattern's own flags for the §10.4 rule on `\\p`, `\\P` and `\\u{…}`.",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
    }
   }
  ]

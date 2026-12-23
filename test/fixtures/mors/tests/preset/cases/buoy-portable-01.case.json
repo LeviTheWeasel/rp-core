@@ -1,0 +1,116 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "buoy-portable-01",
+  "description": "The portable checks of §10.4 on transforms: \\p{Lu}, \\P{L}, [\\p{L}] and \\u{41} without `u` in the pattern's own flags are not portable, with `u` they are; group-wrapped broad wildcards next to each other ((.)*(.)*, ((.))*((.))*) are not portable, while (.{2})*(.)* has one broad wildcard; z{2,1001} is portable (the 1,000 cap is for matches() only). requires.transforms is absent, so only the per-transform reports can appear. `display` is not compared: a pattern that is not portable may behave differently in different engines (for example `\\p{Lu}` without `u` under ECMAScript Annex B).",
+  "preset": {
+    "path": "../presets/buoy.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Merrow",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Grey water slaps the buoy."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "What do you see?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Merrow",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Ada rows (slowly) past the zzz buoy to Lund.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "stored": "ada rows (...) past the z buoy to *und.",
+    "diagnostics": [
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "caps_plain"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "nonletter_plain"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "brace_plain"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "class_plain"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "twin"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "nest"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: the escapes §10.4 lists (`\\p`, `\\P`, `\\u{…}`) are the whole list, and one inside a class counts like one outside. `nest`: a group whose only content is a group around one broad atom counts as a broad wildcard, so `((.))*((.))*` has two adjacent ones; `pair`: `(.{2})*` (quantified content) is not broad, so `pair` has one broad wildcard and is portable."
+  }
+}

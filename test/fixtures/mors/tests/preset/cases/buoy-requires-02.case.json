@@ -1,0 +1,211 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "buoy-requires-02",
+  "description": "As buoy-requires-01, plus `laugh`, a valid transform that is not portable, which brings the requires-level report back.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.buoy-requires-2",
+      "name": "Buoy requires 2 (conformance fixture)",
+      "description": "As buoy-requires-1, plus one valid transform that is not portable. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "transforms": "portable"
+      },
+      "options": [
+        {
+          "id": "mark",
+          "type": "text",
+          "label": "Mark",
+          "default": "+"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Log the buoys."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "ok",
+          "find": "buoy",
+          "replace": "BUOY",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "stored"
+          ]
+        },
+        {
+          "id": "when_bad",
+          "find": "(?:ha+)+",
+          "replace": "(laughs)",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ],
+          "when": "turn.x"
+        },
+        {
+          "id": "tag_bad",
+          "find": "(?:he+)+[a{{ opt.mark }}]",
+          "replace": "",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        },
+        {
+          "id": "laugh",
+          "find": "(?:ho+)+",
+          "replace": "(laughs)",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Merrow",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The bell buoy clangs."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is anyone out there?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Merrow",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "A buoy rings, hahaa, hehee, hoho.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "stored": "A BUOY rings, hahaa, hehee, hoho.",
+    "display": "A BUOY rings, hahaa, hehee, (laughs).",
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "when_bad",
+        "path": "/transforms/1/when",
+        "pos": {
+          "line": 1,
+          "col": 1
+        }
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "when_bad"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "tag_bad",
+        "path": "/transforms/2/find",
+        "pos": {
+          "line": 1,
+          "col": 11
+        }
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "id": "laugh"
+      },
+      {
+        "code": "transform.not_portable",
+        "level": "warning",
+        "path": "/requires/transforms"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "As buoy-requires-01 for `when_bad` and `tag_bad`. Reading: `tag_bad` is invalid through a tag inside a class and is not checked for portability, so it gets only its logic.parse; `when_bad` is invalid through its `when` (a transform `when` may not read `turn`, §7.8) but its pattern stands, so it still gets transform.not_portable (rule 2), level warning. Only valid transforms count for `requires.transforms` (§10.4 'while a valid transform isn't').",
+    "/expect/diagnostics/4": "Reading: the requires-level report is a diagnostic of its own at /requires/transforms, with no id, besides `laugh`'s own report; the text gives no level for it, read as warning like the per-transform report."
+  }
+}

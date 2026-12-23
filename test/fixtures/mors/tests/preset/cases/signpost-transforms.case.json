@@ -96,9 +96,6 @@
     "status": "completed",
     "reasoning": null
   },
-  "readings": {
-    "/expect/diagnostics": "Reading: transform.not_portable is reported once. §10.4 has validators report it for a transform that fails the portable checks and an engine that runs such a transform report a warning; the text does not say whether the load-time finding and the run-time report are one diagnostic or two."
-  },
   "expect": {
     "snapshot": {
       "chat": {

@@ -1,0 +1,149 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "tide-profiles-05",
+  "description": "§13 profiles: declared core; the only transform is invalid (its `when` reads turn), and still counts as used (a reading). Only `diagnostics` are compared.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.tide-profiles-05",
+      "name": "Tide profiles 5 (conformance fixture)",
+      "description": "declared core; the only transform is invalid (its `when` reads turn), and still counts as used (a reading). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "profiles": [
+          "core"
+        ]
+      },
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Calm water."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "ebb",
+          "find": "ebb",
+          "replace": "low water",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ],
+          "when": "turn.x"
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Sallow",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The tide turns."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "How high is it?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Sallow",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The ebb runs fast.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "ebb",
+        "path": "/transforms/0/when",
+        "pos": {
+          "line": 1,
+          "col": 1
+        }
+      },
+      {
+        "code": "preset.profiles",
+        "level": "warning",
+        "path": "/requires/profiles"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed. `transforms` counts because it is present with a value other than its default (§13), whether or not its transform is valid; `ebb` is invalid (a transform `when` may not read `turn`, §7.8) and portable."
+  }
+}

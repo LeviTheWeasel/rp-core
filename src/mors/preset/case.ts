@@ -41,16 +41,20 @@
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
-// extra diagnostics, a listed `data` compared only on the §14 normative members of its code that it lists
+// extra diagnostics, a listed `pos` compared on line and col (rp-core's `offset` is its own), a listed `data`
+// compared only on the §14 normative members of its code that it lists
 // (diagnostics.ts NORMATIVE_DATA: `option.invalid_selection` reason; `capture.error` capture, match, op, reason;
 // `logic.limit` limit; `preset.invalid` check), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
 // lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
 // commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex) the listed fields of each
 // item, in document order, the lists having the same length. A field listed as null in an item means "absent". The
-// diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. Annotations
-// are never compared: a `reading` field on an expected item (messages, blocks, draws, writes, picks, removed,
-// diagnostics, captures) and a top-level `readings` map (JSON pointer into `expect` → the reading an expectation
+// diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. A preset
+// refused at load (§7.8: not JSON, not a preset, schema errors) is a result too: the run has only the load
+// diagnostics, `expect.diagnostics` is compared with them (further `schema` diagnostics are not extra when a `schema`
+// item is listed: FORMAT proposal, rp-core 2026-12-23) and any other listed expectation is a difference
+// (CaseRun.refused). Annotations are never compared: a `reading` field on an expected item (messages, blocks, draws,
+// writes, picks, removed, diagnostics, captures) and a top-level `readings` map (JSON pointer into `expect` → the reading an expectation
 // rests on) are for people.
 
 import { readFileSync } from 'node:fs';
@@ -208,6 +212,9 @@ export type CaseRun = {
   diagnostics: MorsDiagnostic[];
   /** Stages the case asked for that this build can't run. */
   notRun: string[];
+  /** The preset was refused at load (not JSON, not a preset, or schema errors; §7.8): `ran` is false and nothing
+   * was assembled, but the load diagnostics are the run's result and `expect.diagnostics` is compared with them. */
+  refused?: true;
 };
 
 export type CaseDifference = { path: string; message: string; expected?: unknown; actual?: unknown };
@@ -445,6 +452,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   out.diagnostics.push(...load.diagnostics);
   if (load.status !== 'loaded') {
     out.errors.push({ path: '/preset', message: load.status === 'invalid_shape' ? 'the preset fails the schema.' : load.message });
+    out.refused = true;
     return out;
   }
   const loaded = load.loaded;
@@ -584,6 +592,8 @@ export async function runCaseFile(
   const r = readCaseFile(file);
   if (!r.doc) return r.id !== undefined ? { id: r.id, errors: r.errors } : { errors: r.errors };
   const run = await runCase(r.doc, { baseDir: dirname(file), ...(hooks ? { hooks } : {}) });
+  // A refused preset is a result too (§7.8): a case expecting it compares the load diagnostics.
+  if (run.refused && r.doc.expect) return { doc: r.doc, run, errors: [], differences: compareCase(r.doc.expect, run) };
   if (!run.ran) return { doc: r.doc, run, errors: run.errors };
   return { doc: r.doc, run, errors: [], ...(r.doc.expect ? { differences: compareCase(r.doc.expect, run) } : {}) };
 }
@@ -622,8 +632,10 @@ function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, un
  * (diagnostics.ts NORMATIVE_DATA) that it lists; its informative members are ignored (§14 rev3, N-7.8-3 / W2-39).
  */
 function diagnosticDiffs(expected: Record<string, unknown>, actual: Record<string, unknown>): string[] {
-  const { data, ...rest } = expected;
+  const { data, pos, ...rest } = expected;
   const out = fieldDiffs(rest, actual);
+  // A position is 1-based line and column (FORMAT); rp-core's own `offset` member is not compared.
+  if (pos !== undefined && !same(pos, isObj(actual.pos) ? { line: actual.pos.line, col: actual.pos.col } : actual.pos)) out.push('pos');
   if (data !== undefined && normativeDataDiffs(expected.code ?? actual.code, data, actual.data, same).length > 0) out.push('data');
   return out;
 }
@@ -636,10 +648,38 @@ function compareItems(name: string, expected: Array<Record<string, unknown>>, ac
   });
 }
 
+/** `diagnostics` as a multiset over the listed fields, with no extra diagnostic. */
+function compareDiagnostics(expect: CaseExpect, run: CaseRun, diffs: CaseDifference[]): void {
+  if (!expect.diagnostics) return;
+  const left = [...run.diagnostics] as unknown as Array<Record<string, unknown>>;
+  for (const e of expect.diagnostics) {
+    const i = left.findIndex((d) => diagnosticDiffs(e, d).length === 0);
+    if (i < 0) diffs.push({ path: '/diagnostics', message: `no diagnostic matches ${canonicalJson(e)}.`, expected: e });
+    else left.splice(i, 1);
+  }
+  // FORMAT proposal (rp-core, 2026-12-23): the text does not say how many diagnostics one schema violation gives
+  // (rp-core reports a `oneOf` miss as a summary plus the closest shape's detail), so further `schema` diagnostics of
+  // a refused preset are not extra when the case lists a `schema` item.
+  const isSchema = (d: Record<string, unknown>): boolean => d.code === 'preset.invalid' && isObj(d.data) && d.data.check === 'schema';
+  const schemaListed = run.refused === true && expect.diagnostics.some((e) => isSchema(e as Record<string, unknown>));
+  for (const d of left) {
+    if (schemaListed && isSchema(d)) continue;
+    diffs.push({ path: '/diagnostics', message: `unexpected diagnostic ${String(d.code)}${d.id !== undefined ? ` (${String(d.id)})` : ''}: ${String(d.message)}`, actual: d });
+  }
+}
+
 /** Compares a run with `expect` (see the header); an empty list means the case passes. */
 export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] {
   const diffs: CaseDifference[] = [];
   const a = run.assembly;
+  if (!a && run.refused) {
+    // A refused preset: only its load diagnostics exist; any other listed expectation is a difference.
+    for (const k of Object.keys(expect) as Array<keyof CaseExpect>) {
+      if (k !== 'diagnostics' && expect[k] !== undefined) diffs.push({ path: `/${k}`, message: `${k}: the preset was refused, so nothing was assembled.`, expected: expect[k] });
+    }
+    compareDiagnostics(expect, run, diffs);
+    return diffs;
+  }
   if (!a) return [{ path: '', message: 'the case did not run.' }];
   const ext = a.extensions['rp-core'];
   if (expect.messages) {
@@ -669,15 +709,7 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
   }
   if (expect.snapshot !== undefined && !same(expect.snapshot, ext.snapshot)) diffs.push({ path: '/snapshot', message: 'the snapshot differs.', expected: expect.snapshot, actual: ext.snapshot });
   if (expect.staged !== undefined && !same(expect.staged, ext.staged)) diffs.push({ path: '/staged', message: 'the staged writes differ.', expected: expect.staged, actual: ext.staged });
-  if (expect.diagnostics) {
-    const left = [...run.diagnostics] as unknown as Array<Record<string, unknown>>;
-    for (const e of expect.diagnostics) {
-      const i = left.findIndex((d) => diagnosticDiffs(e, d).length === 0);
-      if (i < 0) diffs.push({ path: '/diagnostics', message: `no diagnostic matches ${canonicalJson(e)}.`, expected: e });
-      else left.splice(i, 1);
-    }
-    for (const d of left) diffs.push({ path: '/diagnostics', message: `unexpected diagnostic ${String(d.code)}${d.id !== undefined ? ` (${String(d.id)})` : ''}: ${String(d.message)}`, actual: d });
-  }
+  compareDiagnostics(expect, run, diffs);
   for (const k of ['commit', 'state_after', 'stored', 'display', 'captures'] as const) {
     if (expect[k] === undefined) continue;
     if (!run.commit) diffs.push({ path: `/${k}`, message: `${k}: the commit stage did not run${run.notRun.includes('commit') ? ' (not available in this build)' : ''}.`, expected: expect[k] });

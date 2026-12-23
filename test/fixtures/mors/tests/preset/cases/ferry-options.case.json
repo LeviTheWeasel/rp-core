@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "ferry-options-01",
-  "description": "Options (§4) and choice functions (§7.5), expectations derived by hand from the spec text. A valid multi-select stored in click order is read in declaration order; three multi-selects with min 1 / max 2 hold invalid stored selections (too many, a duplicate, an unknown value) and fall back to their defaults, the implicit one included; a single choice stored as a list falls back too; an inactive chain (lanterns when opt.night, lantern_count when it reads the inactive lanterns) reads null and reports nothing; number and text options without default take minimum / 0 / \"\"; out-of-range number and too-long text fall back; three block toggles (stored off, default off, stored on). The six option.invalid_selection reasons of §4.2 are count (cargo), duplicate (weather), unknown (sounds), type (tone), range (pace) and range (motto); they are not compared, because §14 names no diagnostic member that carries the reason.",
+  "description": "Options (§4) and choice functions (§7.5), expectations derived by hand from the spec text. A valid multi-select stored in click order is read in declaration order; three multi-selects with min 1 / max 2 hold invalid stored selections (too many, a duplicate, an unknown value) and fall back to their defaults, the implicit one included; a single choice stored as a list falls back too; an inactive chain (lanterns when opt.night, lantern_count when it reads the inactive lanterns) reads null and reports nothing; number and text options without default take minimum / 0 / \"\"; out-of-range number and too-long text fall back; three block toggles (stored off, default off, stored on). The six option.invalid_selection reasons of §4.2 are count (cargo), duplicate (weather), unknown (sounds), type (tone), range (pace) and range (motto); they are compared as the normative `data.reason` of §14.",
   "preset": { "path": "../presets/ferry-options.json" },
   "engine": { "state_level": "S2", "allow_overrides": true },
   "options": {
@@ -93,12 +93,12 @@
     ],
     "draws": [],
     "diagnostics": [
-      { "code": "option.invalid_selection", "level": "warning", "id": "cargo" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "weather" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "sounds" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "tone" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "pace" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "motto" }
+      { "code": "option.invalid_selection", "level": "warning", "id": "cargo", "data": { "reason": "count" } },
+      { "code": "option.invalid_selection", "level": "warning", "id": "weather", "data": { "reason": "duplicate" } },
+      { "code": "option.invalid_selection", "level": "warning", "id": "sounds", "data": { "reason": "unknown" } },
+      { "code": "option.invalid_selection", "level": "warning", "id": "tone", "data": { "reason": "type" } },
+      { "code": "option.invalid_selection", "level": "warning", "id": "pace", "data": { "reason": "range" } },
+      { "code": "option.invalid_selection", "level": "warning", "id": "motto", "data": { "reason": "range" } }
     ]
   }
 }

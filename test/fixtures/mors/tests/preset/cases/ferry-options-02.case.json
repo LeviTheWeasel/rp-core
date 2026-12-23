@@ -1,0 +1,116 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "ferry-options-02",
+  "description": "§4.2: a stored number that is not an integer where `integer` is set is an invalid selection with reason `range`; the option falls back to its default (here the implicit one, the minimum). Every other option has no stored selection.",
+  "preset": {
+    "path": "../presets/ferry-options.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true
+  },
+  "options": {
+    "pace": 4.5
+  },
+  "global": {},
+  "card": {
+    "name": "Tamsin",
+    "description": "Tamsin runs the river ferry.",
+    "personality": "Brisk.",
+    "scenario": "A crossing at dusk.",
+    "tags": [
+      "river"
+    ],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Rook",
+    "description": "A passenger with one bag.",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "before_character": [],
+      "after_character": []
+    },
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The ferry bumps against the jetty."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "I pay the fare and find a seat."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Tamsin",
+    "target": null
+  },
+  "seed": "1",
+  "clock": {
+    "instant": "2026-12-22T18:00:00Z",
+    "zone": "UTC"
+  },
+  "expect": {
+    "options": {
+      "crew": [
+        "pilot"
+      ],
+      "cargo": [
+        "salt"
+      ],
+      "weather": [
+        "rain",
+        "wind"
+      ],
+      "sounds": [
+        "gulls"
+      ],
+      "tone": "warm",
+      "night": false,
+      "lanterns": null,
+      "lantern_count": null,
+      "pace": 3,
+      "knots": 0,
+      "motto": "",
+      "captain": "Oduya",
+      "aside": true,
+      "coda": false,
+      "manifest": false
+    },
+    "diagnostics": [
+      {
+        "code": "option.invalid_selection",
+        "level": "warning",
+        "id": "pace",
+        "data": {
+          "reason": "range"
+        }
+      }
+    ]
+  }
+}

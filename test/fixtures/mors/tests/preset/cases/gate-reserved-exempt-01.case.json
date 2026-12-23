@@ -1,0 +1,191 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-reserved-exempt-01",
+  "description": "§12: the keys of a placement switch's `cases` and anything inside a variable's `default` are not checked for reserved names, so this preset is valid and runs.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-exempt",
+      "name": "Gate exempt (conformance fixture)",
+      "description": "Creator-chosen names that look reserved: a choice value and switch case `proxy`, and reserved-looking keys inside chat, turn and global variable defaults. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "options": [
+        {
+          "id": "side",
+          "type": "choice",
+          "label": "Side",
+          "choices": [
+            {
+              "value": "proxy",
+              "label": "By proxy"
+            },
+            {
+              "value": "harbour",
+              "label": "Harbour side"
+            }
+          ],
+          "default": "proxy"
+        }
+      ],
+      "variables": [
+        {
+          "name": "notes",
+          "scope": "chat",
+          "type": "map",
+          "default": {
+            "password": "swordfish",
+            "crew": [
+              {
+                "api_key": "none"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scratch",
+          "scope": "turn",
+          "type": "map",
+          "default": {
+            "endpoint": "pier four"
+          }
+        },
+        {
+          "name": "atlas",
+          "scope": "global",
+          "type": "map",
+          "default": {
+            "base_url": "the old chart"
+          }
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Gate word: {{ chat.notes.password }}. Meet at {{ turn.scratch.endpoint }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "sign",
+          "content": "The sign points {{ opt.side }}.",
+          "placement": {
+            "by": "side",
+            "cases": {
+              "proxy": {
+                "position": "depth",
+                "depth": 0
+              },
+              "harbour": {
+                "position": "sequence"
+              }
+            }
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Gate word: swordfish. Meet at pier four."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      },
+      {
+        "role": "system",
+        "content": "The sign points proxy."
+      }
+    ],
+    "diagnostics": []
+  }
+}

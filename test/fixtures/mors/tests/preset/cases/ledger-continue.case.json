@@ -101,11 +101,6 @@
     "status": "completed",
     "reasoning": null
   },
-  "readings": {
-    "/expect/messages/5": "Reading: the target's partial text that ends the canonical list (§8.2) is its stored text (content), not its raw text.",
-    "/expect/commit": "Reading: for a continue, `commit` is the target's whole commit after the continue (§9.4 Continue, §9.5): the kept template part with the continue's own staged writes (none) appended, the kept picks, and the re-run capture part.",
-    "/expect/stored": "Reading: the stored text of the continued message is §9.4 steps 4-5 applied to R = the target's raw text followed by the raw continuation (strip, tidy; the preset has no stored transforms). The text says R is used for the capture re-run and does not describe the stored text of a continue separately."
-  },
   "expect": {
     "snapshot": {
       "chat": {

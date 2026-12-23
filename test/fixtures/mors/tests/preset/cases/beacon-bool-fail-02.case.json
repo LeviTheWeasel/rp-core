@@ -1,0 +1,135 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "beacon-bool-fail-02",
+  "description": "`as: \"bool\"` on `yeſ` (U+017F) in a remove: Unicode case mapping would turn it into YES, ASCII case-insensitive matching does not (§9.4), so the remove fails and with it the capture set.",
+  "preset": {
+    "path": "../presets/beacon.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brannoc",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The lamp room is cold."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any ships tonight?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Brannoc",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The fog lifts. [SIGNAL: on] [DROP: yeſ]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Lamp lit: false. Signals: []. Night 1."
+      },
+      {
+        "role": "assistant",
+        "content": "The lamp room is cold."
+      },
+      {
+        "role": "user",
+        "content": "Any ships tonight?"
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.nights",
+          "value": 1
+        }
+      ],
+      "picks": {},
+      "captures": null,
+      "capture_error": {
+        "capture": "drop",
+        "match": 0,
+        "op": 0
+      }
+    },
+    "state_after": {
+      "chat": {
+        "lit": false,
+        "signals": [],
+        "nights": 1
+      },
+      "picks": {}
+    },
+    "stored": "The fog lifts. [SIGNAL: on] [DROP: yeſ]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "drop",
+        "data": {
+          "capture": "drop",
+          "match": 0,
+          "op": 0
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/commit": "Reading: §9.4 step 3 names no `reason` for a failed `as: \"bool\"`, so `reason` is left out here and in the diagnostic's `data`, and `capture_error` is compared on the members it lists.",
+    "/expect/diagnostics/0": "Reading: §9.4 step 3 names no `reason` for a failed `as: \"bool\"`, so `reason` is left out here and in the diagnostic's `data`, and `capture_error` is compared on the members it lists."
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.buoy",
+  "name": "Buoy (conformance fixture)",
+  "description": "Transforms near the portable boundary: property and code-point escapes with and without `u`, group-wrapped wildcards, and a braced count that transforms allow. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "main",
+      "content": "You keep the buoy log for {{ char }}."
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    }
+  ],
+  "transforms": [
+    {
+      "id": "brace_u",
+      "find": "\\u{41}",
+      "flags": "gu",
+      "replace": "a",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ]
+    },
+    {
+      "id": "caps_u",
+      "find": "\\p{Lu}",
+      "flags": "gu",
+      "replace": "*",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ],
+      "profile": "portable"
+    },
+    {
+      "id": "solo",
+      "find": "\\((.)*\\)",
+      "flags": "g",
+      "replace": "(...)",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ]
+    },
+    {
+      "id": "wide",
+      "find": "z{2,1001}",
+      "flags": "g",
+      "replace": "z",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ]
+    },
+    {
+      "id": "caps_plain",
+      "find": "\\p{Lu}",
+      "flags": "g",
+      "replace": "#",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ],
+      "profile": "portable"
+    },
+    {
+      "id": "nonletter_plain",
+      "find": "\\P{L}",
+      "flags": "g",
+      "replace": "",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    },
+    {
+      "id": "brace_plain",
+      "find": "\\u{41}",
+      "flags": "g",
+      "replace": "a",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    },
+    {
+      "id": "class_plain",
+      "find": "[\\p{L}]",
+      "flags": "i",
+      "replace": "-",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    },
+    {
+      "id": "twin",
+      "find": "^(.)*(.)*QQQ$",
+      "flags": "g",
+      "replace": "",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    },
+    {
+      "id": "nest",
+      "find": "((.))*((.))*QQQ",
+      "flags": "g",
+      "replace": "",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    },
+    {
+      "id": "pair",
+      "find": "(.{2})*(.)*QQQ",
+      "flags": "g",
+      "replace": "",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    }
+  ]
+}
