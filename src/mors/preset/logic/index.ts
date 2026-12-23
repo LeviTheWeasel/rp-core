@@ -274,6 +274,15 @@ export function checkStatic(facts: StaticFacts, ctx: StaticContext, where: { id?
   return out;
 }
 
+/**
+ * checkStatic, less a `pattern_not_portable` error on a literal pattern that already has a parse error (a pattern
+ * that does not compile, or uses lookaround or backreferences, is reported once).
+ */
+function staticChecks(parsed: readonly MorsDiagnostic[], facts: StaticFacts, ctx: StaticContext, where: { id?: string; path?: string }): MorsDiagnostic[] {
+  const taken = new Set(parsed.map((d) => d.pos?.offset));
+  return checkStatic(facts, ctx, where).filter((d) => !((d.data as { check?: string } | undefined)?.check === 'pattern_not_portable' && taken.has(d.pos?.offset)));
+}
+
 /** Compiles a template: scan, whitespace rules, tree, parse errors, facts, and (with `opts.check`) checkStatic. */
 export function compileTemplate(src: string, opts: CompileOptions = {}): { ok: boolean; template: CompiledTemplate; diagnostics: MorsDiagnostic[] } {
   const starts = lineStarts(src);
@@ -283,7 +292,7 @@ export function compileTemplate(src: string, opts: CompileOptions = {}): { ok: b
   const diagnostics = errors.map((e) => parseDiag(e, starts, opts));
   const facts = emptyFacts();
   collectNodes(tree.nodes, facts, (o) => posAt(starts, o));
-  if (opts.check) diagnostics.push(...checkStatic(facts, opts.check, opts));
+  if (opts.check) diagnostics.push(...staticChecks(diagnostics, facts, opts.check, opts));
   const template: CompiledTemplate = { src, nodes: tree.nodes, facts, lineStarts: starts };
   if (opts.id !== undefined) template.id = opts.id;
   if (opts.path !== undefined) template.path = opts.path;
@@ -298,7 +307,7 @@ export function compileExpr(src: string, opts: CompileOptions = {}): { ok: boole
   const node: Expr = r.expr ?? { k: 'lit', value: null, pos: 0 };
   const facts = emptyFacts();
   collectExpr(node, facts, (o) => posAt(starts, o));
-  if (opts.check) diagnostics.push(...checkStatic(facts, opts.check, opts));
+  if (opts.check) diagnostics.push(...staticChecks(diagnostics, facts, opts.check, opts));
   const expr: CompiledExpr = { src, expr: node, facts, lineStarts: starts };
   if (opts.id !== undefined) expr.id = opts.id;
   if (opts.path !== undefined) expr.path = opts.path;

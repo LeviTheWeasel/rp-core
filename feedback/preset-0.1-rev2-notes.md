@@ -24,10 +24,11 @@ FB, W) keep their meaning; items found while doing this revision and not in that
 
 **Sections.** A. Problems in the revised text: wrong, contradictory or still silent. B. The brief's table, row by
 row. C. Changes not in the table that rp-core made because the revised text says so. D. Readings rp-core keeps where
-the text is silent or self-contradictory. E. The regenerated fixtures. F. Vendoring.
+the text is silent or self-contradictory. E. The regenerated fixtures. F. Vendoring. G. Fixes after review.
 
-**Counts.** A: 70 items (31 with `N-` ids, 39 new `W2-` items). B: 20 rows, all done. C: 16 items. D: 29
-readings. E: 7 cases changed and 5 added; 12 Logic rows changed, 1 annotated and 42 added (537 → 579 rows).
+**Counts.** A: 71 items (31 with `N-` ids, 40 new `W2-` items). B: 20 rows, all done. C: 16 items. D: 32
+readings. E: 7 cases changed and 5 added; 12 Logic rows changed, 1 annotated and 42 added (537 → 579 rows). G (after
+review): 2 cases added and 3 annotated, 4 Logic rows added and 4 annotated (579 → 583 rows), 3 rp-core fixes.
 
 ## A. Problems in the revised text
 
@@ -107,8 +108,9 @@ well.
 **W2-4. Depth order when there is no history to measure against.**
 - *What.* With zero history messages (or no history block, AS5), every depth above 0 "exceeds the history", so
   "deepest first" puts a depth-3 block before a depth-0 block, and the order among insertions of different depths
-  without a history block is not stated at all. The new conformance case `toll-no-history-01` uses depth 0 only for
-  this reason.
+  without a history block is not stated at all. The conformance case `toll-no-history-01` uses depth 0 only for
+  this reason; `toll-depth-blocks-01` (added after review, G) places blocks at depths 3 and 0 and carries a reading
+  for this order.
 - *Where.* §5.4.
 - *Proposed.* "Without a history block, or with an empty history, depth insertions are ordered deepest first, then
   by the order above, and inserted as one run."
@@ -451,7 +453,9 @@ well.
 - *Proposed.* "(a) The snapshot also replays the target's manual commits. (b) The stored message is steps 4–5 run
   on the raw original followed by the raw continuation. (c) The partial text is the target's stored text, as the
   history would render it."
-- *rp-core now.* (a) left out, as written; (b) steps 4–5 over raw original + raw continuation; (c) the stored text.
+- *rp-core now.* (a) left out of the snapshot, as written; since the review (G), `state_after` replays them after
+  the new commit, as §9.6 does for the history, and the stored and display transforms read the state after the new
+  commit, before them (reading); (b) steps 4–5 over raw original + raw continuation; (c) the stored text.
   `ledger-continue-01` carries readings for (b) and (c).
 
 **W2-21. `state.replay`: which id and path.**
@@ -483,6 +487,16 @@ well.
 - *Proposed.* "… to the last message (or the active swipe), whatever its role; with an empty history, to the chat's
   start state."
 - *rp-core now.* Any message, whatever its role, accepts manual commits.
+
+**W2-40. A `continue` carries the target's template part, ops that no longer apply included.**
+- *What.* §9.4 Continue: the commit keeps the target's template part. When an op of that part no longer applies
+  (§9.6: a variable the preset no longer declares, or a failing op), the snapshot skips it with `state.replay`, but
+  the text does not say whether the new commit carries it again (to be skipped at every later replay) or drops it.
+- *Where.* §9.4 Continue, §9.6.
+- *Proposed.* "A continue's commit carries the target's template part as it is; an op that does not apply is
+  skipped whenever the commit is applied, as on replay."
+- *rp-core now.* As proposed (reading): the op is carried, and skipped in the snapshot and in `state_after` alike.
+  Before the review fix (G) it was skipped in the snapshot but applied in `state_after`.
 
 ### A.7 Transforms and regex (§10)
 
@@ -624,8 +638,9 @@ well.
 **W2-38. One condition found at load and again at run: one diagnostic or two?**
 - *What.* §14 lets `block.depth_without_history` (§5.4) and `transform.not_portable` (§10.4) be reported at load
   and at run time; `foreign_template` probably too. The text does not say whether a validator-and-engine reports
-  that once or twice, nor which `id` the run-time report carries. The new case `toll-no-history-01` avoids a depth
-  block in the preset for this reason.
+  that once or twice, nor which `id` the run-time report carries. The case `toll-no-history-01` avoids a depth
+  block in the preset for this reason; `toll-depth-blocks-01` (added after review, G) has two and pins rp-core's
+  count with a `readings` entry, as `toll-no-history-01` now does for its single run-time report.
 - *Where.* §14, §5.4, §10.4, §11.
 - *Proposed.* "A condition found at load is not reported again when the same run meets it."
 - *rp-core now.* `transform.not_portable` once (load); `block.depth_without_history` twice when the preset itself
@@ -852,6 +867,11 @@ reading" in the code and is an item in A (id in brackets).
 28. Profiles are derived as the literal set the table gives (not cumulative); a declared `requires.profiles` that
     differs gets no diagnostic [W2-37].
 29. Every transform, invalid ones included, counts for `requires.transforms: "portable"` [W2-34].
+30. After a `continue`, the target's manual commits replay after the new commit in `state_after`; the stored and
+    display transforms read the state before them [W2-20].
+31. A `continue`'s commit carries the target's template ops as they are, one that no longer applies included; it is
+    skipped whenever the commit is applied [W2-40].
+32. `number(x)` of a value that is not a number or numeric string (`true`, `'x'`) is `null`, silently [W2-10].
 
 ## E. The regenerated fixtures
 
@@ -866,7 +886,8 @@ bug in rp-core: every expectation derived from the text passes. Where the text d
 rests on a reading, and the fixture says so with `reading` (on an expected item or a Logic row) or the case's
 top-level `readings` map; both are annotations and never compared. Readings that cited rp-core's private decision
 notes were removed everywhere; readings the revised text now decides were dropped; the rest were reworded to cite
-the spec. All fixtures are original, CC0, with `org.mors-rp.tests.*` ids and "MORS contributors" as authors; none
+the spec. All fixtures are original, CC0, with `org.mors-rp.tests.*` ids and "MORS contributors" as authors (the
+`ledger` and `signpost` presets lacked `authors` at `2cee7fb` and got them after review, G); none
 names an engine as the source of a rule; `<% %>` appears only as the existing literal text in `lighthouse-layout`.
 
 `tests/README.md` now says the fixtures match the revision, lists the twelve cases and 579 rows and explains the
@@ -884,7 +905,7 @@ The Logic table: 579 of 579 rows pass. `preset check` on each new preset: 0 erro
 | `tinker-logic` | readings | all item readings and the `readings` map removed | they cited decision notes or contradicted `source_empty`; §7.8 decides the rest (the map's keys were malformed) |
 | `lighthouse-layout` | `/expect/messages` | 20 → 19 messages; "Memory: [   ]" removed, the rest unchanged | AS2, §6.1 |
 | `lighthouse-layout` | `/expect/blocks/memory_wrap/reason` | `null` → `"source_empty"` | AS2 |
-| `lighthouse-layout` | readings | all 10 dropped | §5.3, §5.4, §6.3 now decide each |
+| `lighthouse-layout` | readings | all 12 dropped (9 on messages, 2 on blocks, 1 on a diagnostic) | §5.3, §5.4, §6.3 now decide each |
 | `ledger-state` | `/expect/stored` | stripped and tidied → the reply text unchanged | ST4b, §9.4 step 3 (no stored transforms in that preset) |
 | `ledger-state` | `/expect/commit/capture_error/reason` | `"not_a_list"` → not compared | §9.5 defines no reason vocabulary (W2-17) |
 | `ledger-state` | `/expect/diagnostics/0` | + `id: "trade"` | §14: a diagnostic carries the capture's id |
@@ -910,7 +931,7 @@ are skipped), `ledger` and `signpost` ("Preset v0" → "Preset 0.1").
 | `kettle-null-ops-01` | `kettle` | `null` on chat variables: 0 for `add` (signed `"+2"`), `{}` for `merge`, `[]` for `push`, `remove`, `pop`, `shift`, `""` for `append`; strip and tidy, then a stored transform; captures listed in document order, not text order | remove / pop / shift on `null` leave `[]` (N-9.4-1) |
 | `lock-capture-fail-01` | `lock` | `add "high"` fails the whole capture set, so a valid `push` is not applied either; the tags stay; the stored transform still runs; the template write commits; `capture_error` = {capture: level, match 0, op 0}; the display badge reads the state after a commit with null captures | match and op 0-based (W2-17) |
 | `lock-stopped-01` | `lock` | a kept stopped reply: stored after the stored transforms, tag not stripped, `commit: null`, staged writes discarded, display reads the snapshot | `commit: null` means no commit; `staged` describes the assembly (N-FORMAT-2) |
-| `toll-no-history-01` | `toll-bridge` | no history block: the card depth prompt (order 100) and two lore entries at depth 0 (order 40; order 100 with role user) go after `rules`, the last sequence message that is not a trailing assistant message; the prefill stays last; a mid-list assistant block is not trailing; exactly one `block.depth_without_history` (the preset has no depth block of its own, so the load-time form does not apply) | none |
+| `toll-no-history-01` | `toll-bridge` | no history block: the card depth prompt (order 100) and two lore entries at depth 0 (order 40; order 100 with role user) go after `rules`, the last sequence message that is not a trailing assistant message; the prefill stays last; a mid-list assistant block is not trailing; exactly one `block.depth_without_history` (the preset has no depth block of its own, so the load-time form does not apply) | none at `2cee7fb`; after review, one on how often the run-time diagnostic is reported (W2-38, G) |
 | `quay-empty-sources-01` | `quay` | whitespace-only sources (U+00A0 included); a `keep_empty` plain block emits an empty message; a `keep_empty` wrapper emits an empty message without evaluating its content (its `random` takes no draw, so the next block takes draw 0); a wrapper and a plain block without `keep_empty` are `source_empty` | content not evaluated, reason `null` for a kept block (N-6.1-1); whitespace is §7.1's (N-7.1-1) |
 
 New presets: `kettle` (profiles Core, State, Transforms), `lock` (Core, Logic, State, Transforms), `quay` (Core,
@@ -962,7 +983,7 @@ rows 5–8 rest on W2-7.
   `fn.matches_dynamic_lookahead` and `fn.matches_dynamic_backreference` (pattern from `global.p`: `false` plus
   `logic.type`, `data.reason` not compared).
 
-22 rows carry a `reading`. The table's description now says that `note` and `reading` are annotations and never
+21 rows carry a `reading` at `2cee7fb` (27 after review, G). The table's description now says that `note` and `reading` are annotations and never
 compared, and states no row count.
 
 ### E.5 Decisions the derivations met
@@ -972,7 +993,8 @@ compared, and states no row count.
   says postfix applies to lists. The row expects `"1|b|2"`, and rp-core passes it (W2-5).
 - **Depth without history, reported twice.** Both derivations' first no-history cases kept a depth block in the
   preset; rp-core reports `block.depth_without_history` for it at load and at run, the derivations read one report.
-  The text does not decide (W2-38), so the added case leaves the preset's own depth block out.
+  The text does not decide (W2-38), so the added case leaves the preset's own depth block out. After review, a
+  second case (`toll-depth-blocks-01`) has the depth blocks and a reading for the count (G).
 - **Duplicates.** Overlapping rows and cases from the two derivations were merged, keeping the one with more
   coverage; inputs repeated hundreds of times use the existing `$repeat` expander.
 
@@ -983,8 +1005,8 @@ relative paths inside them resolve unchanged (a case's `"../../../examples/prese
 
 - `spec/preset/0.1/spec.md` (CC BY 4.0), `schemas/preset/0.1/schema.json`, `examples/preset/lantern.json`,
   `tests/FORMAT.md`, `tests/README.md` and the whole `tests/preset/` tree (CC0), with `LICENSE.md` and `LICENSES/`;
-- `VENDOR.md`: upstream, commit (now `2cee7fb`, branch `tests-rev2`, with a note to re-vendor from `main` once the
-  pull request is merged), commit date, the licence map, every file with its sha256, and a "Local changes" section
+- `VENDOR.md`: upstream, commit (now `ac777de`, branch `tests-rev2`: `2cee7fb` plus the review fixes of G; with a
+  note to re-vendor from `main` once the pull request is merged), commit date, the licence map, every file with its sha256, and a "Local changes" section
   (none: vendored files are never edited in place; a change goes upstream and comes back by re-vendoring).
 - `src/mors/preset/schema-0.1.json` is a byte copy of the vendored schema (rp-core validates without a schema
   library at run time).
@@ -1009,3 +1031,47 @@ fixtures with two lists: `KNOWN_STALE` (Logic rows, `test/mors-preset/logic.test
 an entry that starts passing is noticed; a test also fails when an entry names a row or case that is not in the
 table. After vendoring `7d8c3aa` the lists held the 12 rows and 10 case pointers of E.1 and E.3; after vendoring
 `tests-rev2` both are empty, and every case and row passes.
+
+## G. Fixes after review
+
+Three reviews (spec, fixtures, quality) read rp-core and MORS `tests-rev2` (`2cee7fb`) against the revised text. Each
+finding was reproduced with a small run, then fixed or rejected; the fixture fixes are MORS commit `ac777de` on
+`tests-rev2` (parent `2cee7fb`, not pushed), which rp-core vendors (section F).
+
+**rp-core.**
+- *`continue` state (§9.6, ST8, ST10).* The commit stage applied the target's template part without the declared
+  variables, so an op on a chat variable the preset no longer declares was skipped in the snapshot (`state.replay`)
+  but applied in `state_after`, for completed and discarded continues alike. It now applies every commit as a
+  replay does. `state_after` also replays the target's manual commits after the new commit (§9.6 "its commit (… a
+  `continue` … replaces it), then its manual commits"); one that no longer applies is `state.replay` (W2-20, W2-40).
+- *`matches()` in an option or capture `when` (§7.5).* A computed pattern was checked for portability (§10.4) in
+  block content and transforms only; in an option `when` and a capture `when` a non-portable pattern such as
+  `(?:a+){2}` returned `true`. Both now give `false` + `logic.type`.
+- *A literal pattern that does not compile* (`matches('a', '[')`) was reported twice at load (does not compile, and
+  not portable); it is now one `logic.parse`. Found while running the table with the portable check.
+- *Code.* The dead `declared` parameter of `readCommit` / `readManual` is gone (undeclared variables are a replay
+  matter since ST10); `asNumber` reuses `isNumericString`; the portable-reason wording of `check.ts` is one helper.
+  Kept: `applyCommit` / `applyManual` return both `problems` (sentences, part of the exported shape) and `failures`;
+  the `?? 'warning'` after `CODE_LEVELS[…]` is needed under `noUncheckedIndexedAccess`.
+
+**Fixtures (MORS `ac777de`).**
+- *Logic table, 583 rows.* Four rows for the portable requirement of `matches()`: `parse.matches_literal_not_portable`
+  and `parse.matches_literal_quantifier_too_large` (load errors at the pattern literal, with the position reading of
+  the other literal rows), `fn.matches_dynamic_not_portable` and `fn.matches_dynamic_quantifier_too_large` (`false`
+  + `logic.type`). rp-core's table runner now runs every row with the portable check. Readings added on
+  `root.index_null` (N-7.3-1), `fn.min_max` and `fn.min_empty` (N-7.5-1b) and `fn.number_not_numeric_is_null`
+  (W2-10). Two readings that hold for the whole table — load-error positions (W2-7) and the `data` vocabularies
+  `check`, `reason`, `limit` (N-7.8-3) — are stated once in the table's description and in `tests/README.md`
+  instead of on each of the 118 and 25 rows they touch.
+- *`toll-depth-blocks-01`* (new preset `toll-gate`): blocks at depths 3 and 0 and the card's depth prompt, no history
+  block; the order across depths and the three `block.depth_without_history` (two at load, one at run) carry
+  readings (W2-4, W2-38). `toll-no-history-01` gets a reading for its single run-time report.
+- *`ledger-resume-01`*: a case `state` with a history commit replayed on top (FORMAT, IN1); a runner that ignores
+  the replay fails it.
+- *`quay-empty-sources-01`*: the whitespace reading (N-7.1-1) now sits on every expectation it decides
+  (`/expect/messages/1`, `/expect/blocks/1`, `/expect/blocks/4`), not only `/expect/blocks/3`.
+- *`ledger`, `signpost`*: `authors`.
+- *README*: fourteen cases, 583 rows, the table-wide readings.
+
+**Result in rp-core.** The conformance cases: 14 of 14 pass; the Logic table: 583 of 583 rows; `test/mors-preset`:
+1362 tests, 0 failures.

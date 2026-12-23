@@ -103,11 +103,7 @@ export function isNumericString(v: unknown): v is string {
 /** The number a number or numeric string stands for; undefined for anything else. */
 export function asNumber(v: Value | undefined): number | undefined {
   if (typeof v === 'number') return v;
-  if (typeof v === 'string' && NUMERIC.test(v)) {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : undefined;
-  }
-  return undefined;
+  return isNumericString(v) ? Number(v) : undefined;
 }
 
 /** Truthiness (§7.4): null, false, 0, "", "0", "false" (ASCII case-insensitive), [] and {} are falsy. */

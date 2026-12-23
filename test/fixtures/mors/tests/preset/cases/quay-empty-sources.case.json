@@ -150,9 +150,11 @@
     "diagnostics": []
   },
   "readings": {
+    "/expect/messages/1": "Reading: whitespace in §6.1 is the ECMAScript whitespace of §7.1 (U+00A0 and line breaks included), so the scenario source '  \\n \\u00a0' is empty after trimming and the keep_empty wrapper emits an empty message.",
     "/expect/messages/2": "Reading of §6.1: a keep_empty wrapper over an empty source is kept and its content is not evaluated ('When the source is empty, content is not evaluated' is read as unconditional), so it emits an empty message and its random call takes no draw.",
-    "/expect/blocks/1": "Reading: a block kept by keep_empty has no result reason (null); §15's source_empty and empty describe blocks that contribute no message.",
+    "/expect/blocks/1": "Reading: a block kept by keep_empty has no result reason (null); §15's source_empty and empty describe blocks that contribute no message. Also: whitespace in §6.1 is the ECMAScript whitespace of §7.1 (U+00A0 and line breaks included), which makes the scenario source empty.",
     "/expect/blocks/2": "Reading: as /expect/blocks/1.",
-    "/expect/blocks/3": "Reading: whitespace in §6.1 is the ECMAScript whitespace of §7.1 (U+00A0 and line breaks included)."
+    "/expect/blocks/3": "Reading: whitespace in §6.1 is the ECMAScript whitespace of §7.1 (U+00A0 and line breaks included).",
+    "/expect/blocks/4": "Reading: as /expect/blocks/3 (the persona source is tab, space, CR, LF)."
   }
 }

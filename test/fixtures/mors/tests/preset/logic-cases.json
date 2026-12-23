@@ -1,7 +1,7 @@
 {
  "format": "mors.preset.logic-cases",
  "version": "0.1",
- "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. Written for this work; free to copy (CC0).",
+ "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. Two readings hold for the whole table and are not repeated on each row: a load error (logic.parse) is reported at the token where the table puts it (the text does not say which token a load error points at), and the 'check', 'reason' and 'limit' members of an expected diagnostic's 'data' use the table's own names (the text names no such vocabulary; §7.8 says only that logic.limit is reported 'with the limit's name'). Written for this work; free to copy (CC0).",
  "defaults": {
   "seed": "42",
   "roots": {
@@ -2169,6 +2169,7 @@
   {
    "id": "root.index_null",
    "template": "[{{ global.none[0] }}]",
+   "reading": "Indexing a missing member (null) is silent, as '.x on null' is (§7.3 says '.x' on null is silent; for indexing it says 'anything else null with logic.type', which could also be read to cover a null receiver).",
    "expect": {
     "output": "[]"
    }
@@ -4599,6 +4600,40 @@
    }
   },
   {
+   "id": "parse.matches_literal_not_portable",
+   "template": "{{ matches('aa', '(?:a+){2}') }}",
+   "note": "a literal pattern must be portable (§7.5, §10.4 rule 2: a group with an unbounded quantifier repeated by a quantifier whose maximum is greater than 1)",
+   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_quantifier_too_large",
+   "template": "{{ matches('a', 'a{1000001}') }}",
+   "note": "a literal pattern must be portable (§7.5, §10.4 rule 4: every number in a braced quantifier is at most 1,000,000)",
+   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "fn.matches_dynamic_invalid",
    "template": "{{ matches('a', global.p) }}",
    "inputs": {
@@ -4652,6 +4687,50 @@
      "p": "(a)\\1"
     }
    },
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_not_portable",
+   "template": "{{ matches('aaaa', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(?:a+){2}"
+    }
+   },
+   "note": "a computed pattern must be portable too, checked at run time: false + logic.type (§7.5, §10.4 rule 2)",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_quantifier_too_large",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "a{1000001}"
+    }
+   },
+   "note": "a computed pattern must be portable too, checked at run time: false + logic.type (§7.5, §10.4 rule 4)",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -4786,6 +4865,7 @@
   {
    "id": "fn.number_not_numeric_is_null",
    "template": "[{{ number('x') }}{{ number(true) }}{{ number(' 1') }}]",
+   "reading": "number(x) takes any value: '…, else null' (§7.5) is the function's own result, so a boolean is not an argument of the wrong type and gives null silently.",
    "expect": {
     "output": "[]"
    }
@@ -4899,6 +4979,7 @@
   {
    "id": "fn.min_max",
    "template": "{{ min(3, 1, 2) }} {{ max(3, 1, 2) }} {{ min([4, 2]) }} {{ max(['10', '9']) }} {{ min(5) }}",
+   "reading": "min and max also take a single list, of numbers or numeric strings, as their arguments (§7.5 lists them as 'min(…)', 'max(…)' and does not say whether one list argument is its elements or an argument of the wrong type).",
    "expect": {
     "output": "1 3 2 10 5"
    }
@@ -4906,6 +4987,7 @@
   {
    "id": "fn.min_empty",
    "template": "[{{ min([]) }}]",
+   "reading": "min and max also take a single list as their arguments, so min([]) is 'min of nothing': null, silently (§7.5 does not say whether one list argument is its elements or an argument of the wrong type).",
    "expect": {
     "output": "[]"
    }

@@ -654,7 +654,7 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     expect(r.commit).toEqual(target.commit);
     expect(r.diagnostics).toEqual([]);
     // A target without a commit adds nothing; a template op that no longer applies is a state.replay warning.
-    expect(continueSnapshot(loaded, baseline, { id: 'a1' }, '/history/1')).toEqual({ snapshot: baseline, commit: null, diagnostics: [] });
+    expect(continueSnapshot(loaded, baseline, { id: 'a1' }, '/history/1')).toEqual({ snapshot: baseline, commit: null, manual: [], manualAt: [], diagnostics: [] });
     const gone = continueSnapshot(loaded, baseline, { id: 'a1', commit: { template: [{ op: 'set', var: 'chat.gone', value: 1 }] } }, '/history/1');
     expect(gone.diagnostics.map((d) => [d.code, d.path])).toEqual([['state.replay', '/history/1/commit/template/0']]);
     // A malformed commit is an input error; on swipes the active swipe's commit counts.
@@ -739,6 +739,51 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     expect(r.state_after).toEqual(r.state_before);
     // ST12 for a stopped continue (rp-core reading): the continuation alone is stored; the target keeps its text.
     expect(r.stored).toBe(' cut [ITEM:x]');
+  });
+
+  // Review fix (§9.6 with ST8/ST10): the commit stage applies commits as a replay would, so an op on a chat variable
+  // the preset no longer declares is skipped in `state_after` too, completed or discarded.
+  test('a template op on an undeclared variable in the target is skipped in state_after, as in the snapshot', async () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    const commit: Commit = { template: [{ op: 'set', var: 'chat.visits', value: 1 }, { op: 'set', var: 'chat.gone', value: 5 }], picks: { who: 'friend' }, captures: [] };
+    const baseline = initialSnapshot(loaded);
+    const cs = continueSnapshot(loaded, baseline, { id: 'a1', commit }, '/history/0');
+    expect('gone' in cs.snapshot.chat).toBe(false);
+    expect(cs.diagnostics.map((d) => d.path)).toEqual(['/history/0/commit/template/1']);
+    const history: HistoryMessage[] = [{ id: 'a1', role: 'assistant', content: 'Start and' }];
+    const asm = await assembleFor(loaded, { snapshot: cs.snapshot, history, gen: { type: 'continue', target: 'a1' } });
+    for (const status of ['completed', 'stopped'] as const) {
+      const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more', status }, original: 'Start and', continued: { baseline, commit }, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
+      expect('gone' in r.state_after.chat).toBe(false);
+      expect(r.state_after.chat.visits).toBe(1);
+    }
+  });
+
+  // Review fix (§9.6 "its commit (… a continue … replaces it), then its manual commits"; §9.7): state_after is the
+  // state for the history ending at the continued message, so the target's manual commits replay after the new commit.
+  test('state_after replays the target\'s manual commits after the new commit; one that no longer applies is state.replay', async () => {
+    const loaded = load({ captures: CONT_CAPTURES }, CONT_BLOCKS);
+    const commit: Commit = { template: [{ op: 'set', var: 'chat.visits', value: 1 }], picks: { who: 'friend' }, captures: [] };
+    const baseline = initialSnapshot(loaded);
+    const target = { id: 'a1', commit, manual: [{ ops: [{ op: 'set', var: 'chat.mood', value: 'sleepy' }] }, { ops: [{ op: 'add', var: 'chat.mood', value: 1 }] }] };
+    const cs = continueSnapshot(loaded, baseline, target, '/history/0');
+    // §8.2: the snapshot leaves the manual commits out.
+    expect(cs.snapshot.chat.mood).not.toBe('sleepy');
+    expect(cs.manual).toHaveLength(2);
+    expect(cs.manualAt).toEqual(['/history/0/manual/0', '/history/0/manual/1']);
+    expect(continueSnapshot(loaded, baseline, { id: 'a1', manual: { ops: [] } }, '/history/0').manualAt).toEqual(['/history/0/manual']);
+    const history: HistoryMessage[] = [{ id: 'a1', role: 'assistant', content: 'Start and' }];
+    const asm = await assembleFor(loaded, { snapshot: cs.snapshot, history, gen: { type: 'continue', target: 'a1' } });
+    const continued = { baseline, commit, manual: cs.manual, manualAt: cs.manualAt, id: 'a1' };
+    const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
+    // The continue's own template write sets mood "cont"; the manual commit replays after it.
+    expect(r.state_after.chat.mood).toBe('sleepy');
+    expect(r.diagnostics.filter((d) => d.code === 'state.replay').map((d) => [d.path, d.id])).toEqual([['/history/0/manual/1/ops/0', 'a1']]);
+    // The same as a §9.6 replay of the history with the new commit in place.
+    expect(replaySnapshot(loaded, [{ ...target, commit: r.commit }]).snapshot).toEqual(r.state_after);
+    // Discarded: the kept commit, then the manual commits.
+    const d = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' cut', status: 'stopped' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
+    expect(d.state_after).toEqual(replaySnapshot(loaded, [target]).snapshot);
   });
 });
 

@@ -62,6 +62,7 @@
 import type { AssemblyResult, Snapshot } from './assemble.ts';
 import type { CaseDocument, CaseHistoryMessage, CommitStage } from './case.ts';
 import { CODE_LEVELS, Diagnostics, type MorsDiagnostic } from './diagnostics.ts';
+import { isPortableMatchPattern } from './check.ts';
 import type { LoadedPreset } from './load.ts';
 import { compileExpr, createRun, evalExpr, MemoryStore, type CompiledExpr } from './logic/index.ts';
 import { asNumber, define, equals, fitsType, fromJson, isMap, isNumericString, mapGet, mapWith, newMap, typeName, truthy, type Value, type ValueMap, type VarType } from './logic/values.ts';
@@ -644,18 +645,19 @@ function opList(v: unknown, at: string, declared: ReadonlySet<string> | undefine
 
 /**
  * Reads a commit as a history carries it: `{template?, picks?, captures?, capture_error?}` (missing parts are empty;
- * `captures: null` is a failed capture step). `declared` limits `var` to declared chat variables.
+ * `captures: null` is a failed capture step). Only the shape is checked: an op on a chat variable the preset does not
+ * declare is well formed, and is skipped when the commit is applied with `declared` (ST10, `state.replay`).
  */
-export function readCommit(v: unknown, at = '', declared?: ReadonlySet<string>): { commit?: Commit; errors: Array<{ path: string; message: string }> } {
+export function readCommit(v: unknown, at = ''): { commit?: Commit; errors: Array<{ path: string; message: string }> } {
   const errs: Array<{ path: string; message: string }> = [];
   if (!isMap(v)) return { errors: [{ path: at, message: 'a commit is an object {template, picks, captures, capture_error?}.' }] };
-  const template = v.template === undefined ? [] : opList(v.template, `${at}/template`, declared, errs);
+  const template = v.template === undefined ? [] : opList(v.template, `${at}/template`, undefined, errs);
   let picks: Record<string, JsonValue> = {};
   if (v.picks !== undefined) {
     if (!isMap(v.picks)) errs.push({ path: `${at}/picks`, message: 'picks must be an object.' });
     else picks = v.picks as Record<string, JsonValue>;
   }
-  const captures = v.captures === undefined ? [] : v.captures === null ? null : opList(v.captures, `${at}/captures`, declared, errs);
+  const captures = v.captures === undefined ? [] : v.captures === null ? null : opList(v.captures, `${at}/captures`, undefined, errs);
   for (const k of Object.keys(v)) if (!['template', 'picks', 'captures', 'capture_error'].includes(k)) errs.push({ path: `${at}/${k}`, message: `unknown member "${k}".` });
   if (errs.length > 0) return { errors: errs };
   const commit: Commit = { template, picks, captures };
@@ -663,8 +665,8 @@ export function readCommit(v: unknown, at = '', declared?: ReadonlySet<string>):
   return { commit, errors: [] };
 }
 
-/** Reads manual commits: one `{ops}` or a list of them. */
-export function readManual(v: unknown, at = '', declared?: ReadonlySet<string>): { manual: ManualCommit[]; errors: Array<{ path: string; message: string }> } {
+/** Reads manual commits: one `{ops}` or a list of them (shape only, as readCommit). */
+export function readManual(v: unknown, at = ''): { manual: ManualCommit[]; errors: Array<{ path: string; message: string }> } {
   const errs: Array<{ path: string; message: string }> = [];
   const list = Array.isArray(v) ? v : [v];
   const out: ManualCommit[] = [];
@@ -672,7 +674,7 @@ export function readManual(v: unknown, at = '', declared?: ReadonlySet<string>):
     const p = Array.isArray(v) ? `${at}/${i}` : at;
     if (!isMap(m)) return void errs.push({ path: p, message: 'a manual commit is {ops: [...]}.' });
     for (const k of Object.keys(m)) if (k !== 'ops') errs.push({ path: `${p}/${k}`, message: `unknown member "${k}".` });
-    out.push({ ops: opList(m.ops, `${p}/ops`, declared, errs) });
+    out.push({ ops: opList(m.ops, `${p}/ops`, undefined, errs) });
   });
   return { manual: out, errors: errs };
 }
@@ -890,7 +892,7 @@ function captureWhen(loaded: LoadedPreset, i: number, c: Capture): CompiledExpr 
   if (c.when === undefined) return undefined;
   const compiled = loaded.compiled?.captures[i]?.when;
   if (compiled) return compiled;
-  const r = compileExpr(c.when, { id: c.id, path: `/captures/${i}/when`, check: { kind: 'capture_when' } });
+  const r = compileExpr(c.when, { id: c.id, path: `/captures/${i}/when`, check: { kind: 'capture_when', isPortable: isPortableMatchPattern } });
   return r.ok ? r.expr : null;
 }
 
@@ -911,6 +913,8 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
     chat: new MemoryStore(Object.entries(start) as Array<[string, Value]>),
     picks: new MemoryStore(),
     chatTypes: types,
+    // §7.5: a computed matches() pattern must be portable in a capture `when` too (false + logic.type otherwise).
+    isPortable: isPortableMatchPattern,
   };
   // Step 1: which captures run.
   const active: Array<{ index: number; capture: Capture; trace: CaptureTrace }> = [];
@@ -1086,6 +1090,9 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   const level = args.level ?? 'S2';
   const diags = new Diagnostics();
   const types = chatTypes(loaded);
+  // ST10 (§9.6): every commit here is applied as a replay would apply it, so an op on a chat variable the preset no
+  // longer declares (the target's template part may carry one) is skipped in the state, as in the snapshot.
+  const declared = new Set(loaded.variables.chat.keys());
   // ST8: a continue's commit applies to the target's baseline (the assembly's snapshot also holds the target's
   // template part and picks, which the commit carries again).
   const cont = args.gen.type === 'continue' ? args.continued : undefined;
@@ -1116,10 +1123,25 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     if (d.trace !== undefined) transforms.display = d.trace;
     if (Object.keys(transforms).length > 0) out.transforms = transforms;
   };
+  /**
+   * §9.6: the state for the history ending at the continued message is its commit (the new one, or the kept one),
+   * then its manual commits. A manual commit that no longer applies on top is skipped and reported as `state.replay`.
+   */
+  const withManual = (state: Snapshot): Snapshot => {
+    let s = state;
+    (cont?.manual ?? []).forEach((man, j) => {
+      const a = applyManual(s, man, types, declared);
+      s = a.state;
+      const at = cont?.manualAt?.[j] ?? `/manual/${j}`;
+      for (const f of a.failures) diags.add(replayDiagnostic(cont?.id !== undefined ? { id: cont.id } : {}, `${at}/ops/${f.op}`, f));
+    });
+    return s;
+  };
   const discard = args.gen.type === 'quiet' || args.gen.type === 'impersonate' ? args.gen.type : status !== 'completed' ? status : undefined;
   if (discard !== undefined) {
-    // Nothing changes: for a continue, the target keeps its commit, so the state is the baseline plus that commit.
-    const kept = cont?.commit ? applyCommit(before, cont.commit, types).state : before;
+    // Nothing changes: for a continue, the target keeps its commit and its manual commits, so the state is the
+    // baseline plus that commit, then the manual commits (§9.6).
+    const kept = cont ? withManual(cont.commit ? applyCommit(before, cont.commit, types, declared).state : before) : before;
     const out: CommitOutcome = { status: 'discarded', discarded: discard, commit: null, state_before: kept, state_after: kept, captures: [], stripped: [], diagnostics: diags.list };
     // ST12 (§9.3): a stopped reply the host keeps is stored after `stored` transforms, with no captures and no
     // commit; the transforms read the unchanged state. For a stopped `continue` the stored text is
@@ -1134,13 +1156,16 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   // ST8: the target's template part, then this assembly's writes; the target's picks, then any this assembly staged
   // itself (rp-core reading: the text is silent on those). At S0 a commit carries neither.
   const parts: Pick<Commit, 'template' | 'picks'> = cont?.commit && level !== 'S0' ? { template: [...cont.commit.template, ...own.template], picks: mergePicks(cont.commit.picks, own.picks) } : own;
-  const staged = applyCommit(before, { ...parts, captures: [] }, types).state;
+  const staged = applyCommit(before, { ...parts, captures: [] }, types, declared).state;
   const raw = args.gen.type === 'continue' && args.original !== undefined ? args.original + args.reply.text : args.reply.text;
   const cap = await runCaptures({ loaded, text: raw, chat: staged.chat, options: ext.options, level, budgetMs: budget, ...(args.hooks?.match ? { match: args.hooks.match } : {}) });
   for (const d of cap.diagnostics) diags.add(d);
   const commit: Commit = { ...parts, captures: cap.ok ? (level === 'S0' ? [] : cap.ops) : null };
   if (cap.error) commit.capture_error = cap.error;
-  const after = applyCommit(before, commit, types).state;
+  // The captures and the stored text read the state after this reply's own commit; `state_after` is the state for
+  // the history ending at this reply, so for a continue the target's manual commits replay after it (§9.6, §9.7).
+  const ownAfter = applyCommit(before, commit, types, declared).state;
+  const after = cont ? withManual(ownAfter) : ownAfter;
   const stripped = stripAndTidy(raw, cap.strip);
   const out: CommitOutcome = {
     status: 'committed',
@@ -1152,7 +1177,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     stripped: mergeRanges(cap.strip),
     diagnostics: diags.list,
   };
-  await storeAndShow(stripped.text, after, out);
+  await storeAndShow(stripped.text, ownAfter, out);
   if (args.gen.type === 'continue' && ext.target) out.replaces = ext.target.id ?? ext.target.index;
   return out;
 }
@@ -1229,28 +1254,49 @@ export function manualCommit(
 
 // ---------------------------------------------------------------------------------------------------- case hooks
 
-/** The message a `continue` extends, as the commit stage needs it (ST8): its baseline and its current commit. */
-export type ContinueTarget = { baseline: Snapshot; commit: Commit | null };
+/**
+ * The message a `continue` extends, as the commit stage needs it (ST8): its baseline, its current commit, and its
+ * manual commits (§9.6: they replay after its commit, so after the commit that replaces it too).
+ */
+export type ContinueTarget = {
+  baseline: Snapshot;
+  commit: Commit | null;
+  manual?: ManualCommit[];
+  /** The pointer of each manual commit (for the paths of `state.replay` diagnostics), and the message's id. */
+  manualAt?: string[];
+  id?: string;
+};
 
 /**
  * The snapshot of a `continue` (§8.2, ST8): the target's baseline plus the target's own template part and picks
  * (its capture part is left out: the captures re-run). `target` is the history message (for swipes, the active
  * swipe's commit counts) and `at` its JSON pointer. A malformed commit throws StateInputError; a template op that no
- * longer applies is skipped and reported as `state.replay` (ST10). Returns the target's commit (null without one).
+ * longer applies is skipped and reported as `state.replay` (ST10). Returns the target's commit (null without one) and
+ * its manual commits (left out of the snapshot, §8.2; the commit stage replays them after the new commit, §9.6) with
+ * the pointer of each (`manualAt`, as replaySnapshot reports them).
  */
 export function continueSnapshot(
   loaded: LoadedPreset,
   baseline: Snapshot,
   target: StateMessage,
   at: string,
-): { snapshot: Snapshot; commit: Commit | null; diagnostics: MorsDiagnostic[] } {
+): { snapshot: Snapshot; commit: Commit | null; manual: ManualCommit[]; manualAt: string[]; diagnostics: MorsDiagnostic[] } {
   const s = messageState(target, at);
-  if (s.commit === undefined || s.commit === null) return { snapshot: baseline, commit: null, diagnostics: [] };
+  let manual: ManualCommit[] = [];
+  let manualAt: string[] = [];
+  if (s.manual !== undefined && s.manual !== null) {
+    const m = readManual(s.manual, `${s.at}/manual`);
+    const bad = m.errors[0];
+    if (bad) throw new StateInputError(`reading the manual commits of the continued message: ${bad.message}`, bad.path);
+    manual = m.manual;
+    manualAt = manual.map((_, j) => (Array.isArray(s.manual) ? `${s.at}/manual/${j}` : `${s.at}/manual`));
+  }
+  if (s.commit === undefined || s.commit === null) return { snapshot: baseline, commit: null, manual, manualAt, diagnostics: [] };
   const r = readCommit(s.commit, `${s.at}/commit`);
   const first = r.errors[0];
   if (first || !r.commit) throw new StateInputError(`reading the commit of the continued message: ${first?.message ?? 'malformed'}`, first?.path ?? `${s.at}/commit`);
   const a = applyCommit(baseline, { template: r.commit.template, picks: r.commit.picks, captures: [] }, chatTypes(loaded), new Set(loaded.variables.chat.keys()));
-  return { snapshot: a.state, commit: r.commit, diagnostics: a.failures.map((f) => replayDiagnostic(target, `${s.at}/commit/${f.part}/${f.op}`, f)) };
+  return { snapshot: a.state, commit: r.commit, manual, manualAt, diagnostics: a.failures.map((f) => replayDiagnostic(target, `${s.at}/commit/${f.part}/${f.op}`, f)) };
 }
 
 /** What the case replay hook gives: the snapshot and the replay's `state.replay` diagnostics (ST10). */

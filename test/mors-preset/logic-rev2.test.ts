@@ -12,7 +12,8 @@
 // - G17 (§7.5 keys, §7.1 Loops): `keys()` and `#each` over a map follow UTF-16 code unit order.
 // - G27 (§7.2 grammar): postfix applies to names, calls, lists and parenthesised expressions, not to literals.
 // - I3 (§4.3, §7.8 roots table): computed members of `opt` (`opt[x]`) in an option `when` are a load error.
-// - N-7.5-1 (§7.5 matches): a literal pattern with lookaround or backreferences is a load error.
+// - N-7.5-1 (§7.5 matches): a literal pattern with lookaround or backreferences is a load error; a computed one is
+//   checked at run time wherever matches() runs (block content, option and capture `when`).
 // - N-7.7-1 (§7.7): dice notation may omit N (`d6` = `1d6`).
 // - N-7.2-1 (§7.2): `\u{…}` takes 1–6 hex digits.
 // - N-7.5-2 (§7.5 get): `get(map, key, d?)` on a list is a wrong-type argument (null + logic.type, never `d`).
@@ -34,6 +35,8 @@ import {
   type Value,
 } from '../../src/mors/preset/logic/index.ts';
 import { compareCodePoints } from '../../src/mors/preset/logic/values.ts';
+import { runCase, type CaseDocument } from '../../src/mors/preset/case.ts';
+import { isPortableMatchPattern } from '../../src/mors/preset/check.ts';
 
 type Pos = { line: number; col: number };
 
@@ -234,6 +237,58 @@ describe('N-7.5-1: literal matches() patterns with lookaround or backreferences 
   });
   test('named groups, classes and escapes are not backreferences', () => {
     expect(out("{{ matches('ab', '(?<n>a)b') }} {{ matches('a1', '(a)\\\\d') }} {{ matches('\\u{0}', '\\\\0') }}")).toBe('true true true');
+  });
+  test('a literal pattern must be portable (§10.4); one that does not compile is reported once', () => {
+    const check = { kind: 'template' as const, isPortable: isPortableMatchPattern };
+    const codes = (src: string): Array<[string, string | undefined, number | undefined]> =>
+      compileTemplate(src, { check }).diagnostics.map((d) => [d.code, (d.data as { check?: string } | undefined)?.check, d.pos?.col]);
+    expect(codes("{{ matches('aa', '(?:a+){2}') }}")).toEqual([['logic.parse', 'pattern_not_portable', 18]]);
+    expect(codes("{{ matches('a', 'a{1000001}') }}")).toEqual([['logic.parse', 'pattern_not_portable', 17]]);
+    expect(codes("{{ matches('a', '[') }}")).toHaveLength(1);
+    expect(codes("{{ matches('a', '(?i)a') }}")).toHaveLength(1);
+  });
+  // Review fix: §7.5 "`pattern` must be portable (§10.4) … a computed one at run time (… `false` + `logic.type`)"
+  // holds wherever matches() runs, so an option `when` and a capture `when` check a computed pattern as block content
+  // does. `(?:a+){2}` fails rule 2 (a counted repeat over a group that can repeat, R1).
+  test('a computed non-portable pattern is false + logic.type in block content, option when and capture when alike', async () => {
+    const doc = {
+      format: 'mors.preset.case',
+      version: '0.1',
+      id: 'matches-portable',
+      preset: {
+        inline: {
+          format: 'mors.preset',
+          version: '0.1',
+          id: 'org.example.matches-portable',
+          name: 'Matches portable',
+          options: [
+            { id: 'pat', type: 'text', label: 'Pattern', default: '(?:a+){2}' },
+            { id: 'dep', type: 'toggle', label: 'Dependent', default: true, when: "matches('aaaa', opt.pat)" },
+          ],
+          variables: [{ name: 'n', scope: 'chat', type: 'number', default: 0 }],
+          blocks: [{ id: 'sys', content: "C={{ matches('aaaa', opt.pat) }} dep={{ opt.dep }}" }],
+          captures: [{ id: 'c', pattern: 'X', when: "matches('aaaa', opt.pat)", ops: [{ op: 'add', var: 'chat.n', value: '1' }] }],
+        },
+      },
+      engine: { state_level: 'S2' },
+      card: { name: 'Mara', description: 'd', personality: '', scenario: '', tags: [] },
+      persona: { name: 'Ilya', description: '', pronouns: null },
+      history: [{ id: 'm1', role: 'user', content: 'hi' }],
+      model: { id: 'x', context: 32000, prefill: true, system_role: true, reasoning: false },
+      gen: { type: 'normal' },
+      seed: '42',
+      reply: { text: 'X', status: 'completed' },
+    } as unknown as CaseDocument;
+    const r = await runCase(doc, { baseDir: '.' });
+    expect(r.errors).toEqual([]);
+    // The option `when` is false, so the dependent toggle falls back to off (§4.3).
+    expect(r.assembly!.messages[0]!.content).toBe('C=false dep=false');
+    const notPortable = r.diagnostics.filter((d) => d.code === 'logic.type' && (d.data as { reason?: string } | undefined)?.reason === 'not_portable');
+    expect(notPortable.map((d) => d.path).sort()).toEqual(['/blocks/0/content', '/captures/0/when', '/options/1/when']);
+    // The capture did not run, so nothing was committed.
+    const stage = r.commit as unknown as { commit: { captures: unknown[] }; state_after: { chat: { n: number } } };
+    expect(stage.commit.captures).toEqual([]);
+    expect(stage.state_after.chat.n).toBe(0);
   });
 });
 

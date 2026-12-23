@@ -23,7 +23,7 @@
 //   options are ignored. An option the loader marked invalid (no valid value, a load error in its `when`, a
 //   duplicate id) reads as inactive.
 
-import type { CompiledPreset } from './check.ts';
+import { isPortableMatchPattern, type CompiledPreset } from './check.ts';
 import type { Diagnostics } from './diagnostics.ts';
 import { compileExpr, createRun, evalExpr, MemoryStore, truthy, type ChoiceInfo, type CompiledExpr, type Value } from './logic/index.ts';
 import { codePointLength } from './schema.ts';
@@ -321,7 +321,7 @@ export function logicWhenEvaluator(src: WhenSource, diags: Diagnostics): WhenEva
     const path = `${byId.get(id)?.path ?? ''}/when`;
     let unit: CompiledExpr | null = src.compiled?.options.get(id) ?? null;
     if (unit === null || unit.src !== expr) {
-      const r = compileExpr(expr, { id, path, check: { kind: 'option_when' } });
+      const r = compileExpr(expr, { id, path, check: { kind: 'option_when', isPortable: isPortableMatchPattern } });
       unit = r.ok ? r.expr : null;
     }
     cache.set(id, unit);
@@ -337,6 +337,8 @@ export function logicWhenEvaluator(src: WhenSource, diags: Diagnostics): WhenEva
       chat: new MemoryStore(),
       picks: new MemoryStore(),
       choices,
+      // §7.5: a computed matches() pattern must be portable here too (false + logic.type otherwise).
+      isPortable: isPortableMatchPattern,
       id: optionId,
       path: unit.path ?? `${byId.get(optionId)?.path ?? ''}/when`,
     });

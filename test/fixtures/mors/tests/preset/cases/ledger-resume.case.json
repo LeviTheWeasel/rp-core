@@ -1,0 +1,204 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "ledger-resume-01",
+  "description": "A case `state` with commits in the history (FORMAT, IN1): `state` is the chat state before the first history message, and the history's commits replay on top of it (§9.6). The state gives coins 20, mood wary, visits 4 and both stable picks; message m2's commit sets visits to 5 (template part), then adds -2 coins and sets mood glad (capture part). The snapshot is therefore coins 18, mood glad, visits 5, and the counter makes it visit 6; the stored picks are read without a draw. Assembly only (no reply). Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/ledger.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Tamsin",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "state": {
+    "chat": {
+      "visits": 4,
+      "coins": 20,
+      "mood": "wary",
+      "bag": [
+        "rope"
+      ],
+      "inv": {
+        "items": [
+          {
+            "id": "rope",
+            "n": 1
+          }
+        ],
+        "cart": "small"
+      },
+      "quest": {
+        "stage": 1,
+        "log": []
+      },
+      "ledger": {}
+    },
+    "picks": {
+      "clerk": "Sef",
+      "weather": "fog"
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Tamsin unrolls the ledger on the counter."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Two coins for the map?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Tamsin takes the coins and smiles.",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.visits",
+            "value": 5
+          }
+        ],
+        "picks": {},
+        "captures": [
+          {
+            "op": "add",
+            "var": "chat.coins",
+            "value": -2
+          },
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "glad"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "What else is in the cart?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Tamsin",
+    "target": null
+  },
+  "seed": "77",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "visits": 5,
+        "coins": 18,
+        "mood": "glad",
+        "bag": [
+          "rope"
+        ],
+        "inv": {
+          "cart": "small",
+          "items": [
+            {
+              "id": "rope",
+              "n": 1
+            }
+          ]
+        },
+        "quest": {
+          "log": [],
+          "stage": 1
+        },
+        "ledger": {}
+      },
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Ledger of Tamsin's stall. Clerk: Sef. Weather: fog.\nCoins: 18. Mood: glad. Bag: [rope]. Visit 6."
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin unrolls the ledger on the counter."
+      },
+      {
+        "role": "user",
+        "content": "Two coins for the map?"
+      },
+      {
+        "role": "assistant",
+        "content": "Tamsin takes the coins and smiles."
+      },
+      {
+        "role": "user",
+        "content": "What else is in the cart?"
+      },
+      {
+        "role": "system",
+        "content": "Stock: {\"cart\":\"small\",\"items\":[{\"id\":\"rope\",\"n\":1}]}\nQuest: {\"log\":[],\"stage\":1}\nDebts: {}\nMark changes with [MOOD: word], [COINS n], <stock>{json}</stock>, <quest>[json patch]</quest> or [BRAM OWES n]."
+      }
+    ],
+    "writes": [
+      {
+        "block": "counter",
+        "target": "chat.visits",
+        "value": 6,
+        "staged": true
+      }
+    ],
+    "draws": [],
+    "staged": {
+      "chat": {
+        "visits": 6
+      },
+      "picks": {}
+    },
+    "diagnostics": []
+  }
+}

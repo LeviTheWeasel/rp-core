@@ -427,3 +427,6 @@ D-283…D-289, question 32. The feedback is `feedback/preset-0.1-rev2-notes.md`.
   rp-core; readings kept only where an expectation still rests on one. Feedback `feedback/preset-0.1-rev2-notes.md`
   (A–F); one pointer line on top of `feedback/preset-v0-notes.md`. USER-GUIDE and ARCHITECTURE follow the new
   behaviour.
+  After review: MORS `ac777de` on `tests-rev2` (portable `matches()` rows, Logic readings, toll-depth-blocks and
+  ledger-resume cases; 14 cases, 583 rows), re-vendored; rp-core fixes for `continue` state (declared vars, the
+  target's manual commits) and for `matches()` portability in option and capture `when`; notes section G.

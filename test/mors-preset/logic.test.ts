@@ -2,13 +2,17 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // MORS Logic (MORS Preset 0.1 spec §7; lead's note D-272): runs the vendored MORS Logic table
-// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS 2cee7fb; see
+// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS ac777de; see
 // test/fixtures/mors/VENDOR.md), plus a few focused tests where a table row is awkward (static facts, the store
 // contract, the SplitMix64 helpers, purity of reads).
 //
 // Table rows: {id, template, kind?: 'template' | 'expr' | 'rng', inputs?, seed?, check?, expect}. A row without
 // `expect.diagnostics` expects none. Inputs may hold {"$range": n} (the list 0..n-1) and {"$repeat": [s, n]}
 // (s repeated n times) so that limit rows stay small on disk.
+//
+// §7.5 makes every matches() pattern portable (§10.4), wherever it runs, so every row runs with the portable check:
+// a literal pattern at load (in the row's `check` context, or a `template` context that adds nothing else) and a
+// computed one at run time.
 //
 // KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
 // why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
@@ -18,6 +22,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isPortableMatchPattern } from '../../src/mors/preset/check.ts';
 import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import {
   checkStatic,
@@ -100,7 +105,7 @@ function buildEnv(row: Row): { env: LogicEnv; chat: MemoryStore; turn: MemorySto
   const chat = store('chat');
   const turn = store('turn');
   const picks = store('picks');
-  const env: LogicEnv = { run, roots, chat, turn, picks, id: 't' };
+  const env: LogicEnv = { run, roots, chat, turn, picks, id: 't', isPortable: isPortableMatchPattern };
   if (inputs.choices) env.choices = inputs.choices as Record<string, ChoiceInfo>;
   if (inputs.chatTypes) env.chatTypes = inputs.chatTypes as Record<string, VarType>;
   if (inputs.turnTypes) env.turnTypes = inputs.turnTypes as Record<string, VarType>;
@@ -130,7 +135,8 @@ function runRow(row: Row): void {
     return;
   }
   const src = row.template as string;
-  const opts = row.check ? { id: 't', check: row.check } : { id: 't' };
+  // A `template` context adds only the portable check (its other checks need chatVars, choiceOptions or wrapper).
+  const opts = { id: 't', check: { ...(row.check ?? { kind: 'template' as const }), isPortable: isPortableMatchPattern } };
   const compiled = row.kind === 'expr' ? compileExpr(src, opts) : compileTemplate(src, opts);
   const wanted = (e.diagnostics ?? []) as Array<{ code: string; pos?: { line: number; col: number }; data?: Record<string, unknown> }>;
   if (!compiled.ok) {

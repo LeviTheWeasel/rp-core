@@ -465,7 +465,8 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
         const c = continueSnapshot(loaded, base, continuing, `/history/${target!.index}`);
         snapshot = c.snapshot;
         out.diagnostics.push(...c.diagnostics);
-        continued = { baseline: base, commit: c.commit };
+        continued = { baseline: base, commit: c.commit, manual: c.manual, manualAt: c.manualAt };
+        if (typeof continuing.id === 'string') continued.id = continuing.id;
       }
     } else if (baseline.some(carriesState) || (continuing && carriesState(continuing))) {
       out.errors.push({ path: '/history', message: 'the history carries commits, and replaying them (§9.6) is not available in this build.' });

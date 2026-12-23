@@ -67,6 +67,11 @@ export type CompiledPreset = {
 
 // ---------------------------------------------------------------------------------------------------- helpers
 
+/** The failed portable rules of a report, as one clause: `rule 2: …; syntax: …`. */
+function portableReasons(r: PortableReport): string {
+  return r.reasons.map((x) => `${x.rule === 'syntax' ? 'syntax' : `rule ${x.rule}`}: ${x.message}`).join('; ');
+}
+
 /** The portable-profile test for a `matches()` pattern (no tags; Logic runs patterns with the `u` flag). */
 export function isPortableMatchPattern(pattern: string): boolean {
   return checkPortable(pattern, { kind: 'capture', flags: 'u' }).portable;
@@ -311,7 +316,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     if (!r.portable) {
       diags.add({
         code: 'preset.invalid',
-        message: `The pattern of capture "${c.id}" is outside the portable profile (${r.reasons.map((x) => `${x.rule === 'syntax' ? 'syntax' : `rule ${x.rule}`}: ${x.message}`).join('; ')}); captures must be portable.`,
+        message: `The pattern of capture "${c.id}" is outside the portable profile (${portableReasons(r)}); captures must be portable.`,
         id: c.id,
         path,
         ...(r.reasons[0]?.offset !== undefined ? { pos: logicPosAt(lineStarts(c.pattern), r.reasons[0].offset) } : {}),
@@ -342,7 +347,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     if (!r.valid) return;
     if (!r.portable || t.profile === 'native') {
       const message = !r.portable
-        ? `Transform "${t.id}" is outside the portable profile (${r.reasons.map((x) => `${x.rule === 'syntax' ? 'syntax' : `rule ${x.rule}`}: ${x.message}`).join('; ')}); engines may refuse it.`
+        ? `Transform "${t.id}" is outside the portable profile (${portableReasons(r)}); engines may refuse it.`
         : `Transform "${t.id}" is declared native but passes the portable checks.`;
       diags.add({
         code: 'transform.not_portable',

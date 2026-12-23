@@ -1,0 +1,51 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.toll-gate",
+  "name": "Toll gate (no-history depth fixture)",
+  "description": "A conformance fixture: a preset without a history block that places two blocks at depth itself (depths 3 and 0). Without a history block the depth insertions go after the last sequence message that is not a trailing assistant message, and every depth placement is reported at load. Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "intro",
+      "content": "You voice {{ char }}, keeper of the toll gate."
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "recent",
+      "content": "Recent note: the gate creaks.",
+      "placement": {
+        "position": "depth",
+        "depth": 0
+      }
+    },
+    {
+      "id": "older",
+      "content": "Older note: the toll was raised last spring.",
+      "placement": {
+        "position": "depth",
+        "depth": 3
+      }
+    },
+    {
+      "id": "rules",
+      "content": "Keep replies under three sentences."
+    },
+    {
+      "id": "prefill",
+      "role": "assistant",
+      "when": "model.prefill",
+      "content": "{{ char }} lifts the lantern and"
+    }
+  ]
+}
