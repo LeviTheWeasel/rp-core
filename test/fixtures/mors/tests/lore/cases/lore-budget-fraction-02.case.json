@@ -1,0 +1,71 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-fraction-02",
+  "description": "Step 8 with a merged budget given as `context_fraction` 0.29 and the `context` input (100 units): the product is computed as an IEEE-754 double (28.999999999999996) and rounded down, so the budget is 28, not 29. Fixed cost: `pilot-fees` 29, which does not fit (an entry fits when its cost is at most what is left): it stops with `budget_cut`, and `cost.left` is 28. The book has no budget of its own. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "ledger",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-fraction-dark.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The clerk opens the ledger."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What do I owe?"
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "ledger/pilot-fees": 29
+    }
+  },
+  "budget": {
+    "context_fraction": 0.29
+  },
+  "context": {
+    "tokens": 100
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": []
+    },
+    "texts": {
+      "after_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "ledger/pilot-fees",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 29,
+          "left": 28
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 0,
+    "diagnostics": []
+  }
+}

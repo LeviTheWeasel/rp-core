@@ -1,0 +1,87 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-unsupported-02",
+  "description": "§4.2 first exception with the Author's Note slots (Keyword): an engine that doesn't support a slot other than `at_depth` and `named` treats it as an unplaced ordinary slot (§5.1), and this covers the Author's Note slots too. `night-orders` asks for `author_note_top` (order 10), `dawn-orders` for `author_note_bottom` (order 5), `duty-roster` for the default `after_character` (order 100); all three are `always`. The host places `before_character` and `after_character`; `author_note` is absent (the note is in the prompt), so §5's rule for a left-out note does not apply. Both note slots fall back to `after_character`: their entries keep their own order and are appended after `duty-roster`, `author_note_top` before `author_note_bottom` (the order of the Preset `LoreAnchor` list), not re-sorted by `order`. Each slot is reported once with `lore.unbound_anchor`; no entry is suppressed. No append slot is used. `by_slot` and `texts` leave the note slots' own keys out (FORMAT's `author_note` input lists such entries under their own slot keys while the note is in the prompt, without excepting a profile that lacks those slots), and `placement` is left out (an Author's Note anchor carries `depth` and `role`, which a lore case does not give). Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "watch",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/unsupported-note-slots.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The watch house door is open."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is on duty?"
+    }
+  ],
+  "greeting": 0,
+  "placed": {
+    "slots": [
+      "before_character",
+      "after_character"
+    ]
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "watch/duty-roster",
+        "watch/night-orders",
+        "watch/dawn-orders"
+      ]
+    },
+    "texts": {
+      "after_character": "Two watchmen stand each shift.\nKeep the lamps trimmed.\nWake the relief at first light."
+    },
+    "decisions": [
+      {
+        "entry": "watch/night-orders",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "watch/dawn-orders",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "watch/duty-roster",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "author_note_top",
+        "fallback": "after_character"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "author_note_bottom",
+        "fallback": "after_character"
+      }
+    ]
+  }
+}

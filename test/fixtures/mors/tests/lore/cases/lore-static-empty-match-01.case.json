@@ -1,0 +1,104 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-empty-match-01",
+  "description": "§6.2 `empty_match`: a regex trigger whose allowed pattern finds a match in the empty string (run with its flags on \"\") is a `lore.lint` warning, and the entry stays valid. `foghorn` has two such triggers (`(?:foghorn)?` with flag `i`, `(?:moan)*`): the entry gets one lint (§6.8, once per entry and check), and because an empty match counts, both triggers match the buffer and both patterns are in `matched_keys`. `buoy-bell` and `lighthouse` have allowed patterns that cannot match \"\"; the buffer holds `buoy bell` but not `lighthouse`. `echo-bell`'s pattern `(bell)?\\1` would match \"\" but uses a backreference, so it is not an allowed pattern: the entry is invalid (§3.1 `regex_pattern`) and gets no `empty_match`. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "bay",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-empty-match.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The bay is grey this morning."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I can hear a buoy bell somewhere."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "bay/buoy-bell",
+        "bay/foghorn"
+      ]
+    },
+    "texts": {
+      "after_character": "A buoy bell clangs off the point.\nThe foghorn moans across the bay."
+    },
+    "decisions": [
+      {
+        "entry": "bay/foghorn",
+        "result": "delivered",
+        "via": "regex",
+        "matched_keys": [
+          "(?:foghorn)?",
+          "(?:moan)*"
+        ],
+        "pass": 0,
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "bay/buoy-bell",
+        "result": "delivered",
+        "via": "regex",
+        "matched_keys": [
+          "buoy bells?"
+        ],
+        "pass": 0,
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "bay/echo-bell",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "(bell)?\\1"
+        ]
+      },
+      {
+        "entry": "bay/lighthouse",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "matched_keys": [],
+        "pass": 0
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "bay/echo-bell",
+        "check": "regex_pattern"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "bay/foghorn",
+        "check": "empty_match"
+      }
+    ]
+  }
+}

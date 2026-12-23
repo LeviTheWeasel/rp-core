@@ -65,10 +65,7 @@
         "entry": "town/calm-arrival",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "greeting",
-        "requires": [
-          "reason.greeting"
-        ]
+        "reason": "greeting"
       },
       {
         "entry": "town/any-rough-arrival",
@@ -79,10 +76,7 @@
         "entry": "town/calm-gulls",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "greeting",
-        "requires": [
-          "reason.greeting"
-        ]
+        "reason": "greeting"
       }
     ],
     "passes": 1,

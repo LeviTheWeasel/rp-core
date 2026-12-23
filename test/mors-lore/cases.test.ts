@@ -3,8 +3,8 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (MORS main c9710e5, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1
-// revision 3 and Trace 0.2 revision 3).
+// vendored test/fixtures/mors/tests/lore (MORS main c9710e5 with the revision 3 fixtures of MORS tests-rev5 d46ba50,
+// see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 3 and Trace 0.2 revision 3).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
@@ -65,6 +65,9 @@ const KNOWN: Known[] = [
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, which for one book in one pass is reverse book order (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
   ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so south-pier comes before north-pier (Annex A "Ties in insertion"; portable §5: order, rank, id). The parent_cycle lints and both delivered piers match the case (Lore 0.1 revision 2, §3.1)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4; Annex A "Timers"; Trace §1), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
+  // passes 1 (MORS tests-rev5 d46ba50, §6 step 7 revision 3): rp-core reports 2, because under its message-unit timers
+  // a different set of entries becomes a candidate in pass 0 (lead's ruling on L2-18: stays a KNOWN difference).
+  ...known('lore-timers-swipe-01', ['/expect/passes'], 'follows from the message-unit timers above: a different pass-0 candidate set, so rp-core counts 2 passes, not the case\'s 1 (Lore §6 step 7)'),
   ...known('lore-timers-swipe-02', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u'], 'not implemented: §6.7 addressed rolls; the engine\'s own RNG gives ferry u 0.5009681005, which drops it'),
 ];
 
@@ -99,7 +102,7 @@ const covers = (k: Known, path: string): boolean => path === k.pointer || path.s
 describe('MORS lore cases', () => {
   const ids = new Set<string>();
   test('the vendored directory holds the portable cases and the native snapshots', () => {
-    expect(FILES.length).toBeGreaterThanOrEqual(42);
+    expect(FILES.length).toBeGreaterThanOrEqual(59);
   });
   for (const f of FILES) {
     const r = runLoreCaseFile(f);

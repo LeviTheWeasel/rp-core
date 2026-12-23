@@ -5,18 +5,24 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
 
 ## What is here
 
-- `cases/*.case.json`: 43 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
+- `cases/*.case.json`: 54 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
   the steps of Lore §6 (scan buffer and scan depth, candidates, the step-4 filters and their order, probability,
   groups with `weight` / `order` / `score` selection, recursion by text and by tags, budgets per book (in tokens and
   as a `context_fraction`), merged and exempt, name substitution before costs),
   whole-word matching in Latin, Cyrillic and scripts without spaces, prefix keys, bindings and namespaces, timers
   across a swipe, retrieval evidence, unplaced slots and outlets (§5.1), unsupported features under the Keyword
-  profile (§4.2), the static checks of §3.1 (repeated regex flags and the nested-count limit of regex triggers
-  included), broken parents as lints, and members of a group that disagree on `select`. No case has a budget with
-  both `tokens` and `context_fraction`: the schema refuses it, so the whole book is invalid (§3.1).
+  profile (§4.2), the Author's Note slots under the Keyword profile included, the static checks of §3.1 (repeated
+  regex flags and the nested-count limit of regex triggers included), entries both disabled and invalid, entries
+  without a usable id, broken parents as lints, the `empty_match` lint, lints on entries that are invalid for
+  another reason, members of a group that disagree on `select` (an invalid member included), entries with empty
+  content (`at_depth` included), `exclude_recursion` past `max_recursion` and in a pass that never runs, a
+  `context_fraction` product that is not exact as a double, and the `placement` of an entry that fell back
+  (`remapped`). No case has a budget with both `tokens` and `context_fraction`: the schema refuses it, so the whole
+  book is invalid (§3.1).
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
-  wrong only in ways the schema cannot see.
+  wrong only in ways the schema cannot see. `lore-static-no-id-01` carries its book inline instead, because entries
+  without a usable id fail the schema (§3.1).
 - `roll-vectors.json` (`mors.lore.roll-cases`): addressed-roll rows for §6.7, the raw roll (`h`, `x`, `u`) and the
   weighted choice. Its `description` explains the columns.
 - `native/sillybunny/`: five native snapshots of one build of SillyBunny, a SillyTavern fork
@@ -34,15 +40,18 @@ the start of its description. No case is held now: `lore-recursion-0-tags-01` (L
 (LS-56) were held until Lore 0.1 revision 2 settled their questions the way their readings assumed, so their
 expectations stand. Lore 0.1 revision 3 and Trace 0.2 revision 3 change no expectation here. Revision 3 settles when
 another pass runs (Lore §6 step 7), which members carry the `group_select` lint (step 6) and how `regex_errors` is
-listed (§6.9). Readings on these points now restate the text, and the cases that leave `passes` out on the step 7
-reading can list it.
+listed (§6.9), and the readings on these points are gone: the cases that left `passes` out on the step 7 reading now
+list it, `lore-group-select-01` lists the lint's `ref`, and `lore-static-regex-02` no longer needs a reading for
+`regex_errors`. `requires` no longer names `reason.window`, `reason.greeting` or `reason.manual_not_requested`,
+which Trace §1 makes non-optional under `portable`. The eleven cases added for revision 3 carry no reading; where
+they leave a member out because the text does not decide it, the description says so.
 
 Two rules hold for the whole suite:
 
 - `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only), as
   Trace 0.2 and Lore §6 step 7 say. Passes are numbered from 0, the direct scan.
-- `budget_used` is Trace `budget.used`, defined with or without a merged budget; the cases list it only where they
-  have one.
+- `budget_used` is Trace `budget.used`, defined with or without a merged budget; `lore-empty-depth-01` lists it
+  without one, the other cases only where they have one.
 
 A member a case leaves out of `expect` is not compared. Optional members are left out where their value would rest
 on an open point that the case does not test.
@@ -53,4 +62,6 @@ First written by the first independent implementation from the Lore 0.1 text, an
 were designed first, with no expectations. The expectations were then derived by hand from the text, independently
 twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts and
 checked by a third. That implementation's results were compared only afterwards and did not change any expectation: it
-implements a native policy rather than the portable rules, and its differences are recorded on its side.
+implements a native policy rather than the portable rules, and its differences are recorded on its side. The cases
+added for revision 3 were made the same way: inputs first, two blind derivations from the text, adjudication item by
+item; the implementation was run on them only after the adjudication, and changed no expectation.

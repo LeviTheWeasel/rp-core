@@ -1,0 +1,62 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-recursion-exclude-02",
+  "description": "§6.9 with §6 step 7: when the key of an entry whose `triggerable_by_lore` is false would match only in a pass that did not run, the entry stays at `no_key_match`. `kelp-beds` is `always` and its content holds `kelp`; `diver` (key `kelp`, `triggerable_by_lore: false`, no tag trigger, default max_recursion 3) is the book's only other entry. After pass 0 no entry could be woken, so pass 1 does not run. `kelp` is not in the chat. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "reef",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/recursion-exclude-reef.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The water is calm."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What glows down there?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "reef/kelp-beds"
+      ]
+    },
+    "texts": {
+      "after_character": "The kelp beds glow at low water."
+    },
+    "decisions": [
+      {
+        "entry": "reef/kelp-beds",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "reef/diver",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "matched_keys": [],
+        "pass": 0
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  }
+}

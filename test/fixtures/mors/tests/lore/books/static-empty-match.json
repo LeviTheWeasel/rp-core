@@ -1,0 +1,72 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Fog bank",
+    "description": "Regex triggers that match the empty string, for lore-static-empty-match-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "foghorn",
+      "content": "The foghorn moans across the bay.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(?:foghorn)?",
+            "flags": "i"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?:moan)*"
+          }
+        ]
+      }
+    },
+    {
+      "id": "buoy-bell",
+      "content": "A buoy bell clangs off the point.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "buoy bells?"
+          }
+        ]
+      }
+    },
+    {
+      "id": "echo-bell",
+      "content": "The bell echoes back from the cliffs.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(bell)?\\1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lighthouse",
+      "content": "The lighthouse is dark tonight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "lighthouse"
+          }
+        ]
+      }
+    }
+  ]
+}

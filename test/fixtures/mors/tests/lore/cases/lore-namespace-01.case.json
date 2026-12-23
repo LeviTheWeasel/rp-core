@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-namespace-01",
-  "description": "§6.6 tags across books. `river` and `canal` declare the same `book.namespace`; `inn` declares none. `river`'s always entry emits `high-water`: `canal/lock-keeper` (tag `high-water`) shares the space, `inn/cellar-flood` (same tag name, no namespace) does not. `inn`'s always entry emits `lamp-lit`: `inn/night-porter` is in the same book, `river/sluice-keeper` (same tag name) is not. Chains have length 1 under the default max_recursion 3 in every book. Tag names compare by code points after NFC (§6.6); the names here are identical ASCII strings. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "§6.6 tags across books. `river` and `canal` declare the same `book.namespace`; `inn` declares none. `river`'s always entry emits `high-water`: `canal/lock-keeper` (tag `high-water`) shares the space, `inn/cellar-flood` (same tag name, no namespace) does not. `inn`'s always entry emits `lamp-lit`: `inn/night-porter` is in the same book, `river/sluice-keeper` (same tag name) is not. Chains have length 1 under the default max_recursion 3 in every book. Tag names compare by code points after NFC (§6.6); the names here are identical ASCII strings. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. `passes` is listed under revision 3 (§6 step 7). Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -121,9 +121,7 @@
         "reason": "no_key_match"
       }
     ],
+    "passes": 3,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

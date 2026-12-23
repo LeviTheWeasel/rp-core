@@ -90,7 +90,7 @@
     "draws": [],
     "diagnostics": [
       { "code": "foreign_template", "level": "warning", "id": "ejs_note" },
-      { "code": "lore.unbound_anchor", "level": "warning" },
+      { "code": "lore.unbound_anchor", "level": "warning", "path": null, "data": { "slot": "before_examples", "fallback": "after_character" } },
       { "code": "source.unknown_channel", "level": "info", "id": "ticker" }
     ]
   }

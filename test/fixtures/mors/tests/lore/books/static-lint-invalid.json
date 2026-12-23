@@ -1,0 +1,52 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Dockside",
+    "description": "A broken parent on an invalid entry, for lore-static-lint-invalid-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "dock",
+      "content": "Dock chapter."
+    },
+    {
+      "id": "crane",
+      "parent": "dock",
+      "content": "The crane lifts the heavy crates.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crane"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gangway",
+      "parent": "dock-office",
+      "content": "The gangway is raised at the last bell.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "gangway"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 5,
+          "max_messages": 1
+        }
+      }
+    }
+  ]
+}

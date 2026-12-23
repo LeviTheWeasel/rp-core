@@ -1,0 +1,41 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Night watch",
+    "description": "Author's Note slots that a Keyword engine does not support, for lore-unsupported-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "night-orders",
+      "content": "Keep the lamps trimmed.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "author_note_top"
+      },
+      "order": 10
+    },
+    {
+      "id": "dawn-orders",
+      "content": "Wake the relief at first light.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "author_note_bottom"
+      },
+      "order": 5
+    },
+    {
+      "id": "duty-roster",
+      "content": "Two watchmen stand each shift.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

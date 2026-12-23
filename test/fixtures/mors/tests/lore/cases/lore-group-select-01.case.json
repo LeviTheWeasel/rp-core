@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-select-01",
-  "description": "§6 step 6 when the members of a group disagree on `select`: the group uses the `select` of its first valid member in (binding rank, id) order, whether or not that member is a candidate, and validators warn (`lore.lint`, check `group_select`). The book has no namespace, so `watch` is a local group of binding `town`. Its first member, `anchor-watch` (`order`), is valid but not a candidate (its key is not in the buffer). The two candidates are `bell-watch` (`select: weight`) and `crow-watch` (`select: order`); both declare weight 1 and their orders differ. Only `bell-watch` disagrees with the first member, so the number of `group_select` findings is the same whether they are counted per group or per disagreeing member. A rule that took the `select` of the first candidate would draw a weighted choice at [\"lgroup\", \"town\", \"watch\", \"0\"] under seed 7 (row `choice.lgroup.town.watch` of roll-vectors.json), so the outcome tells the rules apart. The book sets `max_recursion: 0`, so the pass count does not depend on which entries could be woken. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
+  "description": "§6 step 6 when the members of a group disagree on `select`: the group uses the `select` of its first valid member in (binding rank, id) order, whether or not that member is a candidate, and validators warn (`lore.lint`, check `group_select`). The book has no namespace, so `watch` is a local group of binding `town`. Its first member, `anchor-watch` (`order`), is valid but not a candidate (its key is not in the buffer). The two candidates are `bell-watch` (`select: weight`) and `crow-watch` (`select: order`); both declare weight 1 and their orders differ. Only `bell-watch` disagrees with the group's `select`, so it alone carries the lint, with its ref (revision 3). A rule that took the `select` of the first candidate would draw a weighted choice at [\"lgroup\", \"town\", \"watch\", \"0\"] under seed 7 (row `choice.lgroup.town.watch` of roll-vectors.json), so the outcome tells the rules apart. The book sets `max_recursion: 0`, so the pass count does not depend on which entries could be woken. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -90,11 +90,9 @@
       {
         "code": "lore.lint",
         "level": "warning",
+        "ref": "town/bell-watch",
         "check": "group_select"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/0": "Lore §6 step 6 says validators warn (`lore.lint`, check `group_select`) when members they can see disagree, and §6.8 that `lore.lint` is reported the same way as `lore.invalid` (once per entry and check, with the entry's ref), by validators and by an engine when it loads the books; neither says which members carry the finding. One item, read as one finding per member whose `select` differs from the group's (only `bell-watch` here); one finding per group gives the same count. `ref` is left out, so the case does not depend on which ref such a finding carries"
   }
 }

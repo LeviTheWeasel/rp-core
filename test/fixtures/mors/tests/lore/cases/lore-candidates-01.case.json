@@ -91,10 +91,7 @@
         "entry": "town/cook",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "manual_not_requested",
-        "requires": [
-          "reason.manual_not_requested"
-        ]
+        "reason": "manual_not_requested"
       }
     ],
     "passes": 1,

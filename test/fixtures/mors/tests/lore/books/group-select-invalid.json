@@ -1,0 +1,82 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Crew list",
+    "description": "A group whose first member is invalid, for lore-group-select-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "a-bosun",
+      "content": "The bosun keeps the whistle.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bosun"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 5,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "crew"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "b-cook",
+      "content": "The cook rations the biscuit.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cook"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crew"
+          ],
+          "select": "weight"
+        }
+      }
+    },
+    {
+      "id": "c-mate",
+      "content": "The mate keeps the log.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mate"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crew"
+          ],
+          "select": "weight"
+        }
+      }
+    }
+  ]
+}

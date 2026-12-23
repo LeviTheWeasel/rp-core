@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-zero-weights-01",
-  "description": "§3.1 `zero_weights`: both members of the group `crew` (default `select: weight`, both enabled) declare weight 0 and both are candidates; `cook` is the control. The book has no namespace, so the static check applies: every member of the group is invalid, with one `lore.invalid` (level error) each and an eligibility stop with reason `invalid`. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
+  "description": "§3.1 `zero_weights`: both members of the group `crew` (default `select: weight`, both enabled) declare weight 0 and both are candidates; `cook` is the control. The book has no namespace, so the static check applies: every member of the group is invalid, with one `lore.invalid` (level error) each and an eligibility stop with reason `invalid`. Expectations derived by hand from the Lore 0.1 revision 2 text. `passes` is listed under revision 3 (§6 step 7). Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -75,6 +75,7 @@
         ]
       }
     ],
+    "passes": 1,
     "diagnostics": [
       {
         "code": "lore.invalid",
@@ -89,8 +90,5 @@
         "check": "zero_weights"
       }
     ]
-  },
-  "readings": {
-    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

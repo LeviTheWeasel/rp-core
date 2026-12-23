@@ -1,0 +1,191 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "pilings-empty-depth-01",
+  "description": "§6.3: an `at_depth` lore entry whose text is \"\" after name substitution and the prompt transforms gives no message. `blank` is empty as given, `rope` is emptied by the prompt transform `dry`, and `lamp` keeps its text and is the only depth insertion laid out (depth 0, after the last history message). The valid history block runs, so `block.depth_without_history` does not arise. Expectations derived by hand from the spec text.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.pilings-empty-depth",
+      "name": "Pilings empty depth (conformance fixture)",
+      "description": "A plain preset with a history block and one lore transform that deletes a whole sentence. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The pilings."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "dry",
+          "find": "Wet rope\\.",
+          "flags": "g",
+          "replace": "",
+          "inputs": [
+            "lore"
+          ],
+          "effects": [
+            "prompt"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [
+      {
+        "id": "blank",
+        "depth": 0,
+        "order": 100,
+        "role": "system",
+        "content": ""
+      },
+      {
+        "id": "lamp",
+        "depth": 0,
+        "order": 110,
+        "role": "system",
+        "content": "The lamps are lit."
+      },
+      {
+        "id": "rope",
+        "depth": 1,
+        "order": 100,
+        "role": "system",
+        "content": "Wet rope."
+      }
+    ],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The gate creaks open.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The pilings."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      },
+      {
+        "role": "system",
+        "content": "The lamps are lit."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "diagnostics": [],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The gate creaks open.",
+    "display": "The gate creaks open."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour ledger",
+    "description": "One entry against a merged context_fraction budget, for lore-budget-fraction-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "pilot-fees",
+      "content": "Pilot fees double after dark.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

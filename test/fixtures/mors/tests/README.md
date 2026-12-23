@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: sixty-four generation cases:
+- `preset/cases/*.case.json`: sixty-eight generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -51,7 +51,19 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       (`berth-depth-01`);
     - dropped lore entries are not transformed (§6.3) (`brine-dropped-01`);
     - the hints `sampling.bias`, `reasoning_effort: "auto"` and `delivery`, and an empty string in `trim` (§10.3,
-      §12) (`pennant-hints-01`), and schema failures of the new members (`gate-schema-03` to `-06`).
+      §12) (`pennant-hints-01`), and schema failures of the new members (`gate-schema-03` to `-06`);
+  - added for the spec revision 5 text (2026-12-23):
+    - a valid history block that does not run and a depth block: the insertion stands where the history block
+      stands, and neither form of `block.depth_without_history` is reported (§5.4, §14)
+      (`pilings-history-off-01`);
+    - an invalid placement switch (its `by` names a multi-select choice) with depth cases and a `sequence` default
+      in a preset without a history block: the switch uses its default, and no `block.depth_without_history` at
+      load or at run (§7.8, §14) (`pilings-switch-default-01`);
+    - `find`s made only of tags that give `""` (a comment tag alone, an empty output tag) do not evaluate their
+      `replace` tags, while a literal `find` that does not match still does (§10.2, §10.3)
+      (`pilings-quiet-find-01`);
+    - an `at_depth` lore entry that is empty, or that a prompt transform empties, gives no message (§6.3)
+      (`pilings-empty-depth-01`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
   `transform.not_portable` in `buoy.json`).
@@ -63,18 +75,27 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 4 text of 2026-12-23 (spec sha256 `61636f28…`). The rows and cases added for
-revisions 3 and 4 were derived by hand from the text of their revision, independently twice, and the two derivations
-were adjudicated against the text before they were compared with any implementation; readings that revision 4 now
-settles were removed from the older fixtures (among them the `reason` `not_bool` of a failed `as: "bool"`, now
-listed, and the `path` members §14 now fixes in `gate-invalid-01` and `quay-capture-escapes-01`).
+The fixtures follow the spec revision 5 text of 2026-12-23 (Preset spec sha256 `bdb63f64…`, Preset schema
+`d5214919…`, unchanged; with Lore spec `a4e64e55…` and schema `e7057998…`, Trace spec `79618a66…` and schema
+`a3aeaca0…`, and FORMAT.md `f9bc52da…`). The rows and cases added for revisions 3, 4 and 5 were derived by hand from
+the text of their revision, independently twice, and the two derivations were adjudicated against the text before
+they were compared with any implementation; readings that revision 4 now settles were removed from the older
+fixtures (among them the `reason` `not_bool` of a failed `as: "bool"`, now listed, and the `path` members §14 now
+fixes in `gate-invalid-01` and `quay-capture-escapes-01`). Revision 5 settles more of them, and they were removed
+too: the position and operand order of the multi-select lint (`tally-multi-01` now lists `pos`), the load-only
+`block.override_ignored` (`crane-override-01`), the `state.replay` path of a manual commit skipped whole
+(`ledger-continue-manual-04`, `-05` now list it), which commit a continue's `commit` names (the six continue cases),
+`staged` of a stopped reply (`lock-stopped-01`), the two `matches()` rows of revision 4, and the undeclared-read
+reading of `tide-profiles-09`. The `lore.unbound_anchor` items now list what §14 fixes: `path` `/blocks` on the load
+form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
 The Logic table states once, in its `description`, the position rules it follows and how its `data` names are read.
 Preset §14 makes some `data` members normative (`reason` of `option.invalid_selection`; `reason`, `capture`, `match`
-and `op` of `capture.error`; `limit` of `logic.limit`; `check` of `preset.invalid`); conformance compares only those,
-and the cases list them. Other `data` members in the fixtures (such as `check` on a `logic.parse` row) are informative.
+and `op` of `capture.error`; `limit` of `logic.limit`; `slot` and `fallback` of `lore.unbound_anchor` at run; `check`
+of `preset.invalid`); conformance compares only those, and the cases list them. Other `data` members in the fixtures
+(such as `check` on a `logic.parse` row) are informative.
 
 Two of the revision 3 points have no Logic row kind, so they are cases: `as: "bool"` values (`beacon-*`) and `\p{L}`
 without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases and
@@ -83,9 +104,9 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 43 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 54 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
-  unsupported features (§4.2) and the static checks (§3.1).
+  unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
 - `lore/roll-vectors.json`: addressed-roll rows for §6.7.
 - `lore/native/sillybunny/`: five informative native snapshots of one build of SillyBunny, a SillyTavern fork (not
@@ -95,7 +116,9 @@ First written by the first independent implementation from the Lore 0.1 text, an
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
 convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
 readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
-step 7 pass rule and a few other points that some readings still name. Details: [lore/README.md](lore/README.md).
+step 7 pass rule and the other points the remaining readings named, so those readings are gone and no Lore case
+carries one. Eleven cases were added for revision 3, made the same way. One case (`lore-static-no-id-01`) carries its
+book inline. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 

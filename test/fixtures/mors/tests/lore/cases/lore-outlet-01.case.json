@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-outlet-01",
-  "description": "§5.1 unplaced slots. The host places `before_character`, `after_character`, every depth, and the named outlet `scene`, but not `before_examples` and not the outlet `cellar`. `stage-set` targets `scene`; `cellar-note` targets the unplaced `cellar` (its entries are dropped, never moved); `sample-line` targets the unplaced ordinary slot `before_examples` (falls back to `after_character`, where it is appended after `harbour-view`, which that slot holds itself); `depth-note` is a single `at_depth` 1 entry with the default role. `by_slot` shows where entries end after §5.1; each unplaced slot or outlet that has entries is reported once with `lore.unbound_anchor` (`fallback` `null` when its entries are dropped). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "§5.1 unplaced slots. The host places `before_character`, `after_character`, every depth, and the named outlet `scene`, but not `before_examples` and not the outlet `cellar`. `stage-set` targets `scene`; `cellar-note` targets the unplaced `cellar` (its entries are dropped, never moved); `sample-line` targets the unplaced ordinary slot `before_examples` (falls back to `after_character`, where it is appended after `harbour-view`, which that slot holds itself); `depth-note` is a single `at_depth` 1 entry with the default role. `by_slot` shows where entries end after §5.1; each unplaced slot or outlet that has entries is reported once with `lore.unbound_anchor` (`fallback` `null` when its entries are dropped). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. `passes` is listed under revision 3 (§6 step 7). Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -110,6 +110,7 @@
         "pass": 0
       }
     ],
+    "passes": 1,
     "diagnostics": [
       {
         "code": "lore.unbound_anchor",
@@ -124,8 +125,5 @@
         "fallback": null
       }
     ]
-  },
-  "readings": {
-    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

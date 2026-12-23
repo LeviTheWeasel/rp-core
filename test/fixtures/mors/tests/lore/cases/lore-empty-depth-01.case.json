@@ -1,0 +1,81 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-empty-depth-01",
+  "description": "§5 entries with empty content (Extended): such an entry goes through every step, is not joined into its slot's text, and an `at_depth` entry with empty content gives no message; its result is `fired_empty`. `blank-depth` (content \"\") and `lamp-depth` are `at_depth` 0, role `system`; `blank-after` (content \"\") and `keeper` use the default `after_character`. All four are `always` with the default order, so each empty entry sorts before its neighbour by id, and a joined empty entry would show as a leading line break in `texts`. Cost `codepoints/4`: every decision that reached admission lists `cost` (Trace §2, portable), an empty entry costing 0, and `budget_used` is listed although the run has no merged budget. Every slot is placed. `by_slot` is left out (FORMAT does not say whether a `fired_empty` entry is listed under its slot), and so is `placement` (no rule says when its status is `empty`). Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "lamp",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/empty-depth.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The lamp room is cold."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light them, please."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "texts": {
+      "at_depth:0:system": "The lamps are lit.",
+      "after_character": "The keeper climbs the stair."
+    },
+    "decisions": [
+      {
+        "entry": "lamp/blank-depth",
+        "result": "fired_empty",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 0
+        }
+      },
+      {
+        "entry": "lamp/lamp-depth",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 5
+        }
+      },
+      {
+        "entry": "lamp/blank-after",
+        "result": "fired_empty",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 0
+        }
+      },
+      {
+        "entry": "lamp/keeper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 7
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 12,
+    "diagnostics": []
+  }
+}

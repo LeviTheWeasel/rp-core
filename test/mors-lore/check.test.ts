@@ -38,9 +38,12 @@ describe('Lore schema copy', () => {
 });
 
 describe('vendored books', () => {
-  // Every vendored book is schema-valid; only the static-* books and the three revision 2 books (MORS tests-rev4
-  // 176f551) carry findings, and exactly the ones they are for. watch-house gives one group_select per member whose
-  // select differs from the effective one, with that member's ref (§6 step 6, Lore 0.1 revision 3; L2-3).
+  // Every vendored book is schema-valid; only the static-* books, the three revision 2 books and group-select-invalid
+  // (revision 3 fixtures, MORS tests-rev5 d46ba50) carry findings, and exactly the ones they are for. watch-house gives
+  // one group_select per member whose select differs from the effective one, with that member's ref (§6 step 6, Lore
+  // 0.1 revision 3; L2-3); group-select-invalid gives it on an invalid member too (§6.8: lints on invalid entries,
+  // L2-39); static-lint-invalid gives a lint on an invalid entry; static-empty-match gives empty_match (§6.2, L2-13)
+  // but not on a pattern that fails regex_pattern (R5-7).
   const expected: Record<string, string[]> = {
     'bell-tower.json': ['lore.invalid error regex_pattern b/bell-over', 'lore.invalid error regex_pattern b/bell-wrap', 'lore.invalid error regex_pattern b/bell-hush'],
     'tide-board.json': ['lore.invalid error regex_pattern b/high-board', 'lore.invalid error regex_pattern b/spring-board'],
@@ -51,6 +54,10 @@ describe('vendored books', () => {
     'static-unknown-parent.json': ['lore.lint warning unknown_parent b/salt-cellar'],
     'static-window.json': ['lore.invalid error window_range b/night-market'],
     'static-zero-weights.json': ['lore.invalid error zero_weights b/bosun', 'lore.invalid error zero_weights b/deckhand'],
+    'group-select-invalid.json': ['lore.invalid error window_range b/a-bosun', 'lore.lint warning group_select b/a-bosun'],
+    'static-disabled-invalid.json': ['lore.invalid error window_range b/lantern-stall'],
+    'static-empty-match.json': ['lore.lint warning empty_match b/foghorn', 'lore.invalid error regex_pattern b/echo-bell'],
+    'static-lint-invalid.json': ['lore.invalid error window_range b/gangway', 'lore.lint warning unknown_parent b/gangway'],
   };
   for (const f of readdirSync(BOOKS).filter((n) => n.endsWith('.json'))) {
     test(f, () => {

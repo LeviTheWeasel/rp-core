@@ -73,10 +73,7 @@
         "entry": "town/min-above-count",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window",
-        "requires": [
-          "reason.window"
-        ]
+        "reason": "window"
       },
       {
         "entry": "town/max-at-count",
@@ -87,10 +84,7 @@
         "entry": "town/max-below-count",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window",
-        "requires": [
-          "reason.window"
-        ]
+        "reason": "window"
       },
       {
         "entry": "town/both-bounds",

@@ -2,18 +2,18 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ff1831c plus the Preset 0.1 revision 4 fixtures of MORS
-// tests-rev4 f261c4d and review fixes bc34d6a, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs
+// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main c9710e5 plus the Preset 0.1 revision 5 fixtures of MORS
+// tests-rev5 004a020, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs
 // with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
 // expected items and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared
-// on the fields it lists (§9.4 step 3, D-274), a diagnostic's `pos` on line and col, and a preset refused at load is
+// on the fields it lists (§9.4 step 3, D-274), a diagnostic's `pos` on each member it lists, and a preset refused at load is
 // a result whose load diagnostics are compared (further `schema` diagnostics not extra: tests/FORMAT.md).
 //
 // KNOWN lists the case pointers whose vendored expectation rp-core knowingly does not meet. A difference is
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 4 (MORS main ff1831c, fixtures tests-rev4 f261c4d and bc34d6a, 64 cases), and every case passes.
+// revision 5 (MORS main c9710e5, fixtures tests-rev5 004a020, 68 cases), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -40,7 +40,7 @@ describe('conformance cases', () => {
     expect(FILES).toContain('lantern.case.json');
     expect(FILES).toContain('wharf-lore-slots.case.json');
     expect(FILES).toContain('wharf-note-off.case.json');
-    expect(FILES.length).toBeGreaterThanOrEqual(12);
+    expect(FILES.length).toBeGreaterThanOrEqual(68);
   });
 
   test('every KNOWN entry names a vendored case', () => {
@@ -111,7 +111,7 @@ describe('comparison rules the cases rely on', () => {
     expect(paths()).toEqual(['/commit']);
   });
 
-  test('a diagnostic `pos` is compared on line and col; rp-core\'s `offset` is not', async () => {
+  test('a diagnostic `pos` listed as {line, col} is compared on line and col only', async () => {
     const doc = JSON.parse(readFileSync(join(CASES, 'buoy-requires-01.case.json'), 'utf8')) as CaseDocument;
     const run = await runCase(doc, { baseDir: CASES });
     const exp = structuredClone(doc.expect!);

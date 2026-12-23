@@ -8606,7 +8606,6 @@
    "id": "parse.matches_literal_nested_product_through_optional",
    "template": "{{ matches('a', '(?:(?:a{100})?){11}') }}",
    "note": "§7.5: an unbraced `?` between two braced quantifiers (bounded, so §10.4 rule 2 does not apply): 100 × 11 = 1,100 if it keeps the chain",
-   "reading": "An unbraced quantifier (here `?`) between two braced ones neither counts nor breaks the chain, so a{100} stays nested in {11} (1,100). §7.5 says 'along any chain of nested braced quantifiers' and does not say whether an unbraced quantifier in between keeps the chain.",
    "expect": {
     "diagnostics": [
      {
@@ -8623,7 +8622,6 @@
    "id": "parse.matches_literal_count_and_product_one_error",
    "template": "{{ matches('a', '(?:a{2}){1001}') }}",
    "note": "§7.5: a number above 1,000 that also makes the product 2,002: one pattern literal, checked at load, `logic.parse` at the literal",
-   "reading": "One logic.parse for the one pattern literal, although both the number check (1,001) and the product (2,002) fail. §7.5 says 'logic.parse at the pattern literal' but not how many items two failed checks give; §7.8 'report every error they find' could be read as two.",
    "expect": {
     "diagnostics": [
      {

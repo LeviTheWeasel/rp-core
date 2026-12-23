@@ -83,10 +83,7 @@
         "entry": "archive/old-charter",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window",
-        "requires": [
-          "reason.window"
-        ]
+        "reason": "window"
       },
       {
         "entry": "archive/toll-rates",

@@ -1,0 +1,84 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-lint-invalid-01",
+  "description": "§6.8: a lint is reported whether or not the entry is invalid for another reason. `gangway` names the parent `dock-office`, which no entry has (§3.1 `unknown_parent`, reported for the entry that names it), and has an impossible window (min_messages 5 > max_messages 1, `window_range`): it carries both the `lore.invalid` and the `lore.lint`, and stops at eligibility with `invalid` although its key is in the buffer. `crane` has a valid parent (`dock`, an entry without activation, which is never a candidate and is reported at match) and is the control. No entry is in a group, and no parent names an invalid entry. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "quay",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-lint-invalid.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The quay is crowded tonight."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the crane working, and where is the gangway?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "quay/crane"
+      ]
+    },
+    "texts": {
+      "after_character": "The crane lifts the heavy crates."
+    },
+    "decisions": [
+      {
+        "entry": "quay/dock",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "matched_keys": [],
+        "pass": 0
+      },
+      {
+        "entry": "quay/crane",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "crane"
+        ],
+        "pass": 0
+      },
+      {
+        "entry": "quay/gangway",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "quay/gangway",
+        "check": "window_range"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "quay/gangway",
+        "check": "unknown_parent"
+      }
+    ]
+  }
+}

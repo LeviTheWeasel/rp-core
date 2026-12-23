@@ -1,0 +1,37 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Kelp",
+    "description": "An entry not triggerable by lore and no pass to wake it, for lore-recursion-exclude-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "kelp-beds",
+      "content": "The kelp beds glow at low water.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "diver",
+      "content": "A diver surfaces with a net.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kelp"
+            ]
+          }
+        ],
+        "recursion": {
+          "triggerable_by_lore": false
+        }
+      }
+    }
+  ]
+}

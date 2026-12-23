@@ -191,8 +191,5 @@
     "stored": "The gates groan! [LEVEL 5] The wat",
     "display": "[3] The gates groan! [LEVEL 5] The wat",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/staged": "Reading: `staged` describes the assembly (the writes it staged); §9.3 discards them when the reply is stopped, so they are absent from state_after."
   }
 }

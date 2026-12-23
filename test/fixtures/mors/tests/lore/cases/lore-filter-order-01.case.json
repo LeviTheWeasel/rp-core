@@ -69,19 +69,13 @@
         "entry": "town/window-then-greetings",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window",
-        "requires": [
-          "reason.window"
-        ]
+        "reason": "window"
       },
       {
         "entry": "town/window-then-cooldown",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window",
-        "requires": [
-          "reason.window"
-        ]
+        "reason": "window"
       },
       {
         "entry": "town/cooldown-only",

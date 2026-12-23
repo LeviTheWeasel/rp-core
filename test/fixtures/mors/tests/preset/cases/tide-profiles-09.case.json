@@ -119,8 +119,5 @@
         "path": "/requires/profiles"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: a read of an undeclared `chat` variable is not a load error (§7.8 and §9.2 name writes only)."
   }
 }

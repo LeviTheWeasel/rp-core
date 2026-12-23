@@ -1,0 +1,33 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Wall keepers",
+    "description": "An entry not triggerable by lore in a book without recursion, for lore-recursion-exclude-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "wall-keeper",
+      "content": "The wall keeper walks the stones at dusk.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "breakwater"
+            ]
+          }
+        ],
+        "recursion": {
+          "triggerable_by_lore": false
+        }
+      }
+    }
+  ]
+}

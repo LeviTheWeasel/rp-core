@@ -156,8 +156,5 @@
     },
     "stored": "The gate creaks open.",
     "display": "The gate creaks open."
-  },
-  "readings": {
-    "/expect/diagnostics": "One item, the load form. §5.3 says only that validators warn (`block.override_ignored`) and §14 names only a load form (`/blocks/<i>/override`); §14's last paragraph (a condition found at load and at run, 'an engine that does both reports both') is not read as asking an engine for a run-time copy as well. The text does not say outright that it is load-only."
   }
 }

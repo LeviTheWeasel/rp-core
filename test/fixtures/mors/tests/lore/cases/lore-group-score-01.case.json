@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-score-01",
-  "description": "Step 6 `select: score`. Buffer (m2, m3) holds `cellar`, `barrel` and `lantern`, each exactly once. `smuggler` matches two distinct keys of its one keyword trigger, `ghost` and `taxman` one each; the top score is unique, so no weight tie-break is needed, and the low weight of `smuggler` shows that score comes before weight. An entry's score is the number of distinct primary keys that matched (step 6), and the weighted choice is drawn only when more than one member is tied, so nothing is drawn at the group's `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 6 `select: score`. Buffer (m2, m3) holds `cellar`, `barrel` and `lantern`, each exactly once. `smuggler` matches two distinct keys of its one keyword trigger, `ghost` and `taxman` one each; the top score is unique, so no weight tie-break is needed, and the low weight of `smuggler` shows that score comes before weight. An entry's score is the number of distinct primary keys that matched (step 6), and the weighted choice is drawn only when more than one member is tied, so nothing is drawn at the group's `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. `passes` is listed under revision 3 (§6 step 7). Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -87,6 +87,7 @@
         }
       }
     ],
+    "passes": 1,
     "diagnostics": [],
     "rolls": [
       {
@@ -99,8 +100,5 @@
         "u": null
       }
     ]
-  },
-  "readings": {
-    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

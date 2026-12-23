@@ -1,0 +1,79 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-recursion-exclude-01",
+  "description": "§6.9 `exclude_recursion` past `max_recursion`: an entry whose `triggerable_by_lore` is false, whose key matches only in the lore buffer of a pass that ran, and which no tag wakes, stops with `exclude_recursion` whatever its `max_recursion`. `wall/fog` is `always` and its content holds `fog` and `breakwater`; `wall/foghorn` (key `fog`, default max_recursion 3) is woken by it in pass 1. `keep/wall-keeper` (key `breakwater`, `triggerable_by_lore: false`) is in a book with `max_recursion: 0`: it stops with `exclude_recursion`, not `recursion_limit`, with `pass` 1, the first pass that ran whose lore buffer held its key. After pass 1 no entry could be woken (step 7), so no further pass runs. Neither key is in the chat. Orders differ, so placement does not rest on rank or id. `matched_keys` is left out of `wall-keeper`'s decision: on a match stop Trace §2 lists \"the keys that did match\", and does not say whether a key found only in a lore buffer the entry does not read is one of them. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "wall",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/recursion-exclude-wall.json"
+      }
+    },
+    {
+      "binding": "keep",
+      "kind": "global",
+      "rank": 3,
+      "book": {
+        "path": "../books/recursion-exclude-keep.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The harbour is quiet."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is anyone out on the stones?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "wall/fog",
+        "wall/foghorn"
+      ]
+    },
+    "texts": {
+      "after_character": "Fog rolls over the breakwater.\nThe foghorn sounds twice."
+    },
+    "decisions": [
+      {
+        "entry": "wall/fog",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      },
+      {
+        "entry": "wall/foghorn",
+        "result": "delivered",
+        "via": "recursion",
+        "matched_keys": [
+          "fog"
+        ],
+        "pass": 1
+      },
+      {
+        "entry": "keep/wall-keeper",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "exclude_recursion",
+        "pass": 1
+      }
+    ],
+    "passes": 2,
+    "diagnostics": []
+  }
+}

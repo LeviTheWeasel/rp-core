@@ -1,0 +1,114 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-no-id-01",
+  "description": "§3.1 entries without a usable id (Keyword): such an entry has no ref; its finding carries the binding and `data.index` (its position in `entries`, from 0), and a trace has no decision for it. The book is inline because it fails the schema inside `entries` (tests/lore/books holds only schema-valid books): entry 1 has no `id`, entry 2 has `id: \"\"` (the schema requires a non-empty string), entry 3 has `id: 7` (not a string). Each is invalid and gives one `lore.invalid`, check `schema`, whose `ref` is the binding id, with its `index`; the book is still bound, because it fails the schema only inside `entries`. Entry 0, `pier`, is the control. All four are `always`; cost `codepoints/4`. No id-less entry has a parent, a group or a regex trigger. The \"no decision\" half cannot be compared: a case compares only the decisions it lists. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "notes",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Harbour notes",
+            "description": "Entries without a usable id, for lore-static-no-id-01.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "entries": [
+            {
+              "id": "pier",
+              "content": "The pier is long.",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "content": "A nameless note.",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "id": "",
+              "content": "An empty-named note.",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "id": 7,
+              "content": "A numbered note.",
+              "activation": {
+                "mode": "always"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The harbour office is shut."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Anything posted?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "notes/pier"
+      ]
+    },
+    "texts": {
+      "after_character": "The pier is long."
+    },
+    "decisions": [
+      {
+        "entry": "notes/pier",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "notes",
+        "check": "schema",
+        "index": 1
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "notes",
+        "check": "schema",
+        "index": 2
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "notes",
+        "check": "schema",
+        "index": 3
+      }
+    ]
+  }
+}

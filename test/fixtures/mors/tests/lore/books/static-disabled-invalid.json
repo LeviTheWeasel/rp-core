@@ -1,0 +1,63 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Night market",
+    "description": "An entry both disabled and invalid, for lore-static-disabled-invalid-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "lantern-stall",
+      "enabled": false,
+      "content": "Lanterns hang from every pole of the stall.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 2
+        }
+      }
+    },
+    {
+      "id": "fish-stall",
+      "enabled": false,
+      "content": "The fish stall smells of brine.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fish"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rope-stall",
+      "content": "Rope is sold by the arm's length.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

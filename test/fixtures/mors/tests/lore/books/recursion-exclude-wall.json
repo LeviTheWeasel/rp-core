@@ -1,0 +1,36 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Breakwater",
+    "description": "Lore text that wakes entries, for lore-recursion-exclude-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "fog",
+      "content": "Fog rolls over the breakwater.",
+      "activation": {
+        "mode": "always"
+      },
+      "order": 100
+    },
+    {
+      "id": "foghorn",
+      "content": "The foghorn sounds twice.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fog"
+            ]
+          }
+        ]
+      },
+      "order": 110
+    }
+  ]
+}

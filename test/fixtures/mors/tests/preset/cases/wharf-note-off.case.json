@@ -179,11 +179,21 @@
     "diagnostics": [
       {
         "code": "lore.unbound_anchor",
-        "level": "warning"
+        "level": "warning",
+        "path": null,
+        "data": {
+          "slot": "prompt_top",
+          "fallback": "after_character"
+        }
       },
       {
         "code": "lore.unbound_anchor",
-        "level": "warning"
+        "level": "warning",
+        "path": null,
+        "data": {
+          "slot": "named:cellar",
+          "fallback": null
+        }
       }
     ]
   }

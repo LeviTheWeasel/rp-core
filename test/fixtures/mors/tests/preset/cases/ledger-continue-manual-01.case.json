@@ -346,8 +346,5 @@
     },
     "stored": "Tamsin opens the strongbox and counts out a lamp.",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/commit": "Reading: for a continue, `commit` is the commit the continued message holds afterwards (§9.4 Continue: it replaces the target's commit): the target's template part and picks (none when the target has no commit) with the continue's own staged writes and picks added, and the re-run capture part. FORMAT does not say which commit a continue's `commit` names."
   }
 }

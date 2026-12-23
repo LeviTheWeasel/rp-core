@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "jetty-anchor-02",
-  "description": "As jetty-anchor-01, with one `after_character` entry: with neither character anchor placed the entry has nowhere to go (§6.3 fallback), so besides the load warning the assembly reports the unplaced anchor (§6.3, §14 'an engine that does both reports both').",
+  "description": "As jetty-anchor-01, with one `after_character` entry: with neither character anchor placed the entry has nowhere to go (§6.3 fallback), so besides the load warning the assembly reports the unplaced anchor (§6.3, §14 'an engine that checks and runs a preset reports both').",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -138,11 +138,17 @@
     "diagnostics": [
       {
         "code": "lore.unbound_anchor",
-        "level": "warning"
+        "level": "warning",
+        "path": "/blocks"
       },
       {
         "code": "lore.unbound_anchor",
-        "level": "warning"
+        "level": "warning",
+        "path": null,
+        "data": {
+          "slot": "after_character",
+          "fallback": null
+        }
       }
     ],
     "commit": {

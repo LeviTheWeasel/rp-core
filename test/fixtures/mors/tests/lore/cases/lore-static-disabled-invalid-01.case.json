@@ -1,0 +1,76 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-disabled-invalid-01",
+  "description": "§6.9: an invalid entry is reported `invalid` whether or not it is enabled. `lantern-stall` has `enabled: false` and an impossible window (min_messages 6 > max_messages 2, §3.1 `window_range`): it stops at eligibility with `invalid`, not `disabled`, and its `lore.invalid` is reported as for any invalid entry. `fish-stall` is only disabled; `rope-stall` is the control. Every key is in the buffer. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "market",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-disabled-invalid.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The night market is busy."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I need rope, a lantern and some fish."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "market/rope-stall"
+      ]
+    },
+    "texts": {
+      "after_character": "Rope is sold by the arm's length."
+    },
+    "decisions": [
+      {
+        "entry": "market/lantern-stall",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "market/fish-stall",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled"
+      },
+      {
+        "entry": "market/rope-stall",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "rope"
+        ],
+        "pass": 0
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "market/lantern-stall",
+        "check": "window_range"
+      }
+    ]
+  }
+}

@@ -130,7 +130,8 @@
     "diagnostics": [
       {
         "code": "lore.unbound_anchor",
-        "level": "warning"
+        "level": "warning",
+        "path": "/blocks"
       }
     ],
     "commit": {

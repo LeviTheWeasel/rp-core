@@ -3,7 +3,7 @@
   "version": "0.1",
   "book": {
     "name": "Stage directions",
-    "description": "Named outlets and unplaced slots for lore-outlet-01.",
+    "description": "Named outlets and unplaced slots for lore-outlet-01 and -02.",
     "language": "en",
     "license": "CC0-1.0"
   },

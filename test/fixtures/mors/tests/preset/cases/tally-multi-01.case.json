@@ -243,19 +243,31 @@
         "code": "logic.type",
         "level": "warning",
         "id": "eq",
-        "path": "/blocks/0/when"
+        "path": "/blocks/0/when",
+        "pos": {
+          "line": 1,
+          "col": 11
+        }
       },
       {
         "code": "logic.type",
         "level": "warning",
         "id": "ne",
-        "path": "/blocks/1/when"
+        "path": "/blocks/1/when",
+        "pos": {
+          "line": 1,
+          "col": 11
+        }
       },
       {
         "code": "logic.type",
         "level": "warning",
         "id": "rev",
-        "path": "/blocks/2/when"
+        "path": "/blocks/2/when",
+        "pos": {
+          "line": 1,
+          "col": 8
+        }
       }
     ],
     "commit": {
@@ -265,8 +277,5 @@
     },
     "stored": "The gate creaks open.",
     "display": "The gate creaks open."
-  },
-  "readings": {
-    "/expect/diagnostics": "`pos` is left out: §4.1 and §14 do not fix where a load-time type lint points. The `rev` item reads 'between a multi-select opt.<id> and a string literal' (§4.1) as order-free (a literal on the left is linted too); the text does not mention operand order."
   }
 }

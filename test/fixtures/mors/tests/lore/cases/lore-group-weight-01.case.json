@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-weight-01",
-  "description": "Step 6 `select: weight` (default) with the weighted choice of §6.7. The group `lookout` spans two books that share `book.namespace` \"brindle\": quay/gull-watch (50), light/keeper (30), light/lens (20); members are taken in (binding rank, id) order. A third book without namespace has its own local group `lookout` with one member (inn/tap-room): §6.6 keeps it apart from the shared group. Lower rank comes first. The inn's local group has a sole survivor, which wins without a draw (§6.7), so nothing is drawn at its `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 6 `select: weight` (default) with the weighted choice of §6.7. The group `lookout` spans two books that share `book.namespace` \"brindle\": quay/gull-watch (50), light/keeper (30), light/lens (20); members are taken in (binding rank, id) order. A third book without namespace has its own local group `lookout` with one member (inn/tap-room): §6.6 keeps it apart from the shared group. Lower rank comes first. The inn's local group has a sole survivor, which wins without a draw (§6.7), so nothing is drawn at its `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. `passes` is listed under revision 3 (§6 step 7). Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -131,9 +131,7 @@
         "u": null
       }
     ],
+    "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

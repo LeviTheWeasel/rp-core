@@ -1,0 +1,50 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lamp room",
+    "description": "Entries with empty content, for lore-empty-depth-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "blank-depth",
+      "content": "",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
+      }
+    },
+    {
+      "id": "lamp-depth",
+      "content": "The lamps are lit.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
+      }
+    },
+    {
+      "id": "blank-after",
+      "content": "",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "keeper",
+      "content": "The keeper climbs the stair.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

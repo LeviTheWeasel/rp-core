@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-regex-02",
-  "description": "§3.1 and §6.2 `regex_pattern`: flags are a subset of `imsu`, each at most once, and a repeated flag fails the check, which makes the whole entry invalid. `high-board` repeats `i` on its only trigger; its pattern would match `High tide` in the buffer under a matcher that ignored the repeat. `spring-board` has two triggers: `spring tide` with flag `i` is allowed and matches the buffer; `neap tide` repeats `u` (which always applies), so the entry is invalid although its other trigger is allowed. `low-board` (flag `i`) is the control. The schema's `flags` pattern accepts repeated letters, so the book is schema-valid and the fault is the static check's to find. The book sets `max_recursion: 0`, so the pass count does not depend on which entries could be woken. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
+  "description": "§3.1 and §6.2 `regex_pattern`: flags are a subset of `imsu`, each at most once, and a repeated flag fails the check, which makes the whole entry invalid. `high-board` repeats `i` on its only trigger; its pattern would match `High tide` in the buffer under a matcher that ignored the repeat. `spring-board` has two triggers: `spring tide` with flag `i` is allowed and matches the buffer; `neap tide` repeats `u` (which always applies), so the entry is invalid although its other trigger is allowed. `low-board` (flag `i`) is the control. The schema's `flags` pattern accepts repeated letters, so the book is schema-valid and the fault is the static check's to find. The book sets `max_recursion: 0`, so the pass count does not depend on which entries could be woken. Expectations derived by hand from the Lore 0.1 revision 2 text. `regex_errors` follows revision 3 (§6.9): each failing pattern as written, without its flags. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -87,9 +87,5 @@
         "check": "regex_pattern"
       }
     ]
-  },
-  "readings": {
-    "/expect/decisions/0/regex_errors": "A trigger whose only fault is a repeated flag fails `regex_pattern` (§3.1, §6.2), and its pattern is read as a failing pattern of §6.9 (\"`regex_errors` lists the failing patterns\"; Trace 0.2 §2 \"as written\"), listed as written, without its flags; the text does not say how a fault of `flags` is shown",
-    "/expect/decisions/2/regex_errors": "A trigger whose only fault is a repeated flag fails `regex_pattern` (§3.1, §6.2), and its pattern is read as a failing pattern of §6.9 (\"`regex_errors` lists the failing patterns\"; Trace 0.2 §2 \"as written\"), listed as written, without its flags; the text does not say how a fault of `flags` is shown. Only the failing trigger's pattern is listed: `spring tide` with flag `i` is allowed"
   }
 }
