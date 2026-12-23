@@ -623,9 +623,17 @@ describe('§13 derived profiles (W7)', () => {
     expect(load(sup).diagnostics.filter((x) => x.code === 'preset.profiles')).toEqual([]);
     const noHooks = { checkTemplates: () => {}, checkPatterns: () => {} };
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}"), noHooks)).toEqual(['core', 'logic']);
-    // §13 rev 4 (D4-4, reading R4-1): a template or expression that does not parse adds nothing of its own; a parser
-    // error is a syntax error, an unknown root or function, an arity error. A static-rule error still counts.
-    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core']);
+    // §13 rev 4 (D4-4, reading R4-1): a template or expression that does not parse adds nothing of its own; "does not
+    // parse" is a syntax error. A static-rule error (§7.8: unknown root or function, arity, a read-only write, a
+    // disallowed matches() literal) still parsed, so the unit's uses count.
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core', 'logic']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ chat.x }}{{ len(1, 2) }}"))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ chat.x }}{{ foo.y }}"))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ chat.x }}{{ nofn(1) }}"))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = '{{ chat.x }}{{ matches(chat.y, "a(?=b)") }}'))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = '{{ chat.x }}{{ matches(chat.y, "(?:a{100}){11}") }}'))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].when = 'chat.x == nofn(1)'))).toEqual(['core', 'logic', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ chat.x }}{{ 'a\\q' }}"))).toEqual(['core']); // unknown escape: syntax
     expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ 1 + }}"))).toEqual(['core']);
     expect(profiles((d) => void (d.blocks[0].content = "{{#each x in [1]}}{{ x }}{{/each}}{{#if}}"))).toEqual(['core']);
     expect(profiles((d) => void (d.blocks[0].when = "roll('2d6') > 3"))).toEqual(['core', 'logic']); // random_in_condition: static

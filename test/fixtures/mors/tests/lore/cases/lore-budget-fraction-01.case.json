@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-budget-fraction-01",
-  "description": "Step 8 with a per-book budget given as `context_fraction` 0.25 and the `context` input (400 tokens): the book's room is 100. Fixed costs, walked by order: `harbour-dues` 60 is admitted, `pilot` 50 does not fit the 40 left and is skipped, `moorings` 30 fits and is admitted. No merged budget. A `context_fraction` budget is that fraction of the host's context size, in the cost function's units, rounded down (step 8); 0.25 x 400 is exact. No cost equals the room left. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 8 with a per-book budget given as `context_fraction` 0.25 and the `context` input (400 tokens): the book's room is 100. Fixed costs, walked by order: `harbour-dues` 60 is admitted, `pilot` 50 does not fit the 40 left and is skipped, `moorings` 30 fits and is admitted. No merged budget. A `context_fraction` budget is that fraction of the host's context size, in the cost function's units, rounded down (step 8); 0.25 x 400 is exact. No cost equals the room left. There is no merged budget, so `budget_used` is not listed (FORMAT lists it only for a case with one). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -101,8 +101,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect": "No merged budget, so `budget_used` is not listed: FORMAT lists it only for a case with a merged budget (Lore §6.9 and Trace 0.2 define `budget.used` without one, with `limit: null`)"
   }
 }

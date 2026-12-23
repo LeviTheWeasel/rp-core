@@ -350,7 +350,9 @@ export function compileTemplate(src: string, opts: CompileOptions = {}): { ok: b
   const diagnostics = errors.map((e) => parseDiag(e, starts, opts));
   const facts = emptyFacts();
   collectNodes(tree.nodes, facts, (o) => posAt(starts, o));
-  const parsed = diagnostics.length === 0;
+  // §13 (R4-1): "does not parse" is a syntax error; a static-rule error (§7.8: unknown root or function, arity, a
+  // read-only write, a disallowed matches() literal) still parsed, so the unit's uses count toward the profiles.
+  const parsed = !errors.some((e) => !e.rule);
   if (opts.check) diagnostics.push(...staticChecks(diagnostics, facts, opts.check, opts));
   const template: CompiledTemplate = { src, nodes: tree.nodes, facts, parsed, lineStarts: starts };
   if (opts.id !== undefined) template.id = opts.id;
@@ -366,7 +368,7 @@ export function compileExpr(src: string, opts: CompileOptions = {}): { ok: boole
   const node: Expr = r.expr ?? { k: 'lit', value: null, pos: 0 };
   const facts = emptyFacts();
   collectExpr(node, facts, (o) => posAt(starts, o));
-  const parsed = diagnostics.length === 0;
+  const parsed = r.expr !== undefined && !r.errors.some((e) => !e.rule); // R4-1, as in compileTemplate
   if (opts.check) diagnostics.push(...staticChecks(diagnostics, facts, opts.check, opts));
   const expr: CompiledExpr = { src, expr: node, facts, parsed, lineStarts: starts };
   if (opts.id !== undefined) expr.id = opts.id;

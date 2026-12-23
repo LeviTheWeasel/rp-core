@@ -524,7 +524,7 @@ describe('Trace 0.2 rev 2 field rules, from a real engine run', () => {
   ];
 
   test('matched_keys: the matched primary keys once each, no secondary key; no_key_match has pass 0 though looked at again', () => {
-    const t = engineTurn(lore, ['Levi: a dragon in the cave'], Infinity);
+    const t = engineTurn(lore, ['Pell: a dragon in the cave'], Infinity);
     expect(byId(t, 'sec')).toMatchObject({ via: 'secondary', matched_keys: ['dragon'] });
     // fog was looked at in the recursion pass too (the engine's loop is 1); the trace says pass 0.
     expect(t.passes).toBeGreaterThan(1);
@@ -532,24 +532,24 @@ describe('Trace 0.2 rev 2 field rules, from a real engine run', () => {
   });
 
   test('woken_by names the entry whose text woke a recursion activation; group.name is the bare name as written', () => {
-    const t = engineTurn(lore, ['Levi: hello'], Infinity);
+    const t = engineTurn(lore, ['Pell: hello'], Infinity);
     expect(byId(t, 'rec')).toMatchObject({ via: 'recursion', matched_keys: ['lamp'], pass: 1, woken_by: [{ binding: 'b', entry: 'gate' }] });
     const lost = [byId(t, 'rain'), byId(t, 'storm')].find((d) => d.reason === 'group_lost');
     expect(lost?.group?.name).toBe('weather');
   });
 
   test('budget without a merged budget: limit null, used = every admitted entry, budget-exempt ones included', () => {
-    const t = engineTurn(lore, ['Levi: hello'], Infinity);
+    const t = engineTurn(lore, ['Pell: hello'], Infinity);
     // gate 'a lamp', rec 'r', the group winner 'w', free 'zz', each with its '\n'.
     expect(t.budget).toEqual({ limit: null, used: 'a lamp\nr\nw\nzz\n'.length, overflowed: false });
   });
 
-  test('cost.left is the room, limit − used, and goes negative after budget-exempt text', () => {
+  test('R4-18: cost.left is the room, limit − used, and goes negative after budget-exempt text', () => {
     // budget 11: free 'zz\n' (3) and gate 'a lamp\n' (7) are accepted → used 10; rec 'r\n' is tried with room 1
     // (the strict check 12 < 11 fails; detail.left, the most that could still be added, is 0).
     const t = engineTurn(
       [always('free', { content: 'zz', ignoreBudget: true, order: 900 }), always('gate', { content: 'a lamp', order: 800 }), entry('rec', { keys: ['lamp'], content: 'r', order: 700 })],
-      ['Levi: hello'],
+      ['Pell: hello'],
       11,
     );
     expect(byId(t, 'rec')).toMatchObject({ reason: 'budget_cut', cost: { units: 2, left: 1 } });

@@ -139,6 +139,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect/passes": "Lore §6 step 7: after a pass that activated an entry, another pass runs \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and it counts even when it activates nothing. The chain fills passes 0-5; after pass 5 `smuggler` has not been a candidate and `unlimited` allows pass 6, which activates nothing; no pass follows it: 7"
+    "/expect/passes": "Lore §6 step 7: after a pass that activated an entry, another pass runs \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and it counts even when it activates nothing. The chain fills passes 0-5; after pass 5 `smuggler` has not been a candidate and `unlimited` allows pass 6, which activates nothing; no pass follows it: 7. Other reading: 6, if an entry counts as one that could be woken only when its key can reach the next pass's lore buffer (`smuggler`'s key is only in `quiet-note`, whose can_trigger is false, so pass 6 would not run)."
   }
 }

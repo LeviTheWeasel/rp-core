@@ -384,6 +384,9 @@ const ES_NON_SPACE =
   '\\x{2030}-\\x{205e}\\x{2060}-\\x{2fff}\\x{3001}-\\x{fefe}\\x{ff00}-\\x{10ffff}';
 
 /** The outcome of translating an ECMAScript (flag `u`) pattern to RE2 syntax. */
+/** The flags of a Lore regex trigger that change what translatePattern writes (`matches()` passes none). */
+export type TranslateFlags = { dotAll?: boolean; multiline?: boolean };
+
 export type Translation =
   | { ok: true; re2: string }
   | { ok: false; reason: 'needs_backtracking' | 'count_too_large' | 'product_too_large' | 'unsupported'; detail: string };
@@ -506,8 +509,13 @@ export function repeatCountError(p: string): RepeatCountError | undefined {
  * product of nested counts above it is product_too_large). One reason per pattern: the first problem in the pattern,
  * where a repeat-count problem sits at its quantifier (a number above 1,000 is preferred over a product problem).
  * `\s` and `\S` become the ECMAScript whitespace set and its complement, spelled out (also inside a character class).
+ *
+ * `matches()` has no flags (implicit `u` only). A Lore regex trigger (§6.2) carries its own: `i` is the caller's (RE2's
+ * case-insensitive flag), `dotAll` (`s`) makes `.` every code point, and `multiline` (`m`) cannot be expressed for
+ * `^` / `$`: ECMAScript ends a line at \n, \r, U+2028 and U+2029, RE2 only at \n, so an anchor outside a class under
+ * `m` is `unsupported` (the caller's limit, never a different meaning).
  */
-export function translatePattern(p: string): Translation {
+export function translatePattern(p: string, flags: TranslateFlags = {}): Translation {
   let out = '';
   let i = 0;
   let inClass = false;
@@ -631,9 +639,12 @@ export function translatePattern(p: string): Translation {
       }
     }
     if (c === '.') {
-      out += '[^\\n\\r\\x{2028}\\x{2029}]';
+      out += flags.dotAll ? '[\\x{0}-\\x{10ffff}]' : '[^\\n\\r\\x{2028}\\x{2029}]';
       i++;
       continue;
+    }
+    if ((c === '^' || c === '$') && flags.multiline) {
+      return { ok: false, reason: 'unsupported', detail: `"${c}" under the m flag (ECMAScript line terminators include \\r, U+2028 and U+2029)` };
     }
     out += c;
     i++;

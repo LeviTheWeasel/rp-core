@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-scan-depth-01",
-  "description": "§6 step 1 scan depth. Four messages; the book keeps the default depth 2 (m2, m3). `nets` occurs only in m1: `nets-all` (depth `\"all\"`: the whole chat) matches it, `nets-near` (default 2) does not. `loft` occurs only in m3, the last message: `loft-one` (depth 1) matches it, `loft-none` (depth 0: no chat messages) does not. Names are included and match no key; no content contains a key. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "§6 step 1 scan depth. Four messages; the book keeps the default depth 2 (m2, m3). `nets` occurs only in m1: `nets-all` (depth `\"all\"`: the whole chat) matches it, `nets-near` (default 2) does not. `loft` occurs only in m3, the last message: `loft-one` (depth 1) matches it, `loft-none` (depth 0: no chat messages) does not. Names are included and match no key; no content contains a key. `loft-one` and `nets-all` share the default order and one book, so they are placed by id (§5). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -87,8 +87,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/by_slot/after_character": "§5: equal (default) order and one book, so by id: `loft-one` before `nets-all`"
   }
 }

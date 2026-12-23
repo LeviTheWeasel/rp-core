@@ -2,7 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Lore 0.1 (revision 2) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
-// names, §6.8 lints, and the readings R4-4 … R4-11 (lead's rulings for Lore 0.1 revision 2).
+// names, §6.8 lints, and the readings R4-4 … R4-11 and R4-19 (lead's rulings for Lore 0.1 revision 2; R4-19 from the
+// review of 2026-12-23).
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -158,6 +159,10 @@ describe('regex_pattern (§6.2, E-2 / D-RE2)', () => {
     expect(invalidChecks(r)).toEqual({ 'town/mill': ['regex_pattern'], 'town/bell': ['schema'] });
     expect(r.books[0]!.invalid.get(0)!.regexErrors).toEqual(['mill']);
     expect(r.books[0]!.invalid.get(1)!.regexErrors).toEqual([]);
+    // A letter outside imsu that is also repeated fails both checks (one finding per check, R4-6).
+    const gg = checkLoreBook(book([rx('gull', 'gull', 'gg')]), 'town');
+    expect(invalidChecks(gg)).toEqual({ 'town/gull': ['schema', 'regex_pattern'] });
+    expect(gg.books[0]!.invalid.get(0)!.regexErrors).toEqual(['gull']);
   });
   test('LS-44: one finding per entry however many triggers fail; regex_errors in trigger order, once each', () => {
     const e = { id: 'mill', content: 'm', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'b(' }, { type: 'regex', pattern: 'ok' }, { type: 'regex', pattern: 'a(' }, { type: 'regex', pattern: 'b(' }] } };
@@ -198,7 +203,8 @@ describe('groups (LS-45, LS-8; R4-8, R4-9)', () => {
   test('zero_weights members still count for the effective select (R4-8: valid apart from zero_weights)', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: 0, select: 'score' })]), 'town');
     expect(r.groups.get(groupKey(undefined, 'town', 'crew'))!.select).toBe('weight');
-    expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b', 'lore.lint warning group_select town/b']);
+    // R4-19: `b` is invalid (zero_weights), so it gets no group_select lint although its select differs.
+    expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b']);
   });
   test('a namespace group spans books: rank first, then binding id; one lint per differing member', () => {
     const ns = { book: { name: 'T', namespace: 'harbor' } };
@@ -231,6 +237,22 @@ describe('parents (LS-46; R4-5)', () => {
   test('parents resolve over every entry with an id, invalid or disabled: a duplicated id is not unknown', () => {
     const r = checkLoreBook(book([kw('lamp'), kw('lamp'), kw('post', { parent: 'lamp' }), kw('pier', { parent: 'old', enabled: false }), kw('old', { enabled: false, password: 'x' })]), 'town');
     expect(diags(r).filter((d) => d.startsWith('lore.lint'))).toEqual([]);
+  });
+});
+
+describe('lints on invalid entries (R4-19)', () => {
+  test('an invalid entry gets no lint; it still counts as a parent target and as a cycle member', () => {
+    // `salt` is invalid (duplicate id) and names an unknown parent; `n` and `s` form a cycle, `s` invalid (a bad regex).
+    const r = checkLoreBook(
+      book([kw('salt', { parent: 'pantry' }), kw('salt'), kw('n', { parent: 's' }), rx('s', 'lamp(', undefined, { parent: 'n' }), kw('post', { parent: 'salt' })]),
+      'town',
+    );
+    expect(diags(r)).toEqual([
+      'lore.invalid error duplicate_id town/salt',
+      'lore.invalid error duplicate_id town/salt',
+      'lore.lint warning parent_cycle town/n',
+      'lore.invalid error regex_pattern town/s',
+    ]);
   });
 });
 

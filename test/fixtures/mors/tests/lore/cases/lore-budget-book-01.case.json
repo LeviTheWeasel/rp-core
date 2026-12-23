@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-budget-book-01",
-  "description": "Step 8 per-book budgets, no merged budget. Fixed costs. Book `town` (tokens 100, max_entries 3): an `always` entry (40), two priority-5 entries (70 at order 100, 30 at order 50) and two priority-0 entries (20 at order 10, 5 at order 20). The walk meets an entry that does not fit, then a cheaper one that does (skip and continue), and the last entry would fit the tokens but not max_entries. Book `sea` (tokens 50): two entries of 30 at the same priority and order, ordered by id; town's unused room does not carry over. No cost equals the room left at any step; a max_entries cut is a `budget_cut`, and the walk continues (step 8). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 8 per-book budgets, no merged budget. Fixed costs. Book `town` (tokens 100, max_entries 3): an `always` entry (40), two priority-5 entries (70 at order 100, 30 at order 50) and two priority-0 entries (20 at order 10, 5 at order 20). The walk meets an entry that does not fit, then a cheaper one that does (skip and continue), and the last entry would fit the tokens but not max_entries. Book `sea` (tokens 50): two entries of 30 at the same priority and order, ordered by id; town's unused room does not carry over. No cost equals the room left at any step; a max_entries cut is a `budget_cut`, and the walk continues (step 8). There is no merged budget, so `budget_used` is not listed (FORMAT lists it only for a case with one). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -144,8 +144,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect": "No merged budget, so `budget_used` is not listed: FORMAT lists it only for a case with a merged budget (Lore §6.9 and Trace 0.2 define `budget.used` without one, with `limit: null`)"
   }
 }

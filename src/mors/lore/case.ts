@@ -12,14 +12,17 @@
 //   {result: stopped, stage: eligibility, reason: invalid}, plus `regex_errors` (the failing patterns as written)
 //   when it failed `regex_pattern`; no pass, matched_keys, via or cost (Lore §6.9, Trace 0.2 rev 2 T1; LS-47). Its
 //   diagnostics are check.ts's (`lore.invalid` per entry and check, LS-44; `lore.lint`, LS-46 / LS-8), with levels.
-//   A valid pattern the engine (re2js, RE2 syntax) still refuses is an rp-core limit: the case is unsupported.
+//   A portable regex trigger reaches the engine as the RE2 translation `matches()` uses (translatePattern), so it
+//   keeps its ECMAScript meaning (Lore §6.2); a pattern with no exact translation (`^` / `$` under `m`) or one the
+//   engine (re2js) still refuses is an rp-core limit: the case is unsupported.
 // - books: `mors.lore` → LoreBook. The binding id is the source key, except one `persona` and one `character` book,
 //   which take '@persona' / '@card' so the engine gathers them in its own order; session books follow by rank.
 //   mode always → constant; keyword keys → keys (per-key case/whole-word flags must agree within an entry: the engine
-//   has them per entry); regex triggers → '/pattern/flags'; secondary → secondary + logic; probability → 0–100;
-//   group → groups + groupWeight, the name scoped to the book or its namespace (Lore §6.6), when the group's
-//   effective `select` is `weight` (LS-8: the select of its first valid member, R4-8; check.ts); recursion →
-//   preventRecursion / excludeRecursion; window.min_messages → delay; timing → sticky / cooldown; budget_exempt →
+//   has them per entry); regex triggers → '/pattern/flags' (portable: the pattern's RE2 translation, `s` folded
+//   in); secondary → secondary + logic; probability → 0–100; group → groups + groupWeight, the name scoped to the
+//   book or its namespace (Lore §6.6), when the group's effective `select` is `weight` (LS-8: the select of its
+//   first valid member, R4-8; check.ts); recursion → preventRecursion / excludeRecursion; window.min_messages →
+//   delay (portable: its stop is reported as `window`, Trace §1); timing → sticky / cooldown; budget_exempt →
 //   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 0 → not recursive, 3 or
 //   "unlimited" → recursive (the engine stops after 3 loops, deviation G-5). Profile `keyword` → not recursive
 //   (Keyword runs §6 without the Extended steps, so there is no step 7). `lore` in `sources` is accepted and changes
@@ -69,11 +72,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { mapVerdict, truncRoll } from '../../explain/map.ts';
 import { TRACE_CAPABILITIES } from '../../explain/producer.ts';
-import type { TraceDecision, TraceRef } from '../../explain/types.ts';
+import type { TraceAnchor, TraceAnchorName, TraceDecision, TraceRef } from '../../explain/types.ts';
 import type { ChatRole, LoreBook, LoreEntry, LorePosition } from '../../formats/native.ts';
 import { CARD_BOOK_KEY, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource } from '../../lore/engine.ts';
 import { placeLore, placeLoreRefs } from '../../lore/place.ts';
 import { isSticky, timerState, type PastFire } from '../../lore/timers.ts';
+import { translatePattern } from '../preset/logic/functions.ts';
 import { checkLoreBooks, groupKey, type LoreCheckResult } from './check.ts';
 
 type Obj = Record<string, unknown>;
@@ -142,11 +146,12 @@ export const NATIVE_POLICY = 'native:sillybunny@3021edcae';
 
 /**
  * The policy-optional Trace 0.2 values the adapter claims for `portable` cases (Trace §1: "A producer under the
- * `portable` policy that suppresses an entry … reports it at eligibility with `unsupported_condition`", so a portable
- * run claims it; the regex via comes from the engine, as for the native producer). Native cases are compared under
- * the producer's TRACE_CAPABILITIES.
+ * `portable` policy that suppresses an entry … reports it at eligibility with `unsupported_condition`", and it
+ * "reports both bounds of `window` with `window`", so a portable run claims both: the engine's `delay` stop for
+ * `window.min_messages` is reported as `window`; the regex via comes from the engine, as for the native producer).
+ * Native cases are compared under the producer's TRACE_CAPABILITIES.
  */
-export const PORTABLE_CAPABILITIES: readonly string[] = ['reason.unsupported_condition', 'via.regex'];
+export const PORTABLE_CAPABILITIES: readonly string[] = ['reason.unsupported_condition', 'reason.window', 'via.regex'];
 
 // ---------------------------------------------------------------------------------------------------- reading
 
@@ -266,8 +271,20 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
         // Escape every unescaped '/' for the '/pattern/flags' form; an escape pair (`\\x`) is copied as it is, so
         // `://` and a literal backslash before a slash both survive.
         else if (t.type === 'regex') {
-          const k = `/${String(t.pattern).replace(/\\.|\//g, (m) => (m === '/' ? '\\/' : m))}/${String(t.flags ?? '')}`;
-          patternOf.set(k, String(t.pattern));
+          const pattern = String(t.pattern);
+          let source = pattern;
+          let flags = String(t.flags ?? '');
+          if (checked) {
+            // Portable: the trigger means what it means in ECMAScript with `u` (Lore §6.2), so the engine gets the
+            // RE2 translation `matches()` uses (`\s`, `.`, `\u{…}`, `[^]` …), with `s` folded into it; `^` / `$`
+            // under `m` have no exact RE2 form and make the case unsupported. Native cases keep the engine's reading.
+            const tr = translatePattern(pattern, { dotAll: flags.includes('s'), multiline: flags.includes('m') });
+            if (!tr.ok) no(`a regex trigger with no exact RE2 form (${tr.detail})`, ref);
+            else source = tr.re2;
+            flags = flags.replace(/[su]/g, '');
+          }
+          const k = `/${source.replace(/\\.|\//g, (m) => (m === '/' ? '\\/' : m))}/${flags}`;
+          patternOf.set(k, pattern);
           out.keys.push(k);
         } else no('tag triggers', ref);
       }
@@ -285,7 +302,8 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
       if (depth !== undefined) out.scanDepth = depth === 'all' ? Infinity : Number(depth);
       names.add((es.include_names ?? scan.include_names ?? true) !== false);
       const srcs = (es.sources ?? scan.sources ?? ['chat']) as string[];
-      if (!srcs.includes('chat') || srcs.some((s) => s !== 'chat' && s !== 'lore')) no('scan sources other than chat and lore', ref);
+      if (!srcs.includes('chat')) no('scan sources that leave out chat (the engine always scans the chat)', ref);
+      if (srcs.some((s) => s !== 'chat' && s !== 'lore')) no('scan sources other than chat and lore', ref);
       if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
       if (typeof a.probability === 'number') out.probability = Math.round(a.probability * 1e6) / 1e4; // 0.29 → 29, not 28.999…
       if (isObj(a.group)) {
@@ -347,6 +365,16 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
 
 const cp4 = (s: string): number => Math.ceil([...s].length / 4);
 
+/**
+ * ⌊a × b⌋ of the decimal numbers as written: a binary product that lands within a hair of an integer (0.29 × 100 =
+ * 28.999999999999996) is that integer. The text says "rounded down" and nothing about binary floating point (report).
+ */
+export function floorProduct(a: number, b: number): number {
+  const v = a * b;
+  const r = Math.round(v);
+  return Math.abs(v - r) <= 1e-9 * Math.max(1, Math.abs(v)) ? r : Math.floor(v);
+}
+
 export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun {
   const policy = doc.policy ?? 'portable';
   if (policy !== 'portable' && policy !== NATIVE_POLICY) return { status: 'skipped', reason: `policy ${policy} is not implemented` };
@@ -387,9 +415,10 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   }
   const m = mapBooks(doc, bound, checked);
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
-  // Lore §6 step 8: a context_fraction budget is that fraction of the context size, rounded down (D4-11).
+  // Lore §6 step 8: a context_fraction budget is that fraction of the context size, rounded down (D4-11), with the
+  // product taken as the decimal one: 0.29 × 100 is 29, not ⌊28.999…⌋ (floorProduct).
   const budget =
-    doc.budget?.context_fraction !== undefined && doc.context?.tokens !== undefined ? Math.floor(doc.budget.context_fraction * doc.context.tokens) : (doc.budget?.tokens ?? Infinity);
+    doc.budget?.context_fraction !== undefined && doc.context?.tokens !== undefined ? floorProduct(doc.budget.context_fraction, doc.context.tokens) : (doc.budget?.tokens ?? Infinity);
   const label = (key: string): string => m.bindingOf.get(key) ?? key;
   const subst = (s: string): string => (doc.names ? s.replace(/\{\{char\}\}/gi, doc.names.char).replace(/\{\{user\}\}/gi, doc.names.user) : s);
 
@@ -469,6 +498,8 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   const isNote = (p: LorePosition): boolean => p === 'note_before' || p === 'note_after';
   const morsSlot = (p: LorePosition): string =>
     typeof p === 'string' ? (Object.keys(SLOTS).find((k) => SLOTS[k] === p) ?? p) : 'depth' in p ? 'at_depth' : 'named';
+  const requestedOf = (p: LorePosition): TraceAnchor =>
+    typeof p === 'string' ? { anchor: morsSlot(p) as TraceAnchorName } : 'depth' in p ? { anchor: 'at_depth', depth: p.depth, role: p.role } : { anchor: 'named', outlet: p.outlet.trim() };
   const refs = placeLoreRefs(r.fired);
   const texts = placeLore(r.fired);
   const actual: LoreActual = { by_slot: {}, texts: {}, decisions: [], rolls: [], passes: r.passes ?? 0, budget_used: r.used, diagnostics: [] };
@@ -505,14 +536,26 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
       ...(h?.text === '' ? { emptyText: true } : {}),
       ...(outlet !== undefined && !outletSent(outlet) ? { unsent: `{{outlet::${outlet}}}` } : {}),
       ...(h && outlet === undefined && h.text !== '' && !isNote(h.entry.position) && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
-      ...(noteOut ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}`, requested: { anchor: morsSlot(h.entry.position) as 'author_note_top' | 'author_note_bottom' } } : {}),
+      ...(noteOut ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
+      // Every fired entry asked for its own slot (Trace §2 `placement.requested`), never `other`.
+      ...(h ? { requested: requestedOf(h.entry.position) } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
       // Trace 0.2 rev 2 §2: matched_keys lists primary keys (triggers, then keys) only.
       ...(m.entryOf.get(k) !== undefined ? { primaryKeys: m.entryOf.get(k)!.keys } : {}),
     });
     const out: Obj = { entry: refStr(d.ref), result: d.result };
     if (d.stopped_at) out.stage = d.stopped_at;
-    for (const f of ['reason', 'via', 'pass', 'matched_keys', 'roll', 'cost', 'timers', 'placement'] as const) if (d[f] !== undefined) out[f] = d[f];
+    for (const f of ['reason', 'via', 'pass', 'matched_keys', 'roll', 'cost', 'timers'] as const) if (d[f] !== undefined) out[f] = d[f];
+    // A lore case has no delivery records (FORMAT), so `placement` keeps `requested` and `status` only.
+    if (d.placement) out.placement = { requested: d.placement.requested, status: d.placement.status };
+    // Portable (Trace §1, Lore §6.9): both bounds of `window` are reported with `window`; `delay` and its
+    // `delay_left` (a native message count) are never produced.
+    if (checked && out.reason === 'delay') {
+      out.reason = 'window';
+      const { delay_left: _, ...rest } = (out.timers ?? {}) as Obj;
+      if (Object.keys(rest).length) out.timers = rest;
+      else delete out.timers;
+    }
     // §6.9: a matched regex trigger is listed by its pattern as written, not by the engine's '/pattern/flags' key.
     if (d.matched_keys) out.matched_keys = d.matched_keys.map((x) => m.patternOf.get(x) ?? x);
     if (d.woken_by) out.woken_by = d.woken_by.map(refStr);

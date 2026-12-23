@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-probability-01",
-  "description": "Step 5 before step 6 with addressed rolls (§6.7). All five entries are candidates in the direct scan except `harbourmaster`, whose secondary filter fails (its roll must never be drawn). `lamplighter` (p 0.5, weight 100) and `bellringer` (p 1, weight 1) share the group `night-watch` of a namespaced book: the roll comes before the group, so a member that fails its roll cannot win. `ferryman` has p 0.5 and no group; `drowned-choir` has p 0. No roll is made for probability 0 or 1 (step 5), and `bellringer`, the sole survivor of `night-watch`, wins without a draw (§6.7). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 5 before step 6 with addressed rolls (§6.7). All five entries are candidates in the direct scan except `harbourmaster`, whose secondary filter fails (its roll must never be drawn). `lamplighter` (p 0.5, weight 100) and `bellringer` (p 1, weight 1) share the group `night-watch` of a namespaced book: the roll comes before the group, so a member that fails its roll cannot win. `ferryman` has p 0.5 and no group; `drowned-choir` has p 0. No roll is made for probability 0 or 1 (step 5), and `bellringer`, the sole survivor of `night-watch`, wins without a draw (§6.7). Failing `secondary` removes `harbourmaster` at step 4, before step 5, so no probability roll is drawn for it (`roll: null`). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -93,8 +93,7 @@
         "result": "stopped",
         "stage": "match",
         "reason": "secondary_logic",
-        "roll": null,
-        "reading": "§6 step 4: failing `secondary` removes the candidate before step 5, so no probability roll is drawn (`roll: null`)"
+        "roll": null
       },
       {
         "entry": "town/drowned-choir",

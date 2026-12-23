@@ -2,14 +2,14 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "brine-dropped-01",
-  "description": "§6.3: entries that are dropped are not transformed. A prompt transform on input `lore` has a `replace` tag that gives a run-time `logic.type` for every entry it runs on (§7.5 `len` of a number, §10.2). The only entries are dropped: one in a named outlet no block places, and Author's Note slot entries while the note is left out.",
+  "description": "§6.3: entries that are dropped are not transformed. A prompt transform on input `lore` (`brine`) has a `replace` tag that gives a run-time `logic.type` each time it is evaluated (§7.5 `len` of a number); its tags are evaluated for every entry the transform applies to, whether or not `find` matches (§10.2). Three entries are dropped: one in a named outlet no block places, and the Author's Note slot entries while the note is left out. One control entry is placed (`after_character`): `brine` finds nothing in it but still evaluates its `replace` tag once (one `logic.type`), and a second, error-free transform on input `lore` (`cask`) rewrites its text, so a run that transforms no lore entry, or also the dropped ones, differs.",
   "preset": {
     "inline": {
       "format": "mors.preset",
       "version": "0.1",
       "id": "org.mors-rp.tests.brine-dropped",
       "name": "Brine dropped (conformance fixture)",
-      "description": "A lore transform whose replace tag raises a run-time type warning. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "description": "Two lore transforms: one whose replace tag raises a run-time type warning, and one plain rewrite. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
       "authors": [
         "MORS contributors"
       ],
@@ -56,6 +56,18 @@
           "effects": [
             "prompt"
           ]
+        },
+        {
+          "id": "cask",
+          "find": "barrel",
+          "flags": "g",
+          "replace": "cask",
+          "inputs": [
+            "lore"
+          ],
+          "effects": [
+            "prompt"
+          ]
         }
       ]
     }
@@ -85,6 +97,13 @@
   "group": null,
   "lore": {
     "anchors": {
+      "after_character": [
+        {
+          "id": "quay-cask",
+          "content": "A barrel rolls along the quay.",
+          "order": 100
+        }
+      ],
       "author_note_top": [
         {
           "id": "note-brine",
@@ -165,6 +184,10 @@
       {
         "role": "user",
         "content": "May I pass?"
+      },
+      {
+        "role": "system",
+        "content": "A cask rolls along the quay."
       }
     ],
     "blocks": [
@@ -181,7 +204,7 @@
       {
         "id": "lore_after",
         "ran": true,
-        "reason": "source_empty"
+        "reason": null
       }
     ],
     "draws": [],
@@ -189,6 +212,10 @@
     "diagnostics": [
       {
         "code": "lore.unbound_anchor",
+        "level": "warning"
+      },
+      {
+        "code": "logic.type",
         "level": "warning"
       }
     ],

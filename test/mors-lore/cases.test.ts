@@ -3,8 +3,8 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (the Lore 0.1 revision 2 fixtures of MORS tests-rev4 176f551 over main
-// ff1831c, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 2 and Trace 0.2 revision 2).
+// vendored test/fixtures/mors/tests/lore (the Lore 0.1 revision 2 fixtures of MORS tests-rev4 176f551 and the review
+// fixes bc34d6a over main ff1831c, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 2 and Trace 0.2 revision 2).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
@@ -26,13 +26,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   NATIVE_POLICY,
+  PORTABLE_CAPABILITIES,
   compareLoreCase,
+  floorProduct,
   findLoreCaseFiles,
   readLoreCase,
   runLoreCase,
   runLoreCaseFile,
   type LoreActual,
   type LoreCaseDocument,
+  type LoreCaseRun,
 } from '../../src/mors/lore/case.ts';
 
 const DIR = join(import.meta.dir, '..', 'fixtures', 'mors', 'tests', 'lore');
@@ -55,7 +58,7 @@ const KNOWN: Known[] = [
   ...known('lore-boundary-latin-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'follows from decisions 2 and 6 (sluice, salt-store)'),
   ...known('lore-candidates-01', ['/expect/decisions/5/stage'], 'no `manual` mode: the adapter keeps the cook entry out and it is reported at match (case: eligibility; its reason manual_not_requested is policy-optional and rp-core does not claim it, so `requires` leaves the reason out; LS-29/LS-33)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
-  ...known('lore-names-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/cost', '/expect/decisions/1/result', '/expect/decisions/1/cost', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/cost', '/expect/budget_used'], 'ST-mode difference: the budget walk takes the highest `order` first and stops at the first entry that does not fit (Annex A "Budget order", "Budget overflow"): rope (13) is admitted, ferry (14) does not fit the 13 left, debt is never tried. The substituted costs (12, 14, 13) agree with the case'),
+  ...known('lore-names-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/cost', '/expect/decisions/1/result', '/expect/decisions/1/cost', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/cost', '/expect/budget_used'], 'ST-mode difference: the budget walk takes the highest `order` first and stops at the first entry that does not fit (Annex A "Budget order", "Budget overflow"): rope (13) is admitted, ferry (14) does not fit the 14 left (the engine admits only while the total stays below the budget), debt is never tried. The substituted costs (12, 14, 13) agree with the case'),
   ...known('lore-outlet-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/3/result', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §5.1 fallback (an unplaced ordinary slot stops its entries at placement, unbound_slot) and no lore.unbound_anchor diagnostics; Annex A has no row'),
   ...known('lore-probability-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/0/reason', '/expect/decisions/0/roll', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u', '/expect/rolls/1/u'], 'not implemented: the probability roll is the next value of rp-core\'s `lore.prob` stream, not the §6.7 addressed roll, so the rolls and everything decided by them differ'),
   ...known('lore-recursion-0-01', ['/expect/decisions/1/reason', '/expect/decisions/1/pass'], 'ST-mode reporting: with recursion off the lore buffer is never scanned, so the entry stops at match/no_key_match at pass 0 (case: recursion_limit at the pass that would have run, Lore §6.9)'),
@@ -344,7 +347,7 @@ describe('lore case adapter', () => {
     expect(ran(fresh).decisions[0]).toMatchObject({ result: 'delivered', via: 'sticky' });
   });
 
-  test('D4-3: fixed costs must list every entry of every bound book, else the case is invalid', () => {
+  test('D4-3 / R4-2: fixed costs must list every entry of every bound book, else the case is invalid', () => {
     const doc = caseOf([entry('mill', ['mill']), entry('bell', ['bell'])], { cost: { kind: 'fixed', costs: { 'town/mill': 5 } } });
     expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'invalid', reasons: ['fixed costs list no cost for town/bell (FORMAT `cost`)'] });
     const dir = mkdtempSync(join(tmpdir(), 'lore-case-'));
@@ -364,11 +367,73 @@ describe('lore case adapter', () => {
     expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['a context_fraction budget without the context size (FORMAT `context`): budget'] });
   });
 
+  test('D4-11: the context_fraction product is the decimal one, rounded down (0.29 × 100 is 29, not 28)', () => {
+    expect([floorProduct(0.29, 100), floorProduct(0.57, 100), floorProduct(0.25, 400), floorProduct(0.333, 10), floorProduct(0.5, 21)]).toEqual([29, 57, 100, 3, 10]);
+    const doc = caseOf([entry('mill', ['mill'], { order: 2 }), entry('bell', ['bell'], { order: 1 })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 14, 'town/bell': 14 } },
+      budget: { context_fraction: 0.29 },
+      context: { tokens: 100 },
+    });
+    // A room of 29: both fit (28 < 29); with ⌊28.999…⌋ = 28 the engine's strict check would cut the second.
+    expect(ran(doc).budget_used).toBe(28);
+  });
+
+  test('placement keeps the slot each fired entry asked for, and no delivery index (a lore case has no deliveries)', () => {
+    const a = ran(
+      caseOf(
+        [
+          entry('mill', ['mill']),
+          entry('bell', ['bell'], { placement: { slot: 'at_depth', depth: 1, role: 'user' } }),
+          entry('cellar', ['quay'], { placement: { slot: 'named', name: 'cellar' } }),
+          entry('top', ['mill'], { placement: { slot: 'prompt_top' } }),
+        ],
+        { placed: { outlets: [] } },
+      ),
+    );
+    const d = Object.fromEntries(a.decisions.map((x) => [x.entry, x.placement]));
+    expect(d).toEqual({
+      'town/mill': { requested: { anchor: 'after_character' }, status: 'bound' },
+      'town/bell': { requested: { anchor: 'at_depth', depth: 1, role: 'user' }, status: 'bound' },
+      'town/cellar': { requested: { anchor: 'named', outlet: 'cellar' }, status: 'unbound' },
+      'town/top': { requested: { anchor: 'prompt_top' }, status: 'bound' },
+    });
+  });
+
+  test('portable: window.min_messages stops are reported as `window`, never `delay` (Trace §1, Lore §6.9)', () => {
+    const doc = caseOf([entry('mill', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], window: { min_messages: 5 } } })]);
+    const d = ran(doc).decisions[0]!;
+    expect(d).toMatchObject({ result: 'stopped', stage: 'eligibility', reason: 'window' });
+    expect(d.timers).toBeUndefined();
+    expect(PORTABLE_CAPABILITIES).toContain('reason.window');
+    // A native snapshot keeps the engine's `delay` with its message count.
+    expect(ran({ ...doc, policy: NATIVE_POLICY }).decisions[0]).toMatchObject({ reason: 'delay', timers: { delay_left: expect.any(Number) } });
+  });
+
   test('a matched regex trigger is listed by its pattern as written; a valid pattern re2js refuses makes the case unsupported', () => {
     const regex = (id: string, pattern: string): Record<string, unknown> => ({ id, content: `${id}.`, activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, flags: 'i' }] } });
     const a = ran(caseOf([regex('mill', 'mi(l)l')]));
     expect(a.decisions[0]).toMatchObject({ result: 'delivered', via: 'regex', matched_keys: ['mi(l)l'] });
-    expect(runLoreCase(caseOf([regex('any', 'a[^]b')]), import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['regex triggers the engine (re2js) cannot compile: town/any'] });
+    expect(runLoreCase(caseOf([regex('any', '\\p{ASCII}')]), import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['regex triggers the engine (re2js) cannot compile: town/any'] });
+  });
+
+  test('a portable regex trigger keeps its ECMAScript meaning (Lore §6.2): the engine runs the RE2 translation', () => {
+    const one = (pattern: string, flags: string, text: string): LoreCaseRun =>
+      runLoreCase(
+        caseOf([{ id: 'e', content: 'E.', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, flags }] } }], {
+          chat: [{ id: 'm0', name: 'Mara', role: 'assistant', text }],
+        }),
+        import.meta.dir,
+      );
+    const result = (r: LoreCaseRun): unknown => (r.status === 'ran' ? r.actual.decisions[0]!.result : r.status);
+    expect(result(one('a\\sb', '', 'a b'))).toBe('delivered'); // \s is the ECMAScript space set
+    expect(result(one('a.b', '', 'a\nb'))).toBe('stopped'); // `.` stops at line terminators without `s`
+    expect(result(one('a.b', 's', 'a\nb'))).toBe('delivered');
+    expect(result(one('a\\u{62}', '', 'ab'))).toBe('delivered'); // \u{…} under `u`
+    expect(result(one('a[^]b', '', 'a\nb'))).toBe('delivered'); // [^] is any code point
+    // `^` / `$` under `m` end lines at \r, U+2028 and U+2029 too, which RE2 cannot say: an rp-core limit.
+    const m = one('^Mara', 'm', 'x');
+    expect(m.status).toBe('unsupported');
+    expect(m.status === 'unsupported' && m.reasons[0]).toContain('a regex trigger with no exact RE2 form');
   });
 
   test('a book needs a path or an inline book', () => {

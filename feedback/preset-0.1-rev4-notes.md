@@ -20,7 +20,7 @@ presets (draft standard)"). Every "rp-core now" below was checked against rp-cor
 
 **Ids.** `P3-n`, `D-n` and `R3-n` are the ids of the revision 3 notes, which the brief's table uses. `R4-n` is a
 reading rp-core takes for these revisions (labelled `R4-n` in code and tests; the list is shared with the Lore notes:
-section C.1 here lists all eighteen and where each lives). `D4-n` is a sentence outside the brief's table where
+section C.1 here lists all nineteen and where each lives). `D4-n` is a sentence outside the brief's table where
 rp-core differed (section B). `P4-n` is a problem in the revision 4 text (section C).
 
 **Sections.** A. The brief's table, row by row. B. Differences outside the table: implemented or reported. C.
@@ -28,13 +28,13 @@ Problems in the revision 4 text, with every reading. D. The fixtures.
 
 **Counts.** A: 15 rows (the Confirm row split into its four items), all done (9 with a code change, 6 already so,
 relabelled). B: 9 items (4 implemented, 5
-reported). C: 18 readings (8 in the Preset code, 10 in the Lore and Trace code), 19 problems. D: 13 new cases, 24
+reported). C: 19 readings (8 in the Preset code, 11 in the Lore and Trace code), 19 problems. D: 13 new cases, 24
 existing cases changed, 21 new Logic rows (625 → 646), no FORMAT proposal.
 
 **Commits.** rp-core branch `mors-rev4` (from `main` `31f1642`): `7f5a953` (vendor `ff1831c`, schema `maximum`, the
 new hint fields), `3aabc90` (the Preset rows), `6439054` and `0d12d20` (Lore and Trace), `f43572d` (re-vendor the
-fixtures), and the commit that adds these notes and the docs. MORS branch `tests-rev4` (from `ff1831c`): `176f551`
-(Lore fixtures), `f261c4d` (Preset fixtures). Neither branch is pushed; the pull request the brief asks for is not
+fixtures), `7ea4455` (these notes and the docs), and the review-fix commit after it. MORS branch `tests-rev4` (from
+`ff1831c`): `176f551` (Lore fixtures), `f261c4d` (Preset fixtures), `bc34d6a` (review fixes to both). Neither branch is pushed; the pull request the brief asks for is not
 opened yet.
 
 ## A. The brief's table
@@ -49,7 +49,7 @@ Every row is done. Files are under `src/mors/preset/` unless they say otherwise;
 | D-RE2 | done | `logic/functions.ts` (`repeatCountError`, exported from `logic/index.ts` and shared with the Lore validator): along any chain of nested braced quantifiers the counts multiply to at most 1,000; the count of `{n}` and `{n,}` is n, of `{m,n}` n, and 0 counts as 1; a closed group's value reaches the enclosing group even without a quantifier; unbraced quantifiers neither count nor break the chain; the single-number rule runs first, one error per literal. Literal → `logic.parse` at the literal at load; computed → `false` + `logic.type` (informative `reason: "product_too_large"`). rp-core's matcher is linear (re2js), so the time budget does not apply. | R4-15 | `3aabc90` |
 | P3-1, R3-12 | done, no change | A failed `as: "bool"` already was `capture.error` with `reason: "not_bool"`; relabelled (§9.4 lists it now). | — | `3aabc90` |
 | D-5 | done | `logic/values.ts`: `size` is the UTF-8 length of the output form (§7.6) for every value: strings, lists (`", "` between items) and maps (canonical JSON), memoised per node and capped, so a shared structure is measured once; the text of each transform tag too. A list of 349,526 one-letter strings is exactly 1 MiB and passes; one more is `logic.limit` `size`. | — | `3aabc90` |
-| D-7 | done | `transforms.ts`: a `find` made only of tags (output and comment tags) whose output tags all give `""` does nothing for that message: no `(?:)` run, the `replace` tags are not evaluated, no record, not counted as applied. A `find` with any other pattern text runs (`o{{ x }}` with an empty `x` is `o(?:)`). The text is narrower than the brief's wording (B, D4-7). | R4-16 | `3aabc90` |
+| D-7 | done | `transforms.ts`: a `find` made only of tags (output and comment tags) whose output tags all give `""` does nothing for that message: no `(?:)` run, the `replace` tags are not evaluated, no record, not counted as applied. A `find` with any other pattern text runs (`o{{ x }}` with an empty `x` is `o(?:)`). The text is narrower than the brief's wording (B, D4-14). | R4-16 | `3aabc90` |
 | D-10 | done | `load.ts`: `block.depth_without_history` at load once per block with a depth placement (a switch counts once, also when only some cases are depth; an invalid switch by its `default`), when there is no valid history block. The check runs after the hooks, so a history block with a parse error or a duplicate id counts as absent; invalid depth blocks still count. | R4-17 | `3aabc90` |
 | P3-11 | done | `logic/parse.ts`: an error at the end of an expression points just after its last character that is not whitespace (`"opt "`, `"1 + "`, a trailing newline): one rule for every end-of-input error of a standalone expression. | — | `3aabc90` |
 | P3-28 | done, no change | A schema-invalid preset is refused as a whole (as before); relabelled from reading R3-13 to §7.8. | — | `3aabc90` |
@@ -94,8 +94,12 @@ rp-core is unchanged there.
 - *Why it matters.* The derived set, and the `preset.profiles` warning, differ.
 - *Proposed.* Say what "does not parse" means (P4-7).
 - *rp-core now.* A unit the parser rejects adds nothing (`parsed` on compiled units; `load.ts` `deriveProfiles`);
-  "does not parse" is a syntax error from the parser, not a static-rule error such as a forbidden root (reading R4-1;
-  `3aabc90`). Tests in `load.test.ts`, `preset-rev3-logic.test.ts`, `preset-rev4.test.ts`.
+  "does not parse" is a syntax error from the parser, not a static-rule error (reading R4-1; `3aabc90`). Since the
+  review the parser marks the errors §7.8 lists apart from "parse errors" (unknown roots or functions, wrong arity,
+  writes to read-only roots, `choice_label` / `choice_text` without a literal id, a `matches()` literal that is not
+  allowed) as rule errors, so a unit with only those still counts; before, every error the parser reported made the
+  unit count for nothing (`{{ chat.x }}{{ len(1, 2) }}` lost its `chat` read). Tests in `load.test.ts`,
+  `preset-rev3-logic.test.ts`, `preset-rev4.test.ts`.
 
 **D4-5. Schema: an empty string in `trim` is allowed.** *Implemented.*
 - *What.* `Transform.trim.items` lost `minLength: 1`; §10.3 already ignored empty strings.
@@ -113,7 +117,7 @@ lore spec says", and Lore §5 joins no empty entry; rp-core joined `""` with a s
 
 ### B.2 Reported only
 
-**D4-7. The brief's D-7 wording is wider than the text.**
+**D4-14. The brief's D-7 wording is wider than the text.**
 - *What.* The brief: "a `find` that is empty after interpolation does nothing". §10.3: "A `find` made only of tags
   (output and comment tags, nothing else) whose output tags all give `""` does nothing for that message."
 - *Where.* §10.3; the brief's table.
@@ -145,7 +149,7 @@ set is in one place.
 
 | Reading | What rp-core does | Code | Tests | Fixtures | Item |
 |---|---|---|---|---|---|
-| R4-1 | "Does not parse" (§13) is a syntax error from the parser; a static-rule error (a forbidden root, `bare_option_root`) still lets the unit count. | `load.ts` | `load.test.ts`, `preset-rev3-logic.test.ts`, `preset-rev4.test.ts` | sidestepped (`tide-profiles-05` is unaffected either way) | P4-7 |
+| R4-1 | "Does not parse" (§13) is a syntax error from the parser; a static-rule error still lets the unit count: the ones the parser finds (§7.8: unknown root or function, arity, a read-only write, a `choice_*` id that is not a literal, a disallowed `matches()` literal; marked `rule`) and the later checks (a forbidden root, `bare_option_root`). | `load.ts`, `logic/parse.ts`, `logic/index.ts` | `load.test.ts`, `preset-rev3-logic.test.ts`, `preset-rev4.test.ts` | sidestepped (`tide-profiles-05` is unaffected either way) | P4-7 |
 | R4-2 | Under fixed Lore costs, every entry of a bound book must be listed, else the case is invalid. | `src/mors/lore/case.ts` | `test/mors-lore/cases.test.ts` | sidestepped | Lore L2-1 |
 | R4-3 | A lore entry whose text is `""` at join time, after the prompt transforms, is not joined; whitespace is text. | `assemble.ts` | `preset-rev4.test.ts` | sidestepped | P4-15 |
 | R4-4 | An unbound Lore book takes no part; its entries get no decisions. | `src/mors/lore/check.ts`, `case.ts` | `check.test.ts`, `cases.test.ts` | sidestepped | Lore L2-11 |
@@ -162,7 +166,8 @@ set is in one place.
 | R4-15 | Plain groups and unbraced quantifiers neither count nor break a product chain; a closed group's value reaches its enclosing group; one `logic.parse` per pattern literal, the single-number rule first. | `logic/functions.ts` | `preset-rev4.test.ts`, `test/mors-lore/check.test.ts` | rows `parse.matches_literal_nested_product_through_optional`, `parse.matches_literal_count_and_product_one_error`; `lore-regex-count-01` | P4-6 |
 | R4-16 | A do-nothing `find` (§10.3): the `replace` tags are not evaluated, and the transform is not counted as applied. | `transforms.ts` | `preset-rev4.test.ts` | sidestepped (`slipway-display-01` has no replace tag that could report) | P4-11 |
 | R4-17 | For the load-time `block.depth_without_history`, invalid depth blocks count; an invalid switch counts by its `default`. | `load.ts` | `preset-rev4.test.ts` | sidestepped (`berth-depth-01`'s depth blocks are valid) | P4-5 |
-| R4-18 | Trace `cost.left` is limit − used, unclamped. | `src/explain/map.ts`, `src/lore/engine.ts` | `test/explain/map.test.ts`, `build.test.ts` | nominal | Lore L2-27 |
+| R4-18 | Trace `cost.left` is limit − used, unclamped. | `src/explain/map.ts`, `src/lore/engine.ts` | `test/explain/map.test.ts`, `build.test.ts`, `engine-fields.test.ts` | nominal | Lore L2-27 |
+| R4-19 | Lore lints go on valid entries only. | `src/mors/lore/check.ts` | `test/mors-lore/check.test.ts` | sidestepped | Lore L2-39 |
 
 The revision 3 readings R3-1 … R3-17 are all settled by revision 4 (the CHANGELOG's "Decided" and "Clarified" lists,
 the readings dropped from the fixtures); the code and tests that carried their labels now cite the section instead.
@@ -220,7 +225,7 @@ the readings dropped from the fixtures); the code and tests that carried their l
 **P4-6. The product rule: chains, and how many errors.**
 - *What.* "along any chain of nested braced quantifiers" does not say that a plain group closes over its content
   (`(?:(?:a{100})){11}`), nor whether an unbraced quantifier between two braced ones is part of the chain
-  (`(?:(?:a{100})*){11}`); RE2-family matchers refuse all such patterns. Nor how many `logic.parse` items a literal
+  (`(?:(?:a{100})*){11}`); automaton-based matchers, which the rule exists for, refuse all such patterns. Nor how many `logic.parse` items a literal
   gets when both the single-number rule and the product fail (§7.5 "at the pattern literal" against §7.8 "they report
   every error they find").
 - *Where.* §7.5, §7.8; Lore §6.2 by reference.
@@ -234,8 +239,9 @@ the readings dropped from the fixtures); the code and tests that carried their l
 - *What.* "a template or expression that does not parse adds nothing of its own": a syntax error only, or every
   `logic.parse` load error (a forbidden root such as `turn.x` in a transform `when` parses but is `logic.parse`)?
 - *Where.* §13.
-- *Proposed.* "that the grammar rejects (a syntax error)".
-- *rp-core now.* As proposed (R4-1).
+- *Proposed.* "that the grammar rejects (a syntax error)", and name the §7.8 load errors that are not one (unknown
+  roots or functions, arity, …), since they are reported with the same code, `logic.parse`.
+- *rp-core now.* As proposed (R4-1): only a syntax error makes a unit count for nothing.
 
 ### C.4 State (§9)
 
@@ -255,8 +261,9 @@ the readings dropped from the fixtures); the code and tests that carried their l
 - *Proposed.* §10.3: "for a continue, the state after the new commit and the target's manual commits (9.6)".
 - *rp-core now.* `state_after` (A, P3-3).
 
-**P4-10. The `state.replay` path.** §9.6 "a path to the operation in the host's record" against FORMAT's example
-`/history/2/manual/0` for a manual commit that is "skipped whole". *Proposed:* "a path to the operation, or to the
+**P4-10. The `state.replay` path.** §9.6 "a path to the operation in the host's record" against FORMAT's examples
+`/history/3/commit/captures/1` (an operation) and `/history/2/manual/0` (a manual commit, the whole-commit case:
+"skipped whole"); the conflict is about the second only. *Proposed:* "a path to the operation, or to the
 commit when it is skipped whole". *rp-core now:* `/history/<n>/manual/<m>/ops/<k>`.
 
 ### C.5 Transforms and lore slots (§6.3, §10)
@@ -275,7 +282,8 @@ commit when it is skipped whole". *rp-core now:* `/history/<n>/manual/<m>/ops/<k
 *Proposed:* name it in §14.
 
 **P4-13. A run-time `logic.type` from a transform tag: once per message or per assembly.** A tag that fails on every
-lore entry or message the transform runs on: one diagnostic each, or deduplicated? `brine-dropped-01` avoids it.
+lore entry or message the transform runs on: one diagnostic each, or deduplicated? `brine-dropped-01` avoids it (its
+one placed entry gives one).
 *Proposed:* "once per message or entry the transform runs on". *rp-core now:* so, since tags are evaluated once per
 message (or entry) and effect.
 
@@ -335,7 +343,10 @@ new valid presets have no error, `gate-schema-03` … `-06` exactly one each).
 - `berth-depth-01` (D-10): an invalid history block (`when: "1 <"`) and two depth blocks: `logic.parse` at col 4, two
   load-time `block.depth_without_history`, one per assembly, insertions deepest first.
 - `brine-dropped-01` (P63-12): a transform error on dropped entries (an unplaced outlet, Author's Note slots with the
-  note left out) is not reported.
+  note left out) is not reported. Since the review (`bc34d6a`) it has a control: one placed entry, on which the same
+  transform's `replace` tag is evaluated once (one `logic.type`, §10.2 evaluates the tags whether or not `find`
+  matches) and a second, error-free lore transform rewrites the text, so a run that transforms no lore entry, or the
+  dropped ones too, fails.
 - `pennant-hints-01` (E1–E3, D4-5): `sampling.bias`, `reasoning_effort: "auto"`, `delivery` accepted, the messages
   unchanged; `trim: [""]` valid.
 - `gate-schema-03` … `-06` (E1–E3): a `bias` value above 100, an unknown `delivery` member, an unknown
@@ -358,5 +369,8 @@ the now-MUST load warning has its own cases (`jetty-anchor-*`).
 
 **In rp-core (`f43572d`).** Re-vendored with per-file `--at <path>@f261c4d`; `conformance-cases.test.ts` runs 64
 cases and `logic.test.ts` 646 rows, both with empty known lists.
+
+**After the review (`bc34d6a`).** `brine-dropped-01` gained its control (above); re-vendored into rp-core per file.
+Still 64 cases and 646 rows, all passing.
 
 **Not covered by a fixture.** R4-1, R4-3, R4-14, R4-16, R4-17 (sidestepped by design; rp-core unit tests only).

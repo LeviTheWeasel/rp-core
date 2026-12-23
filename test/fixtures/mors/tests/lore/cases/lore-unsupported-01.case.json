@@ -61,28 +61,19 @@
         "entry": "town/weather-luck",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "unsupported_condition",
-        "requires": [
-          "reason.unsupported_condition"
-        ]
+        "reason": "unsupported_condition"
       },
       {
         "entry": "town/ferry-rota",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "unsupported_condition",
-        "requires": [
-          "reason.unsupported_condition"
-        ]
+        "reason": "unsupported_condition"
       },
       {
         "entry": "town/harbour-gossip",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "unsupported_condition",
-        "requires": [
-          "reason.unsupported_condition"
-        ]
+        "reason": "unsupported_condition"
       },
       {
         "entry": "town/town-crier",

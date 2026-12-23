@@ -16,7 +16,8 @@
 //   with `u`; no lookaround or backreference; the braced-quantifier rules of Preset §7.5 through the helper the
 //   Preset `matches()` uses, repeatCountError, E-2/D-RE2; a portable pattern, §10.4, as `matches()` checks it),
 //   `window_range`, `zero_weights`, `reserved_name` (§3.2, LS-91).
-// - Lints (LS-46, LS-8): `unknown_parent`, `parent_cycle`, `group_select`, level warning; they never touch validity.
+// - Lints (LS-46, LS-8): `unknown_parent`, `parent_cycle`, `group_select`, level warning; they never touch validity,
+//   and only valid entries get them (R4-19).
 // - Levels: `lore.invalid` is an error, `lore.lint` a warning (§6.8; D4-2).
 //
 // Readings (rp-core, 2026-12-23; the lead's rulings for Lore 0.1 revision 2):
@@ -37,7 +38,11 @@
 //   member's ref (once per entry, whatever the number of groups).
 // - R4-10: an entry both disabled and invalid is invalid (it never enters the run).
 // - R4-11: a repeated regex flag fails `regex_pattern`, and its pattern is listed in `regex_errors`. A flag outside
-//   `imsu` is a schema failure only.
+//   `imsu` is a schema failure, and the schema check alone looks at which letters are allowed; a repeated one (even
+//   `gg`) is still a repeated flag, so `gg` fails both checks (one finding per check, R4-6).
+// - R4-19: lints are reported for valid entries only (§6.8: a lint is "a finding that leaves the entry valid"): an
+//   invalid entry (a `zero_weights` member included) gets no `unknown_parent`, `parent_cycle` or `group_select`. It
+//   still counts as a parent target (R4-5) and as a cycle member for the valid entries on the cycle.
 // Groups and lints are computed over the members the checker can see: the books passed in one call.
 
 import loreSchemaJson from './schema-0.1.json' with { type: 'json' };
@@ -124,8 +129,8 @@ const schemaMessage = (errors: SchemaError[]): string => {
  * Why a regex trigger fails `regex_pattern` (Lore §6.2, Preset §7.5, §10.4), or undefined when it is allowed. The
  * order fixes only the message: a repeated flag, ES syntax with `u` (the trigger's own flags never change validity),
  * the braced-quantifier rules (repeatCountError, shared with `matches()`), lookaround and backreferences, then the
- * portable profile checked as `matches()` checks it (a pattern whose flags are `u`). A flag outside `imsu` is the
- * schema's (R4-11), and is not looked at here.
+ * portable profile checked as `matches()` checks it (a pattern whose flags are `u`). Which letters are allowed is the
+ * schema's (R4-11) and is not looked at here; a repeated letter is, whatever the letter (`gg` fails both checks).
  */
 export function loreRegexProblem(pattern: string, flags = ''): string | undefined {
   const seen = new Set<string>();
@@ -339,7 +344,9 @@ export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResul
           diagnostics.push({ code: 'lore.invalid', level: 'error', check: c, ref: d.refs[i]!, ...(x.path !== undefined ? { path: x.path } : {}), message: x.message });
         }
       }
-      const l = d.lints.get(i);
+      // R4-19: a lint is a finding that leaves the entry valid (§6.8), so an invalid entry gets none: it never runs,
+      // and its parent or select cannot matter.
+      const l = f ? undefined : d.lints.get(i);
       if (l) for (const c of LINT_ORDER) if (l.has(c)) diagnostics.push({ code: 'lore.lint', level: 'warning', check: c, ref: d.refs[i]!, path: `/entries/${i}`, message: l.get(c)! });
     }
     return { binding: d.binding, rank: d.rank, bound: d.bound, refs: d.refs, invalid };

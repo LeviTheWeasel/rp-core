@@ -3,8 +3,8 @@
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
 // `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ff1831c plus the Preset 0.1 revision 4 fixtures of MORS
-// tests-rev4 f261c4d, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs with rp-core's default hooks
-// and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
+// tests-rev4 f261c4d and review fixes bc34d6a, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs
+// with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
 // expected items and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared
 // on the fields it lists (§9.4 step 3, D-274), a diagnostic's `pos` on line and col, and a preset refused at load is
 // a result whose load diagnostics are compared (further `schema` diagnostics not extra: tests/FORMAT.md).
@@ -13,7 +13,7 @@
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 4 (MORS main ff1831c, fixtures tests-rev4 f261c4d, 64 cases), and every case passes.
+// revision 4 (MORS main ff1831c, fixtures tests-rev4 f261c4d and bc34d6a, 64 cases), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';

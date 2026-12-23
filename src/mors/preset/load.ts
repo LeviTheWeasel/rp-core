@@ -621,10 +621,12 @@ const hasEach = (nodes: readonly TemplateNode[]): boolean =>
  * The set is cumulative (§13 "a derived set includes the profiles a profile builds on (State brings Logic)"): State
  * adds Logic; Logic builds on Core, which is always in; Transforms builds on nothing.
  * §13 (rev 4): a member counts "whether or not its item is valid; a template or expression that does not parse adds
- * nothing of its own" (D4-4). Reading R4-1: "does not parse" is an error of the parser (syntax, string escapes,
- * unknown roots and functions, arity, a literal `matches()` pattern; `parsed: false` on the compiled unit), not a
- * static-rule error such as a root the unit may not read, a random call in a condition or an undeclared chat
- * variable. The unit's facts are dropped whole; its item still counts by presence (a capture, a transform). Each
+ * nothing of its own" (D4-4). Reading R4-1: "does not parse" is a syntax error of the parser (tokens, string
+ * escapes, tag structure; `parsed: false` on the compiled unit), not a static-rule error: §7.8 lists "parse errors"
+ * apart from unknown roots or functions, wrong arity, writes to read-only roots, `choice_label` / `choice_text`
+ * without a literal id and a literal `matches()` pattern that is not allowed (the parser reports those too, marked
+ * `rule`), and the checks after it (a root the unit may not read, a random call in a condition, an undeclared chat
+ * variable). A unit with only rule errors parsed, so its uses count. The unit's facts are dropped whole; its item still counts by presence (a capture, a transform). Each
  * tag of a transform's find or replace is its own expression. The facts are those `checkTemplates` compiled; without
  * that hook the units are compiled here, unchecked. Unlike `requires.transforms: "portable"`, where §10.4 counts only
  * valid transforms. `global` reads and declarations, and `turn` declarations without a `#set`, add nothing.

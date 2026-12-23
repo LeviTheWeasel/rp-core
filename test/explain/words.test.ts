@@ -131,6 +131,8 @@ describe('sentences carry the numbers and data, and hide data with --no-titles',
     // Trace 0.2 rev 2 §2: left can be negative (budget-exempt text is charged without a check).
     expect(REASON_WORDS.budget_cut.sentence({ ...FULL, cost: { units: 20, left: -1500 } }, c)).toBe("didn't fit: needs 20, the budget was already 1 500 over");
     expect(REASON_WORDS.budget_cut.sentence({ ...FULL, cost: { units: 20, left: 0 } }, c)).toBe("didn't fit: needs 20, 0 left");
+    // R4-18: `left` is limit − used and the engine's check is strict, so an entry that needs exactly the room is cut.
+    expect(REASON_WORDS.budget_cut.sentence({ ...FULL, cost: { units: 14, left: 14 } }, c)).toBe("didn't fit: needs 14, 14 left, and the lore budget must stay below its limit");
     expect(REASON_WORDS.chance.sentence(FULL, c)).toBe('random roll said no this time (rolled 62 %, needed under 50 %)');
     expect(REASON_WORDS.chance.sentence({ ...FULL, roll: { value: 0.302, needed: 0.3 } }, c)).toBe('random roll said no this time (rolled 30.2 %, needed under 30.0 %)');
     expect(REASON_WORDS.chance.sentence(MINIMAL, c)).toBe('no roll: its chance is 0');

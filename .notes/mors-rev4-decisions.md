@@ -73,3 +73,17 @@ input, not relabelled afterwards). Inputs kept outside the repository; this file
   table, B out-of-table, C readings `R4-n` and problems `P4-n`, D fixtures); a pointer line on top of the two notes they
   answer. ARCHITECTURE revision 26; USER-GUIDE (feedback links, what works, the `left` wording). One sweep of the
   labels revision 4 settles (R3-n readings, "FORMAT proposal", "rp-core reading P63-5", stale "vendored at" headers).
+- **D-306. Review fixes (three reviews of the branch: code, fixtures, feedback).** Code: a portable Lore regex
+  trigger reaches the engine as `translatePattern`'s RE2 form (ECMAScript meaning: `\s`, `.`, `\u{…}`, `[^]`; `s`
+  folded in; `^`/`$` under `m` → unsupported), translatePattern gained flags for it; R4-1 narrowed to syntax errors:
+  the parser marks the §7.8 rule errors (`rule: true`), so a unit with only those still counts toward the profiles;
+  case decisions keep `placement.requested` as the entry's own slot and drop the delivery index (D4-16); portable
+  `delay` stops are reported as `window`, `PORTABLE_CAPABILITIES` claims `reason.window` (D4-15); a merged
+  `context_fraction` room takes the decimal product (`floorProduct`, L2-41); budget words explain an exact-fit cut;
+  lints only on valid entries (new reading R4-19, L2-39); comments for R4-11 (`gg`) and the sources reason; the
+  VENDOR.md template copies the Lore schema too. Fixtures (MORS `bc34d6a`): settled readings moved into
+  descriptions, `lore-unsupported-01` without `requires`, the passes reading's other outcome, the roll row's seed
+  note, a control in `brine-dropped-01`; re-vendored per file. Notes: D4-7 of the Preset notes is D4-14 (the Lore
+  notes keep D4-7 for LS-36); L2-14, -15, -31, -32 corrected; L2-5, -9, -20, -22, -24 marked editorial; D4-13 and the
+  strict schema (D4-17) under "accepted"; L2-39…L2-41 added. Dismissed: "wharf-lore-slots-01" in `wharf-note-off-01`
+  is that case's id (the file name has no `-01`).

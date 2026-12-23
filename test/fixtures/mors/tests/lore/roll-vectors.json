@@ -200,7 +200,7 @@
         "0"
       ],
       "seed": "42",
-      "note": "a weighted choice in a group of a book without a namespace (§6.7): the inn's local group `lookout`, as bound in lore-group-weight-01 (a sole survivor there, so never drawn)",
+      "note": "a weighted choice in a group of a book without a namespace (§6.7): the address of the inn's local group `lookout` with an example seed, 42; lore-group-weight-01 binds the same group with seed 221, and its sole survivor there is never drawn",
       "expect": {
         "h": "0xa071476c2c6b0db8",
         "x": "0xe6ff0da622ecaba8",

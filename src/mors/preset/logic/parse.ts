@@ -83,7 +83,12 @@ export type Expr =
   | { k: 'too_deep'; pos: number };
 
 /** A load-time error found while parsing (offset into the source). */
-export type ParseError = { message: string; offset: number };
+/**
+ * A load error of the parser. `rule` marks a static-rule error (§7.8: an unknown root or function, wrong arity, a
+ * write to a read-only root, a `choice_label` / `choice_text` without a literal id, a `matches()` literal that is
+ * not allowed): the text parsed. Without it the error is a syntax error: the text does not parse (§13, reading R4-1).
+ */
+export type ParseError = { message: string; offset: number; rule?: true };
 
 type Tok =
   | { t: 'num'; v: number; pos: number }
@@ -467,7 +472,7 @@ class Parser {
     if (this.scope.locals.has(v)) return { k: 'path', root: v, local: true, segs: [], pos };
     if (!ROOTS.has(v)) {
       // Recorded and parsing goes on, so one tag can report several errors.
-      this.errors.push({ offset: pos, message: v === 'loop' ? "'loop' is only bound inside #each" : `unknown root '${v}'` });
+      this.errors.push({ offset: pos, message: v === 'loop' ? "'loop' is only bound inside #each" : `unknown root '${v}'`, rule: true });
     }
     return { k: 'path', root: v, local: false, segs: [], pos, next: this.peek().pos };
   }
@@ -490,34 +495,35 @@ class Parser {
       this.errors.push({
         offset: pos,
         message: /^x_[a-z0-9]+_/.test(fn) ? `experimental function '${fn}' is not supported` : `unknown function '${fn}'`,
+        rule: true,
       });
     } else if (args.length < arity.min || (arity.max !== undefined && args.length > arity.max)) {
       const want =
         arity.max === undefined ? `at least ${arity.min}` : arity.min === arity.max ? `${arity.min}` : `${arity.min} to ${arity.max}`;
-      this.errors.push({ offset: pos, message: `${fn}() takes ${want} argument${want === '1' ? '' : 's'}, not ${args.length}` });
+      this.errors.push({ offset: pos, message: `${fn}() takes ${want} argument${want === '1' ? '' : 's'}, not ${args.length}`, rule: true });
     }
     if ((fn === 'choice_label' || fn === 'choice_text') && args.length > 0) {
       const a = args[0] as Expr;
       if (a.k !== 'lit' || typeof a.value !== 'string') {
-        this.errors.push({ offset: exprPos(a), message: `${fn}() needs the option id as a string literal` });
+        this.errors.push({ offset: exprPos(a), message: `${fn}() needs the option id as a string literal`, rule: true });
       }
     }
     if (fn === 'matches' && args.length === 2) {
       const p = args[1] as Expr;
       if (p.k === 'lit' && typeof p.value === 'string') {
         const err = compileError(p.value);
-        if (err) this.errors.push({ offset: p.pos, message: `matches() pattern does not compile: ${err}` });
+        if (err) this.errors.push({ offset: p.pos, message: `matches() pattern does not compile: ${err}`, rule: true });
         else {
           // §7.5: no lookaround and no backreferences, and (rev3, N-7.5-4) no number above 1,000 in a braced
           // quantifier, so the test runs in linear time. One error per literal: the first problem in the pattern.
           const t = translatePattern(p.value);
           if (!t.ok && t.reason === 'needs_backtracking') {
-            this.errors.push({ offset: p.pos, message: `matches() pattern uses ${t.detail}, which matches() does not allow (it must run in linear time)` });
+            this.errors.push({ offset: p.pos, message: `matches() pattern uses ${t.detail}, which matches() does not allow (it must run in linear time)`, rule: true });
           } else if (!t.ok && t.reason === 'count_too_large') {
-            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows at most 1,000 in a braced quantifier` });
+            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows at most 1,000 in a braced quantifier`, rule: true });
           } else if (!t.ok && t.reason === 'product_too_large') {
             // §7.5 (rev 4, D-RE2): the product rule, checked at load for a literal (logic.parse at the literal).
-            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows a product of at most 1,000` });
+            this.errors.push({ offset: p.pos, message: `matches() pattern has ${t.detail}: matches() allows a product of at most 1,000`, rule: true });
           }
         }
       }
@@ -624,9 +630,9 @@ export function parseSetHead(
       errors.push({ offset: off, message: 'bad key segment in #set target: a key is 1 to 64 characters of [A-Za-z0-9_]' });
     } else target = { scope: root, name: segs[0] as string, keys: segs.slice(1), pos };
   } else if (ROOTS.has(root) || root === 'loop' || scope.locals.has(root)) {
-    errors.push({ offset: pos, message: `'${root}' is read-only; #set writes turn.* or chat.*` });
+    errors.push({ offset: pos, message: `'${root}' is read-only; #set writes turn.* or chat.*`, rule: true });
   } else {
-    errors.push({ offset: pos, message: `unknown root '${root}'` });
+    errors.push({ offset: pos, message: `unknown root '${root}'`, rule: true });
   }
   const rest = src.slice(m[0].length);
   const restBase = base + m[0].length;

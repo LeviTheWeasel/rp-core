@@ -193,7 +193,8 @@ The name "MORS" is not covered by these licences (upstream \`TRADEMARK.md\`, not
 
 Every vendored file with its source commit and sha256. test/mors-preset/vendor.test.ts re-hashes each one, fails on
 a file here that is not listed or a commit the list above does not name, and checks that
-src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
+src/mors/preset/schema-0.1.json is a byte copy of the vendored Preset schema; test/mors-lore/check.test.ts checks
+that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 
 | File | Licence | Commit | sha256 |
 |---|---|---|---|
@@ -209,6 +210,7 @@ From the rp-core root, with a MORS checkout that has the commits. This set was m
 \`\`\`sh
 bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ${commit}${atArgs.map((a) => ` \\\n  ${a}`).join('')}
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
+cp test/fixtures/mors/schemas/lore/0.1/schema.json src/mors/lore/schema-0.1.json
 \`\`\`
 
 The tool copies the listed paths with \`git show <commit>:<path>\` (never the checkout's working tree), removes
