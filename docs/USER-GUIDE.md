@@ -4036,6 +4036,15 @@ newline. With `--json` it carries events as JSONL instead: the session's open ev
 | `RP_CORE_LIVE=1 RP_CORE_CLOUD_URL=… bun test test/live/m3-cloud.test.ts` | The same M3 demo on a hosted API (OpenRouter, DeepSeek, …). It costs money: at most 9 answered calls, each prompt under the window minus the reply reserve (12 288 tokens with the defaults); a request refused with 429/5xx is retried once. It reads the server's model list first (free), as `probe --write` does, so a refused key stops it before any paid call. Set the base URL with `RP_CORE_CLOUD_URL` (as `base_url` in `config.toml`; the test is skipped without it), the model id with `RP_CORE_CLOUD_MODEL`, and the *name* of the variable that holds the key with `RP_CORE_CLOUD_KEY_ENV` (never the key itself). Optional: `RP_CORE_CLOUD_CTX` (default 16384, smaller than the chat, so the history is trimmed and the history tools are offered), `RP_CORE_CLOUD_TOOLS` (`native`, the default, or `prompted`), `RP_CORE_CLOUD_MAX_TOKENS` (default 4096; a thinking model's thinking counts), `RP_CORE_CLOUD_TIMEOUT_MS` (default 30 minutes). The logged transcript has the answers, the lookups and the usage (with the cost, when the API reports it); see [`docs/M3-DEMO.md`](M3-DEMO.md#on-a-hosted-model) |
 | `bun tools/fixtures/seed-innkeeper.ts [--home <dir>] [--model conn:model] [--max-tokens n] [--max-rounds n] [--compendium off\|on]` | Puts the M3 demo chat (199 messages, no model called) into a home as a new session, to play the demo by hand in `rp-core chat`; the connection must be in that home's `config.toml` ([`docs/M3-DEMO.md`](M3-DEMO.md#how-to-rerun)). The session's Compendium is off unless `--compendium on`, so the chat does not open with 98 answers to file; `/memory on` in the chat files only what comes after it |
 
+**MORS Lore cases.** `bun tools/lore-case-run.ts [--out <dir>] <case.json | directory>...` runs MORS Lore 0.1 test
+cases (`mors.lore.case`, such as the ones vendored in `test/fixtures/mors/tests/lore/`) through rp-core's lore engine
+and prints one JSON document per case: what the engine did, in the shape of the case's expectations, or why the case
+is unsupported (a feature the engine lacks, with the entries named) or skipped (a native policy rp-core does not
+follow), plus the differences when the case has expectations. `--out` writes one file per case instead. rp-core's
+lore engine follows SillyTavern's World Info, not Lore's portable rules, so most portable cases differ or are
+unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
+not read `mors.lore` books. Exit 1 when any case has errors or differences.
+
 **Temporary files.** The test run makes one temporary folder under `$TMPDIR` (else `/tmp`) and points
 `RP_CORE_HOME` and `TMPDIR` inside it, so the homes, sessions and child processes of every test land
 there, and no test touches `~/.rp-core`. The folder is removed when the run ends. If `/tmp` is a small

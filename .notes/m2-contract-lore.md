@@ -63,10 +63,18 @@ No exported name, type or signature was changed. Additions inside the owned file
      scan at or after the window end, so with two messages per turn and cooldown 1 ST may block one turn
      that the core does not.
    - A continue's own fires get `at` = the message index (ST's continue scans one message later).
-10. **Placement ties** keep acceptance order (contract). Exact ST (sort by order descending, stable, then
-    `unshift`) puts equal-order entries in REVERSE acceptance order.
-11. **ignoreBudget text does not count** against later entries (contract). ST adds it to `acceptedContent`,
-    so in ST an ignoreBudget entry eats budget from the entries after it.
+10. **Placement ties: reverse acceptance order**, as in ST (sort by order descending, stable, then
+    `unshift`). `src/lore/place.ts` sorts by `order` ascending, ties `b.i - a.i`, for every place, depth groups
+    and outlets included. Exception: example entries before the chat (`examples_before`) keep acceptance order
+    for equal `order`, sorted by `order` descending (`examplesBefore` in `src/prompt/assemble/lore.ts`), since ST
+    sorts them the other way. *Corrected 2026-12-23:* this item first said acceptance order; the M2 integration
+    changed the code (m2-contract-integrate.md item 2; retired deviation `placement.tie_order` in `docs/LORE-DEVIATIONS.md`).
+11. **ignoreBudget text counts** against later entries, as in ST (`acceptedContent = nextContent` for every
+    accepted entry). In `runLore` (`src/lore/engine.ts`) an ignoreBudget entry skips the budget check, but its
+    text joins the accepted budget text, so it eats budget from the entries after it; it is still admitted after
+    an overflow. *Corrected 2026-12-23:* this item first said the text does not count; the M2 review fix changed
+    the code (m2-contract-fix.md, "lore-ignorebudget-not-counted"; `test/lore/budget.test.ts`; retired deviation
+    `budget.ignore_budget_text` in `docs/LORE-DEVIATIONS.md`).
 12. **Whole-word keys are matched with a loop, not the lookbehind regex in the keys.ts comment:**
     JavaScriptCore (Bun 1.3.14) reads one UTF-16 unit of a surrogate pair inside a lookbehind, so
     `/(?<![\p{L}])a/u.test('\u{10400}a')` is `true` under Bun (V8: `false`). M3's `normalizeTerm` should not
