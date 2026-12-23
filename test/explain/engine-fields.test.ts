@@ -3,7 +3,8 @@
 //
 // D-246: the engine's reporting-only fields for `rp-core explain` — LoreVerdict.via, the group-lost
 // detail.group {name, winner}, LoreRunResult.passes — and the overflowed cut's `left` after an
-// ignoreBudget acceptance. These fields describe decisions; none may change one, so every scenario
+// ignoreBudget acceptance; rev4 (D-290 exception): LoreVerdict.room, the unclamped limit − used that
+// Trace 0.2 rev 2 `cost.left` reports, and `used` without a budget. These fields describe decisions; none may change one, so every scenario
 // here is also run without explain and must give the same fired, cut and used.
 import { describe, expect, test } from 'bun:test';
 import type { LoreEntry } from '../../src/formats/native.ts';
@@ -229,6 +230,8 @@ describe('via on budget cuts', () => {
     expect(verdict(rec, 'gate').fired).toBe(true);
     expect(wv(rec, 'rec')).toEqual({ why: 'budget-cut', via: 'recursion', loop: 1 });
     expect(verdict(rec, 'rec').detail).toEqual({ cost: 21, left: 2 });
+    // Trace cost.left (rev4 room): limit − used = 10 − 7.
+    expect(verdict(rec, 'rec').room).toBe(3);
   });
 
   test('cut after the overflow (never tried): constant, key, secondary', () => {
@@ -289,6 +292,33 @@ describe('via on budget cuts', () => {
     expect(verdict(res, 'b').detail).toEqual({ cost: 21, left: 14 });
     expect(verdict(res, 'tiny').detail).toEqual({ cost: 1, left: 11, overflowed: true });
     expect(res.used).toBe(8);
+    // The room (Trace cost.left, rev4): 20 − 5 and 20 − 8, without detail.left's − 1.
+    expect(verdict(res, 'b').room).toBe(15);
+    expect(verdict(res, 'tiny').room).toBe(12);
+  });
+});
+
+describe('Trace 0.2 rev 2 room and used (explain-only detail, D-290 exception, rev4)', () => {
+  test('the room is not clamped: budget-exempt text past the limit makes it negative', () => {
+    // budget 20: the ignoreBudget entry's 30 x's + '\n' = 31 are charged without a check; 'aaa' is then
+    // tried against a budget already 11 over. detail.left stays clamped at 0.
+    const res = explained([c('free', 'x'.repeat(30), { order: 500, ignoreBudget: true }), c('a', 'aaa', { order: 100 })], [], { budget: 20 });
+    expect(ids(res.fired)).toEqual(['free']);
+    expect(verdict(res, 'a')).toMatchObject({ why: 'budget-cut', detail: { left: 0 }, room: -11 });
+    expect(res.used).toBe(31);
+  });
+
+  test('room only on budget-cut verdicts', () => {
+    const res = explained([c('a', 'aaaa', { order: 400 }), c('b', 'x'.repeat(20), { order: 300 })], [], { budget: 10 });
+    expect(verdict(res, 'a').room).toBeUndefined();
+    expect(verdict(res, 'b').room).toBe(5);
+  });
+
+  test('without a budget, used is the cost of every admitted entry, budget-exempt ones included', () => {
+    const res = explained([c('a', 'aaaa', { order: 400 }), c('free', 'zz', { order: 300, ignoreBudget: true })]);
+    expect(ids(res.fired)).toEqual(['a', 'free']);
+    expect(res.used).toBe('aaaa\nzz\n'.length);
+    expect(res.verdicts?.some((v) => v.room !== undefined)).toBe(false);
   });
 });
 
@@ -343,7 +373,8 @@ describe('passes', () => {
   test('a recursion loop that ran counts even when it woke nothing', () => {
     const res = explained([c('a', 'a text'), entry('k', { keys: ['nowhere'] })]);
     expect(res.passes).toBe(2);
-    // The entry was judged again in that loop: its pass is below `passes`.
+    // The entry was judged again in that loop: the engine's loop is the last one, below `passes`. The
+    // trace says `pass: 0` for no_key_match (Trace 0.2 rev 2 §2; explain/map.ts), not this loop.
     expect(verdict(res, 'k').loop).toBe(1);
   });
 

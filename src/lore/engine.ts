@@ -71,7 +71,8 @@
 //   on a fire (= why) and on a chance / group-lost / budget-cut skip (how that same decision's
 //   activation triggered); detail.group on group-lost (the group whose resolution removed the entry,
 //   the first one met for an entry in several, and the member that won it); result.passes = the
-//   scan loops that ran. None of them feeds back into a decision. 'regex-error' replaces
+//   scan loops that ran; `room` on a budget-cut (explain-only detail, D-290 exception, rev4: the
+//   unclamped limit − used for Trace `cost.left`). None of them feeds back into a decision. 'regex-error' replaces
 //   'no-key-match' / 'secondary-logic' when a key of the entry failed to compile (the likely
 //   cause); the other reasons stand, with regexErrors listed. 'exclude-recursion'
 //   is said only when a recursion loop ran and its text would have woken the entry.
@@ -237,6 +238,14 @@ export interface LoreVerdict {
    * every other verdict. Never empty.
    */
   wokenBy?: { book: string; id: string }[];
+  /**
+   * Explain-only detail (D-290 exception, rev4): on a budget-cut verdict, the room of the budget when
+   * the entry was tried (an overflowed one: when its turn came), limit − used, NOT clamped: it is
+   * negative once budget-exempt (ignoreBudget) text went past the limit. Trace 0.2 rev 2 §2
+   * `cost.left` (reading R4-18: "room" = limit − used, as the worked example has it, not
+   * `detail.left`'s limit − used − 1). No decision reads it; `detail.left` is unchanged.
+   */
+  room?: number;
 }
 
 export interface LoreRunResult {
@@ -355,11 +364,12 @@ export function runLore(input: LoreRunInput): LoreRunResult {
     why: LoreVerdict['why'],
     loop: number,
     matched: string[],
-    more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason; woken?: { book: string; id: string }[] } = {},
+    more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason; woken?: { book: string; id: string }[]; room?: number } = {},
   ): void => {
     if (!explain) return;
     const v: LoreVerdict = { book: it.book, id: it.entry.id, fired, why, matched, loop, tokens: more.tokens ?? raw(it) };
     if (more.via !== undefined) v.via = more.via;
+    if (more.room !== undefined) v.room = more.room;
     if (more.woken !== undefined && more.woken.length > 0) v.wokenBy = more.woken;
     if (input.rawCount) v.rawTokens = input.rawCount(more.text ?? it.entry.content);
     if (it.entry.title !== undefined) v.title = it.entry.title;
@@ -609,7 +619,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         // to `pending`), so under explain the accepted text is counted afresh and `left` is the room
         // now. No decision reads exact/pending after the overflow, and the final `used` is the same count.
         const usedThen = explain ? usedNow() : exact;
-        judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: tokens, left: Math.max(0, input.budget - usedThen - 1), overflowed: true }, via: a.why, woken: a.woken });
+        judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: tokens, left: Math.max(0, input.budget - usedThen - 1), overflowed: true }, via: a.why, woken: a.woken, room: input.budget - usedThen });
         continue;
       }
       let rolled: number | undefined;
@@ -646,7 +656,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
               const before = usedNow();
               overflow = true;
               cut.push(hit);
-              judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text, via: a.why, woken: a.woken });
+              judge(it, false, 'budget-cut', loop, a.matched, { tokens, detail: { cost: total - before, left: Math.max(0, input.budget - before - 1) }, text, via: a.why, woken: a.woken, room: input.budget - before });
               continue;
             }
             exact = total;

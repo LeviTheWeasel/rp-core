@@ -226,8 +226,9 @@ export function genTrace(o: GenOptions = {}): TraceDocument {
       fired.push({ i, d: full, anchor });
     };
     const base = (i: number): TraceDecision => ({ ref: ref(i), ...title(i), result: 'stopped' });
-    const noMatch = (i: number, pass = 0): void => {
-      decisions[i] = { ...base(i), stopped_at: 'match', reason: 'no_key_match', pass };
+    // Trace 0.2 rev 2 §2: "On `no_key_match`, `pass` is 0", also for an entry looked at again in a later pass.
+    const noMatch = (i: number): void => {
+      decisions[i] = { ...base(i), stopped_at: 'match', reason: 'no_key_match', pass: 0 };
     };
     const pick = (keys: string[]): string[] => (rand() < 0.3 && keys.length > 1 ? keys.slice(0, 2) : [keys[Math.floor(rand() * keys.length)]!]);
     const rainWins = rand() < 0.7;
@@ -334,13 +335,13 @@ export function genTrace(o: GenOptions = {}): TraceDocument {
       const kind = kindOf(i);
       if (kind.k === 'keeper') {
         if (rand() < 0.6) decisions[i] = { ...base(i), stopped_at: 'match', reason: 'exclude_recursion', matched_keys: ['light'], pass: 1 };
-        else noMatch(i, 1);
+        else noMatch(i);
         continue;
       }
       if (kind.k !== 'recursion') continue;
       const waker = decisions[kind.by];
       if (waker?.result !== 'delivered' || rand() >= kind.p) {
-        noMatch(i, 1);
+        noMatch(i);
         continue;
       }
       admit(i, { ...base(i), via: 'recursion', matched_keys: kind.keys, pass: 1, woken_by: [ref(kind.by)] }, kind.cost + Math.floor(rand() * 200), DEEP);

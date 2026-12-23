@@ -306,7 +306,9 @@ export const REASON_WORDS: Record<TraceReason, ReasonWords> = {
     sentence: (d) => {
       const c = d.cost;
       if (c === undefined) return "didn't fit the lore budget";
-      return c.left !== undefined ? `didn't fit: needs ${count(c.units)}, ${count(c.left)} left` : `didn't fit: needs ${count(c.units)}`;
+      if (c.left === undefined) return `didn't fit: needs ${count(c.units)}`;
+      // Trace 0.2 rev 2 §2: `left` can be negative (budget-exempt text is charged without a check).
+      return c.left < 0 ? `didn't fit: needs ${count(c.units)}, the budget was already ${count(-c.left)} over` : `didn't fit: needs ${count(c.units)}, ${count(c.left)} left`;
     },
   },
   budget_overflowed: {

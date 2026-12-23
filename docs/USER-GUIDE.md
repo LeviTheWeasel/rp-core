@@ -1071,7 +1071,7 @@ CHANGES  (replies where something changed; unchanged replies are not listed)
        ✓ Beacon keeper: the chat mentioned «beacon»
   t8   ✓ The mill: the chat mentioned «mill»
        ✓ The cove: pulled in by another entry: «cove» in The mill
-       ✗ Tide tables: didn't fit: needs 320, 287 left
+       ✗ Tide tables: didn't fit: needs 320, 288 left
   t10  ✓ Storm: the chat mentioned «storm»
        ✗ Beacon: not mentioned in the last 2 messages
        ✗ Beacon keeper: not mentioned in the last 2 messages
@@ -1089,7 +1089,7 @@ CHANGES  (replies where something changed; unchanged replies are not listed)
        ✗ The Gull: not mentioned in the last 2 messages
        ✗ Beacon: not mentioned in the last 2 messages
        ✗ Beacon keeper: not mentioned in the last 2 messages
-       ✗ Tide tables: didn't fit: needs 320, 306 left
+       ✗ Tide tables: didn't fit: needs 320, 307 left
   t24  ✗ The cove: not mentioned in the last 2 messages
 ```
 
@@ -1134,7 +1134,7 @@ t8 · 5 sent, 8 not
 Changed since the previous reply (t6)
   ✓ The mill       the chat mentioned «mill»
   ✓ The cove       pulled in by another entry: «cove» in The mill
-  ✗ Tide tables    didn't fit: needs 320, 287 left
+  ✗ Tide tables    didn't fit: needs 320, 288 left
 
 Sent (5)
   Harbor Town     69  before the character  always on
@@ -1150,7 +1150,7 @@ Not sent (8)
   Ghosts         not mentioned in the last 2 messages
   Hidden door    not mentioned in the last 2 messages
   Smugglers      not mentioned in the last 2 messages
-  Tide tables    didn't fit: needs 320, 287 left
+  Tide tables    didn't fit: needs 320, 288 left
   Fish market    switched off
 Budget: 224 of 512 tokens, full: some entries did not fit.
 ```
@@ -1160,7 +1160,7 @@ Budget: 224 of 512 tokens, full: some entries did not fit.
   mill" (recursion, with the entry whose text woke it), "still active from an earlier reply" (sticky).
 - **Why it stopped:** "not mentioned in the last 2 messages" (the scan depth), "its group «weather»
   picked Rain instead", "random roll said no this time (rolled 31 %, needed under 30 %)", "didn't fit: needs
-  320, 287 left", "switched off", "fired, but your preset never places «secrets»", and so on. An entry that fired into an outlet the preset never
+  320, 288 left", "switched off", "fired, but your preset never places «secrets»", and so on. An entry that fired into an outlet the preset never
   places still starts its sticky and cooldown, as in SillyTavern.
 - More than 8 entries not sent for the same short reason fold into one line.
 - The last line is how much of the lore budget the answer used.
@@ -1193,9 +1193,9 @@ outcome (every way of being sent is one outcome, so the lines show the gaps):
 $ rp-core explain --report harbor-trace.json --entry harbor:9
 Tide tables · Harbor · sent on 8 of 12 replies
   t2–t6    sent every reply (mentioned 2 ×, pulled in 1 ×); pulled in by Harbor Town
-  t8–t10   didn't fit (needs 320; 287–297 left)
+  t8–t10   didn't fit (needs 320; 288–298 left)
   t12–t20  sent every reply (mentioned 3 ×, pulled in 2 ×); pulled in by Harbor Town
-  t22–t24  didn't fit (needs 320; 306–316 left)
+  t22–t24  didn't fit (needs 320; 307–317 left)
 ```
 
 The entry whose text woke it is named by the title the whole run gives it, live and with `--report`
@@ -1286,7 +1286,7 @@ A decision from the turn view above:
 $ rp-core explain --report harbor-trace.json --turn 8 --json | jq '.turns[0].entries[] | select(.title == "Tide tables")'
 {
   "cost": {
-    "left": 287,
+    "left": 288,
     "units": 320
   },
   "matched_keys": [
@@ -1340,7 +1340,7 @@ t8 · 5 sent, 8 not
 Changed since the previous reply (t6)
   ✓ «Harbor» #1   the chat mentioned one of its keys
   ✓ «Harbor» #10  pulled in by «Harbor» #1
-  ✗ «Harbor» #9   didn't fit: needs 320, 287 left
+  ✗ «Harbor» #9   didn't fit: needs 320, 288 left
 
 Sent (5)
   «Harbor» #0    69  before the character  always on
@@ -1356,7 +1356,7 @@ Not sent (8)
   «Harbor» #6   not mentioned in the last 2 messages
   «Harbor» #7   not mentioned in the last 2 messages
   «Harbor» #8   not mentioned in the last 2 messages
-  «Harbor» #9   didn't fit: needs 320, 287 left
+  «Harbor» #9   didn't fit: needs 320, 288 left
   «Harbor» #11  switched off
 Budget: 224 of 512 tokens, full: some entries did not fit.
 ```

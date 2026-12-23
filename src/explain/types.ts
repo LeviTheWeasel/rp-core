@@ -162,7 +162,7 @@ export interface TraceGroup {
 
 export interface TraceDecisionCost {
   units: number;
-  /** Room left when the entry was tried. */
+  /** The budget's room when the entry was tried: limit − used, negative after budget-exempt text (Trace 0.2 rev 2 §2). */
   left?: number;
 }
 
@@ -197,7 +197,9 @@ export interface TraceDecision {
   reason?: TraceReason;
   /** Required once the entry passed match. */
   via?: TraceVia;
+  /** The matched primary keys as written, in book order, each once; no secondary keys (Trace 0.2 rev 2 §2). */
   matched_keys?: string[];
+  /** The scan pass, from 0 (the direct scan); 0 on no_key_match (Trace 0.2 rev 2 §2). */
   pass?: number;
   roll?: TraceRoll;
   group?: TraceGroup;
@@ -209,7 +211,10 @@ export interface TraceDecision {
   /** Only with run.includes_text. */
   text?: string;
   policy_notes?: TracePolicyNote[];
-  /** Only with via recursion (or tag): the entries accepted earlier whose text woke this one. At least one. */
+  /**
+   * Only with via recursion (or tag): the entries selected in an earlier pass whose text woke this one
+   * (under rp-core's policy only admitted entries feed recursion, so these were accepted). At least one.
+   */
   woken_by?: TraceRef[];
 }
 

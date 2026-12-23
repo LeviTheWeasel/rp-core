@@ -507,6 +507,8 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
       ...(h && outlet === undefined && h.text !== '' && !isNote(h.entry.position) && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
       ...(noteOut ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}`, requested: { anchor: morsSlot(h.entry.position) as 'author_note_top' | 'author_note_bottom' } } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
+      // Trace 0.2 rev 2 §2: matched_keys lists primary keys (triggers, then keys) only.
+      ...(m.entryOf.get(k) !== undefined ? { primaryKeys: m.entryOf.get(k)!.keys } : {}),
     });
     const out: Obj = { entry: refStr(d.ref), result: d.result };
     if (d.stopped_at) out.stage = d.stopped_at;

@@ -63,6 +63,14 @@ export interface DecisionContext {
   delivery?: number;
   /** The anchor its position asks for (anchorOfPosition, with the author's note depth and role). */
   requested?: TraceAnchor;
+  /**
+   * The entry's primary keys as written (its `keys`, in book order). Trace 0.2 rev 2 §2: `matched_keys`
+   * lists only matched primary keys, each once; the engine's `matched` also holds the secondary keys
+   * of a passed secondary filter, so this list picks the primary ones out (a key listed both as
+   * primary and secondary matched as primary: it is the same text under the same options). Without
+   * it the engine's list is only deduplicated.
+   */
+  primaryKeys?: readonly string[];
 }
 
 /** The position of the author's note insert, for the anchors of note_before / note_after entries. */
@@ -136,24 +144,26 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
     case 'cooldown':
       return { ...base, stopped_at: 'eligibility', reason: 'cooldown', ...timer('cooldown_left', v.detail?.remaining) };
     case 'no-key-match':
-      return withErrors(
-        { ...base, stopped_at: 'match', reason: v.detail?.recursionLimit !== undefined ? 'recursion_limit' : 'no_key_match', ...matchFacts(v) },
-        v,
-      );
+      // Trace 0.2 rev 2 §2: "On `no_key_match`, `pass` is 0", whatever loop re-judged the entry last
+      // (the engine's `loop` stays its own: the last loop it was judged in). recursion_limit keeps the
+      // loop that would have run.
+      return v.detail?.recursionLimit !== undefined
+        ? withErrors({ ...base, stopped_at: 'match', reason: 'recursion_limit', ...matchFacts(v, ctx) }, v)
+        : withErrors({ ...base, stopped_at: 'match', reason: 'no_key_match', ...matchFacts(v, ctx), pass: 0 }, v);
     case 'secondary-logic':
-      return withErrors({ ...base, stopped_at: 'match', reason: 'secondary_logic', ...matchFacts(v) }, v);
+      return withErrors({ ...base, stopped_at: 'match', reason: 'secondary_logic', ...matchFacts(v, ctx) }, v);
     case 'regex-error':
-      return withErrors({ ...base, stopped_at: 'match', reason: 'regex_error', ...matchFacts(v) }, v);
+      return withErrors({ ...base, stopped_at: 'match', reason: 'regex_error', ...matchFacts(v, ctx) }, v);
     case 'exclude-recursion':
-      return withErrors({ ...base, stopped_at: 'match', reason: 'exclude_recursion', ...matchFacts(v) }, v);
+      return withErrors({ ...base, stopped_at: 'match', reason: 'exclude_recursion', ...matchFacts(v, ctx) }, v);
     case 'chance':
       return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'chance', ...afterMatch(v), ...rollOf(v) },
+        { ...base, stopped_at: 'selection', reason: 'chance', ...afterMatch(v, ctx), ...rollOf(v) },
         v,
       );
     case 'group-lost':
       return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'group_lost', ...afterMatch(v), ...groupOf(v) },
+        { ...base, stopped_at: 'selection', reason: 'group_lost', ...afterMatch(v, ctx), ...groupOf(v) },
         v,
       );
     case 'budget-cut':
@@ -162,10 +172,13 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
           ...base,
           stopped_at: 'admission',
           reason: v.detail?.overflowed ? 'budget_overflowed' : 'budget_cut',
-          ...afterMatch(v),
+          ...afterMatch(v, ctx),
+          // Trace 0.2 rev 2 §2 `left`: the room of the budget, limit − used, negative when budget-exempt
+          // text went past the limit (R4-18). From the engine's explain-only `room`, never from
+          // `detail.left` (clamped at 0 and one less: the most an entry could still add).
           cost: {
             units: v.detail?.cost ?? v.tokens,
-            ...(v.detail?.left !== undefined ? { left: v.detail.left } : {}),
+            ...(v.room !== undefined ? { left: v.room } : {}),
           },
         },
         v,
@@ -186,7 +199,7 @@ function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx:
   const common: TraceDecision = {
     ...base,
     via: why === 'key' ? keyVia(v) : why,
-    ...matchFacts(v),
+    ...matchFacts(v, ctx),
     ...rollOf(v),
     ...(why === 'sticky' ? timer('sticky_left', v.detail?.remaining) : {}),
     cost: { units: v.tokens },
@@ -229,14 +242,25 @@ function requestedFromUnsent(unsent: string | undefined): TraceAnchor | undefine
 }
 
 /** via, matched_keys, pass and woken_by of a stop after match (selection, admission). */
-function afterMatch(v: ExplainVerdict): Pick<TraceDecision, 'via' | 'matched_keys' | 'pass' | 'woken_by'> {
+function afterMatch(v: ExplainVerdict, ctx: DecisionContext): Pick<TraceDecision, 'via' | 'matched_keys' | 'pass' | 'woken_by'> {
   const via = viaOf(v);
-  return { via, ...matchFacts(v), ...wokenBy(v, via) };
+  return { via, ...matchFacts(v, ctx), ...wokenBy(v, via) };
 }
 
-/** matched_keys and pass for every entry that reached matching (the example omits both at eligibility). */
-function matchFacts(v: ExplainVerdict): { matched_keys: string[]; pass: number } {
-  return { matched_keys: [...v.matched], pass: v.loop };
+/**
+ * matched_keys and pass for every entry that reached matching (the example omits both at eligibility).
+ * Trace 0.2 rev 2 §2: matched_keys lists the matched primary keys as written, in book order, each
+ * once; secondary keys are not listed (DecisionContext.primaryKeys picks them out). The engine lists
+ * them in key order, so keeping the first occurrence keeps book order.
+ */
+function matchFacts(v: ExplainVerdict, ctx: DecisionContext): { matched_keys: string[]; pass: number } {
+  return { matched_keys: matchedPrimary(v.matched, ctx.primaryKeys), pass: v.loop };
+}
+
+/** The matched keys that are primary keys of the entry (all of them without the list), once each. */
+function matchedPrimary(matched: readonly string[], primaryKeys?: readonly string[]): string[] {
+  const primary = primaryKeys === undefined ? undefined : new Set(primaryKeys);
+  return [...new Set(primary === undefined ? matched : matched.filter((k) => primary.has(k)))];
 }
 
 /**

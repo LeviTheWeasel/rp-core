@@ -128,6 +128,9 @@ describe('sentences carry the numbers and data, and hide data with --no-titles',
   test('the spec table wording', () => {
     const c = ctx(false);
     expect(REASON_WORDS.budget_cut.sentence(FULL, c)).toBe("didn't fit: needs 1 302, 467 left");
+    // Trace 0.2 rev 2 §2: left can be negative (budget-exempt text is charged without a check).
+    expect(REASON_WORDS.budget_cut.sentence({ ...FULL, cost: { units: 20, left: -1500 } }, c)).toBe("didn't fit: needs 20, the budget was already 1 500 over");
+    expect(REASON_WORDS.budget_cut.sentence({ ...FULL, cost: { units: 20, left: 0 } }, c)).toBe("didn't fit: needs 20, 0 left");
     expect(REASON_WORDS.chance.sentence(FULL, c)).toBe('random roll said no this time (rolled 62 %, needed under 50 %)');
     expect(REASON_WORDS.chance.sentence({ ...FULL, roll: { value: 0.302, needed: 0.3 } }, c)).toBe('random roll said no this time (rolled 30.2 %, needed under 30.0 %)');
     expect(REASON_WORDS.chance.sentence(MINIMAL, c)).toBe('no roll: its chance is 0');

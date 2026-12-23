@@ -24,7 +24,7 @@ import { canonicalTrace } from '../../src/explain/canonical.ts';
 import { selectEntry, withoutTitles } from '../../src/explain/output.ts';
 import { traceProducer } from '../../src/explain/producer.ts';
 import type { TraceBook, TraceDecision, TraceRun, TraceTurn } from '../../src/explain/types.ts';
-import { entryLabel } from '../../src/lore/engine.ts';
+import { entryLabel, runLore } from '../../src/lore/engine.ts';
 import { assemble, budgetUnits, type AssembleInput, type AssembleResult } from '../../src/prompt/assemble.ts';
 import { loreSources } from '../../src/prompt/assemble/lore.ts';
 import { CHARS_COUNTER } from '../../src/prompt/tokens.ts';
@@ -125,6 +125,8 @@ describe('buildTraceTurn', () => {
     expect(lost).toHaveLength(1);
     expect(lost[0]).toMatchObject({ stopped_at: 'selection', reason: 'group_lost', group: { name: 'weather' } });
     expect(byId(t, 'huge')).toMatchObject({ result: 'stopped', stopped_at: 'admission', reason: 'budget_cut', via: 'constant' });
+    // Trace 0.2 rev 2 §2: left is the room when it was tried, limit − used (huge is tried last, so used is final).
+    expect(byId(t, 'huge').cost?.left).toBe(asm.trace.lore.budget - asm.loreUse!.used);
     expect(t.budget).toMatchObject({ limit: asm.trace.lore.budget, used: asm.loreUse!.used, overflowed: true });
     expect(t.passes).toBe(asm.lorePasses!);
     expect(t.seed).toBe('42');
@@ -483,5 +485,76 @@ describe('mergeBooks', () => {
   test('the notes book has no revision and no entry count', () => {
     const books = traceBooks([{ key: '@notes', book: { name: 'notes', entries: [always('n1')] } }], { '@notes': 'abcdabcdabcdabcd' });
     expect(books).toEqual([{ binding: '@notes', name: 'notes', scope: 'other', settings: { scan_depth: 2, recursion: true } }]);
+  });
+});
+
+describe('Trace 0.2 rev 2 field rules, from a real engine run', () => {
+  /** A trace turn straight from runLore (no request: delivered entries count as dropped, which is beside the point). */
+  function engineTurn(entries: LoreEntry[], scan: string[], budget: number): TraceTurn {
+    const sources = [{ key: 'b', book: { name: 'b', entries } }];
+    const r = runLore({ sources, scan, chatLength: 1, fires: [], seed: 1, budget, count: (t) => t.length, expand: (_k, c) => c, explain: true });
+    const t = buildTraceTurn({
+      index: 1,
+      chatLength: 1,
+      generation: 'normal',
+      seed: 1,
+      sources,
+      verdicts: r.verdicts ?? [],
+      ...(r.passes !== undefined ? { passes: r.passes } : {}),
+      fired: r.fired,
+      destinations: [],
+      srcs: [],
+      note: { depth: 4, role: 'system' },
+      budget: { limit: budget, used: r.used },
+      units: (text) => text.length,
+      withText: false,
+    });
+    expect(validateTrace(docOf([t], traceBooks(sources)))).toEqual([]);
+    return t;
+  }
+
+  const lore: LoreEntry[] = [
+    always('gate', { content: 'a lamp', order: 900 }),
+    entry('rec', { keys: ['lamp'], content: 'r', order: 800 }),
+    entry('sec', { keys: ['dragon', 'wyrm', 'dragon'], secondary: ['cave'], content: 's', order: 700 }),
+    always('rain', { groups: ['weather'], content: 'w', order: 600 }),
+    always('storm', { groups: ['weather'], content: 'w', order: 600 }),
+    entry('fog', { keys: ['fog'], order: 500 }),
+    always('free', { content: 'zz', ignoreBudget: true, order: 400 }),
+  ];
+
+  test('matched_keys: the matched primary keys once each, no secondary key; no_key_match has pass 0 though looked at again', () => {
+    const t = engineTurn(lore, ['Levi: a dragon in the cave'], Infinity);
+    expect(byId(t, 'sec')).toMatchObject({ via: 'secondary', matched_keys: ['dragon'] });
+    // fog was looked at in the recursion pass too (the engine's loop is 1); the trace says pass 0.
+    expect(t.passes).toBeGreaterThan(1);
+    expect(byId(t, 'fog')).toMatchObject({ stopped_at: 'match', reason: 'no_key_match', matched_keys: [], pass: 0 });
+  });
+
+  test('woken_by names the entry whose text woke a recursion activation; group.name is the bare name as written', () => {
+    const t = engineTurn(lore, ['Levi: hello'], Infinity);
+    expect(byId(t, 'rec')).toMatchObject({ via: 'recursion', matched_keys: ['lamp'], pass: 1, woken_by: [{ binding: 'b', entry: 'gate' }] });
+    const lost = [byId(t, 'rain'), byId(t, 'storm')].find((d) => d.reason === 'group_lost');
+    expect(lost?.group?.name).toBe('weather');
+  });
+
+  test('budget without a merged budget: limit null, used = every admitted entry, budget-exempt ones included', () => {
+    const t = engineTurn(lore, ['Levi: hello'], Infinity);
+    // gate 'a lamp', rec 'r', the group winner 'w', free 'zz', each with its '\n'.
+    expect(t.budget).toEqual({ limit: null, used: 'a lamp\nr\nw\nzz\n'.length, overflowed: false });
+  });
+
+  test('cost.left is the room, limit − used, and goes negative after budget-exempt text', () => {
+    // budget 11: free 'zz\n' (3) and gate 'a lamp\n' (7) are accepted → used 10; rec 'r\n' is tried with room 1
+    // (the strict check 12 < 11 fails; detail.left, the most that could still be added, is 0).
+    const t = engineTurn(
+      [always('free', { content: 'zz', ignoreBudget: true, order: 900 }), always('gate', { content: 'a lamp', order: 800 }), entry('rec', { keys: ['lamp'], content: 'r', order: 700 })],
+      ['Levi: hello'],
+      11,
+    );
+    expect(byId(t, 'rec')).toMatchObject({ reason: 'budget_cut', cost: { units: 2, left: 1 } });
+    expect(t.budget).toEqual({ limit: 11, used: 10, overflowed: true });
+    const over = engineTurn([always('free', { content: 'x'.repeat(30), ignoreBudget: true, order: 900 }), always('a', { content: 'aaa', order: 100 })], [], 20);
+    expect(byId(over, 'a')).toMatchObject({ reason: 'budget_cut', cost: { units: 4, left: -11 } });
   });
 });

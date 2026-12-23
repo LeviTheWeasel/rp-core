@@ -56,7 +56,7 @@ const CASES: Record<LoreFireReason | LoreSkipReason, { v: LoreVerdict; ctx?: Dec
     want: { result: 'stopped', stage: 'selection', reason: 'chance', via: 'key' },
   },
   'budget-cut': {
-    v: verdict('budget-cut', { via: 'constant', detail: { cost: 211, left: 36 } }),
+    v: verdict('budget-cut', { via: 'constant', detail: { cost: 211, left: 35 }, room: 36 }),
     want: { result: 'stopped', stage: 'admission', reason: 'budget_cut', via: 'constant' },
   },
   'exclude-recursion': { v: verdict('exclude-recursion', { matched: ['wheel'], loop: 1 }), want: { result: 'stopped', stage: 'match', reason: 'exclude_recursion' } },
@@ -152,6 +152,37 @@ describe('details', () => {
     expect(d.via).toBeUndefined();
   });
 
+  test('Trace 0.2 rev 2 §2: no_key_match has pass 0, whatever loop judged it last; recursion_limit keeps its loop', () => {
+    const d = mapVerdict(verdict('no-key-match', { loop: 2 }));
+    expect(d).toEqual({ ref: { binding: 'lib-harbor', entry: 'mill' }, title: 'The Old Mill', result: 'stopped', stopped_at: 'match', reason: 'no_key_match', matched_keys: [], pass: 0 });
+    expect(validateTrace(doc(d))).toEqual([]);
+    // Other match stops keep the engine's loop (the text gives no rule for them; rp-core keeps the last loop).
+    expect(mapVerdict(verdict('secondary-logic', { matched: ['mill'], loop: 2 })).pass).toBe(2);
+    expect(mapVerdict(verdict('exclude-recursion', { matched: ['wheel'], loop: 1 })).pass).toBe(1);
+  });
+
+  test('Trace 0.2 rev 2 §2 matched_keys: the matched primary keys as written, in book order, each once', () => {
+    const primaryKeys = ['mill', 'wheel', 'mill'];
+    // A secondary activation: the engine lists primary then secondary keys; only the primary ones stay.
+    const sec = mapVerdict(verdict('secondary', { matched: ['mill', 'night'] }), { delivery: 0, primaryKeys });
+    expect(sec.matched_keys).toEqual(['mill']);
+    // A key listed twice is listed once (first occurrence, so book order holds).
+    expect(mapVerdict(verdict('key', { matched: ['wheel', 'mill', 'mill'] }), { delivery: 0, primaryKeys }).matched_keys).toEqual(['wheel', 'mill']);
+    // A key both primary and secondary matched as primary (same text, same options): listed.
+    expect(mapVerdict(verdict('secondary', { matched: ['mill', 'mill'] }), { delivery: 0, primaryKeys: ['mill'] }).matched_keys).toEqual(['mill']);
+    // After-match stops and match stops alike.
+    for (const v of [
+      verdict('chance', { via: 'secondary', matched: ['mill', 'night'], detail: { needed: 0 } }),
+      verdict('group-lost', { via: 'secondary', matched: ['mill', 'night'] }),
+      verdict('budget-cut', { via: 'secondary', matched: ['mill', 'night'], detail: { cost: 9, left: 0 }, room: 1 }),
+      verdict('exclude-recursion', { matched: ['mill', 'night'], loop: 1 }),
+    ]) expect([v.why, mapVerdict(v, { primaryKeys }).matched_keys]).toEqual([v.why, ['mill']]);
+    // Constant and sticky candidates list none.
+    expect(mapVerdict(verdict('constant'), { delivery: 0, primaryKeys }).matched_keys).toEqual([]);
+    // Without the entry's keys, the engine's list is only deduplicated.
+    expect(mapVerdict(verdict('key', { matched: ['mill', 'mill'] }), { delivery: 0 }).matched_keys).toEqual(['mill']);
+  });
+
   test('regex errors ride on the decision', () => {
     expect(mapVerdict(verdict('regex-error', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['/(?<=a)b/']);
     expect(mapVerdict(verdict('key', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['/(?<=a)b/']);
@@ -174,16 +205,27 @@ describe('details', () => {
   });
 
   test('budget: cut (tried) vs overflowed (never tried); cost = detail.cost, else the entry tokens', () => {
-    expect(mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 211, left: 36 } }))).toMatchObject({
+    expect(mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 211, left: 35 }, room: 36 }))).toMatchObject({
       stopped_at: 'admission',
       reason: 'budget_cut',
       cost: { units: 211, left: 36 },
     });
-    expect(mapVerdict(verdict('budget-cut', { via: 'key', detail: { cost: 20, left: 36, overflowed: true } }))).toMatchObject({
+    expect(mapVerdict(verdict('budget-cut', { via: 'key', detail: { cost: 20, left: 35, overflowed: true }, room: 36 }))).toMatchObject({
       reason: 'budget_overflowed',
       cost: { units: 20, left: 36 },
     });
     expect(mapVerdict(verdict('budget-cut', { via: 'key', tokens: 9 })).cost).toEqual({ units: 9 });
+  });
+
+  test('Trace 0.2 rev 2 §2 cost.left: the room, limit − used, from the explain-only room, never the clamped detail.left', () => {
+    // The worked example: limit 120, used 84 → left 36 (detail.left, the most that could still be added, is 35).
+    expect(mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 210, left: 35 }, room: 36 })).cost).toEqual({ units: 210, left: 36 });
+    // Negative once budget-exempt text went past the limit (detail.left says 0); it still validates.
+    const over = mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 7, left: 0 }, room: -5 }));
+    expect(over.cost).toEqual({ units: 7, left: -5 });
+    expect(validateTrace(doc(over))).toEqual([]);
+    // Without room (a hand-made verdict), no left: detail.left is a different quantity.
+    expect(mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 7, left: 3 } })).cost).toEqual({ units: 7 });
   });
 
   test('via after match comes from D-246 via; without it, a fallback guess keeps the decision valid', () => {

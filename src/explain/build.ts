@@ -172,6 +172,7 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
         ...(text === '' ? { emptyText: true } : {}),
         ...(landed !== undefined ? { deliveries: landed } : {}),
         requested: anchorOfPosition(entry.position, input.note),
+        primaryKeys: entry.keys,
       });
       if (input.withText && (d.result === 'delivered' || d.result === 'fired_empty')) d.text = text ?? '';
       decisions.push(d);
