@@ -6,6 +6,10 @@ MORS `main` `ff1831c` (spec commit `5a435d8`; Lore spec sha256 `ce9d6b8c…`, Lo
 ARCHITECTURE: revision 26, §10.7, §10.8, D-300…D-305, question 35. The feedback is `feedback/lore-0.1-rev2-notes.md`
 (Lore and Trace) and `feedback/preset-0.1-rev4-notes.md` (Preset); readings are labelled `R4-n` in code and tests.
 
+**Superseded in part (rev5, 2026-12-23):** `.notes/mors-rev5-decisions.md` (D-307…D-313) supersedes R4-7, R4-19,
+`floorProduct` and the "Reported only" list below; R4-16 and the other readings the revision 5 texts state are text
+now (R4-5 keeps its label). The marks below say which.
+
 **Rulings note.** The rulings were written before building, from six reader maps (Lore static, Lore run, Preset,
 Trace, the whole diff, fixtures) and a critic's pass over them, whose corrections won where they disagreed (the
 product walk must fold a closed group into its parent; re2js is not a stand-in for the product rule because it drops
@@ -25,7 +29,10 @@ input, not relabelled afterwards). Inputs kept outside the repository; this file
   slots (rp-core follows §5.1/§6.8), the empty-match SHOULD lint (no warning), `pass` of `secondary_logic` /
   `regex_error` under native policies, FORMAT `budget_used` vs Trace `budget.used`, `at_depth` as an ordinary slot,
   `exclude_recursion` vs `recursion_limit`, "could be woken", `budget.limit` without tokens, which history the lore
-  chat is, policy-optional vs required under `portable`.
+  chat is, policy-optional vs required under `portable`. *[Superseded by D-307 (rev5): the revision 3/5 texts decide
+  every item of this list; rp-core now builds the keyword suppression, `regex_errors` exclusivity, the `profile`
+  path, the `state.replay` path, the Keyword slot fallback, the `empty_match` lint, the `at_depth` rule, exclude vs
+  limit, "could be woken" and the portable claims; the rest is reported again in the rev5 notes.]*
   **Engine boundary (D-290, exception).** The ST-mode lore engine keeps its behaviour and its tests unchanged. One
   reporting-only field was added, labelled "explain-only detail (D-290 exception, rev4)": the verdict's `room`
   (limit − used, unclamped) for Trace `cost.left`. `matched_keys` is computed in `src/explain/map.ts`.
@@ -34,7 +41,7 @@ input, not relabelled afterwards). Inputs kept outside the repository; this file
   checks the keyword set against the union of both schemas), §3.1 checks, §3.2 reserved names, §6.8 lints, regex
   triggers through the `matches()` rules and the shared product helper. Readings: R4-4 (an unbound book takes no part,
   no decisions), R4-5 (parents over every id as written; `parent_cycle` per entry on a cycle), R4-6 (one finding per
-  entry and check), R4-7 (`<binding>/#<index>`), R4-8 (effective select: first member valid apart from
+  entry and check), R4-7 (`<binding>/#<index>`; *superseded by L2-8 and R5-6, rev5*), R4-8 (effective select: first member valid apart from
   `zero_weights`), R4-9 (`group_select` per differing member), R4-10 (disabled + invalid = invalid), R4-11 (a repeated
   flag fails `regex_pattern`, the pattern in `regex_errors`). The adapter runs it for `portable` cases only, before
   mapping: unbound books leave; invalid entries leave the engine input and get `{stopped, eligibility, invalid}` (+
@@ -49,7 +56,7 @@ input, not relabelled afterwards). Inputs kept outside the repository; this file
   group's value reaches its parent), unbraced quantifiers transparent, `{0}` counts as 1, single-number check first,
   one error per literal (R4-15), literal → `logic.parse`, computed → `false` + `logic.type`; `size` on the output form
   (D-5); a find made only of tags whose output tags all give "" does nothing, replace tags not evaluated, not applied
-  (R4-16, the text, narrower than the brief); load-time `block.depth_without_history` needs a valid history block,
+  (R4-16, the text, narrower than the brief; *rev5: §10.2/§10.3 state it, P4-11*); load-time `block.depth_without_history` needs a valid history block,
   once per block, a switch once, invalid depth blocks count (R4-17); end-of-input positions ignore trailing whitespace
   (P3-11); a continue's stored/display read `state_after` (P3-3); E1–E3 typed, accepted, preserved, never change the
   messages; P63-12: drop set before the prompt transforms, dropped entries not transformed, `lore:<index>` refs keep
@@ -79,8 +86,9 @@ input, not relabelled afterwards). Inputs kept outside the repository; this file
   the parser marks the §7.8 rule errors (`rule: true`), so a unit with only those still counts toward the profiles;
   case decisions keep `placement.requested` as the entry's own slot and drop the delivery index (D4-16); portable
   `delay` stops are reported as `window`, `PORTABLE_CAPABILITIES` claims `reason.window` (D4-15); a merged
-  `context_fraction` room takes the decimal product (`floorProduct`, L2-41); budget words explain an exact-fit cut;
-  lints only on valid entries (new reading R4-19, L2-39); comments for R4-11 (`gg`) and the sources reason; the
+  `context_fraction` room takes the decimal product (`floorProduct`, L2-41; *superseded by rev5: the IEEE-754 double
+  product, `floorProduct` removed, D-308*); budget words explain an exact-fit cut;
+  lints only on valid entries (new reading R4-19, L2-39; *superseded by rev5: lints on invalid entries too, D-308*); comments for R4-11 (`gg`) and the sources reason; the
   VENDOR.md template copies the Lore schema too. Fixtures (MORS `bc34d6a`): settled readings moved into
   descriptions, `lore-unsupported-01` without `requires`, the passes reading's other outcome, the roll row's seed
   note, a control in `brine-dropped-01`; re-vendored per file. Notes: D4-7 of the Preset notes is D4-14 (the Lore

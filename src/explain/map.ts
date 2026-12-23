@@ -167,7 +167,7 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
         reason: v.detail?.overflowed ? 'budget_overflowed' : 'budget_cut',
         ...afterMatch(v, ctx),
         // Trace 0.2 rev 2 §2 `left`: the room of the budget, limit − used, negative when budget-exempt
-        // text went past the limit (R4-18). From the engine's explain-only `room`, never from
+        // text went past the limit (Trace 0.2 rev 3 §2; was R4-18). From the engine's explain-only `room`, never from
         // `detail.left` (clamped at 0 and one less: the most an entry could still add).
         cost: {
           units: v.detail?.cost ?? v.tokens,

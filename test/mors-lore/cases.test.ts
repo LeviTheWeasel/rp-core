@@ -84,7 +84,7 @@ const UNSUPPORTED: Record<string, string[]> = {
   'lore-group-multi-01': ['group select "order"'],
   'lore-group-order-01': ['group select "order"'],
   'lore-group-score-01': ['group select "score"'],
-  // The effective select of `watch` is its first member's, `order` (§6 step 6, reading R4-8), which the engine lacks;
+  // The effective select of `watch` is its first member's, `order` (§6 step 6; was reading R4-8), which the engine lacks;
   // the group_select lint itself is checked in check.test.ts against the case's book.
   'lore-group-select-01': ['group select "order"'],
   'lore-namespace-01': ['tag triggers', 'emits (tag chaining)'],
@@ -385,7 +385,7 @@ describe('lore case adapter', () => {
     expect(ran(fresh).decisions[0]).toMatchObject({ result: 'delivered', via: 'sticky' });
   });
 
-  test('D4-3 / R4-2: fixed costs must list every entry of every bound book, else the case is invalid', () => {
+  test('D4-3 / FORMAT `cost` (was R4-2): fixed costs must list every entry of every bound book, else the case is invalid', () => {
     const doc = caseOf([entry('mill', ['mill']), entry('bell', ['bell'])], { cost: { kind: 'fixed', costs: { 'town/mill': 5 } } });
     expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'invalid', reasons: ['fixed costs list no cost for town/bell (FORMAT `cost`)'] });
     const dir = mkdtempSync(join(tmpdir(), 'lore-case-'));

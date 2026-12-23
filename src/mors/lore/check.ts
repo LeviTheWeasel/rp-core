@@ -28,26 +28,26 @@
 // Text since Lore 0.1 revision 3 (formerly rp-core readings): an unbound book's entries are not checked, get no
 // decisions and no findings of their own, only its book-level findings are reported (§3.1; was R4-4); `group_select`
 // is one lint per member whose `select` differs, with that member's ref (§6 step 6; was R4-9); an entry both disabled
-// and invalid is invalid (§6 step 3, §6.9; was R4-10).
+// and invalid is invalid (§6 step 3, §6.9; was R4-10); one `lore.invalid` per (entry, check), a reserved name that the
+// schema also rejects failing both checks (§3.2; was R4-6); a group's effective `select` is that of its first member,
+// in (binding rank, id) order, that is valid apart from `zero_weights` (§3.1, §6 step 6; was R4-8); a repeated regex
+// flag fails `regex_pattern` and its pattern is listed in `regex_errors` (§6.2, §6.9; was R4-11). rp-core's details:
+// - Two reserved names in one entry give one `reserved_name` finding (at the first path); a book-level finding
+//   likewise counts once per (book, check). The binding id breaks a rank tie in the group order (§6.5).
+// - A flag outside `imsu` is a schema failure, and the schema check alone looks at which letters are allowed; a
+//   repeated one (even `gg`) is still a repeated flag, so `gg` fails both checks (one finding per check).
 //
-// Readings (rp-core; R4-n from the lead's rulings for Lore 0.1 revision 2, R5-n for revision 3):
+// Readings (rp-core; R4-5 from the lead's rulings for Lore 0.1 revision 2, R5-n for revision 3):
 // - R4-5: parents resolve over every entry of the book with a string id as written (valid or not, enabled or not), so
 //   a parent naming a duplicated id is not unknown. `parent_cycle` is reported for each entry ON a cycle (a
 //   self-parent counts); an entry whose chain only leads into a cycle gets none.
-// - R4-6: one `lore.invalid` per (entry, check): a reserved name that is also a schema failure gives both findings
-//   (different checks); two reserved names in one entry give one `reserved_name` finding (at the first path). A
-//   book-level finding likewise counts once per (book, check).
-// - R4-8 / R5-1: a group's members are every entry of a bound book whose `activation.group.names` is an array that
-//   lists the group (string items), valid or not. Its effective `select` is the `select` of its first member, in
-//   (binding rank, binding id, entry id) order, that is valid apart from `zero_weights` (§3.1, §6 step 6); id-less
-//   members sort last (they are never valid). A group with no such member has no effective select and gives no
-//   `group_select` (report). `group_select` goes to every member, valid or not, whose select differs.
+// - R5-1: a group's members are every entry of a bound book whose `activation.group.names` is an array that lists the
+//   group (string items), valid or not; id-less members sort last (they are never valid). A group with no member
+//   valid apart from `zero_weights` has no effective select and gives no `group_select` (report). `group_select` goes
+//   to every member, valid or not, whose select differs.
 // - R5-2: `zero_weights` applies only to a group of a book without a namespace whose effective `select` is `weight`,
 //   when the weights of its members that are valid apart from this check total 0; those members get the finding. A
 //   one-member group with weight 0 is invalid by the letter of §3.1. (The letter says "every member"; report.)
-// - R4-11: a repeated regex flag fails `regex_pattern`, and its pattern is listed in `regex_errors`. A flag outside
-//   `imsu` is a schema failure, and the schema check alone looks at which letters are allowed; a repeated one (even
-//   `gg`) is still a repeated flag, so `gg` fails both checks (one finding per check, R4-6).
 // - R5-7: `empty_match` (§6.2) is checked for each regex trigger whose pattern passes `regex_pattern` and whose flags
 //   are a subset of `imsu` with none repeated: the pattern runs with its flags plus `u` (ECMAScript semantics) on "";
 //   a match gives one lint per entry. A trigger that fails `regex_pattern` gets none. The check is profile-agnostic,
@@ -99,7 +99,7 @@ export type LoreBookCheck = {
 };
 
 export type LoreGroupInfo = {
-  /** The effective `select` (R4-8 / R5-1). A group with no valid member is not listed. */
+  /** The effective `select` (§3.1, §6 step 6; membership R5-1). A group with no valid member is not listed. */
   select: string;
   /** Its valid members (valid apart from `zero_weights`), in (binding rank, binding id, entry id) order. */
   members: string[];
@@ -141,7 +141,7 @@ const schemaMessage = (errors: SchemaError[]): string => {
  * order fixes only the message: a repeated flag, ES syntax with `u` (the trigger's own flags never change validity),
  * the braced-quantifier rules (repeatCountError, shared with `matches()`), lookaround and backreferences, then the
  * portable profile checked as `matches()` checks it (a pattern whose flags are `u`). Which letters are allowed is the
- * schema's (R4-11) and is not looked at here; a repeated letter is, whatever the letter (`gg` fails both checks).
+ * schema's (§6.2; was R4-11) and is not looked at here; a repeated letter is, whatever the letter (`gg` fails both checks).
  */
 export function loreRegexProblem(pattern: string, flags = ''): string | undefined {
   const seen = new Set<string>();
@@ -328,7 +328,7 @@ function checkOne(input: LoreBookInput): Draft {
 export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResult {
   const drafts = inputs.map(checkOne);
 
-  // Groups (§6 step 6, §3.1 zero_weights; R4-8 / R5-1, R5-2). Members: entries of bound books whose group names list
+  // Groups (§6 step 6, §3.1 zero_weights; R5-1, R5-2). Members: entries of bound books whose group names list
   // the group, valid or not; `valid` means valid so far, i.e. apart from zero_weights.
   type Member = { d: Draft; i: number; id: string | undefined; valid: boolean; select: string; weight: number };
   const groups = new Map<string, { namespaced: boolean; members: Member[] }>();

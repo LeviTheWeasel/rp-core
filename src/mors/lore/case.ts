@@ -23,7 +23,7 @@
 //   has them per entry); regex triggers → '/pattern/flags' (portable: the pattern's RE2 translation, `s` folded
 //   in); secondary → secondary + logic; probability → 0–100; group → groups + groupWeight, the name scoped to the
 //   book or its namespace (Lore §6.6), when the group's effective `select` is `weight` (LS-8: the select of its
-//   first valid member, R4-8; check.ts); recursion → preventRecursion / excludeRecursion; window.min_messages →
+//   first valid member, §6 step 6; check.ts); recursion → preventRecursion / excludeRecursion; window.min_messages →
 //   delay (portable: its stop is reported as `window`, Trace §1); timing → sticky / cooldown; budget_exempt →
 //   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 3 or "unlimited" → recursive (the
 //   engine stops after 3 loops, deviation G-5); max_recursion 0: portable (L2-19, approved mapping), the book stays
@@ -46,7 +46,7 @@
 // - costs: the engine counts the joined accepted text; `count` splits it back into the entries' texts and adds their
 //   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free; a text it cannot split is an
 //   error, never a guess. The engine's strict `total < budget` check stays. Fixed costs must list every entry of
-//   every bound book, else the case is invalid (FORMAT `cost`; "needs" read statically, R4-2; D4-3). A merged
+//   every bound book, else the case is invalid (FORMAT `cost`, since revision 3; was R4-2; D4-3). A merged
 //   `context_fraction` budget is ⌊fraction × context.tokens⌋ with the product computed as an IEEE-754 double (Lore §6
 //   step 8: 0.29 of 100 is 28); without `context` the case is unsupported, never silently unlimited (D4-11).
 // - seed: the decimal u64 string's low 32 bits (the engine's seed is 32-bit, so roll values never match Lore §6.7).
@@ -407,7 +407,7 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
       } else if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
       if (typeof a.probability === 'number') out.probability = Math.round(a.probability * 1e6) / 1e4; // 0.29 → 29, not 28.999…
       if (isObj(a.group)) {
-        // LS-8: the group's effective select (its first valid member's, R4-8) decides, when the checker ran; a
+        // LS-8: the group's effective select (its first valid member's, §6 step 6) decides, when the checker ran; a
         // native case keeps the entry's own select.
         for (const n of a.group.names as string[]) {
           const select = checked?.groups.get(groupKey(namespace, b.binding, n))?.select ?? String(a.group.select ?? 'weight');
@@ -576,8 +576,8 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     }
     bound.push({ b, book: { ...book, entries: (book.entries as unknown[]).filter((_, j) => !c.invalid.has(j)) } });
   });
-  // FORMAT `cost`: fixed costs must cover every entry the runner may need; rp-core reads that statically as every
-  // entry of every bound book (R4-2; D4-3). A case that leaves one out is invalid.
+  // FORMAT `cost` (since revision 3; was R4-2, D4-3): fixed costs list every entry of every bound book, and "a case
+  // that leaves one out is invalid".
   if (doc.cost?.kind === 'fixed') {
     const costs = isObj(doc.cost.costs) ? doc.cost.costs : {};
     const missing: string[] = [];

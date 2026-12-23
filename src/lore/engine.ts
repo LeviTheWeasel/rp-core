@@ -241,9 +241,9 @@ export interface LoreVerdict {
   /**
    * Explain-only detail (D-290 exception, rev4): on a budget-cut verdict, the room of the budget when
    * the entry was tried (an overflowed one: when its turn came), limit − used, NOT clamped: it is
-   * negative once budget-exempt (ignoreBudget) text went past the limit. Trace 0.2 rev 2 §2
-   * `cost.left` (reading R4-18: "room" = limit − used, as the worked example has it, not
-   * `detail.left`'s limit − used − 1). No decision reads it; `detail.left` is unchanged.
+   * negative once budget-exempt (ignoreBudget) text went past the limit. Trace 0.2 §2
+   * `cost.left` ("room" = limit − used, as the worked example has it, not `detail.left`'s limit − used − 1;
+   * text since Trace 0.2 rev 3, was reading R4-18). No decision reads it; `detail.left` is unchanged.
    */
   room?: number;
   /**

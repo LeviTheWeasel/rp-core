@@ -58,6 +58,10 @@ Also new:
 - `producer.capabilities = ["reason.routed", "via.regex"]`. rp-core reports `via: "regex"` when every key that
   matched an entry is a `/re/` key and none of them is in `regexErrors`; a mixed match stays `key`. This is decided in
   the explain layer; the engine does not change for it.
+  *[Superseded in part by D-307 (rev5, Trace 0.2 revision 3 §1): `delay`, `regex_error` and `budget_overflowed` are
+  policy-optional now, so `producer.capabilities = ["reason.delay", "reason.routed", "reason.regex_error",
+  "reason.budget_overflowed", "via.regex"]`; a guard test checks claimed = produced. `regex_errors` is now only on
+  `regex_error` stops, patterns between the delimiters without flags (R5-12).]*
 
 **D-259. `woken_by`, the one new engine field (explain only).**
 - `LoreVerdict.wokenBy?: {book, id}[]`. When explain is on, the engine keeps the list of entries whose expanded text

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The functions of MORS Logic (MORS Preset 0.1 spec §7.5 and §7.7, vendored at MORS ff1831c, revision 4; lead's note D-272).
+// The functions of MORS Logic (MORS Preset 0.1 spec §7.5 and §7.7, vendored at MORS c9710e5, revision 5; lead's note D-272).
 // Every function is pure except the random ones, which take draws from the shared stream through the context. A
 // wrong number of arguments is a load error (parse.ts checks FUNCTION_ARITY); a wrong argument type at run time
 // returns null and reports `logic.type`.

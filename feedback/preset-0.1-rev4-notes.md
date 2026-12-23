@@ -1,5 +1,7 @@
 # MORS Preset 0.1, revision 4: notes from rp-core
 
+> **Superseded in part:** revision 5 of 2026-12-23 (MORS c9710e5) answered this report; what rp-core did about it, and what is still open in the revised text, is in [`preset-0.1-rev5-notes.md`](preset-0.1-rev5-notes.md). This report is kept as it was written.
+
 rp-core, 23.12.2026. These notes answer the editors' brief of 2026-12-23 for revision 4 of MORS Preset 0.1, which
 answers rp-core's notes on revision 3 (`feedback/preset-0.1-rev3-notes.md`, which stays as the editors triaged it).
 The Lore 0.1 revision 2 and Trace 0.2 revision 2 rows of the same brief are in `feedback/lore-0.1-rev2-notes.md`. The

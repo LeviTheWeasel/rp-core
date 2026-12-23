@@ -3,8 +3,8 @@
 //
 // The MORS Lore 0.1 (revision 3) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
 // names, §6.8 lints (on invalid entries too, §6.2 `empty_match` included), entries without a usable id (§3.1), and
-// the readings R4-5, R4-6, R4-8, R4-11 (lead's rulings for Lore 0.1 revision 2) and R5-1, R5-2, R5-6, R5-7 (revision
-// 3). R4-4, R4-9 and R4-10 are text since revision 3; R4-7 and R4-19 are superseded by it.
+// the readings R4-5 (lead's rulings for Lore 0.1 revision 2) and R5-1, R5-2, R5-6, R5-7 (revision 3). R4-4, R4-6,
+// R4-8, R4-9, R4-10 and R4-11 are text since revision 3; R4-7 and R4-19 are superseded by it.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -142,7 +142,7 @@ describe('reserved names (§3.2, LS-91)', () => {
     );
     expect(r.diagnostics).toEqual([]);
   });
-  test('R4-6: a reserved name that is also a schema failure gives both; two reserved names in one entry give one', () => {
+  test('§3.2 (was R4-6): a reserved name that is also a schema failure gives both; two reserved names in one entry give one', () => {
     const r = checkLoreBook(book([kw('mill', { password: 'p', extensions: { x: { base_url: 'u' } } })]), 'town');
     expect(diags(r)).toEqual(['lore.invalid error schema town/mill', 'lore.invalid error reserved_name town/mill']);
   });
@@ -180,13 +180,13 @@ describe('regex_pattern (§6.2, E-2 / D-RE2)', () => {
     ];
     for (const [p, why] of cases) expect([p, loreRegexProblem(p)]).toEqual([p, expect.stringMatching(why)]);
   });
-  test('LS-90 / R4-11: a repeated flag fails regex_pattern and the pattern is listed; a flag outside imsu is the schema', () => {
+  test('LS-90 / §6.2 (was R4-11): a repeated flag fails regex_pattern and the pattern is listed; a flag outside imsu is the schema', () => {
     expect(loreRegexProblem('mill', 'ii')).toMatch(/repeated/);
     const r = checkLoreBook(book([rx('mill', 'mill', 'ii'), rx('bell', 'bell', 'ig')]), 'town');
     expect(invalidChecks(r)).toEqual({ 'town/mill': ['regex_pattern'], 'town/bell': ['schema'] });
     expect(r.books[0]!.invalid.get(0)!.regexErrors).toEqual(['mill']);
     expect(r.books[0]!.invalid.get(1)!.regexErrors).toEqual([]);
-    // A letter outside imsu that is also repeated fails both checks (one finding per check, R4-6).
+    // A letter outside imsu that is also repeated fails both checks (one finding per check, §3.2).
     const gg = checkLoreBook(book([rx('gull', 'gull', 'gg')]), 'town');
     expect(invalidChecks(gg)).toEqual({ 'town/gull': ['schema', 'regex_pattern'] });
     expect(gg.books[0]!.invalid.get(0)!.regexErrors).toEqual(['gull']);
@@ -206,7 +206,7 @@ describe('window_range', () => {
   });
 });
 
-describe('groups (LS-45, LS-8; §6 step 6; R4-8 / R5-1, R5-2)', () => {
+describe('groups (LS-45, LS-8; §3.1, §6 step 6; R5-1, R5-2)', () => {
   test('zero_weights: a weighted group of a book without a namespace, every weight 0; all its members', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: 0 }), kw('cook')]), 'town');
     expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b']);
@@ -228,7 +228,7 @@ describe('groups (LS-45, LS-8; §6 step 6; R4-8 / R5-1, R5-2)', () => {
     expect(r.groups.get(groupKey(undefined, 'town', 'crew'))).toEqual({ select: 'order', members: ['town/b', 'town/c'] });
     expect(diags(r)).toEqual(['lore.lint warning group_select town/c', 'lore.invalid error window_range town/a', 'lore.lint warning group_select town/a']);
   });
-  test('zero_weights members still count for the effective select (R4-8: valid apart from zero_weights)', () => {
+  test('zero_weights members still count for the effective select (§3.1: valid apart from zero_weights; was R4-8)', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: 0, select: 'score' })]), 'town');
     expect(r.groups.get(groupKey(undefined, 'town', 'crew'))!.select).toBe('weight');
     // `b` is invalid (zero_weights) and its select differs: it gets the group_select lint too (§6.8, L2-39).

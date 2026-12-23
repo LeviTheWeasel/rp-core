@@ -233,7 +233,7 @@ describe('details', () => {
     expect(mapVerdict(verdict('budget-cut', { via: 'key', tokens: 9 })).cost).toEqual({ units: 9 });
   });
 
-  test('Trace 0.2 rev 2 §2 cost.left (R4-18): the room, limit − used, from the explain-only room, never the clamped detail.left', () => {
+  test('Trace 0.2 §2 cost.left (rev 3 text, was R4-18): the room, limit − used, from the explain-only room, never the clamped detail.left', () => {
     // The worked example: limit 120, used 84 → left 36 (detail.left, the most that could still be added, is 35).
     expect(mapVerdict(verdict('budget-cut', { via: 'constant', detail: { cost: 210, left: 35 }, room: 36 })).cost).toEqual({ units: 210, left: 36 });
     // Negative once budget-exempt text went past the limit (detail.left says 0); it still validates.

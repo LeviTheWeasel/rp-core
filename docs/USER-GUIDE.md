@@ -1271,7 +1271,8 @@ narrow it; `--timeline`, `--ids` and `--changes` are for the views and are refus
 
 - `producer`: `rp-core`, its version, the policy `native:sillybunny@3021edcae` (SillyTavern's world
   info as the SillyBunny build 3021edcae implements it), `deviations`, the ids of the places where rp-core knowingly
-  differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md), and `capabilities`.
+  differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md), and `capabilities` (the optional values it can
+  produce: the reasons `delay`, `routed`, `regex_error` and `budget_overflowed`, and the `regex` via).
 - `run`: `mode` (`recorded` or `replayed`), the `seed` (file mode only: in a session each answer keeps
   its own), `source` (the app and file format the chat came from), the `books` in the order they were
   read (`binding` is the name `--entry` takes, `scope` says whose book it is, `settings` its scan depth
@@ -1435,12 +1436,14 @@ a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); 
 marks it untrusted.
 
 Where the draft does not decide something, rp-core made a choice. These choices, and what is still unclear in the
-draft, are listed for its authors in [`feedback/preset-0.1-rev4-notes.md`](../feedback/preset-0.1-rev4-notes.md)
-(revision 4); the reports on the earlier revisions are
+draft, are listed for its authors in [`feedback/preset-0.1-rev5-notes.md`](../feedback/preset-0.1-rev5-notes.md)
+(revision 5); the reports on the earlier revisions are
+[`feedback/preset-0.1-rev4-notes.md`](../feedback/preset-0.1-rev4-notes.md) (revision 4),
 [`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md) (revision 3),
 [`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md) (revision 2) and
 [`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft). The matching reports on MORS Lore
 and on the trace format `rp-core explain` writes are
+[`feedback/lore-0.1-rev3-notes.md`](../feedback/lore-0.1-rev3-notes.md) (Lore revision 3, Trace revision 3),
 [`feedback/lore-0.1-rev2-notes.md`](../feedback/lore-0.1-rev2-notes.md) (Lore revision 2, Trace revision 2) and
 [`feedback/lore-0.1-notes.md`](../feedback/lore-0.1-notes.md) (the first Lore draft).
 
@@ -4062,7 +4065,7 @@ is unsupported (a feature the engine lacks, with the entries named) or skipped (
 follow), plus the differences when the case has expectations. `--out` writes one file per case instead. rp-core's
 lore engine follows SillyTavern's World Info, not Lore's portable rules. Portable cases first go through rp-core's
 Lore validator (`src/mors/lore/check.ts`: the schema, the static checks, the reserved names and the lints), so the
-static cases pass; of the 43 portable cases 8 pass whole and the others differ or are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
+static cases pass; of the 54 portable cases 23 pass whole, 11 differ in known ways and 20 are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
 not read `mors.lore` books. Exit 1 when any case has errors or differences.
 
 **Temporary files.** The test run makes one temporary folder under `$TMPDIR` (else `/tmp`) and points

@@ -230,7 +230,7 @@ describe('via on budget cuts', () => {
     expect(verdict(rec, 'gate').fired).toBe(true);
     expect(wv(rec, 'rec')).toEqual({ why: 'budget-cut', via: 'recursion', loop: 1 });
     expect(verdict(rec, 'rec').detail).toEqual({ cost: 21, left: 2 });
-    // Trace cost.left (rev4 room, R4-18): limit − used = 10 − 7, unclamped.
+    // Trace cost.left (rev4 room; Trace 0.2 rev 3 §2, was R4-18): limit − used = 10 − 7, unclamped.
     expect(verdict(rec, 'rec').room).toBe(3);
   });
 

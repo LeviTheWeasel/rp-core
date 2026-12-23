@@ -309,7 +309,7 @@ export const REASON_WORDS: Record<TraceReason, ReasonWords> = {
       if (c.left === undefined) return `didn't fit: needs ${count(c.units)}`;
       // Trace 0.2 rev 2 §2: `left` can be negative (budget-exempt text is charged without a check).
       if (c.left < 0) return `didn't fit: needs ${count(c.units)}, the budget was already ${count(-c.left)} over`;
-      // `left` is limit − used (R4-18), while the engine admits an entry only when the total stays below the limit,
+      // `left` is limit − used (Trace 0.2 §2; was R4-18), while the engine admits an entry only when the total stays below the limit,
       // so an entry that needs exactly what is left is cut: say why, or "needs 14, 14 left" reads as a contradiction.
       if (c.units <= c.left) return `didn't fit: needs ${count(c.units)}, ${count(c.left)} left, and the lore budget must stay below its limit`;
       return `didn't fit: needs ${count(c.units)}, ${count(c.left)} left`;

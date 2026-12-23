@@ -544,7 +544,7 @@ describe('Trace 0.2 rev 2 field rules, from a real engine run', () => {
     expect(t.budget).toEqual({ limit: null, used: 'a lamp\nr\nw\nzz\n'.length, overflowed: false });
   });
 
-  test('R4-18: cost.left is the room, limit − used, and goes negative after budget-exempt text', () => {
+  test('Trace §2 (was R4-18): cost.left is the room, limit − used, and goes negative after budget-exempt text', () => {
     // budget 11: free 'zz\n' (3) and gate 'a lamp\n' (7) are accepted → used 10; rec 'r\n' is tried with room 1
     // (the strict check 12 < 11 fails; detail.left, the most that could still be added, is 0).
     const t = engineTurn(
