@@ -246,6 +246,15 @@ export interface LoreVerdict {
    * `detail.left`'s limit − used − 1). No decision reads it; `detail.left` is unchanged.
    */
   room?: number;
+  /**
+   * Explain-only detail (D-290 exception, rev5): the loop in which the entry first became a candidate, i.e. was
+   * first judged past matching (fired, or stopped at secondary-logic, chance, group-lost or budget-cut; a
+   * delay/cooldown stop when its keys matched that loop's text, or it is constant or sticky, by a probe that reports
+   * nothing). Absent when the entry never got that far. The engine re-judges group losers and secondary failures in
+   * later loops and keeps only the last verdict; this keeps the first loop across those re-judgements (MORS Lore 0.1
+   * rev 3 §6 step 7 "has not been a candidate", Trace 0.2 rev 3 §2 portable `pass`). No decision reads it.
+   */
+  candidateLoop?: number;
 }
 
 export interface LoreRunResult {
@@ -314,6 +323,9 @@ type Detail = NonNullable<LoreVerdict['detail']>;
 
 const orderOf = (e: LoreEntry): number => e.order ?? DEFAULT_LORE_ORDER;
 
+/** Skip reasons judged after the entry's route matched (LoreVerdict.candidateLoop, explain-only). */
+const PAST_MATCH: ReadonlySet<LoreVerdict['why']> = new Set(['secondary-logic', 'chance', 'group-lost', 'budget-cut']);
+
 function makeItem(idx: number, src: number, pos: number, source: LoreSource, entry: LoreEntry): Item {
   const book = source.book;
   const p = entry.probability;
@@ -364,12 +376,15 @@ export function runLore(input: LoreRunInput): LoreRunResult {
     why: LoreVerdict['why'],
     loop: number,
     matched: string[],
-    more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason; woken?: { book: string; id: string }[]; room?: number } = {},
+    more: { tokens?: number; detail?: Detail; text?: string; via?: LoreFireReason; woken?: { book: string; id: string }[]; room?: number; candidate?: boolean } = {},
   ): void => {
     if (!explain) return;
     const v: LoreVerdict = { book: it.book, id: it.entry.id, fired, why, matched, loop, tokens: more.tokens ?? raw(it) };
     if (more.via !== undefined) v.via = more.via;
     if (more.room !== undefined) v.room = more.room;
+    // candidateLoop (explain-only, D-290 exception, rev5): the first loop judged past matching survives re-judgements.
+    const first = verdicts[it.src]?.[it.pos]?.candidateLoop ?? (fired || more.candidate || PAST_MATCH.has(why) ? loop : undefined);
+    if (first !== undefined) v.candidateLoop = first;
     if (more.woken !== undefined && more.woken.length > 0) v.wokenBy = more.woken;
     if (input.rawCount) v.rawTokens = input.rawCount(more.text ?? it.entry.content);
     if (it.entry.title !== undefined) v.title = it.entry.title;
@@ -562,10 +577,13 @@ export function runLore(input: LoreRunInput): LoreRunResult {
         }
         continue;
       }
+      // Explain-only probe (candidateLoop, D-290 exception, rev5): did the entry's route match before the timer
+      // stopped it? It reports nothing and decides nothing.
+      const routed = (): boolean => e.constant === true || isSticky(timers, it.key, e.sticky) || evaluate(it, textFor(it), true).matched.length > 0;
       const delay = delayLeft(e.delay, input.chatLength);
       if (delay > 0) {
         done.add(it);
-        judge(it, false, 'delay', loop, [], { detail: { remaining: delay } });
+        judge(it, false, 'delay', loop, [], { detail: { remaining: delay }, ...(explain && routed() ? { candidate: true } : {}) });
         continue;
       }
       if (isSticky(timers, it.key, e.sticky)) {
@@ -575,7 +593,7 @@ export function runLore(input: LoreRunInput): LoreRunResult {
       const cooldown = cooldownLeft(timers, it.key, e.sticky, e.cooldown);
       if (cooldown > 0) {
         done.add(it);
-        judge(it, false, 'cooldown', loop, [], { detail: { remaining: cooldown } });
+        judge(it, false, 'cooldown', loop, [], { detail: { remaining: cooldown }, ...(explain && routed() ? { candidate: true } : {}) });
         continue;
       }
       if (e.constant) {

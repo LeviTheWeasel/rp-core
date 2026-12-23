@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 (revision 2) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
+// MORS Lore 0.1 (revision 3) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
 // lore engine. Test tooling only (lead's ruling "Portable mode", option D): rp-core has no portable evaluator, so a
 // case runs through the SillyTavern-mode engine (src/lore/**) unchanged. The adapter maps what that engine can
 // represent and reports everything else as `unsupported`, with one reason per feature:
@@ -25,9 +25,15 @@
 //   book or its namespace (Lore §6.6), when the group's effective `select` is `weight` (LS-8: the select of its
 //   first valid member, R4-8; check.ts); recursion → preventRecursion / excludeRecursion; window.min_messages →
 //   delay (portable: its stop is reported as `window`, Trace §1); timing → sticky / cooldown; budget_exempt →
-//   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 0 → not recursive, 3 or
-//   "unlimited" → recursive (the engine stops after 3 loops, deviation G-5). Profile `keyword` → not recursive
-//   (Keyword runs §6 without the Extended steps, so there is no step 7). `lore` in `sources` is accepted and changes
+//   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 3 or "unlimited" → recursive (the
+//   engine stops after 3 loops, deviation G-5); max_recursion 0: portable (L2-19, approved mapping), the book stays
+//   recursive (it feeds the lore buffer) and each entry whose effective max_recursion is 0 gets excludeRecursion,
+//   its stop then relabelled `recursion_limit`; native, a non-recursive book. Profile `keyword` → not recursive
+//   (Keyword runs §6 without the Extended steps, so there is no step 7), and (portable) Lore §4.2 suppression: an
+//   entry that uses probability below 1, a group, timers, a regex or tag trigger, or an at_depth / named slot leaves
+//   the engine input and stops at eligibility with `unsupported_condition`, one `lore.unsupported` per entry and
+//   feature (R5-9; precedence R5-5: invalid > disabled > unsupported_condition > manual_not_requested); `emits` are
+//   not followed (no diagnostic); every other slot but before/after_character falls back (C3-1). `lore` in `sources` is accepted and changes
 //   nothing (LS-18: text recursion never depended on it). Defaults are not a use of a condition (LS-50): an empty
 //   `greetings` and zero sticky / cooldown need nothing the engine lacks.
 // - chat: newest first (the engine's join, src/lore/scan.ts; Lore §6 step 1 joins oldest first, a documented adapter
@@ -44,32 +50,43 @@
 //   `context_fraction` budget is ⌊fraction × context.tokens⌋ with the product computed as an IEEE-754 double (Lore §6
 //   step 8: 0.29 of 100 is 28); without `context` the case is unsupported, never silently unlimited (D4-11).
 // - seed: the decimal u64 string's low 32 bits (the engine's seed is 32-bit, so roll values never match Lore §6.7).
-// - placement: placeLoreRefs/placeLore; `placed.outlets` (absent = all) decides which `named` outlets are sent, an
-//   unsent one stops its entries at placement (unbound_outlet, as the engine's trace says); `author_note: false`
-//   drops the Author's Note slots: their entries stop at placement with `unbound_slot` (placement status unbound,
-//   requested: their slot), no diagnostic, never a fallback (Lore §5, FORMAT `author_note`; P63-3/-4/-6), and only
-//   `author_note` decides them (`placed.slots` names ordinary slots). Decisions come from explain's mapVerdict
-//   (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written (§6.9).
-//   Diagnostics: portable, check.ts's; native, regex keys that did not compile (lore.invalid / regex_pattern, level
-//   error); every diagnostic carries `level` (D4-2).
-// Represented with the engine's own behaviour (the difference then shows in the comparison): manual mode → an entry
-// with no keys (0.1 cases make no explicit requests); a book `joiner` is ignored (the engine joins with "\n");
-// an ordinary slot missing from `placed.slots` is not sent and its entries stop at placement (unbound_slot), never
-// moved (the engine sends a lore slot only where the preset names it; no Lore §5.1 fallback, no diagnostic).
+// - placement: placeLoreRefs/placeLore; `at_depth` is always placed (FORMAT `placed`, L2-15); `placed.outlets`
+//   (absent = all) decides which `named` outlets are sent, an unsent one stops its entries at placement
+//   (unbound_outlet) and, portable, is reported once with `lore.unbound_anchor` {slot: "named:<outlet>", fallback:
+//   null}; `author_note: false` drops the Author's Note slots: their entries stop at placement with `unbound_slot`
+//   (placement status unbound, requested: their slot), no diagnostic, never a fallback (Lore §5, FORMAT
+//   `author_note`; P63-3/-4/-6), and only `author_note` decides them (`placed.slots` names ordinary slots), except
+//   under Keyword (§4.2 wins, R5-10). Portable (L2-40, C3-1): an unplaced ordinary slot, and under Keyword any slot
+//   Keyword lacks, falls back to after_character, else before_character, else its entries are dropped
+//   (loreFallbackSlot, shared with the preset assembly); fallen entries are appended after the target's own, slots
+//   in LORE_SLOT_ORDER, delivered with placement {requested: own slot, status: remapped}; one `lore.unbound_anchor`
+//   {slot, fallback} per such slot with admitted entries, empty ones included (R5-8). Decisions come from explain's
+//   mapVerdict (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written
+//   (§6.9). Portable decisions are then read as Lore 0.1 rev 3 says (portableDecision: `window`, manual entries as
+//   `manual_not_requested` (L2-33), exclude_recursion / recursion_limit / secondary_logic relabels (L2-19), the pass
+//   in which the entry became a candidate (T3-7)); portable `passes` follows the step 7 rule (portablePasses,
+//   L2-18). Both use the engine's explain-only candidateLoop (D-290 exception, rev5). Native cases keep the engine's
+//   count and passes. Diagnostics: portable, check.ts's plus the adapter's; native, regex keys that did not compile
+//   (lore.invalid / regex_pattern, level error); every diagnostic carries `level` (D4-2). `cost` is on every
+//   decision that reached admission (explain's mapping; Trace 0.2 rev 3 §2, L2-36).
+// Represented with the engine's own behaviour (the difference then shows in the comparison): a book `joiner` is
+// ignored (the engine joins with "\n"); the engine judges window (`delay`) and cooldown before matching, so an entry
+// whose keys never match, or that fails `secondary`, is reported at eligibility where §6.9 reports it at match (a
+// known difference, report).
 // Not representable (→ unsupported): tag triggers and emits, prefix keys, mixed key flags in one entry, a group
 // whose effective select is order/score, window.max_messages, non-empty greetings, retrieval and evidence, priority
 // with a budget, scan sources other than chat (and lore), mixed include_names, max_recursion other than
 // 0/3/"unlimited", per-book budgets, budget.max_entries, slots the engine lacks, duplicate entry ids (native cases;
 // portable ones are invalid first), two persona or character books, timers with a message_count other than the chat
-// length, two entries with the same text and different costs (the engine's count sees texts, not entries). Lore §4.2
-// suppression is not done (no `lore.unsupported`): a case that needs it stays unsupported (report).
+// length, two entries with the same text and different costs (the engine's count sees texts, not entries). Under
+// Extended, a condition the engine lacks makes the case unsupported (Lore §4.2 suppression is the Keyword answer).
 //
 // Comparison (compareLoreCase) follows the preset comparator: only listed members compare; by_slot / texts per key
 // (absent = [] / ""); decisions and rolls by `entry` / `address` (a ref naming several entries compares each of
 // them); diagnostics as a multiset with no extra allowed; `null` in an expected item = must not be produced;
 // `reading`, `requires` and the top-level `readings` are never compared, and a decision field gated by a `requires`
 // capability the run does not claim is left out: native cases use the producer's TRACE_CAPABILITIES, portable cases
-// PORTABLE_CAPABILITIES (Trace §1: `unsupported_condition` is required under `portable`).
+// PORTABLE_CAPABILITIES (Trace 0.2 rev 3 §1: PORTABLE_REQUIRED are always claimed under `portable`).
 // Difference paths are JSON pointers into the case (/expect/...).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -78,10 +95,11 @@ import { mapVerdict, truncRoll } from '../../explain/map.ts';
 import { TRACE_CAPABILITIES } from '../../explain/producer.ts';
 import type { TraceAnchor, TraceAnchorName, TraceDecision, TraceRef } from '../../explain/types.ts';
 import type { ChatRole, LoreBook, LoreEntry, LorePosition } from '../../formats/native.ts';
-import { CARD_BOOK_KEY, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource } from '../../lore/engine.ts';
-import { placeLore, placeLoreRefs } from '../../lore/place.ts';
+import { CARD_BOOK_KEY, MAX_RECURSION, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource, type LoreVerdict } from '../../lore/engine.ts';
+import { placeLore, placeLoreRefs, type LoreRef } from '../../lore/place.ts';
 import { isSticky, timerState, type PastFire } from '../../lore/timers.ts';
 import { translatePattern } from '../preset/logic/functions.ts';
+import { AUTHOR_NOTE_SLOTS, LORE_APPEND_SLOTS, LORE_SLOT_ORDER, loreFallbackSlot } from '../preset/types.ts';
 import { checkLoreBooks, groupKey, type LoreCheckResult } from './check.ts';
 
 type Obj = Record<string, unknown>;
@@ -149,13 +167,35 @@ export type LoreCaseDifference = { path: string; message: string; expected?: unk
 export const NATIVE_POLICY = 'native:sillybunny@3021edcae';
 
 /**
- * The policy-optional Trace 0.2 values the adapter claims for `portable` cases (Trace §1: "A producer under the
- * `portable` policy that suppresses an entry … reports it at eligibility with `unsupported_condition`", and it
- * "reports both bounds of `window` with `window`", so a portable run claims both: the engine's `delay` stop for
- * `window.min_messages` is reported as `window`; the regex via comes from the engine, as for the native producer).
- * Native cases are compared under the producer's TRACE_CAPABILITIES.
+ * The Trace 0.2 values that are not optional under `portable` (Trace 0.2 rev 3 §1: "Under the `portable` policy,
+ * `invalid`, `window`, `greeting`, `manual_not_requested` and `unsupported_condition` are not optional"; FORMAT
+ * `requires`: a portable producer "is taken to claim" them). rp-core produces `invalid` (check.ts), `window` (the
+ * engine's `delay` stop for `window.min_messages`), `manual_not_requested` (a manual entry the engine did not fire)
+ * and `unsupported_condition` (Keyword suppression, Lore §4.2); `greeting` is claimed by the rule, and a case that
+ * needs a non-empty `greetings` stays unsupported.
  */
-export const PORTABLE_CAPABILITIES: readonly string[] = ['reason.unsupported_condition', 'reason.window', 'via.regex'];
+export const PORTABLE_REQUIRED: readonly string[] = ['reason.invalid', 'reason.window', 'reason.greeting', 'reason.manual_not_requested', 'reason.unsupported_condition'];
+/**
+ * What a portable run claims: PORTABLE_REQUIRED plus the optional values rp-core really produces there (the regex
+ * via comes from the engine, as for the native producer). Native cases are compared under TRACE_CAPABILITIES.
+ */
+export const PORTABLE_CAPABILITIES: readonly string[] = [...PORTABLE_REQUIRED, 'via.regex'];
+
+/**
+ * Decision precedence at eligibility (R5-5; Lore §6.9 table order, step 3): the first that applies is reported.
+ * `invalid` (check.ts, before the engine) > `disabled` > `unsupported_condition` (suppressed, §4.2) >
+ * `manual_not_requested`. Every synthesized eligibility stop in this file goes through eligibilityStop.
+ */
+export const ELIGIBILITY_PRECEDENCE = ['invalid', 'disabled', 'unsupported_condition', 'manual_not_requested'] as const;
+type EligibilityStop = (typeof ELIGIBILITY_PRECEDENCE)[number];
+const eligibilityStop = (facts: Partial<Record<EligibilityStop, boolean>>): EligibilityStop | undefined => ELIGIBILITY_PRECEDENCE.find((r) => facts[r] === true);
+
+/** Lore §4.1: the slots a Keyword engine supports; §4.2 makes every other slot fall back (at_depth/named: suppressed). */
+const KEYWORD_SLOTS: ReadonlySet<string> = new Set(['before_character', 'after_character']);
+/** Lore §4.2 feature names in the order of §6.8's `lore.unsupported` row. */
+const FEATURE_ORDER = ['secondary', 'window', 'greetings', 'probability', 'group', 'timing', 'regex', 'tag', 'slot'] as const;
+/** The engine outlet a slot without an ST position falls back through (never a real outlet name: U+0001). */
+const SLOT_OUTLET = '\u0001slot:';
 
 // ---------------------------------------------------------------------------------------------------- reading
 
@@ -216,18 +256,55 @@ type Mapped = {
   patternOf: Map<string, string>;
   reasons: string[];
   includeNames: boolean;
+  /** Engine entry key → the entry's MORS slot as written (`at_depth` and `named` included). */
+  slotOf: Map<string, string>;
+  /** Engine entry key → what Lore §6 step 7 asks about the entry (portable `passes`, L2-18; L2-19; L2-33). */
+  factOf: Map<string, EntryFacts>;
+  /** Entries Lore §4.2 suppresses (profile keyword), left out of the engine input, with their decision. */
+  suppressed: { ref: string; features: string[]; reason: 'disabled' | 'unsupported_condition' }[];
+};
+
+/** The raw entry's facts for the step 7 rule and the relabels, from the MORS entry (not the engine's mapping). */
+type EntryFacts = {
+  manual: boolean;
+  /** `triggered`, with a keyword or regex trigger and `triggerable_by_lore` not false: could be woken by text. */
+  wakeable: boolean;
+  /** `recursion.triggerable_by_lore` is false. */
+  lockedOut: boolean;
+  /** Effective max_recursion (entry, book, 3); "unlimited" capped at the engine's MAX_RECURSION (G-5). */
+  maxRec: number;
 };
 
 /** A binding with its book as the engine should see it (unbound books and invalid entries already left out). */
 type BoundBook = { b: LoreCaseBook; book: Obj };
 
-function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheckResult): Mapped {
+/** Lore §4.2 features an entry uses that a Keyword engine does not implement (probability, group, timing, regex, tag, slot). */
+function keywordFeatures(e: Obj): string[] {
+  const a = isObj(e.activation) ? e.activation : {};
+  const triggers = Array.isArray(a.triggers) ? (a.triggers as unknown[]).filter(isObj) : [];
+  const t = isObj(a.timing) ? a.timing : {};
+  const slot = isObj(e.placement) ? e.placement.slot : undefined;
+  const uses: Record<string, boolean> = {
+    probability: typeof a.probability === 'number' && a.probability < 1,
+    group: a.group !== undefined,
+    timing: (typeof t.sticky === 'number' && t.sticky > 0) || (typeof t.cooldown === 'number' && t.cooldown > 0),
+    regex: triggers.some((x) => x.type === 'regex'),
+    tag: triggers.some((x) => x.type === 'tag'),
+    slot: slot === 'at_depth' || slot === 'named',
+  };
+  return FEATURE_ORDER.filter((f) => uses[f] === true);
+}
+
+function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckResult | undefined, fallsBack: (slot: string) => boolean): Mapped {
   const why = new Map<string, string[]>();
   const no = (feature: string, ref: string): void => void (why.get(feature) ?? why.set(feature, []).get(feature)!).push(ref);
   const bindingOf = new Map<string, string>();
   const keyOf = new Map<string, string>();
   const entryOf = new Map<string, LoreEntry>();
   const patternOf = new Map<string, string>();
+  const slotOf = new Map<string, string>();
+  const factOf = new Map<string, EntryFacts>();
+  const suppressed: Mapped['suppressed'] = [];
   const names = new Set<boolean>();
   const order = bound.map(({ b, book }, i) => ({ b, book, i }));
   for (const kind of KIND_ORDER) if (order.filter((o) => o.b.kind === kind).length > 1) no(`two ${kind} books (the engine has one '@${kind === 'character' ? 'card' : kind}')`, kind);
@@ -247,15 +324,29 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
     };
     // Keyword has no step 7 (§4.1: section 6 without the Extended steps), whatever the book's max_recursion says.
     const keyword = doc.profile === 'keyword';
-    const recursive = keyword ? false : recursion(scan.max_recursion, b.binding);
+    const bookRecursive = keyword ? false : recursion(scan.max_recursion, b.binding);
+    // Portable (L2-19, approved mapping): every Extended book takes part in recursion, so a max_recursion 0 book still
+    // feeds the lore buffer (feeding depends only on `can_trigger`, step 7); an entry whose effective max_recursion
+    // is 0 is kept from being woken by the engine's excludeRecursion, and its stop is relabelled `recursion_limit`
+    // below. Native snapshots keep the engine's reading (max_recursion 0 = a non-recursive book).
+    const recursive = keyword ? false : checked ? bookRecursive || scan.max_recursion === 0 : bookRecursive;
     const namespace = typeof meta.namespace === 'string' ? meta.namespace : undefined;
     const scope = namespace !== undefined ? `ns:${namespace}` : `b:${b.binding}`;
     const seen = new Set<string>();
-    const entries = (book.entries as Obj[]).map((e): LoreEntry => {
+    const entries = (book.entries as Obj[]).flatMap((e): LoreEntry[] => {
       const id = String(e.id);
       const ref = `${b.binding}/${id}`;
       if (seen.has(id)) no('duplicate entry ids (Lore §3.1)', ref);
       seen.add(id);
+      // Lore §4.2 (C3-1), profile keyword, portable only: an entry that uses a condition Keyword lacks is suppressed:
+      // it leaves the engine input and stops at eligibility (precedence R5-5: a disabled one stays `disabled`).
+      if (checked && keyword) {
+        const features = keywordFeatures(e);
+        if (features.length) {
+          suppressed.push({ ref, features, reason: eligibilityStop({ disabled: e.enabled === false, unsupported_condition: true }) as 'disabled' | 'unsupported_condition' });
+          return [];
+        }
+      }
       const a = isObj(e.activation) ? e.activation : {};
       const es = isObj(a.scan) ? a.scan : {};
       const out: LoreEntry = { id, content: String(e.content ?? ''), keys: [], position: 'after' };
@@ -308,7 +399,12 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
       const srcs = (es.sources ?? scan.sources ?? ['chat']) as string[];
       if (!srcs.includes('chat')) no('scan sources that leave out chat (the engine always scans the chat)', ref);
       if (srcs.some((s) => s !== 'chat' && s !== 'lore')) no('scan sources other than chat and lore', ref);
-      if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
+      const effMax = es.max_recursion ?? scan.max_recursion;
+      if (checked && !keyword) {
+        // Portable: 0, 3 and "unlimited" per entry are all representable (see `recursive`).
+        if (es.max_recursion !== undefined) recursion(es.max_recursion, ref);
+        if (effMax === 0) out.excludeRecursion = true;
+      } else if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
       if (typeof a.probability === 'number') out.probability = Math.round(a.probability * 1e6) / 1e4; // 0.29 → 29, not 28.999…
       if (isObj(a.group)) {
         // LS-8: the group's effective select (its first valid member's, R4-8) decides, when the checker ran; a
@@ -320,7 +416,8 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
         out.groups = (a.group.names as string[]).map((n) => `${scope}${GROUP_SEP}${n}`);
         if (typeof a.group.weight === 'number') out.groupWeight = a.group.weight;
       }
-      if (Array.isArray(a.emits) && a.emits.length) no('emits (tag chaining)', ref);
+      // Keyword does not follow `emits` (§4.2, second exception: no diagnostic).
+      if (!keyword && Array.isArray(a.emits) && a.emits.length) no('emits (tag chaining)', ref);
       if (isObj(a.recursion)) {
         if (a.recursion.can_trigger === false) out.preventRecursion = true;
         if (a.recursion.triggerable_by_lore === false) out.excludeRecursion = true;
@@ -347,9 +444,22 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
       if (slot === 'at_depth') out.position = { depth: Number(pl.depth), role: (pl.role as ChatRole | undefined) ?? 'system' };
       else if (slot === 'named') out.position = { outlet: String(pl.name) };
       else if (SLOTS[slot]) out.position = SLOTS[slot];
+      // A slot with no ST position that falls back anyway (§5.1, §4.2) only needs a bucket of its own: an outlet
+      // no preset can name, which the adapter moves to the fallback slot.
+      else if (fallsBack(slot)) out.position = { outlet: `${SLOT_OUTLET}${slot}` };
       else no(`slot ${slot} (no ST-mode position)`, ref);
-      entryOf.set(entryKey(bookKey, id), out);
-      return out;
+      const k = entryKey(bookKey, id);
+      entryOf.set(k, out);
+      slotOf.set(k, slot);
+      const rec = isObj(a.recursion) ? a.recursion : {};
+      const routes = Array.isArray(a.triggers) && (a.triggers as unknown[]).some((t) => isObj(t) && (t.type === 'keyword' || t.type === 'regex'));
+      factOf.set(k, {
+        manual: a.mode === 'manual',
+        wakeable: a.mode === 'triggered' && routes && rec.triggerable_by_lore !== false,
+        lockedOut: rec.triggerable_by_lore === false,
+        maxRec: effMax === undefined ? 3 : effMax === 'unlimited' ? MAX_RECURSION : Number(effMax),
+      });
+      return [out];
     });
     const lb: LoreBook = { name: String(meta.name ?? b.binding), recursive, entries };
     return { key, book: lb };
@@ -362,7 +472,77 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheck
   if (doc.budget?.max_entries !== undefined) no('budget.max_entries', 'budget');
   if (names.size > 1) no('include_names differs between entries', 'scan');
   const reasons = [...why].map(([f, refs]) => `${f}: ${[...new Set(refs)].join(', ')}`);
-  return { sources, bindingOf, keyOf, entryOf, patternOf, reasons, includeNames: !names.has(false) };
+  return { sources, bindingOf, keyOf, entryOf, patternOf, reasons, includeNames: !names.has(false), slotOf, factOf, suppressed };
+}
+
+// ---------------------------------------------------------------------------------------------------- portable passes
+
+/**
+ * Trace `passes` under `portable` (L2-18; Lore 0.1 rev 3 §6 step 7): "After a pass that activated at least one entry,
+ * another pass runs if some entry could be woken in it: a `triggered` entry that has not been a candidate, is
+ * enabled, valid and not suppressed, has a `tag` trigger, or a keyword or regex trigger while its
+ * `recursion.triggerable_by_lore` is true, and whose effective `max_recursion` allows the pass." Computed from the
+ * engine's verdicts (invalid and suppressed entries are not in the engine input; tag triggers make a case
+ * unsupported). "Activated" = passed steps 3–6: fired or cut at the budget in that pass. "Has not been a candidate
+ * before pass q": no candidateLoop below q (the engine's explain-only field, D-290 exception rev5). Reading R5-4: an
+ * entry the engine stopped at delay/cooldown counts as a candidate only when its route matched in pass 0 (the
+ * engine's probe); whether it would have become one through the lore buffer in a later pass, rp-core cannot see.
+ * Guard: every activated entry's pass stays below `passes` (the engine re-judges group losers and secondary
+ * failures, which the rule does not). R5-3: when the engine stopped recursion for a reason the rule does not see
+ * (a budget overflow), `passes` is at most the engine's own count. Profile keyword runs only pass 0.
+ */
+function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<string, EntryFacts>, keyword: boolean, enginePasses: number, overflowed: boolean): number {
+  if (keyword) return 1;
+  const activated = verdicts.filter((v) => v.fired || v.why === 'budget-cut');
+  let p = 0;
+  for (;;) {
+    if (!activated.some((v) => v.loop === p)) break;
+    const q = p + 1;
+    const wakeable = verdicts.some((v) => {
+      const f = factOf.get(entryKey(v.book, v.id));
+      return f !== undefined && f.wakeable && v.why !== 'disabled' && q <= f.maxRec && !(v.candidateLoop !== undefined && v.candidateLoop < q);
+    });
+    if (!wakeable) break;
+    p = q;
+  }
+  const passes = Math.max(p + 1, ...activated.map((v) => v.loop + 1));
+  return overflowed ? Math.min(passes, enginePasses) : passes;
+}
+
+/**
+ * The portable reading of one engine decision (case shape), after explain's mapping:
+ * - `delay` → `window` without `delay_left` (Trace §1, Lore §6.9: both bounds of `window` are `window`);
+ * - L2-33: a valid, enabled `manual` entry the engine did not activate → eligibility / `manual_not_requested` (no
+ *   pass, no matched_keys; precedence R5-5: `disabled` stays; a sticky manual entry the engine activated keeps its
+ *   activation, §6 step 3);
+ * - L2-19 / T3-7 with candidateLoop: a secondary failure the engine relabelled `exclude_recursion` (it looked again
+ *   with the lore buffer) stays `secondary_logic` at its first pass (§6 step 7: not reconsidered; matched_keys are
+ *   the primary keys of the engine's second look, the first is not kept: reading); an `exclude_recursion` of an
+ *   entry whose effective max_recursion is 0 and that is triggerable by lore is `recursion_limit` at the pass that
+ *   would have run (the approved max_recursion 0 mapping); an `exclude_recursion` in a pass that did not run
+ *   (pass ≥ the portable `passes`) is `no_key_match`, pass 0, matched_keys [] (§6.9 last paragraph);
+ * - T3-7: a stop after the entry became a candidate (secondary_logic, selection, admission) reports the pass in
+ *   which it became one (Trace §2, portable), not the engine's last re-judgement.
+ */
+function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, passes: number): Obj {
+  if (out.reason === 'delay') {
+    out.reason = 'window';
+    const { delay_left: _, ...rest } = (out.timers ?? {}) as Obj;
+    if (Object.keys(rest).length) out.timers = rest;
+    else delete out.timers;
+  }
+  const head = { entry: out.entry, result: 'stopped' };
+  if (f?.manual && !v.fired && !['disabled', 'group-lost', 'chance', 'budget-cut'].includes(v.why)) {
+    return { ...head, stage: 'eligibility', reason: eligibilityStop({ manual_not_requested: true }) };
+  }
+  if (v.why === 'exclude-recursion') {
+    if (v.candidateLoop !== undefined) return { ...out, reason: 'secondary_logic', pass: v.candidateLoop };
+    if (f !== undefined && !f.lockedOut && f.maxRec === 0) return { ...out, reason: 'recursion_limit' };
+    if (v.loop >= passes) return { ...head, stage: 'match', reason: 'no_key_match', pass: 0, matched_keys: [] };
+    return out;
+  }
+  if (v.candidateLoop !== undefined && (out.reason === 'secondary_logic' || out.stage === 'selection' || out.stage === 'admission')) out.pass = v.candidateLoop;
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -409,7 +589,20 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     }
     if (missing.length) return { status: 'invalid', reasons: [`fixed costs list no cost for ${missing.join(', ')} (FORMAT \`cost\`)`] };
   }
-  const m = mapBooks(doc, bound, checked);
+  // Placement facts (FORMAT `placed`, `author_note`). `at_depth` is always placed (FORMAT; Lore §5.1, L2-15).
+  const keyword = doc.profile === 'keyword';
+  const outletSent = (name: string): boolean => !doc.placed?.outlets || doc.placed.outlets.includes(name);
+  const slotSent = (slot: string): boolean => slot === 'at_depth' || !doc.placed?.slots || doc.placed.slots.includes(slot);
+  const isNoteSlot = (slot: string): boolean => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(slot);
+  const ordinary = (slot: string): boolean =>
+    (LORE_SLOT_ORDER as readonly string[]).includes(slot) && !isNoteSlot(slot) && !(LORE_APPEND_SLOTS as readonly string[]).includes(slot);
+  // Portable only (native snapshots keep the engine's ST behaviour: an unplaced slot is not sent): an ordinary slot
+  // the case does not place falls back (Lore §5.1, L2-40), and under profile keyword so does every slot Keyword
+  // does not support, the Author's Note and append slots included, whatever `author_note` says (§4.2; R5-10).
+  const fallsBack = (slot: string): boolean =>
+    checked !== undefined && ((keyword && !KEYWORD_SLOTS.has(slot) && slot !== 'at_depth' && slot !== 'named') || (ordinary(slot) && !slotSent(slot)));
+  const fallbackTo = loreFallbackSlot(slotSent);
+  const m = mapBooks(doc, bound, checked, fallsBack);
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
   // Lore §6 step 8: a context_fraction budget is that fraction of the context size, "the product computed as an
   // IEEE-754 double, rounded down (so 0.29 of 100 is 28)" (D4-11; JS `*` is that product).
@@ -492,35 +685,65 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   });
 
   // Placement: what is sent, per slot key.
-  const outletSent = (name: string): boolean => !doc.placed?.outlets || doc.placed.outlets.includes(name);
-  const slotSent = (slot: string): boolean => !doc.placed?.slots || doc.placed.slots.includes(slot);
-  // Author's Note slots are decided by `author_note` alone (FORMAT: `placed` lists the ordinary slots).
-  const isNote = (p: LorePosition): boolean => p === 'note_before' || p === 'note_after';
   const morsSlot = (p: LorePosition): string =>
     typeof p === 'string' ? (Object.keys(SLOTS).find((k) => SLOTS[k] === p) ?? p) : 'depth' in p ? 'at_depth' : 'named';
-  const requestedOf = (p: LorePosition): TraceAnchor =>
-    typeof p === 'string' ? { anchor: morsSlot(p) as TraceAnchorName } : 'depth' in p ? { anchor: 'at_depth', depth: p.depth, role: p.role } : { anchor: 'named', outlet: p.outlet.trim() };
+  const slotOfHit = (k: string, p: LorePosition): string => m.slotOf.get(k) ?? morsSlot(p);
+  const realOutlet = (p: LorePosition): string | undefined => (typeof p === 'object' && 'outlet' in p && !p.outlet.startsWith(SLOT_OUTLET) ? p.outlet.trim() : undefined);
+  // Every fired entry asked for its own slot (Trace §2 `placement.requested`), never `other`; a fallen-back one too.
+  const requestedOf = (p: LorePosition, slot: string): TraceAnchor =>
+    typeof p === 'object' && 'depth' in p ? { anchor: 'at_depth', depth: p.depth, role: p.role } : realOutlet(p) !== undefined ? { anchor: 'named', outlet: realOutlet(p)! } : { anchor: slot as TraceAnchorName };
   const refs = placeLoreRefs(r.fired);
   const texts = placeLore(r.fired);
-  const actual: LoreActual = { by_slot: {}, texts: {}, decisions: [], rolls: [], passes: r.passes ?? 0, budget_used: r.used, diagnostics: [] };
+  const passes = checked ? portablePasses(r.verdicts ?? [], m.factOf, keyword, r.passes ?? 1, r.cut.length > 0) : (r.passes ?? 0);
+  const actual: LoreActual = { by_slot: {}, texts: {}, decisions: [], rolls: [], passes, budget_used: r.used, diagnostics: [] };
   const delivered = new Set<string>();
-  const put = (slot: string, rs: { book: string; id: string }[], ts: string[]): void => {
+  const lists = new Map<string, { rs: LoreRef[]; ts: string[] }>();
+  const put = (slot: string, rs: LoreRef[], ts: string[]): void => {
     if (!rs.length) return;
-    actual.by_slot[slot] = rs.map((x) => `${label(x.book)}/${x.id}`);
-    actual.texts[slot] = ts.join('\n');
-    for (const x of rs) delivered.add(entryKey(x.book, x.id));
+    const l = lists.get(slot) ?? lists.set(slot, { rs: [], ts: [] }).get(slot)!;
+    l.rs.push(...rs);
+    l.ts.push(...ts);
   };
-  for (const [mors, pos] of Object.entries(SLOTS)) {
-    if (typeof pos !== 'string') continue;
-    if (isNote(pos) ? doc.author_note === false : !slotSent(mors)) continue;
-    const pick = <T>(p: { slots: Record<string, T[]>; noteBefore: T[]; noteAfter: T[]; top: T[]; bottom: T[] }): T[] =>
-      pos === 'note_before' ? p.noteBefore : pos === 'note_after' ? p.noteAfter : pos === 'top' ? p.top : pos === 'bottom' ? p.bottom : (p.slots[pos] ?? []);
-    put(mors, pick(refs), pick(texts));
+  /** The engine's sorted bucket of a MORS slot (empty texts are in none: placeLoreRefs leaves them out). */
+  const own = (slot: string): [LoreRef[], string[]] => {
+    const pos = SLOTS[slot];
+    if (pos === undefined) return [refs.outlets[`${SLOT_OUTLET}${slot}`] ?? [], texts.outlets[`${SLOT_OUTLET}${slot}`] ?? []];
+    const pick = <T>(x: { slots: Record<string, T[]>; noteBefore: T[]; noteAfter: T[]; top: T[]; bottom: T[] }): T[] =>
+      pos === 'note_before' ? x.noteBefore : pos === 'note_after' ? x.noteAfter : pos === 'top' ? x.top : pos === 'bottom' ? x.bottom : (x.slots[pos as string] ?? []);
+    return [pick(refs), pick(texts)];
+  };
+  const fallen: string[] = [];
+  for (const slot of LORE_SLOT_ORDER) {
+    if (fallsBack(slot)) fallen.push(slot);
+    // Author's Note slots are decided by `author_note` alone (FORMAT: `placed` lists the ordinary slots).
+    else if (isNoteSlot(slot) ? doc.author_note !== false : slotSent(slot)) put(slot, ...own(slot));
   }
-  for (const name of Object.keys(refs.outlets)) if (outletSent(name)) put(`named:${name}`, refs.outlets[name] ?? [], texts.outlets[name] ?? []);
-  const depthKeys = new Map<string, number[]>();
-  refs.depth.forEach((d, i) => void (depthKeys.get(`at_depth:${d.depth}:${d.role}`) ?? depthKeys.set(`at_depth:${d.depth}:${d.role}`, []).get(`at_depth:${d.depth}:${d.role}`)!).push(i));
-  if (slotSent('at_depth')) for (const [slot, is] of depthKeys) put(slot, is.map((i) => refs.depth[i]!), is.map((i) => texts.depth[i]!.text));
+  // Lore §5.1 / §4.2 (L2-40, C3-1): the entries of each fallen slot are appended after the target's own entries, the
+  // slots in LORE_SLOT_ORDER (the Preset `LoreAnchor` list, then the append slots), each slot reported once with
+  // `lore.unbound_anchor` {slot, fallback} when it has admitted entries, empty ones included (R5-8). Shares the
+  // fallback rule with the preset assembly (loreFallbackSlot).
+  const admittedIn = (slot: string): boolean => r.fired.some((h) => slotOfHit(entryKey(h.book, h.id), h.entry.position) === slot);
+  for (const slot of fallen) {
+    if (!admittedIn(slot)) continue;
+    actual.diagnostics.push({ code: 'lore.unbound_anchor', level: 'warning', slot, fallback: fallbackTo });
+    if (fallbackTo !== null) put(fallbackTo, ...own(slot));
+  }
+  const outletNames = new Set<string>();
+  for (const h of r.fired) {
+    const name = realOutlet(h.entry.position);
+    if (name) outletNames.add(name);
+  }
+  for (const name of [...outletNames].sort()) {
+    if (outletSent(name)) put(`named:${name}`, refs.outlets[name] ?? [], texts.outlets[name] ?? []);
+    // A named outlet the case does not place is never moved (§5.1); reported once, portable only.
+    else if (checked) actual.diagnostics.push({ code: 'lore.unbound_anchor', level: 'warning', slot: `named:${name}`, fallback: null });
+  }
+  refs.depth.forEach((d, i) => put(`at_depth:${d.depth}:${d.role}`, [refs.depth[i]!], [texts.depth[i]!.text]));
+  for (const [slot, l] of lists) {
+    actual.by_slot[slot] = l.rs.map((x) => `${label(x.book)}/${x.id}`);
+    actual.texts[slot] = l.ts.join('\n');
+    for (const x of l.rs) delivered.add(entryKey(x.book, x.id));
+  }
 
   // Decisions (Trace 0.2 via explain's mapping), refs as "binding/entry".
   const refStr = (x: TraceRef): string => `${label(x.binding)}/${x.entry}`;
@@ -528,38 +751,38 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   for (const v of r.verdicts ?? []) {
     const k = entryKey(v.book, v.id);
     const h = hit.get(k);
-    const outlet = h && typeof h.entry.position === 'object' && 'outlet' in h.entry.position ? h.entry.position.outlet.trim() : undefined;
-    // Author's Note entries while the note is left out: never placed, so `unbound_slot` with placement status
-    // unbound, requested at their own slot; no diagnostic, no fallback (Lore §5; FORMAT `author_note`).
-    const noteOut = h !== undefined && h.text !== '' && isNote(h.entry.position) && doc.author_note === false;
+    const slot = h ? slotOfHit(k, h.entry.position) : '';
+    const outlet = h ? realOutlet(h.entry.position) : undefined;
+    const falls = h !== undefined && fallsBack(slot);
+    // Not taken anywhere (non-empty text only: assemble never lists an empty entry as unsent): an unsent outlet
+    // (unbound_outlet); a fallen slot with no fallback; a slot the case does not place (native snapshots: no
+    // fallback) or an Author's Note slot while the note is left out (Lore §5; FORMAT `author_note`: unbound_slot,
+    // placement status unbound, requested at its own slot, no diagnostic).
+    let unsent: string | undefined;
+    if (h && h.text !== '') {
+      if (outlet !== undefined) unsent = outletSent(outlet) ? undefined : `{{outlet::${outlet}}}`;
+      else if (falls) unsent = fallbackTo === null ? `{{lore::${slot}}}` : undefined;
+      else if (slot !== 'at_depth' && (isNoteSlot(slot) ? doc.author_note === false : !slotSent(slot))) unsent = `{{lore::${slot}}}`;
+    }
     const d: TraceDecision = mapVerdict(v, {
       ...(h?.text === '' ? { emptyText: true } : {}),
-      ...(outlet !== undefined && !outletSent(outlet) ? { unsent: `{{outlet::${outlet}}}` } : {}),
-      ...(h && outlet === undefined && h.text !== '' && !isNote(h.entry.position) && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
-      ...(noteOut ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
-      // Every fired entry asked for its own slot (Trace §2 `placement.requested`), never `other`.
-      ...(h ? { requested: requestedOf(h.entry.position) } : {}),
+      ...(unsent !== undefined ? { unsent } : {}),
+      ...(h ? { requested: requestedOf(h.entry.position, slot) } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
       // Trace 0.2 rev 2 §2: matched_keys lists primary keys (triggers, then keys) only.
       ...(m.entryOf.get(k) !== undefined ? { primaryKeys: m.entryOf.get(k)!.keys } : {}),
     });
-    const out: Obj = { entry: refStr(d.ref), result: d.result };
+    let out: Obj = { entry: refStr(d.ref), result: d.result };
     if (d.stopped_at) out.stage = d.stopped_at;
     for (const f of ['reason', 'via', 'pass', 'matched_keys', 'roll', 'cost', 'timers'] as const) if (d[f] !== undefined) out[f] = d[f];
-    // A lore case has no delivery records (FORMAT), so `placement` keeps `requested` and `status` only.
-    if (d.placement) out.placement = { requested: d.placement.requested, status: d.placement.status };
-    // Portable (Trace §1, Lore §6.9): both bounds of `window` are reported with `window`; `delay` and its
-    // `delay_left` (a native message count) are never produced.
-    if (checked && out.reason === 'delay') {
-      out.reason = 'window';
-      const { delay_left: _, ...rest } = (out.timers ?? {}) as Obj;
-      if (Object.keys(rest).length) out.timers = rest;
-      else delete out.timers;
-    }
+    // A lore case has no delivery records (FORMAT), so `placement` keeps `requested` and `status` only; a fallen-back
+    // entry that was delivered is `remapped` (Trace §1, Lore §5.1 / §4.2; L2-40).
+    if (d.placement) out.placement = { requested: d.placement.requested, status: falls && delivered.has(k) ? 'remapped' : d.placement.status };
     // §6.9: a matched regex trigger is listed by its pattern as written, not by the engine's '/pattern/flags' key.
     if (d.matched_keys) out.matched_keys = d.matched_keys.map((x) => m.patternOf.get(x) ?? x);
     if (d.woken_by) out.woken_by = d.woken_by.map(refStr);
     if (d.group) out.group = { name: d.group.name.split(GROUP_SEP).pop(), ...(d.group.winner ? { winner: refStr(d.group.winner) } : {}) };
+    if (checked) out = portableDecision(out, v, m.factOf.get(k), passes);
     actual.decisions.push(out);
     if (v.detail?.rolled !== undefined) actual.rolls.push({ address: ['prob', label(v.book), v.id, String(v.loop)], u: truncRoll(v.detail.rolled) });
   }
@@ -570,6 +793,13 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
       return { status: 'unsupported', reasons: [`regex triggers the engine (re2js) cannot compile: ${[...new Set(r.regexErrors.map((e) => `${label(e.book)}/${e.id}`))].join(', ')}`] };
     }
     actual.decisions.push(...invalidDecisions);
+    // Lore §4.2 (C3-1): a suppressed entry stops at eligibility; `lore.unsupported` once per entry and feature, only
+    // for an entry whose decision is `unsupported_condition` (R5-9: a disabled one is reported `disabled`, an invalid
+    // one never reached this list).
+    for (const x of m.suppressed) {
+      actual.decisions.push({ entry: x.ref, result: 'stopped', stage: 'eligibility', reason: x.reason });
+      if (x.reason === 'unsupported_condition') for (const feature of x.features) actual.diagnostics.push({ code: 'lore.unsupported', level: 'warning', ref: x.ref, feature });
+    }
     for (const x of checked.diagnostics) {
       actual.diagnostics.push({ code: x.code, level: x.level, check: x.check, ref: x.ref, ...(x.index !== undefined ? { index: x.index } : {}), ...(x.path !== undefined ? { path: x.path } : {}) });
     }

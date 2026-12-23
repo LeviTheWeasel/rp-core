@@ -231,6 +231,14 @@ export const LORE_SLOT_ORDER: readonly (Exclude<LoreAnchor, 'named'> | LoreAppen
   ...LORE_APPEND_SLOTS,
 ];
 
+/**
+ * Where an unplaced ordinary slot falls back (MORS Lore §5.1, §4.2; §6.3): `after_character` if it is placed, else
+ * `before_character` if it is placed, else nowhere (`null`: the entries are dropped). Shared by the preset assembly
+ * and the Lore case adapter, so the two cannot drift.
+ */
+export const loreFallbackSlot = (placed: (slot: 'after_character' | 'before_character') => boolean): 'after_character' | 'before_character' | null =>
+  placed('after_character') ? 'after_character' : placed('before_character') ? 'before_character' : null;
+
 export type PlainSourceName = 'card.description' | 'card.personality' | 'card.scenario' | 'persona.description' | 'author_note' | 'memory';
 
 export type PlainSource = { from: PlainSourceName };

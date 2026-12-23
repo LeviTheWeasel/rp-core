@@ -91,7 +91,7 @@ import {
 import { compareCodePoints } from './logic/values.ts';
 import { choiceBounds, choiceInfo, resolvePresetOptions } from './options.ts';
 import { applyPromptTransforms, type TransformRecord } from './transforms.ts';
-import { AUTHOR_NOTE_SLOTS, LORE_APPEND_SLOTS, LORE_SLOT_ORDER, PLACEMENT_ORDER_DEFAULT } from './types.ts';
+import { AUTHOR_NOTE_SLOTS, LORE_APPEND_SLOTS, LORE_SLOT_ORDER, PLACEMENT_ORDER_DEFAULT, loreFallbackSlot } from './types.ts';
 import type {
   AuthorNoteSlot,
   Block,
@@ -732,7 +732,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       });
       continue;
     }
-    const to = placedAnchors.has('after_character') ? 'after_character' : placedAnchors.has('before_character') ? 'before_character' : null;
+    const to = loreFallbackSlot((a) => placedAnchors.has(a));
     diags.add({
       code: 'lore.unbound_anchor',
       message:

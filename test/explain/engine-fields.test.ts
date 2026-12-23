@@ -4,7 +4,7 @@
 // D-246: the engine's reporting-only fields for `rp-core explain` — LoreVerdict.via, the group-lost
 // detail.group {name, winner}, LoreRunResult.passes — and the overflowed cut's `left` after an
 // ignoreBudget acceptance; rev4 (D-290 exception): LoreVerdict.room, the unclamped limit − used that
-// Trace 0.2 rev 2 `cost.left` reports, and `used` without a budget. These fields describe decisions; none may change one, so every scenario
+// Trace 0.2 rev 2 `cost.left` reports, and `used` without a budget; rev5 (second D-290 exception): LoreVerdict.candidateLoop. These fields describe decisions; none may change one, so every scenario
 // here is also run without explain and must give the same fired, cut and used.
 import { describe, expect, test } from 'bun:test';
 import type { LoreEntry } from '../../src/formats/native.ts';
@@ -403,5 +403,67 @@ describe('passes', () => {
       expect(res.passes).toBeGreaterThanOrEqual(1);
       for (const v of res.verdicts ?? []) if (v.detail?.recursionLimit === undefined) expect(v.loop).toBeLessThan(res.passes as number);
     }
+  });
+});
+
+describe('candidateLoop (explain-only detail, D-290 exception, rev5)', () => {
+  // The loop in which an entry first became a candidate (MORS Lore 0.1 rev 3 §6 step 7, Trace 0.2 rev 3 §2
+  // portable `pass`). `explained` runs every scenario without explain too: the field and its probe decide nothing.
+  const cl = (res: LoreRunResult, id: string): number | undefined => verdict(res, id).candidateLoop;
+
+  test('fired and stopped-after-match verdicts carry their loop; entries that never matched carry none', () => {
+    const res = explained(
+      [
+        c('con', 'a lamp', { order: 900 }),
+        entry('key', { keys: ['dragon'], order: 800 }),
+        entry('rec', { keys: ['lamp'], order: 700 }),
+        entry('roll', { keys: ['dragon'], probability: 0, order: 600 }),
+        entry('sec', { keys: ['dragon'], secondary: ['gold'], order: 500 }),
+        entry('none', { keys: ['nowhere'] }),
+        c('dis', 'd', { enabled: false }),
+      ],
+      ['Levi: a dragon'],
+    );
+    expect([cl(res, 'con'), cl(res, 'key'), cl(res, 'rec'), cl(res, 'roll'), cl(res, 'sec')]).toEqual([0, 0, 1, 0, 0]);
+    expect([cl(res, 'none'), cl(res, 'dis')]).toEqual([undefined, undefined]);
+  });
+
+  test('a group loser and a secondary failure judged again in later loops keep their first loop', () => {
+    const res = explained(
+      [c('gate', 'a lamp with gold'), entry('w1', { keys: ['dragon'], groups: ['g'], groupWeight: 100 }), entry('w2', { keys: ['dragon'], groups: ['g'], groupWeight: 100 }), entry('sec', { keys: ['dragon'], secondary: ['silver'] })],
+      ['Levi: a dragon'],
+      { seed: 3 },
+    );
+    const loser = [verdict(res, 'w1'), verdict(res, 'w2')].find((v) => v.why === 'group-lost')!;
+    expect(loser.loop).toBeGreaterThan(0); // the engine re-judged it
+    expect(loser.candidateLoop).toBe(0);
+    expect(verdict(res, 'sec')).toMatchObject({ why: 'secondary-logic', candidateLoop: 0 });
+    expect(verdict(res, 'sec').loop).toBeGreaterThan(0);
+  });
+
+  test('a secondary failure the engine relabels exclude-recursion keeps its first loop', () => {
+    const res = explained([c('gate', 'silver'), entry('sec', { keys: ['dragon'], secondary: ['silver'], logic: 'and_any', excludeRecursion: true })], ['Levi: a dragon']);
+    expect(verdict(res, 'sec')).toMatchObject({ why: 'exclude-recursion', loop: 1, candidateLoop: 0 });
+    // Never a candidate: an exclude-recursion stop from a key only in the recursion text has none.
+    const plain = explained([c('gate', 'dragon'), entry('ex', { keys: ['dragon'], excludeRecursion: true })]);
+    expect(verdict(plain, 'ex')).toMatchObject({ why: 'exclude-recursion', loop: 1 });
+    expect(cl(plain, 'ex')).toBeUndefined();
+  });
+
+  test('delay and cooldown: a candidate only when its route matched (probe), the probe reports no regex error', () => {
+    const res = explained(
+      [
+        entry('dm', { keys: ['dragon'], delay: 5 }),
+        entry('dn', { keys: ['nowhere'], delay: 5 }),
+        c('dc', 'd', { delay: 5 }),
+        entry('cm', { keys: ['dragon'], cooldown: 5 }),
+        entry('cn', { keys: ['nowhere'], cooldown: 5 }),
+        entry('bad', { keys: ['/(?<=a)b/'], delay: 5 }),
+      ],
+      ['Levi: a dragon'],
+      { chatLength: 2, fires: [{ book: 'b', id: 'cm', why: 'key', at: 0 }, { book: 'b', id: 'cn', why: 'key', at: 0 }] },
+    );
+    expect([cl(res, 'dm'), cl(res, 'dn'), cl(res, 'dc'), cl(res, 'cm'), cl(res, 'cn'), cl(res, 'bad')]).toEqual([0, undefined, 0, 0, undefined, undefined]);
+    expect(res.regexErrors).toEqual([]);
   });
 });
