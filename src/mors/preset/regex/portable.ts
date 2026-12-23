@@ -12,7 +12,7 @@
 //      maximum is greater than 1 (`*`, `+`, `{n}`, `{n,}`, `{m,n}` with n > 1; R1): `?`, `{1}`, `{0,1}` pass;
 //   3. at most two broad wildcards (an unbounded quantifier on `.`, `\s`, `\S`, `\w`, `\W`, `\d`, `\D`, `[\s\S]` and
 //      the other complementary two-class sets, `[^]`, or on a group whose only content is one of these, unquantified,
-//      nested groups of that shape included: `(.)*`, `((.))*`, W2-32, reading R3-10), no two adjacent on the token
+//      nested groups of that shape included: `(.)*`, `((.))*`, W2-32; §10.4 rev 4, was reading R3-10), no two adjacent on the token
 //      sequence; group delimiters and a group's own quantifier are transparent for adjacency, alternation bars and
 //      assertions are not;
 //   4. every number in a braced quantifier is at most 1,000,000 (`{n}`, `{n,}` and `{m,n}`; R6).
@@ -20,8 +20,8 @@
 // once with `u` added (a failure is the reason `syntax`; the pattern stays valid and runs with its own flags). Newer
 // syntax that the host engine accepts (modifier groups, duplicate group names) is found by the tokenizer and is also
 // the reason `syntax`, and so is an escape whose meaning depends on `u` (`\p`, `\P`, `\u{…}`, inside a class too)
-// in a pattern whose own flags lack `u` (W2-29; the list is read as exhaustive, reading R3-8). `matches()` patterns
-// always run with `u`, which counts as their own flags (reading R3-9).
+// in a pattern whose own flags lack `u` (W2-29; §10.4 rev 4 gives the list, "only `\p`, `\P` and `\u{…}`"; was reading R3-8). `matches()` patterns
+// always run with `u`, which counts as their own flags (§7.5 rev 4; was reading R3-9).
 // The checker also reports, without failing the pattern, the holes it sees in those rules (ambiguous repeated
 // alternation, nested bounded repetition, …): the rules are a lint, never a speed guarantee; the runner's time
 // budget is the guard. Captures accept flags from `imsu` (matching is always global); transforms from `gimsu`; `y`,
@@ -399,7 +399,7 @@ function isNearBroadAtom(a: Atom): boolean {
 
 /**
  * A group (not a lookaround) whose only content is one unquantified broad atom, or a group of that same shape
- * (`(.)`, `(?:[\s\S])`, `((.))`; W2-32, reading R3-10). Other shapes, such as `(.{2})` or `(.|\s)`, are not.
+ * (`(.)`, `(?:[\s\S])`, `((.))`; W2-32; §10.4 rev 4, was reading R3-10). Other shapes, such as `(.{2})` or `(.|\s)`, are not.
  */
 function wrapsBroad(a: Atom): boolean {
   if (a.k !== 'group' || isLookaround(a.group) || a.group.alts.length !== 1 || a.group.alts[0]!.length !== 1) return false;
@@ -609,7 +609,7 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
         seen.add(f);
       }
     }
-    // Shapes close to a group-wrapped wildcard that rule 3 does not count (R3-10): every alternative one broad atom
+    // Shapes close to a group-wrapped wildcard that rule 3 does not count (§10.4): every alternative one broad atom
     // (or group-wrapped one) under a bounded quantifier or none, as in `(.{2})*`, `(.?)*`, `(.|\s)*`.
     if (isUnbounded(q) && !isLookaround(g) && !wrapsBroad(t.atom) && g.alts.every((alt) => alt.length === 1 && !isUnbounded(alt[0]!.quant) && (isBroadAtom(alt[0]!.atom) || wrapsBroad(alt[0]!.atom)))) {
       holes.push({ kind: 'group_wrapped_wildcard', message: `${q.raw} on a group holding only wildcards, not in the one shape rule 3 counts, is not a broad wildcard`, offset: at(t.start) });

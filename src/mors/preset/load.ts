@@ -559,7 +559,7 @@ export const RESERVED_MEMBER_NAMES: ReadonlySet<string> = new Set([
  * §12 (rev3, W2-36): "Two places hold names the creator chooses and are not checked: the keys of a placement
  * switch's `cases` … and anything inside a variable's `default`." The two places are matched by their exact
  * pointers (`/blocks/<i>/placement/cases`, `/variables/<i>/default`), so a `cases` or `default` member anywhere
- * else (`native`, `extensions`, unknown members) is still walked. Reading R3-4: a switch that is invalid (its `by`
+ * else (`native`, `extensions`, unknown members) is still walked. §12 rev 4 ("valid or not"; was reading R3-4): a switch that is invalid (its `by`
  * is not a single choice, `invalid.switches`) is still a placement switch, so its `cases` keys stay exempt.
  */
 const CASES_AT = /^\/blocks\/\d+\/placement\/cases$/;

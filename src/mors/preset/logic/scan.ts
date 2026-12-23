@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The tag scanner of MORS Logic (MORS Preset 0.1 spec §7.1, vendored at MORS ca59428, revision 3; lead's note D-272): template
+// The tag scanner of MORS Logic (MORS Preset 0.1 spec §7.1, vendored at MORS ff1831c, revision 4; lead's note D-272): template
 // text → tags → whitespace rules → a node tree with source offsets.
 //
 // - A comment `{{// … }}` ends at the first `}}`; `{{#raw}}` ends at the first `{{/raw}}`; any other tag ends at

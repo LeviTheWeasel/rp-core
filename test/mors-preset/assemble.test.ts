@@ -658,8 +658,8 @@ describe('§6.3 lore anchors and channels', () => {
 // ---------------------------------------------------------------------------------------------------- §6.3 rev 01fa16b
 
 // MORS Preset 0.1 §6.3 as revised in MORS 01fa16b. Readings where the text is silent (feedback/lore-0.1-notes.md §E):
-// P63-2 (Author's Note parts joined by "\n", empty parts left out), P63-4 A (an explicit lore block naming an Author's
-// Note slot takes it), P63-5 (author_note null / absent = left out), P63-6 (no diagnostic for dropped Author's Note
+// P63-2 (Author's Note parts joined by "\n", empty parts left out), P63-4 (§6.3 rev 4 says it: an explicit lore block naming an Author's
+// Note slot takes it), P63-5 (author_note null / absent = left out; FORMAT documents null since ff1831c), P63-6 (no diagnostic for dropped Author's Note
 // slot entries), P63-7 ("\n\n" before the append text), P63-8 (a whitespace-only field counts as empty).
 describe('§6.3 named outlets, append slots, Author\'s Note slots', () => {
   const unbound = (r: AssemblyResult) => r.diagnostics.filter((d) => d.code === 'lore.unbound_anchor').map((d) => d.data);
@@ -767,7 +767,7 @@ describe('§6.3 named outlets, append slots, Author\'s Note slots', () => {
     expect(lines(blank)).toEqual(['system:T\nB']);
   });
 
-  test('an explicit lore block naming an Author\'s Note slot takes its entries (P63-4 A), only while the note is in', async () => {
+  test('an explicit lore block naming an Author\'s Note slot takes its entries (P63-4, §6.3 rev 4), only while the note is in', async () => {
     const l = clean([
       { id: 'top', source: { from: 'lore', anchor: 'author_note_top' }, content: 'Top: {{ source }}' },
       { id: 'an', source: { from: 'author_note' } },

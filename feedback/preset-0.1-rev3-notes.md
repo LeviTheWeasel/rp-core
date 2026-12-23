@@ -1,5 +1,7 @@
 # MORS Preset 0.1, revision 3: notes from rp-core
 
+> **Superseded in part:** revision 4 of 2026-12-23 (MORS ff1831c) answered this report; what rp-core did about it, and what is still open in the revised text, is in [`preset-0.1-rev4-notes.md`](preset-0.1-rev4-notes.md). This report is kept as it was written.
+
 rp-core, 23.12.2026. These notes answer the editors' brief for revision 3 of MORS Preset 0.1, which answers
 rp-core's notes on revision 2 (`feedback/preset-0.1-rev2-notes.md`, which stays as the editors triaged it). The
 target is MORS-RP/mors `main` at `ca59428`: spec `spec/preset/0.1/spec.md`, sha256 `0c803aa7…`; schema

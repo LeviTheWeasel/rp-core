@@ -5,7 +5,7 @@
 // lead's note D-275). A table of patterns with the rules each one breaks (rule numbers of §10.4, applied literally
 // after replacing each `{{ … }}` output tag by one literal character and each comment tag by nothing, D-8; `syntax` =
 // not valid under the `u` flag, newer than ES2018, R15, or `\p`/`\P`/`\u{…}` without `u` in the own flags, W2-29),
-// rule 2 on every outer quantifier whose maximum is over 1 (R1), rule 3 on group-wrapped wildcards (W2-32, R3-10),
+// rule 2 on every outer quantifier whose maximum is over 1 (R1), rule 3 on group-wrapped wildcards (W2-32; §10.4 rev 4, was R3-10),
 // rule 4 on every braced number (R6), the holes reported without failing, flag sets for transforms and captures, and
 // tags refused where an atom may not stand (W2-26; §10.3 and §7.1 rev 4). Then literal
 // insertion: every escaped value matches itself, with and without `u`; comment tags end at the first `}}` (N-10.3-1).
@@ -115,7 +115,7 @@ const TABLE: Row[] = [
   { p: '.*(?=y).*', rules: [], holes: ['broad_separated_by_zero_width'] },
   { p: '(?=.*.*)x', rules: [3], note: 'adjacency inside a lookaround' },
   { p: '(?<=\\s*)\\s*x', rules: [], note: 'a lookaround is one zero-width token' },
-  // W2-32: an unbounded quantifier on a group whose only content is one unquantified broad atom (R3-10).
+  // W2-32: an unbounded quantifier on a group whose only content is one unquantified broad atom (§10.4 rev 4; was reading R3-10).
   { p: '(?:.)*x', rules: [], note: 'one broad wildcard' },
   { p: '(.)*(.)*(.)*', rules: [3], note: 'W2-32: three broad wildcards, adjacent too' },
   { p: '(.)*(.)*', rules: [3], note: 'W2-32: adjacent group-wrapped wildcards' },
@@ -124,11 +124,11 @@ const TABLE: Row[] = [
   { p: '(.)*|(.)*', rules: [], note: 'W2-32: an alternation bar separates' },
   { p: '(?<n>.)+.*', rules: [3], note: 'W2-32: named groups count' },
   { p: '(.)+?x(.){2,}y(.)*', rules: [3], note: 'W2-32: lazy and {n,} are unbounded' },
-  { p: '((.))*.*', rules: [3], note: 'R3-10: nested groups of that shape count' },
-  { p: '((?:.))*x((.))*y.*', rules: [3], note: 'R3-10: three, nesting included' },
-  { p: '(.{2})*.*', rules: [], holes: ['nested_bounded_repetition', 'group_wrapped_wildcard'], note: 'R3-10: a quantified inner atom is not that shape' },
-  { p: '(.?)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: 'R3-10' },
-  { p: '(.|\\s)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: 'R3-10: an alternation of broad atoms is not that shape' },
+  { p: '((.))*.*', rules: [3], note: '§10.4: nested groups of that shape count' },
+  { p: '((?:.))*x((.))*y.*', rules: [3], note: '§10.4: three, nesting included' },
+  { p: '(.{2})*.*', rules: [], holes: ['nested_bounded_repetition', 'group_wrapped_wildcard'], note: '§10.4: a quantified inner atom is not that shape' },
+  { p: '(.?)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: '§10.4' },
+  { p: '(.|\\s)*.*', rules: [], holes: ['group_wrapped_wildcard'], note: '§10.4: an alternation of broad atoms is not that shape' },
   { p: '(.).*', rules: [], note: 'an unquantified group is not broad' },
   { p: '(.*)*', rules: [2], note: 'rule 2, not a group-wrapped wildcard' },
   { p: '.{0,1000}.{0,1000}', rules: [], note: 'bounded: not broad' },
@@ -205,14 +205,14 @@ const TABLE: Row[] = [
   { p: 'x', kind: 'capture', flags: 'imsu', rules: [] },
   { p: '{{x}}', kind: 'capture', flags: '', rules: ['syntax'], note: 'R15: literal braces compile without u but are not valid under u' },
   { p: '{{x}}', kind: 'capture', flags: 'u', rules: [], valid: false },
-  // W2-29: `\p`, `\P`, `\u{…}` need `u` in the pattern's own flags (the list read as exhaustive, R3-8).
+  // W2-29: `\p`, `\P`, `\u{…}` need `u` in the pattern's own flags (§10.4 rev 4: "only `\p`, `\P` and `\u{…}`"; was reading R3-8).
   { p: '\\p{L}+', rules: ['syntax'] },
   { p: '\\P{L}', rules: ['syntax'] },
   { p: '\\u{41}', rules: ['syntax'] },
   { p: '[\\p{L}]', rules: ['syntax'], note: 'inside a class too' },
   { p: '\\p{L}+', flags: 'gu', rules: [] },
   { p: '[\\p{L}\\u{41}]', flags: 'gu', rules: [] },
-  { p: '\\u0041\\x41', rules: [], note: 'R3-8: not in the list' },
+  { p: '\\u0041\\x41', rules: [], note: '§10.4: not in the list' },
   { p: '\\\\p{L}', rules: ['syntax'], note: 'an escaped backslash, then a lone brace (not valid under u)' },
   { p: '\\p{L}', kind: 'capture', flags: 'i', rules: ['syntax'] },
   { p: '\\p{L}', kind: 'capture', flags: 'iu', rules: [] },
@@ -462,7 +462,7 @@ describe('matches() literal patterns follow the same profile (R1, R6, R15)', () 
     expect(isPortableMatchPattern('(.)*(.)*(.)*')).toBe(false);
     expect(isPortableMatchPattern('(.)*(.)*')).toBe(false);
     expect(isPortableMatchPattern('(.)*x(.)*')).toBe(true);
-    // W2-29 does not: matches() always runs with u, its own flags (R3-9).
+    // W2-29 does not: matches() always runs with u, its own flags (§7.5 rev 4: "checked as a pattern whose flags are `u`"; was R3-9).
     expect(isPortableMatchPattern('\\p{L}+\\u{41}')).toBe(true);
   });
 });

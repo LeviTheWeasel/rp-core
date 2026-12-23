@@ -4,7 +4,7 @@
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; vendored at
 // test/fixtures/mors/spec/preset/0.1/spec.md, MORS ff1831c (revision 4; earlier work against ca59428 and 7d8c3aa);
 // tests/FORMAT.md for the case hooks; lead's note .notes/preset-v0-decisions.md D-274, D-275, D-278; rev2 items
-// ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17, W2-18, W2-20 a, N-9.4-2, reading R3-16;
+// ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17, W2-18, W2-20 a, N-9.4-2, R3-16 (settled by §9.6 rev 4);
 // rev 4 P3-1, P3-3, D-11, reading R4-14): declared defaults, commits, the snapshot of a history by replay, the commit stage of an accepted reply
 // (captures, strip, tidy, stored transforms), reprocess and manual commits. Everything here is a pure function of its
 // inputs, except that capture patterns run in the regex child process (regex/runner.ts) under a time budget.
@@ -1302,7 +1302,7 @@ export type ContinueTarget = {
  * also when the target has no commit of its own. `target` is the history message (for swipes, the active swipe's
  * commit and manual commits count) and `at` its JSON pointer. A malformed commit throws StateInputError; a template
  * op that no longer applies is skipped and reported as `state.replay` (ST10), and so is a manual commit that does not
- * apply, whole (§9.6). Reading R3-16: such a manual commit is reported each time a stage replays it, so the commit
+ * apply, whole (§9.6). §9.6 (rev 4; was reading R3-16): such a manual commit is reported each time a stage replays it, so the commit
  * stage, which replays the manual commits again after the new commit for `state_after` (§9.6), may report it a
  * second time. Returns the target's commit (null without one) and its manual commits with the pointer of each
  * (`manualAt`, as replaySnapshot reports them); the commit stage needs both.
@@ -1338,7 +1338,7 @@ export function continueSnapshot(
     for (const f of a.failures) diagnostics.push(replayDiagnostic(target, `${s.at}/commit/${f.part}/${f.op}`, f));
   }
   // §8.2 rev3: "and then the target's manual commits (9.7)", applied on baseline + template part + picks (without the
-  // capture part the manual commits were recorded after: the text is literal here, see the rev3 notes).
+  // capture part the manual commits were recorded after: revision 4 keeps this rule and says why, §9.4 Continue).
   manual.forEach((man, j) => {
     const a = applyManual(snapshot, man, types, declared);
     snapshot = a.state;

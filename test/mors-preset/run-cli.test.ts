@@ -97,7 +97,7 @@ describe('mors.preset.case', () => {
     ]);
   });
 
-  test('validateCase: append slots under lore.anchors and author_note null are accepted (§6.3, MORS 01fa16b; P63-5)', () => {
+  test('validateCase: append slots under lore.anchors and author_note null are accepted (§6.3, MORS 01fa16b; P63-5, FORMAT `author_note` since ff1831c)', () => {
     const ok = caseDoc({
       author_note: null,
       lore: { anchors: { personality_append: [{ content: 'P' }], scenario_append: [], author_note_top: [{ content: 'T' }] } },

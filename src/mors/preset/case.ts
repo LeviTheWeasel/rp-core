@@ -11,7 +11,7 @@
 // {inline}, engine {state_level, allow_overrides, transform_timeout_ms}, options (stored selections), global, state?
 // (the state before the first history message, {chat, picks}), card, persona, group, lore {anchors (the Preset lore
 // anchors and the append slots personality_append / scenario_append, §6.3), named, at_depth, joiner}, channels,
-// author_note (a string, or null / absent when the host leaves the note out: rp-core reading P63-5), memory, history [{id, role, kind?, name?, content | swipes + active, commit?,
+// author_note (a string, or null / absent when the host leaves the note out: P63-5, FORMAT `author_note` since ff1831c), memory, history [{id, role, kind?, name?, content | swipes + active, commit?,
 // manual?, raw?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
 // budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
 //
@@ -52,7 +52,7 @@
 // diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. A preset
 // refused at load (§7.8: not JSON, not a preset, schema errors) is a result too: the run has only the load
 // diagnostics, `expect.diagnostics` is compared with them (further `schema` diagnostics are not extra when a `schema`
-// item is listed: FORMAT proposal, rp-core 2026-12-23) and any other listed expectation is a difference
+// item is listed: FORMAT since ff1831c, from rp-core's 2026-12-23 proposal) and any other listed expectation is a difference
 // (CaseRun.refused). Annotations are never compared: a `reading` field on an expected item (messages, blocks, draws,
 // writes, picks, removed, diagnostics, captures) and a top-level `readings` map (JSON pointer into `expect` → the reading an expectation
 // rests on) are for people.
@@ -140,7 +140,7 @@ export type CaseDocument = {
   group?: { members: string[]; active: string[] } | null;
   lore?: AssemblyLore;
   channels?: Record<string, string>;
-  /** The note's text; null or absent: the host leaves the Author's Note out (§6.3; rp-core reading P63-5). */
+  /** The note's text; null or absent: the host leaves the Author's Note out (§6.3; P63-5, FORMAT `author_note` since ff1831c). */
   author_note?: string | null;
   memory?: string;
   history?: CaseHistoryMessage[];
@@ -536,7 +536,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       group: doc.group ?? null,
       lore: doc.lore ?? {},
       channels: doc.channels ?? {},
-      // Absent = the host leaves the Author's Note out (rp-core reading P63-5; was "" before §6.3 rev 01fa16b).
+      // Absent = the host leaves the Author's Note out (P63-5, FORMAT `author_note` since ff1831c; was "" before §6.3 rev 01fa16b).
       author_note: doc.author_note ?? null,
       memory: doc.memory ?? '',
       history,
@@ -657,7 +657,7 @@ function compareDiagnostics(expect: CaseExpect, run: CaseRun, diffs: CaseDiffere
     if (i < 0) diffs.push({ path: '/diagnostics', message: `no diagnostic matches ${canonicalJson(e)}.`, expected: e });
     else left.splice(i, 1);
   }
-  // FORMAT proposal (rp-core, 2026-12-23): the text does not say how many diagnostics one schema violation gives
+  // FORMAT (adopted at ff1831c from rp-core's 2026-12-23 proposal): the text does not say how many diagnostics one schema violation gives
   // (rp-core reports a `oneOf` miss as a summary plus the closest shape's detail), so further `schema` diagnostics of
   // a refused preset are not extra when the case lists a `schema` item.
   const isSchema = (d: Record<string, unknown>): boolean => d.code === 'preset.invalid' && isObj(d.data) && d.data.check === 'schema';

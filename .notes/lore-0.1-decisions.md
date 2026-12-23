@@ -10,7 +10,8 @@ Inputs: the editors' brief for MORS Lore 0.1; the texts of MORS `01fa16b` (Lore 
   rests on a labelled reading (`reading` on the item or the case's `readings` map, with the `LS-n` id) and the place
   goes to the feedback. Prefer a case design that sidesteps an open point when that costs no coverage. Portable mode:
   **report only**. rp-core's ST-mode lore engine (`src/lore/**`, `src/formats/st-worldinfo.ts`, `src/prompt/**`) is
-  not changed and there is no portable evaluator; the step-by-step comparison is section B of the feedback. Neutral
+  not changed (*rev4, D-300:* one explain-only verdict field, `room`, as a labelled exception) and there is no
+  portable evaluator; the step-by-step comparison is section B of the feedback. Neutral
   wording: no engine is named as the source of a MORS rule; native cases are labelled native snapshots. Fixtures are
   original material only.
 - **D-291. The case adapter is test tooling.** `src/mors/lore/case.ts` maps a `mors.lore.case` onto `runLore` inputs
@@ -27,7 +28,7 @@ Inputs: the editors' brief for MORS Lore 0.1; the texts of MORS `01fa16b` (Lore 
   `lore.unbound_anchor` with `fallback: null`. Append slots are appended to the card field after its substitution,
   `"\n\n"` between (P63-7), a whitespace-only field counting as empty (P63-8), nothing substituted twice (P63-10).
   Author's Note slots never fall back and are never reported (P63-1, P63-3): an explicit lore block naming one takes
-  it (P63-4 A), otherwise they ride the `author_note` source (top, note, bottom joined by `"\n"`, empty parts left
+  it (P63-4 A; *rev4:* the text now says so), otherwise they ride the `author_note` source (top, note, bottom joined by `"\n"`, empty parts left
   out; P63-2); `author_note` `null` or absent = the host leaves the note out, the runner default (P63-5); no
   diagnostic for the dropped entries (P63-6). Two MORS preset cases pin it (`wharf-lore-slots-01`,
   `wharf-note-off-01`). The long form is the "Rev3" note under D-273 in `.notes/preset-v0-decisions.md`.
@@ -42,3 +43,5 @@ Inputs: the editors' brief for MORS Lore 0.1; the texts of MORS `01fa16b` (Lore 
   goldens 02–06 with `"policy": "native:sillytavern@sillybunny-3021edcae"` (a string the editors may rename) and the
   persona renamed `Traveler`. Feedback `feedback/lore-0.1-notes.md` (A–F); `.notes/m2-contract-lore.md` items 10 and
   11 corrected to the code; ARCHITECTURE and USER-GUIDE updated.
+
+Lore 0.1 revision 2 and Trace 0.2 revision 2: `.notes/mors-rev4-decisions.md` (D-300…D-305).

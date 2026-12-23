@@ -500,7 +500,10 @@ sha256 `0c803aa7…`, schema `ae336348…`). In ARCHITECTURE: revision 25, D-294
   `\p{L}` without `u` and `as: "bool"` values are cases (FORMAT has no row kind).
 - **D-299. Lore/Trace follow-ups, feedback, docs.** Native lore policy matcher exactly `native:sillybunny@3021edcae`
   (folder `tests/lore/native/sillybunny/`, KNOWN key `sillybunny-wi-keys-01`); rp-core's `TRACE_POLICY` the same
-  string; Trace stays unvendored. Feedback `feedback/preset-0.1-rev3-notes.md` (A table rows, B out-of-table, C
+  string; Trace stays unvendored (*superseded by D-304, rev4: Trace 0.2 is vendored*). Feedback `feedback/preset-0.1-rev3-notes.md` (A table rows, B out-of-table, C
   readings and problems `P3-n`, D fixtures, E Lore/Trace) and a dated section H in `feedback/lore-0.1-notes.md`
   (rename; the `matches()` rules reach Lore regex triggers). ARCHITECTURE revision 25; USER-GUIDE follows the new
   behaviour.
+
+Revision 4 of Preset 0.1 (with Lore 0.1 revision 2 and Trace 0.2 revision 2) is in `.notes/mors-rev4-decisions.md`
+(D-300…D-305); it settles every R3-n reading above and builds D-5, D-6, D-7, D-10, D-11 and the RE2 product.

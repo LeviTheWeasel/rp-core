@@ -132,7 +132,7 @@ describe('comparison rules the cases rely on', () => {
     expect(r.run!.assembly).toBeUndefined();
     expect(r.differences).toEqual([]);
     // rp-core reports this one violation as a `oneOf` summary plus the closest shape's detail: two `schema` items,
-    // one listed; the other is not extra (FORMAT proposal, rp-core 2026-12-23).
+    // one listed; the other is not extra (FORMAT, adopted at MORS ff1831c from rp-core's 2026-12-23 proposal).
     expect(r.run!.diagnostics.map((d) => [d.code, d.data?.check])).toEqual([
       ['preset.invalid', 'schema'],
       ['preset.invalid', 'schema'],

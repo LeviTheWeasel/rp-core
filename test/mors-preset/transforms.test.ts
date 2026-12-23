@@ -334,7 +334,7 @@ describe('§10.3 when and tags read each message\'s state', () => {
     expect(r2.texts[2]).toBe('[calm: C] breeze');
   });
 
-  // §7.8 / §14 rev3 (reading R3-15): a tag value over 1 MiB of output text is `logic.limit` with `data.limit: "size"`
+  // §7.8 / §14 (rev 4 states it; was reading R3-15): a tag value over 1 MiB of output text is `logic.limit` with `data.limit: "size"`
   // (a value a template builds, not a block's output); the transform is skipped for that message.
   test('a tag whose text is over 1 MiB skips the transform with logic.limit, data.limit "size"', async () => {
     const big = clean([T('big', 'x', '{{ chat.word }}')], { variables: [{ name: 'word', scope: 'chat', type: 'list', default: [] }] });

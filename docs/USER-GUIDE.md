@@ -1162,6 +1162,10 @@ Budget: 224 of 512 tokens, full: some entries did not fit.
   picked Rain instead", "random roll said no this time (rolled 31 %, needed under 30 %)", "didn't fit: needs
   320, 288 left", "switched off", "fired, but your preset never places «secrets»", and so on. An entry that fired into an outlet the preset never
   places still starts its sticky and cooldown, as in SillyTavern.
+- **How much was left:** in "didn't fit: needs 320, 288 left", 288 is the room the budget still had when the
+  entry was tried: its limit minus what the entries admitted before it used (`cost.left` in `--json`). Entries
+  that ignore the budget still use it, so the room can go below zero; then the line reads "the budget was
+  already 12 over".
 - More than 8 entries not sent for the same short reason fold into one line.
 - The last line is how much of the lore budget the answer used.
 
@@ -1415,11 +1419,11 @@ Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays te
 
 | Part of the draft | In rp-core |
 |---|---|
-| The file (§3, §4, §12, §13, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses, and a warning when a declared `requires.profiles` leaves one out |
-| MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
-| Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), the lore append slots and the Author's Note slots, name substitution, generation types, the budget |
-| State (§9) | Chat variables, `pick`, captures, the commit of each reply (none for a stopped reply, which is still stored), the state of any history replayed from its commits (swipes, `continue`, manual changes; an operation that no longer applies is skipped with `state.replay`), reprocess |
-| Transforms (§10) | The stored, prompt and display effects, the portable-pattern check, tags in `find` only where a whole pattern element could stand: not in a character class, an escape, a group name or quantifier braces (anywhere else is an error when the preset loads), a time limit on every regex step (100 ms by default, `transform.timeout`; a capture that runs out fails its reply's captures with `capture.error` instead), a size limit (a step may not grow a text past about a million characters), and `transform.error` for a transform that cannot run on a message (the regex runner failed; a `find` that no longer compiles with the tag values in is caught too, although the load checks should make that impossible): it is skipped for that message |
+| The file (§3, §4, §12, §13, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses (text that does not parse adds none), and a warning when a declared `requires.profiles` leaves one out; warnings for `override` on the history block (which is ignored), for `==` or `!=` between a multi-select option and a single text (a list never equals a text), for depth placement without a valid history block and for a preset that places neither character anchor; the hint fields `sampling.bias`, `reasoning_effort` (also `auto`, `min`, `max`) and `delivery` are accepted and kept as written, and change nothing in the messages, since rp-core sends no MORS preset to a model |
+| MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value, a list or map measured as it would print; `matches()` refuses nested counted repeats that multiply to more than 1 000), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
+| Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), the lore append slots and the Author's Note slots (lore entries the preset drops are not transformed), name substitution, generation types, the budget |
+| State (§9) | Chat variables, `pick`, captures, the commit of each reply (none for a stopped reply, which is still stored), the state of any history replayed from its commits (swipes, `continue`, manual changes; an operation that no longer applies is skipped with `state.replay`; a `continue`'s stored and display text see the target's manual changes), `merge` with `null` on either side treated as an empty map, reprocess |
+| Transforms (§10) | The stored, prompt and display effects (a `find` made only of tags that all give empty text does nothing), the portable-pattern check, tags in `find` only where a whole pattern element could stand: not in a character class, an escape, a group name or quantifier braces (anywhere else is an error when the preset loads), a time limit on every regex step (100 ms by default, `transform.timeout`; a capture that runs out fails its reply's captures with `capture.error` instead), a size limit (a step may not grow a text past about a million characters), and `transform.error` for a transform that cannot run on a message (the regex runner failed; a `find` that no longer compiles with the tag values in is caught too, although the load checks should make that impossible): it is skipped for that message |
 | Not yet | Playing a MORS preset in a chat; reading a lorebook for the lore anchors (a test case gives their contents); converting other presets to MORS |
 
 In the draft's terms rp-core implements **MORS Preset 0.1: Core, Logic, State (S2, library only), Transforms
@@ -1431,10 +1435,14 @@ a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); 
 marks it untrusted.
 
 Where the draft does not decide something, rp-core made a choice. These choices, and what is still unclear in the
-draft, are listed for its authors in [`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md)
-(revision 3); the reports on the earlier revisions are
+draft, are listed for its authors in [`feedback/preset-0.1-rev4-notes.md`](../feedback/preset-0.1-rev4-notes.md)
+(revision 4); the reports on the earlier revisions are
+[`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md) (revision 3),
 [`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md) (revision 2) and
-[`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft).
+[`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft). The matching reports on MORS Lore
+and on the trace format `rp-core explain` writes are
+[`feedback/lore-0.1-rev2-notes.md`](../feedback/lore-0.1-rev2-notes.md) (Lore revision 2, Trace revision 2) and
+[`feedback/lore-0.1-notes.md`](../feedback/lore-0.1-notes.md) (the first Lore draft).
 
 ### Checking a preset
 
@@ -4052,8 +4060,9 @@ cases (`mors.lore.case`, such as the ones vendored in `test/fixtures/mors/tests/
 and prints one JSON document per case: what the engine did, in the shape of the case's expectations, or why the case
 is unsupported (a feature the engine lacks, with the entries named) or skipped (a native policy rp-core does not
 follow), plus the differences when the case has expectations. `--out` writes one file per case instead. rp-core's
-lore engine follows SillyTavern's World Info, not Lore's portable rules, so most portable cases differ or are
-unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
+lore engine follows SillyTavern's World Info, not Lore's portable rules. Portable cases first go through rp-core's
+Lore validator (`src/mors/lore/check.ts`: the schema, the static checks, the reserved names and the lints), so the
+static cases pass; of the 43 portable cases 8 pass whole and the others differ or are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
 not read `mors.lore` books. Exit 1 when any case has errors or differences.
 
 **Temporary files.** The test run makes one temporary folder under `$TMPDIR` (else `/tmp`) and points

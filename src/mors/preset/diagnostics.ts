@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Diagnostics of the MORS Preset 0.1 module (spec §14, vendored at MORS ca59428, revision 3; lead's note .notes/preset-v0-decisions.md D-271;
+// Diagnostics of the MORS Preset 0.1 module (spec §14, vendored at MORS ff1831c, revision 4; lead's note .notes/preset-v0-decisions.md D-271;
 // rev2 items TR6 `transform.error`, ST10 `state.replay`; rev3 N-7.8-3 / W2-39: the normative `data` members). Every
 // stage (load, Logic, assembly, state, transforms) reports through one collector, so a run's diagnostics come out in
 // the order they were found. A diagnostic names the item it is about (block, option, capture, transform or variable

@@ -10,7 +10,7 @@
 //   `requires.profiles` leaves out a used profile. §13 rev 4 states both (invalid items count; compared as written)
 //   and adds that a unit that does not parse adds nothing (D4-4, reading R4-1: preset-rev4.test.ts, load.test.ts).
 // - W2-36 (§12): reserved names are not checked in placement-switch `cases` keys or inside a variable's `default`.
-//   Reading R3-4: an invalid switch keeps the exemption.
+//   §12 rev 4 ("valid or not"; was reading R3-4): an invalid switch keeps the exemption.
 // - N-7.5-4 (§7.5): `matches()` allows no number above 1,000 in a braced quantifier (literal: `logic.parse` at the
 //   literal; computed: false + `logic.type`); transforms and captures keep §10.4's 1,000,000.
 // - D-1 (§7.1): `#set` target keys are 1–64 characters. D-2 (§7.7): dice modifier at most 1000. D-3 (§7.4):
@@ -191,7 +191,7 @@ describe('W2-37: profiles (§13)', () => {
 
 // ---------------------------------------------------------------------------------------------------- W2-36
 
-describe('W2-36: reserved names in cases keys and variable defaults are not checked (§12; reading R3-4)', () => {
+describe('W2-36: reserved names in cases keys and variable defaults are not checked (§12; rev 4 "valid or not", was R3-4)', () => {
   const reserved = (l: LoadedPreset): string[] => l.diagnostics.filter((x) => data(x).check === 'reserved_name').map((x) => x.path ?? '');
   const withSwitch = (by: string): Doc => {
     const d = base();

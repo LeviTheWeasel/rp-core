@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The evaluator of MORS Logic (MORS Preset 0.1 spec §7.1–§7.8, §9.2–§9.3, vendored at MORS ca59428, revision 3; lead's note D-272; rev2 item
+// The evaluator of MORS Logic (MORS Preset 0.1 spec §7.1–§7.8, §9.2–§9.3, vendored at MORS ff1831c, revision 4; lead's note D-272; rev2 item
 // G17: `#each` over a map in UTF-16 key order). It runs a compiled template (or a condition) against an environment of
 // read-only roots, the turn/chat/pick stores, the shared draw stream and the shared limit counters of one assembly, and
 // logs every read, write and draw.

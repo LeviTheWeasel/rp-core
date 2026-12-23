@@ -15,7 +15,7 @@
 //    (`lore.unbound_anchor` with `fallback: null`). `personality_append` / `scenario_append` text is appended to the
 //    card field (after its name substitution, "\n\n" between when the field is not empty after trimming; P63-7,
 //    P63-8, P63-10) before the `card.*` sources and roots read it. The Author's Note slots never fall back and are
-//    never reported (P63-1, P63-3): an explicit `lore` block naming one takes its entries (P63-4, reading A),
+//    never reported (P63-1, P63-3): an explicit `lore` block naming one takes its entries (P63-4; §6.3 rev 4 says so),
 //    otherwise they ride the `author_note` source (top, note, bottom joined by "\n", empty parts left out; P63-2);
 //    either way they are dropped, without a diagnostic, when the host leaves the note out (`author_note` null or
 //    absent; P63-5, P63-6). Which entries are dropped is decided before the prompt transforms run, and dropped
@@ -217,7 +217,7 @@ export type AssemblyInput = {
   channels?: Record<string, string>;
   /**
    * The Author's Note text when the host puts the note in the prompt (`""` included); null or absent when the host
-   * leaves it out, which also drops the Author's Note slot entries (§6.3; rp-core reading P63-5).
+   * leaves it out, which also drops the Author's Note slot entries (§6.3; P63-5, documented by FORMAT `author_note` since ff1831c).
    */
   author_note?: string | null;
   memory?: string;
@@ -684,11 +684,11 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     slotText.set(slotKey(s.anchor, s.outlet), texts);
   }
   const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
-  // §6.3 (MORS 01fa16b). Ordinary anchors that are not placed fall back to after_character, then before_character,
+  // §6.3 (MORS 01fa16b, rewritten in rev 4). Ordinary anchors that are not placed fall back to after_character, then before_character,
   // then are dropped (D-273); own entries come first, fallen-back entries are appended after them, in slot order. A
   // named outlet that is not placed is dropped, never moved. Append slots go into the card fields below. Author's
   // Note slots never fall back and are never reported (P63-1, P63-3): an explicit lore block naming one takes them
-  // (P63-4, reading A), otherwise they ride the author_note source; with the note left out they are dropped, without
+  // (P63-4; §6.3 rev 4 says so), otherwise they ride the author_note source; with the note left out they are dropped, without
   // a diagnostic (P63-6).
   const anchorTexts = new Map<string, string[]>();
   const appendTexts: Record<LoreAppendSlot, string[]> = { personality_append: [], scenario_append: [] };

@@ -3,7 +3,7 @@
 //
 // Chat state of MORS Preset 0.1 (spec §8.2, §9.2–§9.7, §7.7 `pick`, §14 `state.replay`; tests/FORMAT.md `state`;
 // lead's note D-274, D-275; rev2 items ST4b, ST5, ST8, ST10, ST12, IN1, N-9.4-1, N-9.4-2, N-9.4-5; rev3 W2-17,
-// W2-18, W2-20 a, N-9.4-2, reading R3-16; rev 4 P3-1, P3-3, D-11): replay of commits over a history (swipes, continue, manual commits)
+// W2-18, W2-20 a, N-9.4-2, R3-16 (settled by §9.6 rev 4); rev 4 P3-1, P3-3, D-11): replay of commits over a history (swipes, continue, manual commits)
 // and `state.replay` for ops that no longer apply, every capture op and its failure rules and §9.4 reasons (null as
 // 0, {}, [] and ""), conversions (`bool` from a fixed list), nested `var` paths, RFC 6902
 // patches, capture templates, the commit stage (atomic captures that strip nothing on failure, the strip union,
@@ -876,7 +876,7 @@ describe('continue (§8.2, §9.4, §9.5; ST8)', () => {
     const r = await commitReply({ loaded, assembly: asm, gen: { type: 'continue' }, reply: { text: ' more' }, original: 'Start and', continued, char: 'Mara', user: 'Ilya', hooks: NO_TEXT_HOOKS });
     // The continue's own template write sets mood "cont"; the manual commit replays after it.
     expect(r.state_after.chat.mood).toBe('sleepy');
-    // R3-16: the manual commit that does not apply is reported by each stage that replays it (here the commit stage).
+    // §9.6 (rev 4; was reading R3-16): the manual commit that does not apply is reported by each stage that replays it (here the commit stage).
     expect(r.diagnostics.filter((d) => d.code === 'state.replay').map((d) => [d.path, d.id])).toEqual([['/history/0/manual/1/ops/0', 'a1']]);
     // The same as a §9.6 replay of the history with the new commit in place.
     expect(replaySnapshot(loaded, [{ ...target, commit: r.commit }]).snapshot).toEqual(r.state_after);

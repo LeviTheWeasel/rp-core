@@ -1,5 +1,7 @@
 # MORS Lore 0.1: notes from rp-core
 
+> **Superseded in part:** Lore 0.1 revision 2 and Trace 0.2 revision 2 of 2026-12-23 (MORS ff1831c) answered this report; what rp-core did about it, and what is still open in the revised texts, is in [`lore-0.1-rev2-notes.md`](lore-0.1-rev2-notes.md). This report is kept as it was written.
+
 rp-core, 23.12.2026. These notes answer the editors' brief for MORS Lore 0.1 as published in MORS-RP/mors `01fa16b`
 (spec `spec/lore/0.1/spec.md`, sha256 `0e0411dc…`; schema `schemas/lore/0.1/schema.json`, sha256 `ce31a12b…`; the
 Lore text is unchanged on MORS `main` since). They also report the follow-up of Preset 0.1 §6.3, which the same
