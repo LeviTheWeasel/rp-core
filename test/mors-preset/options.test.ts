@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Option resolution (spec §4, §8.1 step 1; lead's note D-273): stored selections, validation and the fallback to
-// the effective default with `option.invalid_selection`, normalisation of multi-selects to declaration order,
-// implicit defaults, `when` in dependency order with inactivity, cycles, block toggles. `when` expressions are
+// Option resolution (MORS Preset 0.1 §4, §8.1 step 1; lead's note D-273): stored selections, validation and the
+// fallback to the effective default with `option.invalid_selection`, normalisation of multi-selects to declaration
+// order, implicit defaults, `when` in dependency order with inactivity, cycles, block toggles. `when` expressions are
 // decided by a stub evaluator here (a table from expression text to a function of the option view), so these tests
-// don't depend on MORS Logic.
+// don't depend on MORS Logic. Revision 7d8c3aa: choice `max` defaults to `max(1, min)` (N-4-1); reasons use the §4.2
+// names (N-4-2).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -130,7 +131,8 @@ describe('§4.2 invalid selections fall back to the effective default', () => {
     ]);
 
   const cases: [string, Selections, string, unknown, string][] = [
-    ['unknown value', { single: 'z' }, 'single', 'b', 'unknown_value'],
+    // N-4-2: the reason names of §4.2 (unknown, range); a non-integer is `range` too (rp-core reading).
+    ['unknown value', { single: 'z' }, 'single', 'b', 'unknown'],
     ['a list for a single choice', { single: ['a'] }, 'single', 'b', 'type'],
     ['null for a single choice with min 1', { single: null }, 'single', 'b', 'count'],
     ['a number for a single choice', { single: 1 }, 'single', 'b', 'type'],
@@ -138,18 +140,18 @@ describe('§4.2 invalid selections fall back to the effective default', () => {
     ['too few', { multi: [] }, 'multi', ['c'], 'count'],
     ['a duplicate (not silently deduplicated)', { multi: ['a', 'a'] }, 'multi', ['c'], 'duplicate'],
     ['a string for a multi choice', { multi: 'a' }, 'multi', ['c'], 'type'],
-    ['an unknown value in a list', { multi: ['a', 'zz'] }, 'multi', ['c'], 'unknown_value'],
+    ['an unknown value in a list', { multi: ['a', 'zz'] }, 'multi', ['c'], 'unknown'],
     ['a non-string in a list', { multi: ['a', 1] }, 'multi', ['c'], 'type'],
     ['a string for a toggle', { flag: 'false' }, 'flag', true, 'type'],
     ['null for a toggle', { flag: null }, 'flag', true, 'type'],
     ['a number for a toggle', { flag: 0 }, 'flag', true, 'type'],
     ['a number for text', { words: 12 }, 'words', 'hi', 'type'],
-    ['text over max_length (code points)', { words: '😀😀😀😀' }, 'words', 'hi', 'max_length'],
+    ['text over max_length (code points)', { words: '😀😀😀😀' }, 'words', 'hi', 'range'],
     ['a numeric string for a number', { n: '5' }, 'n', 5, 'type'],
     ['a boolean for a number', { n: true }, 'n', 5, 'type'],
     ['below minimum', { n: 0 }, 'n', 5, 'range'],
     ['above maximum', { n: 11 }, 'n', 5, 'range'],
-    ['not an integer', { n: 2.5 }, 'n', 5, 'integer'],
+    ['not an integer', { n: 2.5 }, 'n', 5, 'range'],
   ];
   for (const [name, sel, id, fallback, reason] of cases) {
     test(name, () => {
@@ -225,6 +227,21 @@ describe('effective and implicit defaults', () => {
     expect(checkOptionValue(single, ['b'], 'default')).toEqual({ ok: true, value: 'b' });
     expect(checkOptionValue(single, ['b'], 'stored')).toEqual({ ok: false, reason: 'type' });
     expect(checkOptionValue(single, null, 'stored')).toEqual({ ok: true, value: null });
+  });
+
+  test('N-4-1: max defaults to max(1, min)', () => {
+    const pair: Option = { id: 'p', type: 'choice', label: 'P', choices: ABC, min: 2 };
+    expect(isMultiChoice(pair)).toBe(true);
+    expect(implicitDefault(pair)).toEqual(['a', 'b']);
+    expect(checkOptionValue(pair, ['c', 'a'], 'stored')).toEqual({ ok: true, value: ['a', 'c'] });
+    expect(checkOptionValue(pair, ['a', 'b', 'c'], 'stored')).toEqual({ ok: false, reason: 'count' });
+    expect(checkOptionValue(pair, 'a', 'stored')).toEqual({ ok: false, reason: 'type' });
+    // min 0 or 1 keeps max 1: a single choice.
+    expect(isMultiChoice({ id: 'z', type: 'choice', label: 'Z', choices: ABC, min: 0 })).toBe(false);
+    expect(isMultiChoice({ id: 'o', type: 'choice', label: 'O', choices: ABC, min: 1 })).toBe(false);
+    const l = withOptions([pair]);
+    expect(l.diagnostics).toEqual([]);
+    expect(resolve(l, {}).values.p).toEqual(['a', 'b']);
   });
 });
 

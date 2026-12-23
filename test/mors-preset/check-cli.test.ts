@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// `rp-core preset check <file> [--json]` as a process (lead's note D-279; MORS Preset v0 spec §14): the text lines
-// and the JSON array, exit codes 0 / 1 / 5 / 64, terminal-safe output; and `rp-core import` refusing a MORS preset
+// `rp-core preset check <file> [--json]` as a process (lead's note D-279; MORS Preset 0.1 spec §13, §14): the text
+// lines, the stderr summary with the derived §13 profiles (W7), the JSON array (unchanged shape), exit codes
+// 0 / 1 / 5 / 64, terminal-safe output; and `rp-core import` refusing a MORS preset
 // instead of reading it as a V1 card (D-269). Presets here are Lantern (CC0) and small ones written for this test.
 
 import { describe, expect, test } from 'bun:test';
@@ -39,7 +40,8 @@ describe('rp-core preset check', () => {
       const r = await run(['preset', 'check', LANTERN]);
       expect(r.code).toBe(0);
       expect(r.stdout).toBe('');
-      expect(r.stderr).toBe(`${LANTERN}: 0 errors, 0 warnings, 0 info\n`);
+      // W7: the summary line names the §13 profiles the preset uses, derived at load.
+      expect(r.stderr).toBe(`${LANTERN}: 0 errors, 0 warnings, 0 info; profiles Core, Logic, State, Transforms\n`);
       const j = await run(['preset', 'check', LANTERN, '--json']);
       expect(j.code).toBe(0);
       expect(j.stdout).toBe('[]\n');
@@ -66,7 +68,7 @@ describe('rp-core preset check', () => {
         'warning transform.not_portable tr /transforms/0/find 1:2 Transform "tr" is outside the portable profile (rule 2: a group with an unbounded quantifier inside is repeated by +); engines may refuse it.',
         '',
       ]);
-      expect(r.stderr).toBe(`${f}: 2 errors, 1 warning, 0 info\n`);
+      expect(r.stderr).toBe(`${f}: 2 errors, 1 warning, 0 info; profiles Core, Transforms\n`);
       const j = await run(['preset', 'check', f, '--json']);
       expect(j.code).toBe(1);
       const list = JSON.parse(j.stdout) as Array<Record<string, unknown>>;
@@ -85,9 +87,12 @@ describe('rp-core preset check', () => {
       const w = await run(['preset', 'check', file('warn.json', preset({}, [{ id: 'main', content: 'Use <% x %> here.' }]))]);
       expect(w.code).toBe(0);
       expect(w.stdout).toBe('warning foreign_template main /blocks/0/content 1:5 This text contains a "<% … %>" template, which MORS never evaluates; it stays literal text.\n');
+      expect(w.stderr).toMatch(/: 0 errors, 1 warning, 0 info; profiles Core\n$/);
       const s = await run(['preset', 'check', file('schema.json', preset({ version: '9' }))]);
       expect(s.code).toBe(1);
       expect(s.stdout).toMatch(/^error preset\.invalid - \/version - /);
+      // A schema-invalid file is not loaded, so no profiles are derived.
+      expect(s.stderr).toMatch(/: \d+ errors?, 0 warnings, 0 info\n$/);
     },
     T,
   );

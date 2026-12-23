@@ -17,9 +17,11 @@
 // - every output tag in a transform `find` or `replace` reads only `opt`, `chat`, `global`, `char`, `user`, with
 //   the same bans; control tags, empty tags, unterminated tags and (in `find`) tags inside a character class are
 //   load errors;
-// - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; a cycle
-//   through a computed member (`opt[x]`) is met at run time by the option resolver instead. One diagnostic per
-//   strongly connected component: `data.cycle` is one walk through it, `data.members` every option in it.
+// - option `when` conditions must not form a cycle (§4.3). The static check follows `opt.<name>` reads; computed
+//   members (`opt[x]`) are themselves a load error in an option `when` (§4.3, revision 7d8c3aa; I3, reported by
+//   MORS Logic as `computed_option_member`), so the resolver's run-time cycle guard is never reached by a valid
+//   option. One diagnostic per strongly connected component: `data.cycle` is one walk through it, `data.members`
+//   every option in it.
 // All of these are `logic.parse` errors (§14) with the item id, a JSON pointer and a position in the string; a
 // static option cycle is `preset.invalid` with `data.check: "option_cycle"`. The item they occur in is marked
 // invalid: blocks are skipped, options read as inactive, captures and transforms are disabled (rp-core reading
@@ -71,7 +73,7 @@ function tagError(e: TagScanError, text: string, id: string, path: string): Mors
   return { code: 'logic.parse', level: 'error', message: e.message, id, path, pos: logicPosAt(lineStarts(text), e.offset), data: { check: e.check } };
 }
 
-/** Option ids whose `when` reads them, by name (`opt.x`); computed members are left to the run-time check. */
+/** Option ids whose `when` reads them, by name (`opt.x`); computed members are a load error of their own (I3). */
 function optionDeps(facts: StaticFacts, known: ReadonlySet<string>): string[] {
   const out: string[] = [];
   for (const r of facts.reads) if (r.root === 'opt' && r.name !== undefined && known.has(r.name) && !out.includes(r.name)) out.push(r.name);

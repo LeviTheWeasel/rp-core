@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Types of a MORS Preset 0.1 file (spec §3–§12, vendored at test/fixtures/mors/spec/preset/0.1/spec.md) and the
+// Types of a MORS Preset 0.1 file (spec §3–§13, vendored at test/fixtures/mors/spec/preset/0.1/spec.md) and the
 // run-time types the loader and the option resolver hand to the rest of the module (lead's note D-269, D-271, D-273).
+// Revision 7d8c3aa: choice `max` defaults to `max(1, min)` (§4; N-4-1); invalid-selection reasons use the §4.2
+// names (N-4-2); `PROFILES` orders the §13 profiles the loader derives (W7).
 // The JSON Schema (`schema-0.1.json`, checked by `schema.ts`) is normative for shape; these types follow it,
 // so a document that passed the schema can be read through them. Optional members keep the spec's defaults in
 // comments; nothing here applies a default.
@@ -90,7 +92,7 @@ export type ChoiceOption = OptionBase & {
   choices: Choice[];
   /** Fewest selections, default 1. */
   min?: number;
-  /** Most selections, default 1. */
+  /** Most selections, default `max(1, min)` (§4; N-4-1). */
   max?: number;
   /** Must satisfy min/max; absent → the first `min` choices. */
   default?: Id | Id[];
@@ -106,7 +108,7 @@ export type TextOption = OptionBase & {
   type: 'text';
   default?: string;
   multiline?: boolean;
-  /** In code points (rp-core reading, as JSON Schema `maxLength` and `len()`). */
+  /** In code points (§4). */
   max_length?: number;
   placeholder?: string;
 };
@@ -123,9 +125,8 @@ export type NumberOption = OptionBase & {
 export type Option = ChoiceOption | ToggleOption | TextOption | NumberOption;
 export type OptionType = Option['type'];
 
-/** Spec defaults of a choice option's cardinality (§4). */
+/** Spec defaults of a choice option's cardinality (§4): `min` 1; `max` defaults to `max(1, min)` (options.ts choiceBounds). */
 export const CHOICE_MIN_DEFAULT = 1;
-export const CHOICE_MAX_DEFAULT = 1;
 export const CHOICE_SEPARATOR_DEFAULT = '\n\n';
 
 // ---------------------------------------------------------------------------------------------------- §5
@@ -336,12 +337,13 @@ export type OptionValues = Readonly<Record<string, OptionValue>>;
 /** Stored selections as the host keeps them, by option id. A missing id means "nothing stored". */
 export type Selections = Readonly<Record<string, unknown>>;
 
-/** Why a stored selection was refused (§4.2, D-273). */
+/** Why a stored selection was refused: the reason names of §4.2 (N-4-2). */
 export type InvalidSelectionReason =
-  | 'type' // wrong JSON type (a list for a single choice, a string for a multi choice, a string for a toggle, …)
-  | 'unknown_value' // a choice value the option doesn't declare
+  | 'type' // the wrong shape (a list for a single choice, a string for a multi choice, a string for a toggle, …)
+  | 'unknown' // a choice value the option doesn't declare
   | 'duplicate' // the same value twice in a multi choice
   | 'count' // fewer than min or more than max selections
-  | 'range' // a number below minimum or above maximum
-  | 'integer' // a non-integer for an integer number option
-  | 'max_length'; // text longer than max_length (code points)
+  | 'range'; // a number outside minimum/maximum, a non-integer for an integer option (rp-core reading), text over max_length
+
+/** The §13 profiles in their canonical order (Core, Logic, State, Transforms). */
+export const PROFILES: readonly Profile[] = ['core', 'logic', 'state', 'transforms'];

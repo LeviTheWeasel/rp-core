@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Option resolution, MORS Preset v0 §4 and §8.1 step 1 (lead's note D-273). For every option, explicit or a block
+// Option resolution, MORS Preset 0.1 §4 and §8.1 step 1 (lead's note D-273). For every option, explicit or a block
 // toggle (§4.4): take the stored selection, else the effective default; validate it (§4.2) and fall back to the
 // effective default with `option.invalid_selection` when it breaks the declaration; then apply `when` (§4.3).
+// Revision 7d8c3aa: a choice's `max` defaults to `max(1, min)` (§4; N-4-1), so `min: 2` alone is a multi-select;
+// the reasons are the §4.2 names `count`, `duplicate`, `unknown`, `range`, `type` (N-4-2).
 // `resolveOptions` takes any `WhenEvaluator`; `logicWhenEvaluator` / `resolvePresetOptions` decide `when` with
 // MORS Logic (the compiled `when`s the loader left in `LoadedPreset.compiled`).
 //
 // rp-core readings, where §4 is silent (each is a feedback item):
-// - A valid multi-select is normalised to declaration order (§4.1); "MUST NOT … reorder" in §4.2 is read as
-//   "don't repair an invalid selection". Duplicates, a single choice stored as a list, a multi choice stored as a
-//   string, unknown values, counts outside min/max, numbers outside minimum/maximum or not integer, and text over
-//   `max_length` (code points) are invalid.
+// - A valid multi-select is normalised to declaration order (§4.1, §4.2). Duplicates, a single choice stored as a
+//   list, a multi choice stored as a string, unknown values, counts outside min/max, numbers outside
+//   minimum/maximum or not integer, and text over `max_length` (code points) are invalid. A non-integer for an
+//   `integer` option has no §4.2 reason of its own; rp-core reports it as `range` (N-4-2).
 // - The fallback is the *effective* default: the declared default when it is valid, else the implicit one (first
 //   `min` choices; toggle false; text ""; number `minimum` if declared, else 0).
 // - `when` is decided lazily in dependency order: an option's `when` sees other options' effective values,
@@ -26,7 +28,6 @@ import type { Diagnostics } from './diagnostics.ts';
 import { compileExpr, createRun, evalExpr, MemoryStore, truthy, type ChoiceInfo, type CompiledExpr, type Value } from './logic/index.ts';
 import { codePointLength } from './schema.ts';
 import {
-  CHOICE_MAX_DEFAULT,
   CHOICE_MIN_DEFAULT,
   type ChoiceOption,
   type InvalidSelectionReason,
@@ -42,9 +43,10 @@ import {
 
 // ---------------------------------------------------------------------------------------------------- declarations
 
-/** min/max of a choice option with the spec defaults (1, 1). */
+/** min/max of a choice option with the spec defaults: `min` 1, `max` `max(1, min)` (§4; N-4-1). */
 export function choiceBounds(o: ChoiceOption): { min: number; max: number } {
-  return { min: o.min ?? CHOICE_MIN_DEFAULT, max: o.max ?? CHOICE_MAX_DEFAULT };
+  const min = o.min ?? CHOICE_MIN_DEFAULT;
+  return { min, max: o.max ?? Math.max(1, min) };
 }
 
 /** True for a choice whose value is a list (`max > 1`, §4.1). */
@@ -130,7 +132,7 @@ function checkChoice(o: ChoiceOption, raw: unknown, form: 'stored' | 'default'):
   }
   if (!list.every((x) => typeof x === 'string')) return { ok: false, reason: 'type' };
   const order = o.choices.map((c) => c.value);
-  if (list.some((x) => !order.includes(x as string))) return { ok: false, reason: 'unknown_value' };
+  if (list.some((x) => !order.includes(x as string))) return { ok: false, reason: 'unknown' };
   if (new Set(list).size !== list.length) return { ok: false, reason: 'duplicate' };
   if (list.length < min || list.length > max) return { ok: false, reason: 'count' };
   if (!multi) return { ok: true, value: (list[0] as string | undefined) ?? null };
@@ -139,13 +141,13 @@ function checkChoice(o: ChoiceOption, raw: unknown, form: 'stored' | 'default'):
 
 function checkText(o: TextOption, raw: unknown): { ok: true; value: OptionValue } | { ok: false; reason: InvalidSelectionReason } {
   if (typeof raw !== 'string') return { ok: false, reason: 'type' };
-  if (o.max_length !== undefined && codePointLength(raw) > o.max_length) return { ok: false, reason: 'max_length' };
+  if (o.max_length !== undefined && codePointLength(raw) > o.max_length) return { ok: false, reason: 'range' };
   return { ok: true, value: raw };
 }
 
 function checkNumber(o: NumberOption, raw: unknown): { ok: true; value: OptionValue } | { ok: false; reason: InvalidSelectionReason } {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return { ok: false, reason: 'type' };
-  if (o.integer === true && !Number.isInteger(raw)) return { ok: false, reason: 'integer' };
+  if (o.integer === true && !Number.isInteger(raw)) return { ok: false, reason: 'range' }; // rp-core reading (N-4-2)
   if ((o.minimum !== undefined && raw < o.minimum) || (o.maximum !== undefined && raw > o.maximum)) return { ok: false, reason: 'range' };
   return { ok: true, value: raw };
 }
@@ -277,12 +279,10 @@ export function resolveOptions(src: OptionSource, selections: Selections, evalWh
 
 const REASON_TEXT: Record<InvalidSelectionReason, string> = {
   type: 'wrong type',
-  unknown_value: 'a value the option does not declare',
+  unknown: 'a value the option does not declare',
   duplicate: 'a value selected twice',
   count: 'too few or too many selections',
-  range: 'outside the allowed range',
-  integer: 'not an integer',
-  max_length: 'longer than max_length',
+  range: 'out of range, not an integer where one is required, or longer than max_length',
 };
 
 // ---------------------------------------------------------------------------------------------------- MORS Logic

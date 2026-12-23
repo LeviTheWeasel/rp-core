@@ -5,7 +5,9 @@
 // §14; lead's note D-271, D-272, D-275): Lantern loads with no diagnostic at all and every unit compiled; a table of
 // broken presets (one mistake each) gives the expected code, level, id, JSON pointer, position and `data.check`, and
 // marks the expected item invalid; a table of near misses loads clean. Option `when` is decided by MORS Logic.
-// Presets here are written for this test; Lantern is the CC0 example of the spec.
+// Presets here are written for this test; Lantern is the CC0 example of the spec. Revision 7d8c3aa (MORS Preset 0.1):
+// computed members in an option `when` are a load error (§4.3; I3); a passing transform declared native is info
+// (§10.4; N-10.4-1).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -225,7 +227,8 @@ const BROKEN: Array<{ name: string; edit: (d: Doc) => void; diags: string[]; inv
   { name: 'find pattern that does not compile', edit: (d) => (d.transforms = [transform({ find: '(' })]), diags: ['error preset.invalid tr /transforms/0/find - transform_pattern'], invalid: ['transform:tr'] },
   // Warnings: the item still runs.
   { name: 'transform outside the portable profile', edit: (d) => (d.transforms = [transform({ find: 'q(.*)+x' })]), diags: ['warning transform.not_portable tr /transforms/0/find 1:2 -'], invalid: [] },
-  { name: 'transform declared native', edit: (d) => (d.transforms = [transform({ profile: 'native' })]), diags: ['warning transform.not_portable tr /transforms/0/profile - -'], invalid: [] },
+  // N-10.4-1: a transform declared native that passes the portable checks is reported at level info (§10.4).
+  { name: 'transform declared native', edit: (d) => (d.transforms = [transform({ profile: 'native' })]), diags: ['info transform.not_portable tr /transforms/0/profile - -'], invalid: [] },
   { name: 'set into a text variable', edit: (d) => (d.blocks[0].content = '{{#set chat.mood.k = 1}}'), diags: ['warning logic.type main /blocks/0/content 1:8 set_var_type'], invalid: [] },
 ];
 
@@ -282,16 +285,17 @@ describe('near misses load clean', () => {
 });
 
 describe('option when at run time', () => {
-  test('a cycle through computed members is met by the resolver and reported once', () => {
+  test('I3: computed members in an option when are a load error, so a cycle through them never reaches the resolver', () => {
     const d = base();
     d.options[1].when = "opt['t'] != null";
     d.options[2].when = "opt['flag']";
     const l = load(d);
-    expect(l.diagnostics).toEqual([]);
+    expect(l.diagnostics.map(line)).toEqual(['error logic.parse flag /options/1/when 1:4 computed_option_member', 'error logic.parse t /options/2/when 1:4 computed_option_member']);
+    expect(invalidOf(l)).toEqual(['option:flag', 'option:t']);
     const diags = new Diagnostics();
     const r = resolvePresetOptions(l, { flag: true, t: 'x' }, diags);
     expect([r.values.flag, r.values.t]).toEqual([false, null]);
-    expect(diags.list.map(line)).toEqual(['error preset.invalid flag /options/1/when - option_cycle']);
+    expect(diags.list).toEqual([]);
   });
 
   test('a run-time type problem in an option when is a logic.type with the option id and position', () => {

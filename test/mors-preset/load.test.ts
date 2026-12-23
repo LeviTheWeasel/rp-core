@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Loading MORS Preset v0 files (spec §3, §4, §5, §6.3, §9, §11, §14; lead's note D-269, D-270, D-271): JSON and
-// format refusals, schema errors as `preset.invalid` with pointers, and every static check that needs no template
-// parsing, each shown firing and not firing. Also the hooks the Logic and regex checks plug into.
+// Loading MORS Preset 0.1 files (spec §3, §4, §5, §6.3, §9, §11, §12, §13, §14; lead's note D-269, D-270, D-271):
+// JSON and format refusals, schema errors as `preset.invalid` with pointers, and every static check that needs no
+// template parsing, each shown firing and not firing. Also the hooks the Logic and regex checks plug into.
+// Revision 7d8c3aa: choice `max` default (N-4-1), §4.2 reason names (N-4-2), the anchor lint over valid blocks only
+// (N-6.3-1), invalid placement switches (N-7.8-5), the §11.1 skip list (N-11-1), §12 reserved member names and §13
+// derived profiles (W7).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -106,7 +109,13 @@ describe('Lantern', () => {
     expect(l.historyBlock).toBe(14);
     expect([...l.variables.chat.keys()]).toEqual(['mood', 'rumours', 'visits']);
     expect([...l.variables.turn.keys()]).toEqual(['muse_line']);
-    expect(l.invalid).toEqual({ blocks: new Set(), captures: new Set(), transforms: new Set(), options: new Set() });
+    expect(l.invalid).toEqual({ blocks: new Set(), captures: new Set(), transforms: new Set(), options: new Set(), switches: new Set() });
+  });
+
+  test('§13 (W7): the derived profiles are Core, Logic, State and Transforms', () => {
+    const r = loadPresetText(LANTERN);
+    if (r.status !== 'loaded') throw new Error(r.status);
+    expect(r.loaded.profiles).toEqual(['core', 'logic', 'state', 'transforms']);
   });
 });
 
@@ -247,8 +256,14 @@ describe('§4 options', () => {
     // min defaults to 1, max to 1; min 0 max 2 of two choices is fine.
     expect(checks(withOption({ id: 'c', type: 'choice', label: 'C', choices: two }))).toEqual([]);
     expect(checks(withOption({ id: 'c', type: 'choice', label: 'C', choices: two, min: 0, max: 2 }))).toEqual([]);
-    // min 2 with the default max 1 is a range error too.
-    expect(only(withOption({ id: 'c', type: 'choice', label: 'C', choices: two, min: 2 }), 'choice_range')).toHaveLength(1);
+    // N-4-1: max defaults to max(1, min), so min 2 without max is a valid multi-select of two…
+    const m2 = withOption({ id: 'c', type: 'choice', label: 'C', choices: two, min: 2 });
+    expect(checks(m2)).toEqual([]);
+    expect(m2.invalid.options.size).toBe(0);
+    // …and min 2 over a single choice is still out of range (max 2 > 1 choice).
+    expect(only(withOption({ id: 'c', type: 'choice', label: 'C', choices: [two[0]], min: 2 }), 'choice_range').map((x) => x.data)).toEqual([
+      { check: 'choice_range', min: 2, max: 2, choices: 1 },
+    ]);
   });
 
   test('a number option that allows no value is invalid', () => {
@@ -261,13 +276,14 @@ describe('§4 options', () => {
   test('declared defaults must satisfy the declaration', () => {
     const three = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }];
     const bad: [Doc, string][] = [
-      [{ id: 'o', type: 'choice', label: 'O', choices: three, default: 'z' }, 'unknown_value'],
+      // N-4-2: the §4.2 reason names; a non-integer and a text over max_length are `range` (rp-core reading).
+      [{ id: 'o', type: 'choice', label: 'O', choices: three, default: 'z' }, 'unknown'],
       [{ id: 'o', type: 'choice', label: 'O', choices: three, default: ['a', 'b'] }, 'count'],
       [{ id: 'o', type: 'choice', label: 'O', choices: three, min: 2, max: 3, default: 'a' }, 'count'],
       [{ id: 'o', type: 'choice', label: 'O', choices: three, default: [] }, 'count'],
       [{ id: 'o', type: 'number', label: 'O', minimum: 1, maximum: 10, default: 11 }, 'range'],
-      [{ id: 'o', type: 'number', label: 'O', integer: true, default: 2.5 }, 'integer'],
-      [{ id: 'o', type: 'text', label: 'O', max_length: 3, default: 'four' }, 'max_length'],
+      [{ id: 'o', type: 'number', label: 'O', integer: true, default: 2.5 }, 'range'],
+      [{ id: 'o', type: 'text', label: 'O', max_length: 3, default: 'four' }, 'range'],
     ];
     for (const [o, reason] of bad) {
       const l = withOption(o);
@@ -290,7 +306,7 @@ describe('§4 options', () => {
   test('the implicit default must be valid too', () => {
     // No default: number falls back to minimum (0.5, not an integer) → the option has no valid default.
     const l = withOption({ id: 'n', type: 'number', label: 'N', minimum: 0.5, maximum: 3, integer: true });
-    expect(only(l, 'option_default').map((x) => [x.path, x.data])).toEqual([['/options/0', { check: 'option_default', reason: 'integer', implicit: true }]]);
+    expect(only(l, 'option_default').map((x) => [x.path, x.data])).toEqual([['/options/0', { check: 'option_default', reason: 'range', implicit: true }]]);
     // No minimum and a negative maximum: the implicit 0 is out of range.
     expect(only(withOption({ id: 'n', type: 'number', label: 'N', maximum: -1 }), 'option_default')).toHaveLength(1);
     expect(checks(withOption({ id: 'n', type: 'number', label: 'N', minimum: -5, maximum: -1 }))).toEqual([]);
@@ -311,20 +327,32 @@ describe('§5.4 placement switches', () => {
   };
 
   test('a single choice with its own values is fine', () => {
-    expect(checks(load(doc('single', { a: { position: 'sequence' }, b: { position: 'depth', depth: 0 } })))).toEqual([]);
+    const l = load(doc('single', { a: { position: 'sequence' }, b: { position: 'depth', depth: 0 } }));
+    expect(checks(l)).toEqual([]);
+    expect(l.invalid.switches.size).toBe(0);
   });
 
   test('the switch must name a choice option with max 1', () => {
     for (const by of ['nothing', 'multi', 'flag', 'tog']) {
       const l = load(doc(by));
       expect(only(l, 'placement_switch').map((x) => [x.path, x.id])).toEqual([['/blocks/3/placement/by', 'moving']]);
-      expect(l.invalid.blocks.size).toBe(0); // falls back to the switch default at run time
+      expect(l.invalid.blocks.size).toBe(0); // the block still runs…
+      expect(l.invalid.switches).toEqual(new Set([3])); // …N-7.8-5: on the switch's default, else sequence, never a case
     }
   });
 
-  test('cases name only values of that option', () => {
+  test('N-4-1, N-7.8-5: a choice with min 2 and no max is a multi-select, so a switch over it is invalid', () => {
+    const d = doc('pair');
+    d.options.push({ id: 'pair', type: 'choice', label: 'P', min: 2, choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] });
+    const l = load(d);
+    expect(only(l, 'placement_switch').map((x) => x.data?.by)).toEqual(['pair']);
+    expect(l.invalid.switches).toEqual(new Set([3]));
+  });
+
+  test('cases name only values of that option; an unknown case key leaves the switch running', () => {
     const l = load(doc('single', { a: { position: 'sequence' }, z: { position: 'sequence' } }));
     expect(only(l, 'placement_switch').map((x) => [x.path, x.data?.value])).toEqual([['/blocks/3/placement/cases/z', 'z']]);
+    expect(l.invalid.switches.size).toBe(0);
   });
 });
 
@@ -366,6 +394,22 @@ describe('§6.3 character anchors', () => {
     expect(l.diagnostics.map((x) => [x.code, x.level, x.data?.check])).toEqual([['lore.unbound_anchor', 'warning', 'no_character_anchor']]);
     d.blocks[1].source.anchor = 'before_character';
     expect(checks(load(d))).toEqual([]);
+  });
+
+  test('N-6.3-1: only valid blocks place an anchor (a duplicate id, or a block a hook marks invalid, does not)', () => {
+    const dup = base();
+    dup.blocks[1].id = 'main'; // the lore block loses its id to the content block and is invalid
+    expect(load(dup).diagnostics.map((x) => [x.code, x.data?.check])).toEqual([
+      ['preset.invalid', 'duplicate_id'],
+      ['lore.unbound_anchor', 'no_character_anchor'],
+    ]);
+    const broken = base();
+    broken.blocks[1].when = 'nosuchroot.x'; // a load error in its when: checkTemplates marks the block invalid
+    expect(load(broken).diagnostics.map((x) => x.code)).toEqual(['logic.parse', 'lore.unbound_anchor']);
+    // The lint follows the hooks: a custom hook that invalidates the block counts too.
+    const r = loadPresetValue(base(), { checkTemplates: (l) => void l.invalid.blocks.add(1), checkPatterns: () => {} });
+    if (r.status !== 'loaded') throw new Error(r.status);
+    expect(checks(r)).toEqual(['lore.unbound_anchor:no_character_anchor']);
   });
 });
 
@@ -435,10 +479,143 @@ describe('§11.1 foreign templates', () => {
     expect(l.hasErrors).toBe(false);
   });
 
+  test('N-11-1: `when`, `find` and `pattern` are skipped only where they are expressions or regex sources', () => {
+    const d = base();
+    d.blocks[0].when = 'true';
+    d.variables = [{ name: 'v', scope: 'chat', default: { when: '<% a %>', find: '<% b %>', pattern: '<% c %>' } }];
+    d.options = [{ id: 'o', type: 'choice', label: 'O', choices: [{ value: 'when', label: 'W', text: '<% d %>' }] }];
+    d.captures = [{ id: 'cap', pattern: '<%(x)%>', when: 'true', ops: [{ op: 'set', var: 'chat.v', value: '$1' }] }];
+    d.transforms = [{ id: 't', find: '<%x%>', inputs: ['assistant'], effects: ['display'], when: 'true' }];
+    const ft = load(d).diagnostics.filter((x) => x.code === 'foreign_template');
+    expect(ft.map((x) => x.path)).toEqual(['/variables/0/default/when', '/variables/0/default/find', '/variables/0/default/pattern', '/options/0/choices/0/text']);
+  });
+
   test('a lone <% or %> is not a template', () => {
     const d = base();
     d.blocks[0].content = 'Discount: 50%> or <%';
     expect(checks(load(d))).toEqual([]);
+  });
+});
+
+describe('§12 reserved member names (W7)', () => {
+  test('every member named like connection data is preset.invalid, at any depth, native and extensions included', () => {
+    const d = base();
+    d.api_key = 'x'; // an unknown top-level member
+    d.native = { 'sillytavern@1.13': { proxy: { password: 'p' } } };
+    d.extensions = { 'vendor.x': [{ base_url: 'u' }, { endpoint: null }] };
+    d.variables = [{ name: 'v', scope: 'chat', default: { apiKey: 1, nested: [{ access_token: 't' }] } }];
+    d.options = [{ id: 'conn', type: 'choice', label: 'C', choices: [{ value: 'proxy', label: 'P' }, { value: 'other', label: 'O' }] }];
+    d.blocks.push({ id: 'moving', content: 'x', placement: { by: 'conn', cases: { proxy: { position: 'sequence' } } } });
+    const l = load(d);
+    expect(only(l, 'reserved_name').map((x) => [x.code, x.level, x.path, x.id ?? null, x.data?.name])).toEqual([
+      ['preset.invalid', 'error', '/blocks/3/placement/cases/proxy', 'moving', 'proxy'],
+      ['preset.invalid', 'error', '/api_key', null, 'api_key'],
+      ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy', null, 'proxy'],
+      ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy/password', null, 'password'],
+      ['preset.invalid', 'error', '/extensions/vendor.x/0/base_url', null, 'base_url'],
+      ['preset.invalid', 'error', '/extensions/vendor.x/1/endpoint', null, 'endpoint'],
+      ['preset.invalid', 'error', '/variables/0/default/apiKey', null, 'apiKey'],
+      ['preset.invalid', 'error', '/variables/0/default/nested/0/access_token', null, 'access_token'],
+    ]);
+    expect(l.hasErrors).toBe(true);
+    // Nothing is skipped at run time: the names are a validator error, not a broken item.
+    expect(l.invalid.blocks.size + l.invalid.options.size + l.invalid.switches.size).toBe(0);
+  });
+
+  test('every listed name; values, other spellings and longer names are not checked', () => {
+    const names = ['api_key', 'apiKey', 'secret_key', 'access_token', 'password', 'proxy', 'proxy_password', 'reverse_proxy', 'endpoint', 'custom_url', 'api_url', 'base_url'];
+    const d = base();
+    d.extensions = { 'vendor.x': Object.fromEntries(names.map((n) => [n, 1])) };
+    expect(only(load(d), 'reserved_name').map((x) => x.data?.name)).toEqual(names);
+    const clean = base();
+    clean.extensions = { 'vendor.x': { note: 'api_key', API_KEY: 1, Password: 2, api_key_hint: 3, list: ['password', 'proxy'] } };
+    clean.blocks[0].content = 'Your password, your proxy, your endpoint.';
+    expect(checks(load(clean))).toEqual([]);
+  });
+
+  test('a ~ or / on the way to a reserved name is escaped in the pointer', () => {
+    const d = base();
+    d.variables = [{ name: 'v', scope: 'chat', default: { 'a/b~c': { password: 1 } } }];
+    expect(only(load(d), 'reserved_name').map((x) => x.path)).toEqual(['/variables/0/default/a~1b~0c/password']);
+  });
+});
+
+describe('§13 derived profiles (W7)', () => {
+  const profiles = (edit: (d: Doc) => void, hooks?: Parameters<typeof loadPresetValue>[1]): string[] => {
+    const d = base();
+    edit(d);
+    const r = loadPresetValue(d, hooks);
+    if (r.status !== 'loaded') throw new Error(`${r.status}: ${JSON.stringify(r.diagnostics)}`);
+    return r.loaded.profiles;
+  };
+
+  test('options, blocks, sources, output tags, #if, comments, #raw and non-random functions are Core', () => {
+    expect(profiles(() => {})).toEqual(['core']);
+    expect(
+      profiles((d) => {
+        d.options = [{ id: 'o', type: 'toggle', label: 'O' }];
+        d.blocks[0].content = '{{#if opt.o}}{{ upper(user) }}{{/if}}{{// note }}{{#raw}}{{ x }}{{/raw}}';
+        d.blocks[0].when = 'len(char) > 0';
+      }),
+    ).toEqual(['core']);
+  });
+
+  test('#set turn.*, #each, evaluate, random, weighted, randint and roll are Logic', () => {
+    const logic = (edit: (d: Doc) => void): string[] =>
+      profiles((d) => {
+        d.variables = [{ name: 'n', scope: 'turn' }];
+        edit(d);
+      });
+    expect(logic(() => {})).toEqual(['core']); // a turn declaration alone is not a use
+    expect(logic((d) => void (d.blocks[0].content = '{{#set turn.n = 1}}'))).toEqual(['core', 'logic']);
+    expect(logic((d) => void (d.blocks[0].content = '{{#set turn.n}}x{{/set}}'))).toEqual(['core', 'logic']);
+    expect(logic((d) => void (d.blocks[0].content = "{{#if true}}{{#each x in ['a']}}{{ x }}{{/each}}{{/if}}"))).toEqual(['core', 'logic']);
+    expect(logic((d) => void (d.blocks[0].evaluate = 'early'))).toEqual(['core', 'logic']);
+    expect(logic((d) => void (d.blocks[0].evaluate = 'normal'))).toEqual(['core', 'logic']); // the member is used, whatever its value
+    for (const call of ["random(['a', 'b'])", "weighted(['a'], [1])", 'randint(1, 6)', "roll('1d6')"]) {
+      expect(logic((d) => void (d.blocks[0].content = `{{ ${call} }}`))).toEqual(['core', 'logic']);
+    }
+    // A draw in a transform replace tag counts too.
+    expect(logic((d) => void (d.transforms = [{ id: 't', find: 'x', replace: "{{ random(['a']) }}", inputs: ['assistant'], effects: ['display'] }]))).toEqual([
+      'core',
+      'logic',
+      'transforms',
+    ]);
+  });
+
+  test('chat variables, #set chat.*, captures, pick and requires.state above S0 are State', () => {
+    expect(profiles((d) => void (d.variables = [{ name: 'm', scope: 'chat' }]))).toEqual(['core', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = '{{ chat.m }}'))).toEqual(['core', 'state']);
+    expect(
+      profiles((d) => {
+        d.variables = [{ name: 'm', scope: 'chat' }];
+        d.blocks[0].content = "{{#set chat.m = 'x'}}";
+      }),
+    ).toEqual(['core', 'state']);
+    expect(
+      profiles((d) => {
+        d.variables = [{ name: 'm', scope: 'chat' }];
+        d.captures = [{ id: 'cap', pattern: 'x', ops: [{ op: 'unset', var: 'chat.m' }] }];
+      }),
+    ).toEqual(['core', 'state']);
+    expect(profiles((d) => void (d.blocks[0].content = "{{ pick(['a', 'b'], 'k') }}"))).toEqual(['core', 'state']);
+    expect(profiles((d) => void (d.requires = { state: 'S1' }))).toEqual(['core', 'state']);
+    expect(profiles((d) => void (d.requires = { state: 'S0' }))).toEqual(['core']);
+    expect(profiles((d) => void (d.variables = [{ name: 'g', scope: 'global' }]))).toEqual(['core']);
+  });
+
+  test('transforms are Transforms; an empty list is not a use', () => {
+    expect(profiles((d) => void (d.transforms = [{ id: 't', find: 'x', inputs: ['assistant'], effects: ['display'] }]))).toEqual(['core', 'transforms']);
+    expect(profiles((d) => void (d.transforms = []))).toEqual(['core']);
+    expect(profiles((d) => void (d.captures = []))).toEqual(['core']);
+  });
+
+  test('derived from the document, whatever requires.profiles declares, and without the default hooks', () => {
+    expect(profiles((d) => void (d.requires = { profiles: ['core', 'logic', 'state', 'transforms'] }))).toEqual(['core']);
+    const noHooks = { checkTemplates: () => {}, checkPatterns: () => {} };
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}"), noHooks)).toEqual(['core', 'logic']);
+    // A unit with a load error still counts for what it uses.
+    expect(profiles((d) => void (d.blocks[0].content = "{{ roll('2d6') }}{{ nosuchroot }}"))).toEqual(['core', 'logic']);
   });
 });
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Loading a MORS Preset v0 file: JSON text → schema check (§3; D-270) → static checks that need no template
-// parsing (§3, §4, §5, §6.3, §9.2, §9.4, §11) → a LoadedPreset with diagnostics (§14; lead's note D-269, D-271).
+// Loading a MORS Preset 0.1 file: JSON text → schema check (§3; D-270) → static checks that need no template
+// parsing (§3, §4, §5, §9.2, §9.4, §11, §12) → the Logic and regex hooks → the checks that need the hooks' results
+// (§6.3 anchor lint, §13 profiles) → a LoadedPreset with diagnostics (§14; lead's note D-269, D-271).
 // Checks that need MORS Logic (template parse errors, roots, functions, writes, `when` purity, option `when`
 // reading only `opt` and acyclic, `choice_label` / `choice_text` ids) and the regex checks (capture portability,
 // transform profile) live in check.ts; they run last as LoadHooks (`checkTemplates`, `checkPatterns`, overridable)
@@ -10,23 +11,40 @@
 //
 // Static checks the schema can't express are reported as `preset.invalid` with `data.check` naming the check
 // (D-271): duplicate_id, duplicate_variable, duplicate_group, unknown_group, group_cycle, duplicate_choice,
-// choice_range, option_range, option_default, placement_switch, history_blocks, capture_var. Lints use their §14
-// codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var` with key
-// segments into a variable not declared as a map), `block.depth_without_history` (§5.4, static form),
-// `lore.unbound_anchor` (§6.3: no before_character / after_character placed), `foreign_template` (§11.1).
+// choice_range, option_range, option_default, placement_switch, history_blocks, capture_var, reserved_name. Lints
+// use their §14 codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var`
+// with key segments into a variable not declared as a map), `block.depth_without_history` (§5.4, static form),
+// `lore.unbound_anchor` (§6.3: no valid block places before_character / after_character), `foreign_template` (§11.1).
+//
+// Revision 7d8c3aa (MORS Preset 0.1, vendored at test/fixtures/mors/spec/preset/0.1/spec.md):
+// - §12 (W7): every object member NAME equal to a reserved name (`api_key`, `apiKey`, `secret_key`, `access_token`,
+//   `password`, `proxy`, `proxy_password`, `reverse_proxy`, `endpoint`, `custom_url`, `api_url`, `base_url`) is
+//   `preset.invalid` with `data.check: "reserved_name"`, at any depth, `native` and `extensions` included; values
+//   are never checked. §12 names no code or level; this one is an rp-core reading. Nothing is marked invalid for it.
+// - §13 (W7): `LoadedPreset.profiles` is derived from what the preset uses, by the §13 table, whatever
+//   `requires.profiles` declares (no diagnostic when the two differ: no code exists for it).
+// - §4 (N-4-1): a choice's `max` defaults to `max(1, min)`; §4.2 (N-4-2): `option_default` reasons use its names.
+// - §6.3 (N-6.3-1): the anchor lint counts only valid blocks, so it runs after the hooks.
+// - §7.8 (N-7.8-5): a placement switch whose `by` is not a single choice is listed in `invalid.switches`; it
+//   uses its `default`, else `sequence`, and never reads `cases`.
+// - §11.1 (N-11-1): `when` is skipped only on options, blocks, captures and transforms; `find` only at
+//   `/transforms/i/find`; `pattern` only at `/captures/i/pattern`.
 //
 // An engine may still run a preset with errors (§7.8). Items the loader can't run are listed in
 // `LoadedPreset.invalid`: the later of two items sharing an id; extra history blocks; options without any valid
-// value; captures writing undeclared chat variables. Other static errors leave the item running: a placement switch
-// whose option is not a single choice falls back to the switch's `default` (else sequence), a refused option
-// default falls back to the implicit default, a dangling group reference has no effect (groups carry no semantics).
+// value; captures writing undeclared chat variables; placement switches whose option is not a single choice (the
+// block runs, on the switch's `default`, else sequence). Other static errors leave the item running: a refused
+// option default falls back to the implicit default, a dangling group reference has no effect (groups carry no
+// semantics), a reserved member name changes nothing at run time.
 
 import { checkPatterns as checkPatternsImpl, checkTemplates as checkTemplatesImpl, type CompiledPreset } from './check.ts';
 import { Diagnostics, type MorsDiagnostic, type MorsPos } from './diagnostics.ts';
 import { lineStarts, posAt as logicPosAt } from './logic/eval.ts';
+import { compileExpr, compileTemplate, type CompiledTemplate, type StaticFacts } from './logic/index.ts';
 import { checkOptionValue, choiceBounds, effectiveDefault, implicitDefault, optionDecls } from './options.ts';
+import { parseReplaceTemplate, scanFindTags } from './regex/escape.ts';
 import { pointerToken, presetSchema, type SchemaError } from './schema.ts';
-import type { Block, OptionDecl, Placement, PlacementSwitch, Preset, Variable, VariableScope, VariableType } from './types.ts';
+import { PROFILES, type Block, type OptionDecl, type Placement, type PlacementSwitch, type Preset, type Profile, type Variable, type VariableScope, type VariableType } from './types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
 
@@ -41,9 +59,16 @@ export type LoadedPreset = {
   historyBlock: number | undefined;
   /**
    * Items that must not run. Blocks, captures and transforms by index into their arrays (ids may be duplicated in
-   * a broken file); options by id (`options` has unique ids). Hooks add to these sets.
+   * a broken file); options by id (`options` has unique ids). Hooks add to these sets. `switches` holds the indexes
+   * of blocks whose placement switch is invalid (its `by` is not a single choice, §7.8; N-7.8-5): the block runs,
+   * placed by the switch's `default`, else `sequence`, and its `cases` are never read.
    */
-  invalid: { blocks: Set<number>; captures: Set<number>; transforms: Set<number>; options: Set<string> };
+  invalid: { blocks: Set<number>; captures: Set<number>; transforms: Set<number>; options: Set<string>; switches: Set<number> };
+  /**
+   * The §13 profiles the preset uses, derived from the document (W7), in the order Core, Logic, State, Transforms.
+   * Derived whether or not `requires.profiles` is declared; Core is always there (every preset has blocks).
+   */
+  profiles: Profile[];
   /** Every load diagnostic, in the order found (schema, static checks, then hooks). */
   diagnostics: MorsDiagnostic[];
   /** True when any diagnostic is an error: a validator rejects the preset (§7.8). */
@@ -116,6 +141,8 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
   const loaded = staticChecks(preset, diags);
   (hooks.checkTemplates ?? checkTemplates)(loaded, diags);
   (hooks.checkPatterns ?? checkPatterns)(loaded, diags);
+  characterAnchorLint(loaded, diags);
+  loaded.profiles = deriveProfiles(loaded);
   loaded.hasErrors = diags.hasErrors;
   return { status: 'loaded', loaded, diagnostics: loaded.diagnostics };
 }
@@ -180,7 +207,7 @@ function placements(b: Block): Placement[] {
 // ---------------------------------------------------------------------------------------------------- static checks
 
 function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
-  const invalid = { blocks: new Set<number>(), captures: new Set<number>(), transforms: new Set<number>(), options: new Set<string>() };
+  const invalid = { blocks: new Set<number>(), captures: new Set<number>(), transforms: new Set<number>(), options: new Set<string>(), switches: new Set<number>() };
   const err = (check: string, message: string, path: string, id?: string, data: Record<string, unknown> = {}): void => {
     diags.add({ code: 'preset.invalid', message, path, ...(id !== undefined ? { id } : {}), data: { check, ...data } });
   };
@@ -305,7 +332,7 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
     // implicit default 0 or `minimum` is not an integer or lies outside the range).
     const fb = checkOptionValue(o, def.value, 'default');
     if (!fb.ok) {
-      err('option_default', `Option "${o.id}" has no valid default (the implicit default ${JSON.stringify(def.value)} is ${fb.reason === 'range' ? 'out of range' : fb.reason}); declare one.`, at, o.id, {
+      err('option_default', `Option "${o.id}" has no valid default (the implicit default ${JSON.stringify(def.value)} does not satisfy its declaration: ${fb.reason}); declare one.`, at, o.id, {
         reason: fb.reason,
         implicit: true,
       });
@@ -321,6 +348,7 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
     if (!decl || decl.option.type !== 'choice' || choiceBounds(decl.option).max !== 1) {
       const what = !decl ? 'is not an option' : decl.option.type !== 'choice' ? `is a ${decl.option.type} option` : 'is a multi-select choice';
       err('placement_switch', `Block "${b.id}" switches placement by "${p.by}", which ${what}; it must be a choice option with max 1.`, `${at}/by`, b.id, { by: p.by });
+      invalid.switches.add(i); // §7.8: the switch uses its default, else sequence (N-7.8-5)
       return;
     }
     const values = new Set(decl.option.choices.map((c) => c.value));
@@ -347,23 +375,12 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
       if (placements(b).some((p) => p.position === 'depth')) {
         diags.add({
           code: 'block.depth_without_history',
-          message: `Block "${b.id}" can be placed at a depth, but the preset has no history block; it would go to the end of the sequence.`,
+          message: `Block "${b.id}" can be placed at a depth, but the preset has no history block; its insertions would go after the last sequence message before any trailing assistant messages.`,
           id: b.id,
           path: `/blocks/${i}/placement`,
           data: { check: 'static' },
         });
       }
-    });
-  }
-
-  // §6.3: validators SHOULD warn when a preset places neither before_character nor after_character.
-  const anchors = new Set(preset.blocks.flatMap((b) => (b.source?.from === 'lore' ? [b.source.anchor] : [])));
-  if (!anchors.has('before_character') && !anchors.has('after_character')) {
-    diags.add({
-      code: 'lore.unbound_anchor',
-      message: 'The preset places neither the before_character nor the after_character lore anchor, so unplaced lore has nowhere to fall back to.',
-      path: '/blocks',
-      data: { check: 'no_character_anchor' },
     });
   }
 
@@ -391,6 +408,9 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
   // §11.1: `<% … %>` is literal text; report it in every string the preset sends or shows.
   foreignTemplates(preset, diags);
 
+  // §12: connection data is forbidden; validators check the reserved member names at any depth.
+  reservedNames(preset, diags);
+
   return {
     preset,
     options,
@@ -398,29 +418,50 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
     variables,
     historyBlock,
     invalid,
+    profiles: [],
     diagnostics: diags.list,
     hasErrors: diags.hasErrors,
   };
 }
 
+// ---------------------------------------------------------------------------------------------------- §6.3
+
+/**
+ * Validators SHOULD warn when a preset places neither `before_character` nor `after_character` (§6.3). An anchor
+ * is placed when a valid block names it, so this runs after the hooks, which may mark blocks invalid (N-6.3-1).
+ */
+function characterAnchorLint(loaded: LoadedPreset, diags: Diagnostics): void {
+  const anchors = new Set(loaded.preset.blocks.flatMap((b, i) => (b.source?.from === 'lore' && !loaded.invalid.blocks.has(i) ? [b.source.anchor] : [])));
+  if (anchors.has('before_character') || anchors.has('after_character')) return;
+  diags.add({
+    code: 'lore.unbound_anchor',
+    message: 'No valid block places the before_character or the after_character lore anchor, so unplaced lore has nowhere to fall back to.',
+    path: '/blocks',
+    data: { check: 'no_character_anchor' },
+  });
+}
+
 // ---------------------------------------------------------------------------------------------------- §11.1
 
-/** Members whose strings are not text the preset sends or shows: opaque data, expressions, regex sources. */
+/** Top-level members whose strings are opaque data (§12). */
 const NOT_TEXT = new Set(['native', 'extensions']);
-const NOT_TEXT_LEAF = new Set(['when', 'find', 'pattern']);
+/** Strings that are not text (N-11-1): `when` of an item, a transform's `find`, a capture's `pattern`. */
+const NOT_TEXT_AT = /^\/(?:(?:options|blocks|captures|transforms)\/\d+\/when|transforms\/\d+\/find|captures\/\d+\/pattern)$/;
 const FOREIGN = /<%[\s\S]*?%>/g;
 
 /**
  * Reports `foreign_template` (§11.1) once per string that holds `<%` … `%>`, at the first occurrence. Scanned:
  * every string in the document (block content, choice text and labels, option and block labels, transform
  * replacements, capture values, variable defaults, descriptions, …) except `native` and `extensions` (opaque
- * round-trip data, §12), `when` expressions, and the regex sources `find` and `pattern` (where `<%` is a pattern
- * to match, not a template). Nothing is ever evaluated.
+ * round-trip data, §12), the `when` expressions of options, blocks, captures and transforms, and the regex sources
+ * (a transform's `find`, a capture's `pattern`), where `<%` is a pattern to match, not a template. A member named
+ * `when`, `find` or `pattern` anywhere else (inside a variable default, say) is text like any other (N-11-1).
+ * Nothing is ever evaluated.
  */
 function foreignTemplates(preset: Preset, diags: Diagnostics): void {
-  const walk = (v: unknown, path: string, key: string | undefined, id: string | undefined): void => {
+  const walk = (v: unknown, path: string, id: string | undefined): void => {
     if (typeof v === 'string') {
-      if (key !== undefined && NOT_TEXT_LEAF.has(key)) return;
+      if (NOT_TEXT_AT.test(path)) return;
       const hits = [...v.matchAll(FOREIGN)];
       if (hits.length === 0) return;
       diags.add({
@@ -434,16 +475,152 @@ function foreignTemplates(preset: Preset, diags: Diagnostics): void {
       return;
     }
     if (Array.isArray(v)) {
-      v.forEach((x, i) => walk(x, `${path}/${i}`, undefined, id));
+      v.forEach((x, i) => walk(x, `${path}/${i}`, id));
       return;
     }
     if (typeof v === 'object' && v !== null) {
-      const ownId = typeof (v as Record<string, unknown>).id === 'string' && path.split('/').length === 3 ? ((v as Record<string, unknown>).id as string) : id;
+      const own = itemId(v, path, id);
       for (const [k, x] of Object.entries(v)) {
         if (path === '' && NOT_TEXT.has(k)) continue;
-        walk(x, `${path}/${pointerToken(k)}`, k, ownId);
+        walk(x, `${path}/${pointerToken(k)}`, own);
       }
     }
   };
-  walk(preset, '', undefined, undefined);
+  walk(preset, '', undefined);
+}
+
+/** The id a diagnostic inside `v` carries: `v.id` when `v` is an item of a top-level array (`/blocks/3`), else `id`. */
+function itemId(v: object, path: string, id: string | undefined): string | undefined {
+  const own = (v as Record<string, unknown>).id;
+  return typeof own === 'string' && path.split('/').length === 3 ? own : id;
+}
+
+// ---------------------------------------------------------------------------------------------------- §12
+
+/** The member names §12 reserves for connection data. */
+export const RESERVED_MEMBER_NAMES: ReadonlySet<string> = new Set([
+  'api_key',
+  'apiKey',
+  'secret_key',
+  'access_token',
+  'password',
+  'proxy',
+  'proxy_password',
+  'reverse_proxy',
+  'endpoint',
+  'custom_url',
+  'api_url',
+  'base_url',
+]);
+
+/**
+ * Reports every object member whose name is reserved for connection data (§12; W7) as `preset.invalid` with
+ * `data.check: "reserved_name"` and `data.name`, at the member's JSON pointer, in document order. Every depth is
+ * walked, `native`, `extensions` and unknown members included; names are compared exactly, values never checked.
+ * This also catches author data keyed by such a name (a placement case for a choice value `proxy`, a map default),
+ * which §12 does not exempt.
+ */
+function reservedNames(preset: Preset, diags: Diagnostics): void {
+  const walk = (v: unknown, path: string, id: string | undefined): void => {
+    if (Array.isArray(v)) {
+      v.forEach((x, i) => walk(x, `${path}/${i}`, id));
+      return;
+    }
+    if (typeof v !== 'object' || v === null) return;
+    const own = itemId(v, path, id);
+    for (const [k, x] of Object.entries(v)) {
+      const at = `${path}/${pointerToken(k)}`;
+      if (RESERVED_MEMBER_NAMES.has(k)) {
+        diags.add({
+          code: 'preset.invalid',
+          message: `The member name "${k}" is reserved for connection data, which a MORS preset must not hold (§12).`,
+          ...(own !== undefined ? { id: own } : {}),
+          path: at,
+          data: { check: 'reserved_name', name: k },
+        });
+      }
+      walk(x, at, own);
+    }
+  };
+  walk(preset, '', undefined);
+}
+
+// ---------------------------------------------------------------------------------------------------- §13
+
+type TemplateNode = CompiledTemplate['nodes'][number];
+
+const hasEach = (nodes: readonly TemplateNode[]): boolean =>
+  nodes.some((n) => {
+    switch (n.k) {
+      case 'each':
+        return true;
+      case 'if':
+        return n.branches.some((b) => hasEach(b.body)) || (n.otherwise !== undefined && hasEach(n.otherwise));
+      case 'setblock':
+        return hasEach(n.body);
+      default:
+        return false;
+    }
+  });
+
+/**
+ * The §13 profiles a preset uses (W7), by its derivation table:
+ * - Core: options, blocks, sources, output tags, `#if`, comments, `#raw`, non-random functions. Always present.
+ * - Logic: `#set turn.*`, `#each`, `evaluate` (the member on any block, whatever its value), `random`, `weighted`,
+ *   `randint`, `roll`.
+ * - State: declared `chat` variables or any read of `chat`, `#set chat.*`, a capture, `pick`, `requires.state`
+ *   S1 or S2.
+ * - Transforms: a transform.
+ * Every unit counts, valid or not (the facts are those `checkTemplates` compiled; without that hook the units are
+ * compiled here, unchecked). `global` reads and declarations, and `turn` declarations without a `#set`, add nothing.
+ */
+function deriveProfiles(loaded: LoadedPreset): Profile[] {
+  const { preset } = loaded;
+  const facts: StaticFacts[] = [];
+  let each = false;
+  const c = loaded.compiled;
+  preset.blocks.forEach((b, i) => {
+    const unit = c?.blocks[i];
+    if (b.content !== undefined) {
+      const t = unit?.content ?? compileTemplate(b.content).template;
+      facts.push(t.facts);
+      each ||= hasEach(t.nodes);
+    }
+    if (b.when !== undefined) facts.push((unit?.when ?? compileExpr(b.when).expr).facts);
+  });
+  for (const d of loaded.options) {
+    if (d.option.when !== undefined) facts.push((c?.options.get(d.id) ?? compileExpr(d.option.when).expr).facts);
+  }
+  (preset.captures ?? []).forEach((cap, i) => {
+    if (cap.when !== undefined) facts.push((c?.captures[i]?.when ?? compileExpr(cap.when).expr).facts);
+  });
+  (preset.transforms ?? []).forEach((t, i) => {
+    const unit = c?.transforms[i];
+    if (t.when !== undefined) facts.push((unit?.when ?? compileExpr(t.when).expr).facts);
+    if (unit?.find && unit.replace) {
+      for (const e of [...unit.find.exprs, ...unit.replace.exprs]) if (e) facts.push(e.facts);
+      return;
+    }
+    for (const tag of scanFindTags(t.find).tags) if (tag.kind === 'output') facts.push(compileExpr(tag.expr).expr.facts);
+    for (const part of parseReplaceTemplate(t.replace ?? '').parts) if (part.t === 'expr') facts.push(compileExpr(part.tag.expr).expr.facts);
+  });
+
+  const calls = new Set(facts.flatMap((f) => f.functions));
+  const writes = facts.flatMap((f) => f.writes);
+  const used = new Set<Profile>(['core']);
+  if (each || writes.some((w) => w.scope === 'turn') || preset.blocks.some((b) => b.evaluate !== undefined) || ['random', 'weighted', 'randint', 'roll'].some((f) => calls.has(f))) {
+    used.add('logic');
+  }
+  if (
+    loaded.variables.chat.size > 0 ||
+    facts.some((f) => f.reads.some((r) => r.root === 'chat')) ||
+    writes.some((w) => w.scope === 'chat') ||
+    (preset.captures ?? []).length > 0 ||
+    calls.has('pick') ||
+    (preset.requires?.state !== undefined && preset.requires.state !== 'S0')
+  ) {
+    used.add('state');
+  }
+  if ((preset.transforms ?? []).length > 0) used.add('transforms');
+  return PROFILES.filter((p) => used.has(p));
 }

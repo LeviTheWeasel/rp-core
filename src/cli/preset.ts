@@ -18,7 +18,8 @@
 // shape, a history that needs replay), 64 for a flag mistake.
 //
 // Output: text mode prints one line per diagnostic on stdout, `level code id path line:col message`, with `-` for
-// a field the diagnostic does not have, and a summary line on stderr (`<file>: N errors, N warnings, N info`).
+// a field the diagnostic does not have, and a summary line on stderr (`<file>: N errors, N warnings, N info`, then
+// `; profiles Core, Logic, …` with the §13 profiles the loader derived (W7) when the file passed the schema).
 // Control and bidirectional-override characters in those lines are shown escaped (`\n`, `\u001b`), since ids,
 // values and messages come from the file. --json prints the diagnostics as one JSON array on stdout (the
 // `MorsDiagnostic` shape: code, level, message, id?, path?, pos?, data?).
@@ -46,6 +47,7 @@ import type { MessageOrigin } from '../mors/preset/assemble.ts';
 import { sanitizeDisplay } from '../mors/preset/sanitize.ts';
 import { regexRunner } from '../mors/preset/regex/runner.ts';
 import type { CaptureTrace } from '../mors/preset/state.ts';
+import type { Profile } from '../mors/preset/types.ts';
 import { CliError } from './commands.ts';
 import type { Io } from './io.ts';
 import { EXIT } from './oneshot.ts';
@@ -71,6 +73,9 @@ export function diagnosticLine(d: MorsDiagnostic): string {
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The §13 profile names as the spec writes them. */
+const PROFILE_NAMES: Readonly<Record<Profile, string>> = { core: 'Core', logic: 'Logic', state: 'State', transforms: 'Transforms' };
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -121,7 +126,8 @@ export function cmdPresetCheck(args: PresetCheckArgs): number {
     for (const d of r.diagnostics) io.out.write(`${diagnosticLine(d)}\n`);
     const { error, warning, info } = r.counts;
     if (r.status === 'invalid_shape') io.err.write('rp-core: schema errors are listed first; the other checks run once they are fixed\n');
-    io.err.write(`${terminalSafe(file)}: ${plural(error, 'error', 'errors')}, ${plural(warning, 'warning', 'warnings')}, ${info} info\n`);
+    const profiles = r.loaded ? `; profiles ${r.loaded.profiles.map((p) => PROFILE_NAMES[p]).join(', ')}` : '';
+    io.err.write(`${terminalSafe(file)}: ${plural(error, 'error', 'errors')}, ${plural(warning, 'warning', 'warnings')}, ${info} info${profiles}\n`);
   }
   return r.ok ? EXIT.done : EXIT.error;
 }
