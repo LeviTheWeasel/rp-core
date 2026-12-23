@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// A JSON Schema 2020-12 interpreter for exactly the keywords the MORS Preset 0.1 schema uses (spec §3: "the JSON
-// Schema is normative for shape"; lead's note D-270). The schema is schema-0.1.json, a byte copy of
+// A JSON Schema 2020-12 interpreter for exactly the keywords the MORS Preset 0.1 and Lore 0.1 schemas use (spec §3:
+// "the JSON Schema is normative for shape"; lead's note D-270; Preset rev 4 adds `maximum`, the Lore schema also uses
+// `default`). The schema is schema-0.1.json, a byte copy of
 // test/fixtures/mors/schemas/preset/0.1/schema.json (vendored from MORS; item N-schema-flags). ajv stays a test-only
 // dependency; the tests run this interpreter and ajv over the same corpus and require the same verdict. Compiling a
 // schema walks every subschema first and throws on any keyword outside SUPPORTED_KEYWORDS, so a future schema can
@@ -12,7 +13,7 @@
 // (`#/...`), evaluated next to its sibling keywords; `pattern` / `propertyNames` patterns as ECMAScript regular
 // expressions with the `u` flag, unanchored; `minLength` in code points; `const`, `enum` and `uniqueItems` by JSON
 // equality; `type: "integer"` for any number with a zero fractional part. `$schema`, `$id`, `title` and
-// `description` are annotations. Errors carry an RFC 6901 pointer into the instance.
+// `description` and `default` are annotations (`default` never fills a value in). Errors carry an RFC 6901 pointer into the instance.
 //
 // Schema 0.1 leaves two rules to the text, and load checks them (check.ts): flags at most once each (§9.4, §10) and
 // a capture pattern of at most 1,000 UTF-16 code units (§10.4 rule 1, captures must be portable). `maxLength` is
@@ -27,6 +28,7 @@ export const SUPPORTED_KEYWORDS: readonly string[] = [
   '$ref',
   '$schema',
   'additionalProperties',
+  'default',
   'anyOf',
   'const',
   'description',
@@ -35,6 +37,7 @@ export const SUPPORTED_KEYWORDS: readonly string[] = [
   'exclusiveMinimum',
   'if',
   'items',
+  'maximum',
   'minItems',
   'minLength',
   'minProperties',
@@ -222,6 +225,8 @@ function check(s: Schema, at: string, isRoot: boolean, regexes: Map<string, RegE
       case '$ref':
         if (typeof v !== 'string') throw new SchemaCompileError('$ref must be a string', here);
         break;
+      case 'default':
+        break;
       case 'type': {
         const list = Array.isArray(v) ? v : [v];
         if (list.length === 0 || !list.every((t) => typeof t === 'string' && TYPES.has(t))) throw new SchemaCompileError(`bad type ${show(v)}`, here);
@@ -241,6 +246,7 @@ function check(s: Schema, at: string, isRoot: boolean, regexes: Map<string, RegE
         if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new SchemaCompileError(`${k} must be a non-negative integer`, here);
         break;
       case 'minimum':
+      case 'maximum':
       case 'exclusiveMinimum':
         if (typeof v !== 'number' || !Number.isFinite(v)) throw new SchemaCompileError(`${k} must be a number`, here);
         break;
@@ -333,6 +339,10 @@ function run(s: Schema, at: string, v: unknown, path: string, ctx: Ctx, out: Sch
   if (typeof v === 'number') {
     if (s.minimum !== undefined && v < (s.minimum as number)) {
       fail('minimum', `must be at least ${s.minimum}`);
+      if (done()) return false;
+    }
+    if (s.maximum !== undefined && v > (s.maximum as number)) {
+      fail('maximum', `must be at most ${s.maximum}`);
       if (done()) return false;
     }
     if (s.exclusiveMinimum !== undefined && v <= (s.exclusiveMinimum as number)) {

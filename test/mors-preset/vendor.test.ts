@@ -3,9 +3,10 @@
 //
 // The vendored MORS material in test/fixtures/mors/ (rulings "Vendoring"; items N-vendor-golden, N-schema-flags):
 // every file VENDOR.md lists still has its recorded sha256 and a source commit the "Source commits" list names, no
-// file sits there unlisted, the normative texts are the ones the briefs named (the Preset spec and schema of Preset 0.1
-// revision 3, whose hashes the rev3 brief gives, and the Lore spec and schema of the Lore 0.1 revision, all from MORS
-// main ca59428), and src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
+// file sits there unlisted, the normative texts are the ones the briefs named (the 2026-12-23 brief gives the hashes of
+// Lore 0.1 revision 2, Preset 0.1 revision 4 and Trace 0.2 revision 2, specs and schemas, and of tests/FORMAT.md, all
+// from MORS main ff1831c, spec commit 5a435d8), and src/mors/preset/schema-0.1.json is a byte copy of the vendored
+// schema. The Trace schema and its example are vendored since rev4 (they were hand copies in test/fixtures/standards/).
 // tools/vendor-mors.ts writes VENDOR.md (per-file source commits: `--at <path>@<sha>`).
 
 import { describe, expect, test } from 'bun:test';
@@ -18,10 +19,13 @@ const SRC_SCHEMA = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 's
 
 /** The hashes the briefs give for the normative files, with the commit each comes from. */
 const PINNED: Record<string, { sha256: string; commit: string }> = {
-  'spec/preset/0.1/spec.md': { sha256: '0c803aa7f315186f196690993c98bcba377d5b0d885e917bba1d888823031d26', commit: 'ca59428' },
-  'schemas/preset/0.1/schema.json': { sha256: 'ae3363486289854593dc5e29bd6a0b683359fa6e863185297c344afdccc2b64d', commit: 'ca59428' },
-  'spec/lore/0.1/spec.md': { sha256: '0e0411dc5e5f73c8858bbebab5aea748be71ff374a623fe2da310907fc597d39', commit: 'ca59428' },
-  'schemas/lore/0.1/schema.json': { sha256: 'ce31a12bdf78e40cb6d642063a32a65223856d0c036ca37f0472ab9b49ce59dd', commit: 'ca59428' },
+  'spec/lore/0.1/spec.md': { sha256: 'ce9d6b8c88e0d2d6a1cf312c76de993e4d3a580b726cf4f7604c74df40f6a8d7', commit: 'ff1831c' },
+  'schemas/lore/0.1/schema.json': { sha256: '341b2da5f32de8a5849eb80ca57984379df2c3378e5d991b2c3db874020985e0', commit: 'ff1831c' },
+  'spec/preset/0.1/spec.md': { sha256: '61636f289ee32c62a3b2df812fd6640aa41894ab370561a355edd900f14ac259', commit: 'ff1831c' },
+  'schemas/preset/0.1/schema.json': { sha256: 'd5214919a675928daad0439469564932b69cfec59c810893c095cb7ab74953a8', commit: 'ff1831c' },
+  'spec/trace/0.2/spec.md': { sha256: 'f277025c48c1cf2e8039b2caef9fc071e154c30efe9e7f29ee08b2e8c919c2bc', commit: 'ff1831c' },
+  'schemas/trace/0.2/schema.json': { sha256: 'ac5b70012bd80dd05d74a11e6fc99233242d06afb9b04c7445a43d956e1ed6d6', commit: 'ff1831c' },
+  'tests/FORMAT.md': { sha256: '0effd667234c1659f61860b15c3f43a44528809fb599089bbda0f0ccc8e729bb', commit: 'ff1831c' },
 };
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -62,6 +66,7 @@ describe('vendored MORS material', () => {
     for (const p of Object.keys(PINNED)) expect(files.has(p)).toBe(true);
     expect(files.has('tests/preset/logic-cases.json')).toBe(true);
     expect(files.has('examples/preset/lantern.json')).toBe(true);
+    expect(files.has('examples/trace/harbor-town.json')).toBe(true);
     expect(files.has('LICENSE.md')).toBe(true);
   });
 

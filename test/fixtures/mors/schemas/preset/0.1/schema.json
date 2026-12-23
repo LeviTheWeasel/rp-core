@@ -116,6 +116,9 @@
     "sampling": {
       "$ref": "#/$defs/Sampling"
     },
+    "delivery": {
+      "$ref": "#/$defs/Delivery"
+    },
     "budget": {
       "$ref": "#/$defs/Budget"
     },
@@ -974,8 +977,7 @@
         "trim": {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "inputs": {
@@ -1070,16 +1072,55 @@
         },
         "reasoning_effort": {
           "enum": [
+            "auto",
+            "min",
             "low",
             "medium",
-            "high"
+            "high",
+            "max"
           ]
+        },
+        "bias": {
+          "type": "array",
+          "description": "Logit bias as text, never token ids (spec 12). The engine maps text to the model's tokens.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number",
+                "minimum": -100,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "text",
+              "value"
+            ]
+          }
         },
         "stop": {
           "type": "array",
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "Delivery": {
+      "type": "object",
+      "description": "Hints for the adapter that sends the message list to a model API (spec 12). They never change the canonical message list.",
+      "additionalProperties": false,
+      "properties": {
+        "merge_system_messages": {
+          "type": "boolean"
+        },
+        "names_field": {
+          "type": "boolean"
         }
       }
     },

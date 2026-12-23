@@ -3,7 +3,9 @@
 //
 // The vendored MORS Trace 0.2 schema (D-254, D-257): it is the upstream file byte for byte, the
 // worked example validates against it, hand-made broken documents do not (the 0.2 rules included),
-// and rp-core's producer object fits it.
+// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS ff1831c,
+// Trace 0.2 revision 2, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
+// revision's eligibility reason `invalid` (T1) is in the vocabularies.
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -22,8 +24,9 @@ import {
 } from '../../src/explain/types.ts';
 import { TRACE_SCHEMA_PATH, validateTrace } from './schema-helper.ts';
 
-const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
-const SCHEMA_SHA256 = '1d2068aff4c5fea1d1c556ca704ecc53fe7b1dc73407d7576fd2ad48d96dc5ec';
+const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'trace', 'harbor-town.json');
+/** Trace 0.2 revision 2, the hash the 2026-12-23 brief gives (also pinned in test/mors-preset/vendor.test.ts). */
+const SCHEMA_SHA256 = 'ac5b70012bd80dd05d74a11e6fc99233242d06afb9b04c7445a43d956e1ed6d6';
 
 const example = (): Record<string, any> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, any>;
 
@@ -36,6 +39,14 @@ describe('the vendored schema', () => {
     const d = example();
     expect(validateTrace(d)).toEqual([]);
     expect(d.version).toBe('0.2');
+  });
+
+  test('an eligibility stop with reason invalid validates, with regex_errors and no pass (revision 2, T1)', () => {
+    const d = example();
+    d.turns[0].entries[9] = { ref: { binding: 'b0', entry: 'old_draft' }, result: 'stopped', stopped_at: 'eligibility', reason: 'invalid', regex_errors: ['lamp('] };
+    expect(validateTrace(d)).toEqual([]);
+    delete d.turns[0].entries[9].regex_errors;
+    expect(validateTrace(d)).toEqual([]);
   });
 });
 
@@ -66,6 +77,8 @@ describe('invalid documents fail', () => {
     ['delivered without via', (d) => delete d.turns[0].entries[1].via, /\/turns\/0\/entries\/1/],
     ['delivered without placement', (d) => delete d.turns[0].entries[1].placement, /\/turns\/0\/entries\/1/],
     ['a reason of another stage', (d) => (d.turns[0].entries[0].reason = 'chance'), /\/turns\/0\/entries\/0/],
+    // Revision 2: `invalid` belongs to eligibility only.
+    ['invalid at match', (d) => (d.turns[0].entries[0].reason = 'invalid'), /\/turns\/0\/entries\/0/],
     ['admission stop without cost', (d) => delete d.turns[0].entries[6].cost, /\/turns\/0\/entries\/6/],
     ['roll value of 1', (d) => (d.turns[0].entries[5].roll.value = 1), /\/roll\/value/],
     ['at_depth without depth', (d) => delete d.turns[0].deliveries[1].at.depth, /\/deliveries\/1\/at/],

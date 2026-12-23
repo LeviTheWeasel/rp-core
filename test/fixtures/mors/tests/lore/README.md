@@ -1,7 +1,7 @@
 # Lore tests
 
-Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Case format: `mors.lore.case` in
-[FORMAT.md](../FORMAT.md) (its proposed members are marked there). All fixtures are original material, CC0.
+Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.case` and `mors.lore.roll-cases` in
+[FORMAT.md](../FORMAT.md). All fixtures are original material, CC0.
 
 ## What is here
 
@@ -11,8 +11,8 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Case format: `mors.lo
   as a `context_fraction`), merged and exempt, name substitution before costs),
   whole-word matching in Latin, Cyrillic and scripts without spaces, prefix keys, bindings and namespaces, timers
   across a swipe, retrieval evidence, unplaced slots and outlets (§5.1), unsupported features under the Keyword
-  profile (§4.2) and the static checks of §3.1. No case covers `budget_units`: a book with both `tokens` and
-  `context_fraction` already fails the schema, so no valid book reaches that check.
+  profile (§4.2) and the static checks of §3.1. No case has a budget with both `tokens` and `context_fraction`:
+  the schema refuses it, so the whole book is invalid (§3.1).
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
   wrong only in ways the schema cannot see.
@@ -29,13 +29,14 @@ an expected item, or the case's top-level `readings` map, keyed by a JSON pointe
 (`/expect/passes`, `/expect/decisions/2/roll`). Readings name the open point they depend on. They are annotations
 and are never compared. Where an open point could be sidestepped at no cost in coverage, the case was built to
 sidestep it, and the description says which. A case whose whole outcome waits on an open point says `HELD on …` at
-the start of its description.
+the start of its description. No case is held now: `lore-recursion-0-tags-01` (LS-16) and `lore-budget-exempt-02`
+(LS-56) were held until Lore 0.1 revision 2 settled their questions the way their readings assumed, so their
+expectations stand.
 
-Two choices hold for the whole suite:
+Two rules hold for the whole suite:
 
-- `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only),
-  following the wording of Trace 0.2. Where another reading would give a different count, the case either carries
-  the reading under `/expect/passes` or leaves `passes` out.
+- `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only), as
+  Trace 0.2 and Lore §6 step 7 say. Passes are numbered from 0, the direct scan.
 - `budget_used` is listed only where the case has a merged budget.
 
 A member a case leaves out of `expect` is not compared. Optional members are left out where their value would rest
@@ -47,4 +48,4 @@ First written by the rp-core implementation from the Lore 0.1 text, and released
 designed first, with no expectations. The expectations were then derived by hand from the text, independently
 twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts
 and checked by a third. rp-core's results were compared only afterwards and did not change any expectation: rp-core
-implements lore in SillyTavern's way rather than the portable rules, and its differences are recorded on its side.
+implements a native policy rather than the portable rules, and its differences are recorded on its side.

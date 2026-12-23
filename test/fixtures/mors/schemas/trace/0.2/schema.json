@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/trace/0.2/schema.json",
-  "title": "MORS Trace v0.2 (draft)",
-  "description": "Shape only. Semantics, ordering and comparison rules are in trace-v0-spec.md.",
+  "title": "MORS Trace 0.2 (draft)",
+  "description": "Shape only. Semantics, ordering and comparison rules are in spec/trace/0.2/spec.md.",
   "type": "object",
   "required": [
     "format",
@@ -461,6 +461,7 @@
         "reason": {
           "enum": [
             "disabled",
+            "invalid",
             "delay",
             "cooldown",
             "window",
@@ -562,6 +563,7 @@
         },
         "timers": {
           "type": "object",
+          "description": "Counts in the policy's unit (spec section 1): sticky and cooldown in generations under portable; delay_left counts messages.",
           "additionalProperties": false,
           "properties": {
             "sticky_left": {
@@ -620,7 +622,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Failing keys as written, never compiler messages."
+          "description": "Failing patterns as written, never compiler messages: on regex_error, and on invalid for a failed regex_pattern check."
         },
         "text": {
           "type": "string",
@@ -738,6 +740,7 @@
               "reason": {
                 "enum": [
                   "disabled",
+                  "invalid",
                   "delay",
                   "cooldown",
                   "window",

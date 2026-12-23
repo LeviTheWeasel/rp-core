@@ -51,7 +51,8 @@ compared with rp-core and with an earlier sketch), and released here under CC0.
 The fixtures follow the spec revision 3 text of 2026-12-23 (spec sha256 `0c803aa7…`). The rows and cases added for
 it were derived by hand from that text, independently twice, and the two derivations were adjudicated against the
 text before they were compared with any implementation; readings that revision 3 now settles were removed from the
-older fixtures.
+older fixtures. Revision 4 (2026-12-23) settles more of these readings; they go when the fixtures are regenerated
+against it.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -62,8 +63,8 @@ cases list them. Other `data` members in the fixtures (such as `check` on a `log
 
 Two of the revision 3 points have no Logic row kind, so they are cases: `as: "bool"` values (`beacon-*`) and `\p{L}`
 without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases and
-`quay-capture-escapes-01` compare `data.check` on load errors, which rests on a proposed FORMAT change (see FORMAT.md,
-"What passes means").
+`quay-capture-escapes-01` compare `data.check` on load errors, as FORMAT.md's load-error rule says ("What passes
+means").
 
 ## Lore
 
@@ -77,7 +78,8 @@ without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always r
 
 First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. Expectations were
 derived by hand from the text, independently twice, and adjudicated; readings follow the Preset convention above.
-Details: [lore/README.md](lore/README.md).
+Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these readings name; no case
+is held any more. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 

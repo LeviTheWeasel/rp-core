@@ -2,7 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Trace 0.2 document (spec §2) as TypeScript types, field for field with the
-// vendored schema (test/fixtures/standards/trace-v0.schema.json, checked by test/explain/schema.test.ts).
+// vendored schema (test/fixtures/mors/schemas/trace/0.2/schema.json, Trace 0.2 revision 2, checked by
+// test/explain/schema.test.ts).
 // Names carry a Trace prefix because rp-core already has a `Trace` (the stored per-message record,
 // session/entries.ts) and both meet in the explain builder. The vocabularies are `as const` lists
 // so tests can walk them; the types are derived from the lists, never written twice.
@@ -21,6 +22,10 @@ export type TraceStage = (typeof TRACE_STAGES)[number];
 export const TRACE_STAGE_REASONS = {
   eligibility: [
     'disabled',
+    // Revision 2 (T1): the schema or a static check made the entry invalid (Lore §3.1), so it never runs. The native
+    // producer never emits it (the ST engine has no static checks; a broken regex key stays `regex_error` at match);
+    // the Lore case adapter will, for portable cases.
+    'invalid',
     'delay',
     'cooldown',
     'window',

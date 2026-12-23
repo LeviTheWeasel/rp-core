@@ -45,6 +45,8 @@ const ENGINE_REASONS: Record<LoreFireReason | LoreSkipReason, true> = {
 
 /** Trace reasons rp-core never produces (D-248; listed in the feedback file). */
 const NEVER_PRODUCED: readonly TraceReason[] = [
+  // Trace 0.2 revision 2 (T1): the native producer has no static checks (a broken regex key is regex_error at match).
+  'invalid',
   'window',
   'generation_type',
   'character_filter',

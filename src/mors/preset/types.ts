@@ -45,6 +45,8 @@ export type Preset = {
   captures?: Capture[];
   transforms?: Transform[];
   sampling?: Sampling;
+  /** Hints for the adapter that sends the message list to a model API (§12, revision 4); never read by assembly. */
+  delivery?: Delivery;
   budget?: Budget;
   /** `"<engine>@<version>"` → round-trip data; informative (§12). */
   native?: { [engine: string]: unknown };
@@ -326,8 +328,21 @@ export type Sampling = {
   frequency_penalty?: number;
   presence_penalty?: number;
   repetition_penalty?: number;
-  reasoning_effort?: 'low' | 'medium' | 'high';
+  /** Revision 4 adds `auto`, `min` and `max` (§12). A hint; assembly never reads it. */
+  reasoning_effort?: 'auto' | 'min' | 'low' | 'medium' | 'high' | 'max';
+  /** Logit bias as text, never token ids; `value` from −100 to 100 (§12, revision 4). A hint; assembly never reads it. */
+  bias?: Array<{ text: string; value: number }>;
   stop?: string[];
+};
+
+/**
+ * Delivery hints (§12, revision 4): how an adapter may send the assembled list to a model API. They never change the
+ * canonical message list, so rp-core accepts and keeps them (the loaded preset is the document as written) and the
+ * assembly ignores them. Both default to false.
+ */
+export type Delivery = {
+  merge_system_messages?: boolean;
+  names_field?: boolean;
 };
 
 // ---------------------------------------------------------------------------------------------------- run time

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/lore/0.1/schema.json",
   "title": "MORS Lore 0.1 (draft)",
-  "description": "Draft schema. See spec/lore/0.1/spec.md for semantics; the schema checks shape only.",
+  "description": "Draft schema (revision 2). See spec/lore/0.1/spec.md for semantics; the schema checks shape only. Members not defined here are not allowed (spec 3); vendor data goes in extensions.",
   "type": "object",
   "required": [
     "format",
@@ -42,7 +42,7 @@
   "$defs": {
     "Extensions": {
       "type": "object",
-      "description": "Vendor data. Keys SHOULD be namespaced (x-st, x-risu, x-ccv3, ...). MUST be preserved on re-export."
+      "description": "Vendor data. Keys SHOULD be namespaced (x-st, x-risu, x-ccv3, ...). MUST be preserved on re-export. The reserved connection member names of MORS Preset 12 are not allowed at any depth (spec 3.2)."
     },
     "BookMeta": {
       "type": "object",
@@ -130,7 +130,8 @@
           "uniqueItems": true,
           "default": [
             "chat"
-          ]
+          ],
+          "description": "Scan sources (spec 6 step 1). \"lore\" is accepted and has no effect in 0.1: text recursion reads the lore buffer whatever sources says (spec 6 step 7)."
         },
         "whole_words": {
           "type": "boolean",
@@ -159,7 +160,8 @@
             "context_fraction": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "maximum": 1
+              "maximum": 1,
+              "description": "Fraction of the host's context size, in the cost function's units, rounded down (spec 6 step 8)."
             },
             "max_entries": {
               "type": "integer",
@@ -174,10 +176,11 @@
               "context_fraction"
             ]
           },
-          "description": "At most one of tokens / context_fraction; max_entries caps activated entries (spec 6 step 8)."
+          "description": "At most one of tokens / context_fraction (checked here, not as a static check); max_entries caps admitted entries other than budget_exempt ones (spec 6 step 8)."
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Book-level scan settings. Every member is optional; absent members take their defaults, and an entry's activation.scan overrides them member by member (spec 3)."
     },
     "Entry": {
       "type": "object",
@@ -197,7 +200,8 @@
           "type": "string"
         },
         "parent": {
-          "type": "string"
+          "type": "string",
+          "description": "Organisation only. A parent that names no entry or forms a cycle is a lint (lore.lint) and is ignored (spec 3.1)."
         },
         "enabled": {
           "type": "boolean",
@@ -307,7 +311,7 @@
             "flags": {
               "type": "string",
               "pattern": "^[imsu]*$",
-              "description": "Each flag at most once; u always applies (spec 6.2)."
+              "description": "A subset of imsu, each flag at most once; a repeated flag fails the static check regex_pattern (spec 6.2). u always applies."
             }
           },
           "additionalProperties": false
@@ -410,7 +414,8 @@
               "default": "weight"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Inclusion group (spec 6 step 6). In a book without a namespace, a select: weight group whose members all have weight 0 is the static check zero_weights (spec 3.1)."
         },
         "emits": {
           "type": "array",
@@ -445,7 +450,8 @@
               "minimum": 0
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Chat length gates on the message count (spec 6 step 4); min_messages above max_messages is the static check window_range (spec 3.1)."
         },
         "timing": {
           "type": "object",
@@ -495,7 +501,8 @@
               "uniqueItems": true,
               "default": [
                 "chat"
-              ]
+              ],
+              "description": "Scan sources (spec 6 step 1). \"lore\" is accepted and has no effect in 0.1: text recursion reads the lore buffer whatever sources says (spec 6 step 7)."
             },
             "whole_words": {
               "type": "boolean",
@@ -516,7 +523,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "Per-entry override of ScanSettings (no budget)."
+          "description": "Per-entry override of ScanSettings, member by member (no budget)."
         },
         "budget_exempt": {
           "type": "boolean",
@@ -532,7 +539,7 @@
             "minimum": 0
           },
           "uniqueItems": true,
-          "description": "Only when the chat's selected greeting is one of these (spec 6 step 4)."
+          "description": "Only when the chat's selected greeting is one of these (spec 6 step 4). An empty list is the same as none (spec 4.2)."
         },
         "retrieval": {
           "type": "boolean",

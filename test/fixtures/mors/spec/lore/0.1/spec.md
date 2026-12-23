@@ -2,8 +2,9 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**. First draft 2026-12-22; revised 2026-12-23 with the agreed findings of two
-independent reviews, an engine comparison, and the decisions recorded in the changelog.
+Status: **draft for discussion**, revision 2 of 2026-12-23. First draft 2026-12-22; revision 1 (2026-12-23) folded
+in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
+notes of the first independent implementation (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
 [MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes).
@@ -21,7 +22,7 @@ Goals:
    supports.
 2. **Defined behaviour, not just defined fields.** V2/V3 standardised the field names and left matching and
    insertion "up to the application". Lore 0.1 specifies the activation algorithm, so two conforming engines given the
-   same chat, books and seed activate the same entries in the same order.
+   same inputs (section 6) activate the same entries in the same order.
 3. **Losses are explicit.** A consumer declares what it implements; anything beyond that is preserved but not
    executed, and the consumer says so. An entry is never activated by ignoring a condition the consumer can't
    evaluate (4.2).
@@ -48,11 +49,11 @@ Non-goals for 0.1:
 | D5 | **Every entry has a stable string `id`; identity across books is (binding, id).** | ST keys entries by uid in an object, V2 uses an array with an optional numeric id, and Risu ids are optional strings. Two books can both contain an entry `mill`. |
 | D6 | **Explicit chaining (`emits` tags) alongside text recursion.** | JAI Advanced's tag triggers are deterministic and debuggable; ST-style recursion ("a key appears in another entry's text") is kept for compatibility. |
 | D7 | **Matching is Unicode-aware and specified.** | JAI Advanced normalises text to `[a-z0-9 ]`, which silently drops Cyrillic and CJK. Whole-word matching is undefined for languages without spaces. |
-| D8 | **Unknown data survives.** Vendor data goes to namespaced `extensions` (`"x-st"`, `"x-risu"`, …) and MUST be round-tripped. | Same rule as V2 `extensions`, which the ecosystem already follows. |
+| D8 | **Vendor data survives.** Vendor data goes to namespaced `extensions` (`"x-st"`, `"x-risu"`, …) and MUST be round-tripped; members this spec doesn't define are not allowed (3). | Same rule as V2 `extensions`, which the ecosystem already follows. |
 | D9 | **Profiles describe what an engine implements;** an engine never activates an entry by skipping a condition it doesn't implement. | No engine implements everything (ST: 2 of ~20 V3 decorators; JAI: no depth/roles; Saucepan: no keys). A Keyword engine that ignored `probability: 0` would turn "never" into "always". |
 | D10 | **`portable` rules are normative; engine behaviour is annexed** ([decision 0001](../../../decisions/0001-portable-and-native.md)). | Engines disagree on details (budget overflow, probability vs groups, word boundaries). The portable rules are tested; `native:<engine>@<version>` annexes describe an engine for comparison and migration. |
 | D11 | **Retrieval is evidence, not a trigger.** | Similarity search is non-deterministic and engine-specific. Lore lets an entry accept retrieval evidence; conformance cases supply the evidence as input; live retrievers are evaluated in the benchmark. |
-| D12 | **Randomness is addressed, not sequenced.** Each roll is a function of (seed, purpose, binding, entry, pass). | Results then don't depend on the order in which books or candidates are visited. |
+| D12 | **Randomness is addressed, not sequenced.** Each roll is a function of the seed and the roll's address (6.7). | Results then don't depend on the order in which books or candidates are visited. |
 
 ## 3. File shape
 
@@ -94,6 +95,7 @@ type Entry = {
 
   // ---- Activation layer (Keyword / Extended) ----
   activation?: Activation;         // absent => selection is engine-defined (Core) or the entry is never a candidate
+                                   //   (reported at match, `no_key_match`)
   placement?: Placement;           // absent => slot "after_character"
   order?: number;                  // default 100; lower is placed earlier within a slot
   priority?: number;               // default 0; higher survives budget cuts first
@@ -130,7 +132,7 @@ type Activation = {
 
 type Trigger =
   | { type: "keyword"; keys: KeyPattern[] }
-  | { type: "regex"; pattern: string; flags?: string }    // 6.2; flags subset "imsu"; `u` always applies
+  | { type: "regex"; pattern: string; flags?: string }    // 6.2; flags subset "imsu", each at most once; `u` always applies
   | { type: "tag"; tag: string };                        // fires when another activated entry emits it
 
 type KeyPattern = string | {
@@ -140,16 +142,16 @@ type KeyPattern = string | {
   prefix?: boolean;                // default false: the key also matches as the start of a longer word ("stem*")
 };
 
-type ScanSettings = {
-  depth: number | "all";           // last N chat messages scanned; default 2
-  include_names: boolean;          // prefix each message with "Name: "; default true
-  sources: Array<"chat" | "character" | "persona" | "scenario" | "lore">;  // default ["chat"]
-  whole_words: boolean;            // default true
-  max_recursion: number | "unlimited";   // recursion passes after the first; default 3; 0 = off
+type ScanSettings = {              // every member optional; absent members take their defaults
+  depth?: number | "all";          // last N chat messages scanned; default 2
+  include_names?: boolean;         // prefix each user and assistant message with "Name: "; default true
+  sources?: Array<"chat" | "character" | "persona" | "scenario" | "lore">;  // default ["chat"]; "lore": no effect in 0.1
+  whole_words?: boolean;           // default true
+  max_recursion?: number | "unlimited";   // recursion passes after the first; default 3; 0 = off
   budget?: {
     tokens?: number;               // at most one of tokens / context_fraction
-    context_fraction?: number;     // (0, 1]
-    max_entries?: number;          // cap on activated entries
+    context_fraction?: number;     // (0, 1], of the host's context size
+    max_entries?: number;          // cap on admitted entries; budget_exempt ones don't count
   };
 };
 
@@ -161,14 +163,38 @@ type Placement =
   | { slot: "named"; name: string };   // a named outlet the preset places
 ```
 
+Members not defined here are not allowed; vendor data goes in `extensions`. Absent members of `ScanSettings` take
+their defaults; an entry's `activation.scan` overrides the book's member by member (never `budget`).
+
 ### 3.1 Static checks
 
-Rules the schema can't express are static checks; a violation is `lore.invalid` with the check named:
-duplicate entry ids (`duplicate_id`), a `parent` that names no entry (`unknown_parent`) or forms a cycle
-(`parent_cycle`), a regex trigger that doesn't compile or isn't allowed (6.2, `regex_pattern`), a group whose
-members all have weight 0 (`zero_weights`), `window.min_messages > max_messages` (`window_range`), and a budget
-with both `tokens` and `context_fraction` (`budget_units`). An engine that still loads the book skips the invalid
-entries and reports them; it never activates them.
+Rules the schema can't express are static checks. A violation makes entries invalid and is reported as `lore.invalid`
+with the check named:
+
+- `duplicate_id`: two or more entries share an id; every entry that shares it is invalid.
+- `regex_pattern`: a regex trigger doesn't compile, isn't allowed or repeats a flag (6.2); the entry is invalid.
+- `zero_weights`: in a book without a namespace, every member of a group with `select: weight` has weight 0; all its
+  members are invalid. Groups of a namespace can span books, so a zero total there is left to the run-time rule of
+  6.7.
+- `window_range`: `window.min_messages > max_messages`; the entry is invalid.
+- `reserved_name`: a reserved member name (3.2).
+
+`parent` is organisation only and never changes what activates, so a broken parent invalidates nothing: a `parent`
+that names no entry (`unknown_parent`, reported for the entry that names it) or forms a cycle (`parent_cycle`,
+reported for every entry on the cycle) is a `lore.lint` warning with the check named, and the engine ignores that
+entry's `parent`.
+
+A book that fails the schema outside `entries` is invalid as a whole (`lore.invalid`, check `schema`) and is not
+bound. An entry that fails the schema or a check of this section is invalid: the engine skips it, reports it, and
+uses the rest of the book. An invalid entry is never activated. A validator reports one `lore.invalid` per invalid
+entry and check, with the entry's ref.
+
+### 3.2 Connection data
+
+Connection data is forbidden in a lorebook as in MORS Preset §12: producers MUST NOT write it, and importers drop it
+(`import.connection_dropped`). Validators check the reserved member names of Preset §12 at any depth except inside
+`book.state` and `activation.when`; a reserved name is `lore.invalid` (check `reserved_name`) at its path. Inside an
+entry it makes that entry invalid; anywhere else it makes the whole book invalid (3.1).
 
 ## 4. Profiles and claims
 
@@ -179,8 +205,11 @@ A consumer MUST state its profile. A producer SHOULD write data in the lowest pr
 | Profile | Must implement | Typical engine |
 |---|---|---|
 | **Core** | Read `entries[].{id,title,content,parent,enabled}`; preserve everything else on re-export. Selection is engine-defined (retrieval, "all", or manual); `retrieval` evidence (6.3) if it retrieves. | Saucepan-style retrieval |
-| **Keyword** | Core + `mode` always/triggered, `keyword` triggers (with `prefix`), `secondary`, `window`, `greetings`, `scan` (depth, names, whole_words, case), `order`, `priority`, `budget` (tokens or fraction, `max_entries`, per book and merged), slots `before_character` / `after_character`, and the algorithm in section 6 without the Extended steps. | V2 readers, Agnai |
+| **Keyword** | Core + `mode` always/triggered/manual, `keyword` triggers (with `prefix`), `secondary`, `window`, `greetings`, `scan` (depth, names, sources, whole_words), per-key `case_sensitive`, `order`, `priority`, `budget` (tokens or fraction, `max_entries`, per book and merged), slots `before_character` / `after_character`, and the algorithm in section 6 without the Extended steps. | V2 readers, Agnai |
 | **Extended** | Keyword + `regex` and `tag` triggers, `emits`, recursion, `probability`, `group`, `timing`, all slots including `at_depth` with roles and `named`. | SillyTavern, Risu, Marinara Engine, Lumiverse, Chub |
+
+A Core engine's own selection replaces `mode` and all triggers. 4.2 still applies to the other conditions: a Core
+engine never selects an entry that uses a condition it doesn't evaluate, nor a `manual` entry without a request.
 
 The first stable target is **Keyword** together with the diagnostic tooling (Trace); Extended stays experimental
 until two independent implementations agree on its conformance cases.
@@ -189,127 +218,331 @@ until two independent implementations agree on its conformance cases.
 
 An engine that doesn't implement a condition an entry uses (`secondary`, `window`, `greetings`, `probability`,
 `group`, `timing`, a regex or tag trigger, a slot) MUST NOT activate the entry as if the condition weren't there. It
-suppresses the entry and reports `lore.unsupported` with the entry and the feature. Two exceptions keep books
-usable: an unsupported ordinary slot falls back to `after_character` (5.1), and `emits` that an engine can't chain
-are simply not followed.
+suppresses the entry and reports `lore.unsupported` with the entry and the feature. An entry uses a condition when
+the member is present with a value that can change the outcome: `secondary`; `window` with `min_messages` above 0 or
+any `max_messages`; a non-empty `greetings`; `probability` below 1; `group`; `timing` with `sticky` or `cooldown`
+above 0; a `regex` or `tag` trigger; a slot the engine doesn't support. An empty `greetings` list is the same as
+none.
+
+Two exceptions keep books usable: an engine that doesn't support a slot other than `at_depth` and `named` delivers
+its entries at `after_character`, as 5.1 does for an unplaced slot (with `lore.unbound_anchor`); and `emits` that an
+engine can't chain are not followed. An unsupported `at_depth` or `named` placement suppresses the entry
+(`lore.unsupported`, feature `slot`). A `manual` entry needs no support: an engine that accepts no requests never
+activates it (6, step 3).
 
 ### 4.3 Claims
 
 Conformance is claimed separately for three things:
 
-- **Interchange**: import, edit and export a book without losing data (unknown members and `extensions` included).
+- **Interchange**: import, edit and export a book without losing data (every member, `extensions` included).
 - **Evaluation**: given the same inputs, the same activation decisions (section 6, checked with section 8).
-- **Delivery**: the activated entries reach the slots, roles and depths the book asks for (with a preset, checked
+- **Delivery**: the admitted entries reach the slots, roles and depths the book asks for (with a preset, checked
   with Trace).
+
+A claim names the profile and the policy, for example "MORS Lore 0.1 Evaluation: Keyword, portable".
 
 ## 5. Placement slots
 
 Slots name positions in the prompt; the preset decides where they sit and places them (Preset §6.3). Within one
 slot, entries are sorted by `order` ascending, then binding rank (6.5), then `id` (code point order), and joined:
-between two entries the joiner of the later entry's book is used (default `"\n"`).
+between two entries the joiner of the later entry's book is used (default `"\n"`). `at_depth` entries are not
+joined: each is its own message, placed as Preset §5.4 says. An entry whose content is empty goes through every step
+like any other (it costs what the cost function gives for empty text and counts toward `max_entries`); it is not
+joined into its slot's text, and its result is `fired_empty`.
 
 `at_depth` with depth `d` inserts the content as a message `d` messages above the end of chat history
 (0 = after the last message), with the given role (default `system`). `personality_append` and `scenario_append`
-append the slot's text to the card's personality or scenario field, separated by a blank line when the field is not
-empty (JanitorAI-style books). Author's Note slots are delivered only when the host's Author's Note is in the prompt.
+append the slot's text to the card's personality or scenario field (Preset §6.3 gives the separator). Author's Note
+slots are delivered with the host's Author's Note, only while it is in the prompt (Preset §6.3); while it is left
+out, their entries are dropped with no diagnostic, and their decisions are `placement` stops, reason `unbound_slot`.
+They still count as admitted for the activation history (6.4).
 
 ### 5.1 Unplaced slots
 
-A slot the preset doesn't place falls back to `after_character` (then `before_character`; Preset §6.3), with
-`lore.unbound_anchor`. **A `named` outlet the preset doesn't place is never moved**: its entries are dropped and
-reported, because an author who keeps text behind an outlet means it to appear only where the outlet is placed.
+An ordinary slot (any slot except `named`, the append slots and the Author's Note slots) that the preset doesn't
+place falls back to `after_character`, else `before_character`, else its entries are dropped (Preset §6.3). Entries
+that fall back keep their own order and are appended after the entries of the slot they fall into; when several
+slots fall back, they are appended in the order of the Preset `LoreAnchor` list.
+
+**A `named` outlet the preset doesn't place is never moved**: its entries are dropped, because an author who keeps
+text behind an outlet means it to appear only where the outlet is placed.
+
+Each unplaced slot or outlet that has entries is reported once with `lore.unbound_anchor` (`fallback`: the slot
+used, or `null`). A trace reports dropped entries at placement with `unbound_outlet` (outlets) or `unbound_slot`
+(slots).
+
+The append slots and the Author's Note slots never fall back and are never reported unbound: they are delivered with
+the card field or with the Author's Note (5, Preset §6.3). The append slots are never unplaced: their text becomes
+part of the card field, wherever the preset uses it. A consumer that doesn't support a slot at all is a different
+case (4.2).
 
 ## 6. Activation algorithm (portable policy; normative for Keyword and Extended)
 
-**Input:** the bound books (6.5), the chat on the current path (messages with author names and roles), the texts of
-any extra scan sources, the message count, the selected greeting, the activation history of the path (6.4),
-retrieval evidence if any (6.3), the seed, and the cost function and budget. **Output:** for every entry a decision
-(MORS Trace 0.2 records it), and the activated entries grouped by slot.
+**Input:**
 
-1. **Scan buffer.** For each entry (its own `scan` overrides the book's), take the last `depth` chat messages
-   (`"all"`: the whole chat; 0: none). If `include_names`, each is `"{name}: {text}"`. Join them with `"\n"`. Append
-   the text of every other listed source, each on its own line (`lore` is the lore buffer of step 7).
+- the bound books (6.5);
+- the chat: the messages of the current path that the prompt's history would carry (Preset §6.2, §8.2), with author
+  names and roles. Hidden messages are left out and the greeting is included; for regenerate, swipe and continue,
+  the target and everything after it are left out. The **message count** is the number of these messages;
+- the texts of any extra scan sources (step 1), the selected greeting, and requests for `manual` entries, if any;
+- the activation history of the path (6.4), and retrieval evidence if any (6.3);
+- the seed (6.7), the cost function, the run's merged budget and the host's context size (step 8);
+- the slots and outlets the host's prompt places (Preset §6.3; all of them when there is no preset), and whether the
+  host's Author's Note is in the prompt (5).
+
+**Output:** for every entry a decision (MORS Trace 0.2 records it, 6.9), the admitted entries grouped by slot, and
+the generation's activation history (6.4).
+
+**Terms.** Passes are numbered from 0: the direct scan is pass 0 (step 7). An entry is **activated** when it passes
+steps 3–6 in some pass; the activated entries of a run are its **selected set**. An activated entry that passes the
+budget (step 8) is **admitted**.
+
+1. **Scan buffer.** Each entry uses its effective scan settings (3). If `sources` lists `chat`, take the last
+   `depth` chat messages (`"all"`: the whole chat; 0: none), oldest first, each text as stored (not trimmed). If
+   `include_names`, each user and assistant message is `"{name}: {text}"`, with the name as in Preset §6.2; system
+   messages get no prefix. Join them with `"\n"`. Then append the text of each other listed source, each on its own
+   line, in this order: `character`, `persona`, `scenario`. `character` is the card description, then the
+   personality, joined with `"\n"`; `scenario` is the card scenario; `persona` is the persona description; each
+   after name substitution (Preset §6.4) and before any append-slot entries of this run. `lore` in `sources` is
+   accepted and has no effect in 0.1: text recursion reads the lore buffer whatever `sources` says (step 7).
 2. **Matching** (6.1, 6.2): keyword keys and regex triggers against the buffer.
 3. **Candidates.** An entry is a candidate when it is enabled, valid (3.1), not suppressed (4.2), and: `mode` is
    `always`; or `mode` is `triggered` and a `keyword` or `regex` trigger matches; or it has `retrieval: true` and the
-   evidence lists it (6.3). `manual` entries become candidates only by explicit request. An entry that is
-   **sticky** (6.4) is a candidate regardless of this step and skips steps 4–5.
-4. **Filters,** in this order; failing one removes the candidate: `secondary` (keyword and regex candidates only)
-   → `window` (message count within `[min_messages, max_messages]`) → `greetings` (the chat's selected greeting is
-   listed) → cooldown (6.4).
-5. **Probability** (Extended): keep the candidate if `roll("prob") < probability` (6.7). This happens **before**
-   group selection, so a failed roll can't win a group.
-6. **Groups** (Extended): for every group (6.6), keep exactly one surviving member. `score`: the members with the
-   most matched keys and triggers, then `weight` among them; `order`: the highest `order`; `weight`: a weighted
-   choice (6.7). Members are considered in (binding rank, id) order. An entry in several groups that wins one is
-   removed from the others; groups are resolved in (namespace, name) code-point order.
-7. **Chaining and recursion** (Extended): entries with a `tag` trigger matching an `emits` of the activated set
-   become candidates. The content of activated entries whose `recursion.can_trigger` is true forms the *lore buffer*;
-   entries with `triggerable_by_lore` may match keywords there. Repeat steps 3–7 for new candidates only, at most
-   `max_recursion` passes (`"unlimited"`: until a pass adds nothing; this always ends because no entry activates
-   twice). `0` turns recursion off.
-8. **Budget.** Sort the activated set: `budget_exempt` first, then `mode == "always"`, then `priority` descending,
-   then `order` ascending, then binding rank, then `id`. First apply each book's own `budget` (tokens or fraction,
-   and `max_entries`) to that book's entries in this order, then the merged budget of the run to all of them.
-   Walk the sequence and admit an entry if its cost fits what is left; an entry that doesn't fit is **skipped**
-   (`budget_cut`) and the walk continues. `budget_exempt` entries always fit and don't count toward `max_entries`.
-   Costs come from the run's cost function (section 8).
+   evidence lists it (6.3). A `manual` entry becomes a candidate only by explicit request, never through triggers or
+   evidence; a requested entry skips steps 4–6. An enabled, valid, unsuppressed entry that is **sticky** (6.4) is a
+   candidate whether or not it matched, and skips steps 4–6.
+4. **Filters,** in this order; failing one removes the candidate:
+   - `secondary`: `and_any`: at least one secondary key matches; `and_all`: every secondary key matches; `not_any`:
+     no secondary key matches; `not_all`: at least one secondary key does not match. Secondary keys are matched like
+     keyword keys (6.1) against the same buffer. `secondary` removes a candidate only when every route that made it
+     a candidate in this pass was a keyword or regex match; `always`, tag, evidence, sticky and requested candidates
+     skip it.
+   - `window`: the message count is within `[min_messages, max_messages]`.
+   - `greetings`: the chat's selected greeting is listed. Greeting 0 is the card's first message; 1 and up are its
+     alternate greetings in order. If the chat has no selected greeting, an entry with `greetings` fails the filter.
+     An empty list is the same as none.
+   - cooldown (6.4).
+5. **Probability** (Extended): keep the candidate if `roll("prob") < probability` (6.7). No roll is made when
+   `probability` is 0 (the candidate stops with `chance`) or 1 (it is kept). This happens **before** group
+   selection, so a failed roll can't win a group.
+6. **Groups** (Extended): for every group (6.6), keep at most one member (sticky members aside, below). Members are
+   considered in (binding rank, id) order. All members of a group SHOULD have the same `select`; if they don't, the group uses the `select` of
+   its first valid member in (binding rank, id) order, whether or not that member is a candidate, and validators
+   warn (`lore.lint`, check `group_select`) when members they can see disagree.
+   - `weight`: a weighted choice among the surviving members (6.7).
+   - `order`: the member with the highest `order` wins (unlike placement, where lower comes first); a tie goes to the
+     first in (binding rank, id) order.
+   - `score`: an entry's score is the number of distinct primary keys that matched, plus one per matched regex
+     trigger and one per fired tag trigger, in the pass where it became a candidate. Secondary keys don't count, and
+     entries that became candidates by another route score 0. Among the members with the highest score, a weighted
+     choice decides (6.7), drawn only when more than one is tied.
+
+   Groups are resolved in name order (code points) within each scope, a namespace or a book without one; groups of
+   different scopes share no members. An entry that loses a group stops (`group_lost`) and leaves every group not
+   yet resolved; an entry that wins a group leaves the groups not yet resolved. Sticky entries (6.4) are not subject
+   to group selection: a group with sticky members keeps all of them, and its other candidates stop with
+   `group_lost`; Trace `group.winner` is the first sticky member in (binding rank, id) order. Apart from sticky
+   members, a group has at most one activated member per run: in a later pass, a group that already has one takes
+   no new member, its new candidates stop with `group_lost`, and the earlier member is the winner.
+7. **Chaining and recursion** (Extended). In a pass p ≥ 1, two routes make new candidates of entries that have not
+   been candidates yet:
+   - **tags**: an entry with a `tag` trigger that matches an `emits` of an activated entry becomes a candidate in
+     the pass after the one in which that entry was activated;
+   - **text recursion**: an entry whose `recursion.triggerable_by_lore` is true also matches its keys and regex
+     triggers against the *lore buffer*, appended on its own line to its buffer, whatever its `scan.sources` say.
+     The lore buffer of pass p is the content, after name substitution, of the entries activated in passes before p
+     whose `recursion.can_trigger` is true, in (pass, binding rank, id) order, joined with `"\n"`.
+
+   `recursion.triggerable_by_lore` and `recursion.can_trigger` govern only text matching against the lore buffer;
+   tag triggers and `emits` are not affected. Each pass repeats steps 3–6 for the new candidates. Each entry goes
+   through steps 4–6 at most once per run, in the first pass in which it becomes a candidate; an entry removed at
+   steps 4–6 is not reconsidered. An entry that has not been a candidate may become one in a later pass, and no
+   entry activates twice.
+
+   An entry may become a candidate in pass p ≥ 1 only if p is at most its effective `max_recursion` (the entry's,
+   else the book's, else 3; `"unlimited"` has no bound); otherwise it stops at match with `recursion_limit`, `pass`
+   p. Tag chaining and text recursion share these passes: with `max_recursion: 0`, neither tags nor lore text wake
+   further entries. After a pass that activated at least one entry, another pass runs if some entry could be woken
+   in it (its effective `max_recursion` allows the pass); that pass counts even when it activates nothing. A Keyword
+   engine runs only pass 0.
+8. **Budget.** Sort the selected set: `budget_exempt` first, then `mode == "always"`, then `priority` descending,
+   then `order` ascending, then binding rank, then `id`. First walk each book's entries, in this order, against that
+   book's own `budget` (tokens or fraction, and `max_entries`); then walk the entries that passed their book's
+   budget, in the same order, against the merged budget of the run. An entry is cut at most once.
+   - An entry's cost is the cost of its content after name substitution, without joiners, under the run's cost
+     function (section 8). A `context_fraction` budget is that fraction of the host's context size, in the cost
+     function's units, rounded down.
+   - An entry fits when its cost is at most what is left and admitting it keeps the count of admitted non-exempt
+     entries at most `max_entries`; otherwise it is **skipped** (`budget_cut`) and the walk continues. Trace
+     `cost.left` is the token room of the budget that cut it, absent when that budget has no token limit.
+   - `budget_exempt` entries are admitted without a check; their cost is subtracted from what is left (which may
+     become negative), and they don't count toward `max_entries`.
+   - `tokens: 0` and `max_entries: 0` admit no entry except `budget_exempt` ones. To set no limit, leave the member
+     out.
+
+   Entries woken in step 7 stay activated even when the entry that woke them is cut here.
 9. **Placement.** Group the admitted entries by slot and sort as in section 5; apply 5.1 for unplaced slots.
 
-A trace records, for each entry, the step at which it stopped and why (MORS Trace 0.2 stage model: eligibility,
-match, selection, admission, placement).
+A trace records, for each entry, the step at which it stopped and why (6.9).
 
 ### 6.1 Normalisation and keys
 
-Apply Unicode NFC to the buffer and the keys. Case-insensitive keys compare with Unicode default case folding.
+Apply Unicode NFC to the buffer and the keys. Case-insensitive keys compare under Unicode default case folding (the
+full mappings, CaseFolding.txt statuses C and F, without the Turkic T mappings), followed by NFC, applied to both the
+buffer and the key. Keys and regex patterns get no name substitution (Preset §6.4): `{{char}}` in a key is matched
+as written.
+
 A match is a **whole word** when neither neighbour of the match is a word character: Unicode categories L, N, M or
-Pc (so `_` joins words). A neighbour from a script written without spaces (Han, Hiragana, Katakana, Thai, Lao,
-Khmer, Myanmar) never blocks a match, so `whole_words: true` still works in mixed text. A key with `prefix: true`
-needs a word boundary only at its start.
+Pc (so `_` joins words). For a case-insensitive key, the boundary rule reads neighbours in the folded text. A
+neighbour from a script written without spaces never blocks a match, so `whole_words: true` still works in mixed
+text; a neighbour belongs to such a script when its Script_Extensions contains Han, Hiragana, Katakana, Thai, Lao,
+Khmer or Myanmar. The whole-word rule applies to every key, including keys that contain spaces or letters of scripts
+written without spaces. A key with `prefix: true` needs a word boundary only at its start. A key matches when any of
+its occurrences satisfies the boundary rule.
+
+Character properties are those of the Unicode version the engine implements, 15.1 or later; conformance cases use
+only characters whose properties are the same in all those versions.
 
 ### 6.2 Regex triggers
 
-Regex triggers use the rules of Preset `matches()` (Preset §7.5, §10.4): ECMAScript syntax evaluated with flag `u`,
-a portable pattern, no lookaround and no backreferences, so every allowed pattern runs in linear time. Flags are
-a subset of `imsu`; `u` always applies. A pattern outside these rules is a static error (3.1): the trigger is kept on re-export and never
-evaluated.
+Regex triggers use the rules of Preset `matches()`, by reference (Preset §7.5, §10.4): ECMAScript syntax evaluated
+with flag `u`, a portable pattern, no lookaround, no backreferences, no number above 1,000 in a braced quantifier,
+and no chain of nested braced quantifiers whose counts multiply to more than 1,000 (Preset §7.5). Flags are a subset
+of `imsu`, each at most once; `u` always applies. A pattern outside these rules, or a repeated flag, fails the static
+check `regex_pattern` (3.1): its entry is invalid and never activated, and the trigger is kept on re-export.
+
+Regex triggers run on the NFC buffer, with the pattern as written; `i` uses ECMAScript's case-insensitive matching
+under `u`, which can differ from the folding of keys (6.1). A regex trigger matches when the pattern finds a match
+in the buffer, as `matches()` does; an empty match counts. Validators SHOULD warn when a pattern can match the empty
+string.
+
+Allowed patterns can be matched in linear time by an automaton-based matcher. An engine that uses a backtracking
+matcher MUST run each regex trigger under a time budget (as Preset §10.4); a trigger that runs over it doesn't
+match and is reported with `lore.regex_timeout` (warning). Conformance cases never rely on a timeout.
 
 ### 6.3 Retrieval evidence
 
 Retrieval (embeddings, rerankers) is not a trigger. A run MAY supply **evidence**: a list of `(binding, entry,
 score?)` that the engine's retriever proposed for this generation. Entries with `retrieval: true` that appear in
 the evidence become candidates (step 3) and go through steps 4–9 like any other candidate. Conformance cases supply
-evidence as input; how good a retriever is belongs to the benchmark, not to conformance.
+evidence as input; how good a retriever is belongs to the benchmark, not to conformance. Evidence that names no
+bound entry, an entry without `retrieval: true`, or a `manual` entry is ignored. `score` is informative. Evidence
+applies to pass 0.
 
 ### 6.4 Timed effects
 
-`timing` is derived from the **activation history of the current path**: the set of entries each earlier
-generation activated, as recorded with its accepted reply. An entry activated by a generation stays **sticky** for
-the next `sticky` generations; after that (or after the activating generation, without `sticky`) it is in
-**cooldown** for `cooldown` generations, during which step 4 removes it. Because the history is read from the path,
-swipes, regenerations, deletions and forks give the right timers by construction, and nothing is stored outside the
-chat. Generations that are discarded (failed, stopped, `quiet`) leave no history.
+`timing` is derived from the **activation history of the current path**. The activation history of a generation is
+the set of entries admitted at step 8, including those later dropped at placement (5.1) or with the Author's Note
+(5). A generation counts when its reply is accepted and becomes an assistant message on the path; its history is
+recorded with that message. An accepted `continue` replaces the history of the message it extends. Greetings,
+messages people typed, impersonations, `quiet` and failed generations, and stopped replies, kept or not, record no
+history and don't count; a kept stopped `continue` leaves the target's history as it was (Preset §9.3). Hidden
+messages keep their history.
+
+An entry admitted by a generation stays **sticky** for the next `sticky` generations; after that it is in
+**cooldown** for `cooldown` generations, during which step 4 removes it. Precisely: number the generations of the
+path 0, 1, …. A generation **fires** an entry when the entry is in its history and was not sticky at that
+generation. For the current generation g and the entry's latest fire a, the entry is sticky when
+1 ≤ g − a ≤ `sticky`, and in cooldown when `sticky` < g − a ≤ `sticky` + `cooldown`. The entry's current `timing`
+values apply. Because the history is read from the path, swipes, regenerations, deletions and forks give the right
+timers by construction, and nothing is stored outside the chat.
 
 ### 6.5 Bindings and merging
 
-A run binds one or more books, each with a **binding id** and a **rank**. Default ranks follow the usual insertion
-order: chat books, then persona books, then character books, then global books; within one kind, in the order
-bound. All bound books form one candidate pool. Entry identity is `(binding id, entry id)`: two books may both
-contain `mill`. Ties in budget and placement are broken by rank (sections 5 and 6).
+A run binds one or more books, each with a **binding id**, a **kind** and a **rank**. A binding's kind is `chat`,
+`persona`, `character` or `global` (Trace scope `card` is `character`). Ranks are integers; a lower rank comes first.
+Without explicit ranks, books are ranked by kind in that order (the usual insertion order), then in the order bound.
+Binding ids are unique within a run; books of equal rank are ordered by binding id (code point order). All bound
+books form one candidate pool. Entry identity is `(binding id, entry id)`: two books may both contain `mill`. Ties
+in budget and placement are broken by rank (sections 5 and 6).
 
 ### 6.6 Tags and groups across books
 
 `emits`, `tag` triggers and group names are local to their book, unless books declare the same `book.namespace`, in
-which case they share one space. Two books both called "Town" therefore never chain or compete by accident.
+which case they share one space. Two books both called "Town" therefore never chain or compete by accident. Tag
+names, group names and namespaces compare by code points after NFC; they are case-sensitive.
 
 ### 6.7 Randomness
 
-Every random decision has an **address**. For a probability roll it is `"prob" ␀ binding ␀ entry ␀ pass`; for a
-weighted group choice `"group" ␀ namespace ␀ name ␀ pass` (`␀` is U+0000, the whole string UTF-8). Let `h` be the
-64-bit FNV-1a hash of the address. The roll is `u = (x >> 11) / 2^53` with `x = mix64((seed ⊕ h) + 0x9E3779B97F4A7C15)`
-(wrapping 64-bit arithmetic), where `mix64` is the SplitMix64 mixing function (Preset §7.7). A weighted choice
-returns the first member, in (binding rank, id) order, whose cumulative weight exceeds `u × total`. Rolls don't
-depend on the order in which candidates are visited, and a roll for one entry never shifts another's.
+Every random decision has an **address** (`␀` is U+0000, the whole string UTF-8):
+
+- a probability roll: `"prob" ␀ binding ␀ entry ␀ pass`;
+- a weighted choice in a group of a namespace: `"group" ␀ namespace ␀ name ␀ pass`;
+- a weighted choice in a group of a book without a namespace: `"lgroup" ␀ binding ␀ name ␀ pass`.
+
+`pass` is the pass number (step 7), written in decimal ASCII digits without sign or leading zeros; Trace `pass` uses
+the same numbering. The seed is the generation's 64-bit seed (Preset §7.7). In JSON it is a decimal string up to
+2^64−1, or `0x` with up to 16 hex digits.
+
+Let `h` be the 64-bit FNV-1a hash of the address: start from the offset basis `0xcbf29ce484222325` and, for each
+byte, set `h = (h ⊕ byte) × 0x100000001b3`. The roll is `u = (x >> 11) / 2^53` with
+`x = mix64((seed ⊕ h) + 0x9E3779B97F4A7C15)`, where `mix64` is the SplitMix64 mixing function (Preset §7.7):
+`z = (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9`, then `z = (z ⊕ (z >> 27)) × 0x94D049BB133111EB`, then
+`z ⊕ (z >> 31)`. All arithmetic wraps at 64 bits.
+[`tests/lore/roll-vectors.json`](../../../tests/lore/roll-vectors.json) gives worked values.
+
+A weighted choice is drawn only among two or more members; a sole survivor wins without a draw. Weights are summed
+as IEEE-754 doubles in member order, (binding rank, id), and the first member whose running sum is greater than
+`u × total` wins. If the survivors' total weight is 0, the first survivor in (binding rank, id) order wins. Rolls
+don't depend on the order in which candidates are visited, and a roll for one entry never shifts another's.
+
+### 6.8 Diagnostics
+
+| Code | Level | When | `data` |
+|---|---|---|---|
+| `lore.invalid` | error | a schema violation or a static check (3.1, 3.2) | `check`: `schema`, `duplicate_id`, `regex_pattern`, `zero_weights`, `window_range`, `reserved_name` |
+| `lore.lint` | warning | a finding that leaves the entry valid (3.1, step 6) | `check`: `unknown_parent`, `parent_cycle`, `group_select` |
+| `lore.unsupported` | warning | 4.2 | `feature`: `secondary`, `window`, `greetings`, `probability`, `group`, `timing`, `regex`, `tag`, `slot` |
+| `lore.unbound_anchor` | warning | 5.1; also an unsupported slot (4.2) | `slot` (a slot name, or `named:<outlet>`), `fallback` (the slot used, or `null` when dropped) |
+| `lore.regex_timeout` | warning | 6.2 | — |
+| `import.connection_dropped` | info | 3.2 | — |
+
+`lore.invalid` is reported once per invalid entry and check, with the entry's ref; a finding about the whole book
+carries the binding. `lore.lint` is reported the same way, by validators and by an engine when it loads the books.
+`lore.unsupported` is reported once per run for each entry and feature. `lore.unbound_anchor` is reported once per
+run for each unplaced slot or outlet that has entries (Preset §6.3). Conformance compares the members listed here
+and no others. Entries of the Author's Note slots that are dropped because the note is left out are not reported
+(5), and the append slots and the Author's Note slots are never reported unbound (5.1).
+
+### 6.9 Decisions in a trace
+
+A trace (MORS Trace 0.2) records every entry's decision. Under the portable policy, the steps map onto Trace stages
+and reasons as follows:
+
+| Step | Stops when | Stage, reason |
+|---|---|---|
+| 3 | disabled | eligibility, `disabled` |
+| 3 | invalid (3.1) | eligibility, `invalid` |
+| 3 | suppressed (4.2) | eligibility, `unsupported_condition` |
+| 3 | `manual`, not requested | eligibility, `manual_not_requested` |
+| 3 | no route matched (an entry without `activation` included) | match, `no_key_match` |
+| 4 | `secondary` | match, `secondary_logic` |
+| 4 | `window` | eligibility, `window` |
+| 4 | `greetings` | eligibility, `greeting` |
+| 4 | cooldown | eligibility, `cooldown` |
+| 5 | roll | selection, `chance` |
+| 6 | group | selection, `group_lost` |
+| 7 | woken beyond `max_recursion` | match, `recursion_limit` |
+| 7 | key only in the lore buffer, `triggerable_by_lore` false | match, `exclude_recursion` |
+| 8 | budget | admission, `budget_cut` |
+| 9 | unplaced (5.1), or the Author's Note left out (5) | placement, `unbound_outlet` (outlets) / `unbound_slot` (slots) |
+
+An entry is reported at the step that removed it, in the pass where it became a candidate; an eligible entry that
+never became one is reported at match. For an entry that fails `regex_pattern`, `regex_errors` lists the failing
+patterns. The portable policy reports both bounds of `window` with `window`; `delay` is for native policies. An
+admitted entry with empty content has the result `fired_empty` (5).
+
+- `pass`: on `recursion_limit`, the pass that would have run; on `exclude_recursion`, the first pass whose lore
+  buffer held the key; on `no_key_match`, 0.
+- `via`: `constant` (an `always` entry), `sticky`, `manual` (a request), `semantic` (evidence), `tag`, or
+  `recursion` (a key or pattern matched in the lore buffer). A keyword or regex match in the scan buffer is
+  `secondary` when the entry has a `secondary` filter and passed it, else `key` or `regex`.
+- `matched_keys` lists the `text` of each matched primary key as written, in book order (trigger, then key), each
+  once; a matched regex trigger adds its pattern. Tag, `always`, sticky, evidence and requested candidates list none.
+- `group.name` is the group's name as written; its scope follows from the entry's binding (local group) or its
+  book's namespace (shared group).
+- `budget.used` is the total cost of the entries admitted at step 8, exempt ones included, whether or not a merged
+  budget is set (`limit: null` without one).
 
 ## 7. Mapping from existing formats
 
@@ -338,9 +571,19 @@ depend on the order in which candidates are visited, and a roll for one entry ne
 | `joiner` | — | `"\n"` | — | — | `"\n\n"` | — | — |
 | `scan.depth` | `scan_depth` / `@@scan_depth` | `scanDepth` | book `scanDepth` | — | `WINDOW_DEPTH` | — | — |
 | `whole_words` | — | `matchWholeWords` | `fullWordMatching` | — | always (ASCII only) | `whole_words_only` | — |
+| `case_sensitive` (on each key) | `case_sensitive` | `caseSensitive` | | | | | |
+| `recursion.can_trigger: false` | — | `preventRecursion` | | | | | |
+| `recursion.triggerable_by_lore: false` | — | `excludeRecursion` | | | | | |
+| `budget_exempt` | — | `ignoreBudget` | | | | | |
+| `scan.sources` | — | `matchCharacterDescription`, `matchCharacterPersonality`, `matchPersonaDescription`, `matchScenario` | | | | | |
 
 V3 decorators with no Lore field (`@@is_user_icon`, `@@disable_ui_prompt`, `@@instruct_depth`
-and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as strings.
+and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as strings. In the last five rows, empty cells
+are not yet checked. Engine-specific value codes (positions, secondary logic, roles) are listed in Annex A.
+
+A converter that can't express an entry's condition in the target format MUST NOT write the entry so that it
+activates more often: it writes the entry disabled, or leaves it out, and reports the entry and the condition. A lost
+feature that can only make the entry activate less often (an extra trigger, `emits`) is reported.
 
 ### 7.1 Marinara Engine and Lumiverse
 
@@ -389,14 +632,18 @@ Conformance cases use the `mors.lore.case` format, described with the other fixt
 [`tests/FORMAT.md`](../../../tests/FORMAT.md). A case holds every input of one generation and the expected
 decisions:
 
-- `books`: bindings `{binding, rank, kind, book}` (the book inline or by path);
-- `chat`: messages on the path with `name`, `role`, `text`, and for earlier generations the entries they activated
-  (the activation history, 6.4); `greeting`: the selected greeting; `sources`: character, persona and scenario text;
+- `policy` (portable unless stated); `books`: bindings `{binding, rank, kind, book}` (the book inline or by path);
+- `chat` (the path before the generation, with the activation history, 6.4), `greeting`, `message_count`, and
+  `sources` (character, persona and scenario text, given as scanned);
 - `evidence`: retrieval evidence (6.3), if any;
-- `seed` as a decimal string; `cost`: the cost function (`{"kind": "codepoints/4"}`, or fixed costs per entry);
-  `budget`: the run's merged budget;
-- `expect`: the activated entries per slot in order, the slot texts, and the decision of any listed entry in MORS
-  Trace 0.2 vocabulary (stage, result, reason), plus diagnostics. Comparison rules are those of `mors.preset.case`.
+- `seed` (as in Preset §7.7), `cost`, `budget` (the run's merged budget) and `context` (the host's context size);
+- what the host prompt places (`placed`, `author_note`) and the names for substitution (`names`);
+- `expect`: the entries per slot in order, the slot texts, the decision of any listed entry in MORS Trace 0.2
+  vocabulary, the addressed rolls, the pass count, the merged budget used, and diagnostics.
+
+Comparison rules are in `tests/FORMAT.md`. Cost functions: `{"kind": "codepoints/4"}` costs ⌈n ÷ 4⌉, where n is the
+number of code points of the entry's content after name substitution, as written (not normalised); `fixed` costs
+are listed per entry, and `tests/FORMAT.md` says what an unlisted entry costs.
 
 Cases never depend on a model's tokenizer or on a live retriever. This format is also the first deterministic
 component of the agentic RP benchmark: it checks that the harness gives the model the right lore, separately from
@@ -449,25 +696,42 @@ its secondary filter (`windmill` present), so nothing activates.
 Decided on 2026-12-23 (see the changelog): Q1 probability before groups (portable); Q2 boundaries next to scripts
 without spaces; Q3 retrieval as evidence; Q4 slots aligned with MORS Preset; Q5 name substitution only; Q6 tokens,
 with the cost function fixed by conformance cases; Q7 `book.revision`; Q8 one pool with binding ranks; Q9 one
-language per entry; Q10 timers derived from history.
+language per entry; Q10 timers derived from history. Revision 2 decided: local groups roll under their own address
+(6.7); text recursion doesn't depend on `scan.sources` (step 7); `zero_weights` applies only to groups of a book
+without a namespace (3.1); a broken `parent` is a lint (3.1); invalid entries stop at eligibility with `invalid`
+(6.9); members outside the schema are not allowed (3); the activation history records the admitted set (6.4).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?
+- **Q13** A regex form of `KeyPattern`, usable in `secondary` as well as in triggers? (0.1: no; a converter reports
+  the loss, section 7.)
 
 ## Annex A. `native:sillytavern` notes (informative)
 
-Known differences between SillyTavern's World Info and the portable rules, to be pinned by golden snapshots of a
-specific version:
+Known differences between SillyTavern's World Info and the portable rules. A row is *pinned* when a native snapshot
+shows it. The snapshots so far come from SillyBunny 3021edcae, a SillyTavern fork (`native:sillybunny@3021edcae`,
+`tests/lore/native/sillybunny/`). A pin from a fork shows that build's behaviour; a `native:sillytavern@<version>`
+snapshot confirms it for SillyTavern itself. Other rows come from reading the engine's source and are still to be
+pinned. A row moves to a note of its own only when a fork is shown to differ from SillyTavern itself.
 
-| Topic | Portable (Lore 0.1) | SillyTavern |
-|---|---|---|
-| Probability vs groups | roll before groups | roll applies to any activation; grouped entries are commonly set to 100% |
-| Budget overflow | skip and continue | stop at the first entry that doesn't fit |
-| Budget order | `budget_exempt`, `always`, `priority`, `order` ascending | constant entries first, then by order (no priority field) |
-| Word boundaries | Unicode L/N/M/Pc, no-space scripts never block | ASCII `\W` |
-| `max_recursion: 0` | off | unlimited (bounded by the budget); converters map it to `"unlimited"` |
-| `delay` | `window.min_messages` | delay in chat messages |
-| Name prefix in the scan buffer | `"Name: "` | a `\x01` marker before each name |
-| Min Activations | — | scans back past the depth until enough entries activate |
-| Ties in insertion | `order`, rank, `id` | book order |
-| Author's Note slots | delivered only when the Author's Note is in the prompt | dropped when the Author's Note is disabled |
+| Topic | Portable (Lore 0.1) | SillyTavern | Pinned by |
+|---|---|---|---|
+| Probability vs groups | roll before groups | groups are resolved first, then the winner rolls; a winner that fails its roll leaves the group without a member in that pass | — |
+| Budget overflow | skip and continue | the walk stops at the first entry that does not fit; entries marked to ignore the budget are still admitted after it | `sillybunny-wi-budget-01` |
+| Budget order | `budget_exempt`, `always`, `priority`, `order` ascending | entries are walked by `order` descending (no priority field); sticky entries first; entries marked to ignore the budget keep their place in the walk, and their text counts against the entries after them | direction: `sillybunny-wi-budget-01` |
+| Word boundaries | Unicode L/N/M/Pc; no-space scripts never block | only an ASCII word character (`[A-Za-z0-9_]`) next to the match blocks it, so `мир` matches inside `мирный`; a key containing whitespace matches anywhere | `мир`: `sillybunny-wi-keys-01` |
+| Case and normalisation | NFC; Unicode default case folding | lower-casing, no normalisation (`straße` ≠ `STRASSE`) | — |
+| Regex keys | ECMAScript with `u`, portable rules (Preset §7.5, §10.4); otherwise a static error | JavaScript regular expressions with the key's own flags; no portability check | — |
+| Recursion limit | `max_recursion` N = passes after the direct scan; 0 = off | a step limit counting the direct scan (N steps = Lore N − 1); 0 = no limit; recursion off is a separate setting; converters map N → N − 1, 0 → `"unlimited"`, off → 0 | — |
+| Recursion and budget | the budget once, after the last pass; the lore buffer holds every activated entry that may trigger, admitted or not | the budget in each pass; only admitted entries feed the next pass; an overflow ends recursion | — |
+| Groups across books | local unless books share a namespace | group names are shared by all books | — |
+| Entries in several groups | a winner leaves the groups not yet resolved, so it never loses another; name order within each scope (step 6) | the order groups are met; a loser of any group leaves all; a group can end empty | — |
+| Group losers in later passes | not examined again (step 7) | can become candidates again in a later pass | — |
+| Timers | `sticky`, `cooldown` in generations, derived from the path (6.4) | `sticky`, `cooldown`, `delay` in chat messages; sticky and cooldown state stored in chat metadata | — |
+| Name prefix in the scan buffer | `"Name: "` | a `\x01` marker before each name | — |
+| Min Activations | — | scans back past the depth until enough entries activate | — |
+| Ties in insertion | `order`, rank, `id` | equal `order`: reverse activation order (later passes first; within a pass, the later entry first) | `sillybunny-wi-keys-01`, `sillybunny-wi-recursion-01` (one book) |
+
+Value codes, for converters: `position` 0–7 is `before_character`, `after_character`, `author_note_top`,
+`author_note_bottom`, `at_depth`, `before_examples`, `after_examples`, `named` (with `outletName`); `selectiveLogic`
+0–3 is `and_any`, `not_all`, `not_any`, `and_all`; `role` 0–2 is `system`, `user`, `assistant`.

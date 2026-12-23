@@ -2,9 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Preset 0.1 schema (spec §3; lead's note D-270; item N-schema-flags): the vendored file
-// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS ca59428, revision 3) is the upstream one byte for byte,
+// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS ff1831c, revision 4) is the upstream one byte for byte,
 // the src copy src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
-// src/mors/preset/schema.ts handles exactly the keywords the schema uses, and it agrees with ajv (draft 2020-12,
+// src/mors/preset/schema.ts handles exactly the keywords the Preset and Lore 0.1 schemas use (the shared interpreter:
+// revision 4 brings `maximum`, the Lore schema also `default`), and it agrees with ajv (draft 2020-12,
 // strict off) on Lantern, on every preset of the vendored conformance tests, on a table of hand-broken documents and
 // on several hundred seeded random mutations of Lantern. Two rules schema 0.1 leaves to the text (flags at most once,
 // §9.4 / §10; a capture pattern of at most 1,000 UTF-16 code units, §10.4 rule 1) are pinned as load-level
@@ -23,7 +24,8 @@ const SCHEMA_PATH = join(MORS, 'schemas', 'preset', '0.1', 'schema.json');
 const SRC_SCHEMA_PATH = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 'schema-0.1.json');
 const LANTERN_PATH = join(MORS, 'examples', 'preset', 'lantern.json');
 const CASE_PRESETS = join(MORS, 'tests', 'preset', 'presets');
-const SCHEMA_SHA256 = 'ae3363486289854593dc5e29bd6a0b683359fa6e863185297c344afdccc2b64d';
+const LORE_SCHEMA_PATH = join(MORS, 'schemas', 'lore', '0.1', 'schema.json');
+const SCHEMA_SHA256 = 'd5214919a675928daad0439469564932b69cfec59c810893c095cb7ab74953a8';
 
 const schemaJson = (): Record<string, unknown> => JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const lantern = (): Record<string, any> => JSON.parse(readFileSync(LANTERN_PATH, 'utf8')) as Record<string, any>;
@@ -48,6 +50,22 @@ describe('the vendored schema', () => {
     expect(ours.validate(lantern())).toEqual([]);
     expect(ajvValid(lantern())).toBe(true);
   });
+
+  test('revision 4 shapes validate in both validators: trim [""], the new effort levels, bias at its bounds, delivery', () => {
+    const cases: [string, (d: Record<string, any>) => void][] = [
+      ['trim with an empty string', (d) => (d.transforms[0].trim = [''])],
+      ...(['auto', 'min', 'low', 'medium', 'high', 'max'] as const).map((e): [string, (d: Record<string, any>) => void] => [`effort ${e}`, (d) => (d.sampling.reasoning_effort = e)]),
+      ['bias at both bounds, a leading space kept', (d) => (d.sampling.bias = [{ text: ' tavern', value: -100 }, { text: 'ale', value: 100 }, { text: 'x', value: 0.5 }])],
+      ['empty bias list', (d) => (d.sampling.bias = [])],
+      ['delivery with both hints', (d) => (d.delivery = { merge_system_messages: true, names_field: false })],
+      ['empty delivery', (d) => (d.delivery = {})],
+    ];
+    for (const [name, mutate] of cases) {
+      const d = lantern();
+      mutate(d);
+      expect({ name, ours: ours.validate(d), ajv: ajvValid(d) }).toEqual({ name, ours: [], ajv: true });
+    }
+  });
 });
 
 /** Every keyword the schema file uses, walking only through schema positions. */
@@ -63,15 +81,32 @@ function keywordsOf(s: unknown, out = new Set<string>()): Set<string> {
 }
 
 describe('the interpreter', () => {
-  test('supports exactly the keywords the schema uses', () => {
-    expect([...keywordsOf(schemaJson())].sort()).toEqual([...SUPPORTED_KEYWORDS].sort());
+  test('supports exactly the keywords the Preset and Lore schemas use (their union)', () => {
+    const lore = JSON.parse(readFileSync(LORE_SCHEMA_PATH, 'utf8')) as unknown;
+    const union = new Set([...keywordsOf(schemaJson()), ...keywordsOf(lore)]);
+    expect([...union].sort()).toEqual([...SUPPORTED_KEYWORDS].sort());
   });
 
   test('an unknown keyword anywhere throws at compile time, even where no instance reaches', () => {
-    expect(() => compileSchema({ type: 'object', maximum: 3 })).toThrow(SchemaCompileError);
+    expect(() => compileSchema({ type: 'object', exclusiveMaximum: 3 })).toThrow(SchemaCompileError);
     expect(() => compileSchema({ $defs: { unused: { patternProperties: {} } } })).toThrow(/patternProperties/);
     expect(() => compileSchema({ oneOf: [{ type: 'string' }, { allOf: [] }] })).toThrow(/allOf/);
-    expect(() => compileSchema({ properties: { a: { default: 1 } } })).toThrow(/"default"/);
+    expect(() => compileSchema({ properties: { a: { examples: [1] } } })).toThrow(/"examples"/);
+  });
+
+  test('maximum bounds numbers inclusively; default is an annotation that fills nothing in', () => {
+    const range = compileSchema({ type: 'number', minimum: -100, maximum: 100 });
+    expect(range.isValid(100)).toBe(true);
+    expect(range.isValid(-100)).toBe(true);
+    expect(range.isValid(100.5)).toBe(false);
+    expect(range.validate(101)).toEqual([expect.objectContaining({ path: '', keyword: 'maximum' })]);
+    expect(compileSchema({ maximum: 1 }).isValid('a string')).toBe(true);
+    expect(() => compileSchema({ maximum: '1' })).toThrow(/maximum must be a number/);
+    const withDefault = compileSchema({ type: 'object', properties: { n: { type: 'integer', default: 3 } } });
+    const doc: Record<string, unknown> = {};
+    expect(withDefault.validate(doc)).toEqual([]);
+    expect(doc).toEqual({});
+    expect(withDefault.isValid({ n: 'x' })).toBe(false);
   });
 
   test('refuses non-local and dangling $ref, nested $id, bad patterns and malformed keyword values', () => {
@@ -198,11 +233,20 @@ const BROKEN: [string, Mutate, string][] = [
   ['transform without inputs', (d) => (d.transforms[0].inputs = []), '/transforms/0/inputs'],
   ['transform unknown effect', (d) => (d.transforms[0].effects = ['render']), '/transforms/0/effects/0'],
   ['transform empty find', (d) => (d.transforms[0].find = ''), '/transforms/0/find'],
-  ['transform empty trim string', (d) => (d.transforms[0].trim = ['']), '/transforms/0/trim/0'],
   ['transform depth negative', (d) => (d.transforms[1].depth = { min: -1 }), '/transforms/1/depth/min'],
   ['transform depth unknown member', (d) => (d.transforms[1].depth = { from: 1 }), '/transforms/1/depth/from'],
   ['sampling unknown sampler', (d) => (d.sampling.mirostat = 2), '/sampling/mirostat'],
-  ['sampling effort unknown', (d) => (d.sampling.reasoning_effort = 'max'), '/sampling/reasoning_effort'],
+  ['sampling effort unknown', (d) => (d.sampling.reasoning_effort = 'maximal'), '/sampling/reasoning_effort'],
+  // Revision 4 (E1–E3): `sampling.bias` entries are {text, value} with a non-empty text and −100 ≤ value ≤ 100;
+  // `delivery` has two boolean members and nothing else.
+  ['sampling bias value above 100', (d) => (d.sampling.bias = [{ text: ' tavern', value: 101 }]), '/sampling/bias/0/value'],
+  ['sampling bias value below -100', (d) => (d.sampling.bias = [{ text: ' tavern', value: -100.5 }]), '/sampling/bias/0/value'],
+  ['sampling bias empty text', (d) => (d.sampling.bias = [{ text: '', value: 5 }]), '/sampling/bias/0/text'],
+  ['sampling bias without value', (d) => (d.sampling.bias = [{ text: 'x' }]), '/sampling/bias/0'],
+  ['sampling bias as token ids', (d) => (d.sampling.bias = [123, 456]), '/sampling/bias/0'],
+  ['sampling bias unknown member', (d) => (d.sampling.bias = [{ text: 'x', value: 1, token: 3 }]), '/sampling/bias/0/token'],
+  ['delivery unknown member', (d) => (d.delivery = { merge_system_messages: true, squash: true }), '/delivery/squash'],
+  ['delivery hint not a boolean', (d) => (d.delivery = { names_field: 'yes' }), '/delivery/names_field'],
   ['budget reply tokens zero', (d) => (d.budget.reply_tokens = 0), '/budget/reply_tokens'],
   ['budget trim order unknown', (d) => (d.budget.trim_order = ['lore']), '/budget/trim_order/0'],
   ['native key without a version', (d) => (d.native.sillytavern = {}), '/native/sillytavern'],

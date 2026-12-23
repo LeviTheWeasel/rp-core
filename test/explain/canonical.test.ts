@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { canonicalJson, canonicalTrace, hasLoneSurrogate, scrubStrings, wellFormed } from '../../src/explain/canonical.ts';
 import type { TraceDocument } from '../../src/explain/types.ts';
 
-const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
+const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'trace', 'harbor-town.json');
 
 describe('key order by UTF-16 code units (RFC 8785 §3.2.3)', () => {
   test("the RFC's own sorting example", () => {

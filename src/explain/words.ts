@@ -200,6 +200,16 @@ export const generationWords = (g: TraceGeneration): string => GENERATION_WORDS[
 
 export const REASON_WORDS: Record<TraceReason, ReasonWords> = {
   disabled: { short: 'switched off', glyph: 'o', sentence: () => 'switched off' },
+  // Trace 0.2 revision 2 (T1), wording of Trace §5. A decision names no check, so only a failed regex_pattern check
+  // (its `regex_errors`) can say what the mistake is.
+  invalid: {
+    short: 'has a mistake',
+    glyph: 'x',
+    sentence: (d, ctx) =>
+      ctx.hideKeys || (d.regex_errors ?? []).length === 0
+        ? 'has a mistake, so it never runs'
+        : `has a mistake, so it never runs: a broken pattern ${keyList(d.regex_errors ?? [])}`,
+  },
   delay: {
     short: 'waiting',
     glyph: 'd',
@@ -460,6 +470,7 @@ export const GLYPH_LEGEND: Record<string, string> = {
   [GLYPH_OTHER]: 'other',
   '·': 'not mentioned',
   o: 'switched off',
+  x: 'has a mistake',
   d: 'waiting',
   c: 'resting',
   w: 'outside its range',

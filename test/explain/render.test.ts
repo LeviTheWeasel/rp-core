@@ -17,7 +17,7 @@ import { render } from '../../src/explain/report/index.ts';
 import type { TraceDocument } from '../../src/explain/types.ts';
 import { handTrace, sent } from './gen-trace.ts';
 
-const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'standards', 'trace-harbor-town.json');
+const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'trace', 'harbor-town.json');
 const example = (): Record<string, unknown> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, unknown>;
 
 const flags = {

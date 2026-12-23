@@ -1,7 +1,8 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revised
-2026-12-23 after the first independent implementation (about 150 clarifications; see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 4,
+2026-12-23: answers to the first independent implementation's notes on revision 3, plus logit bias, reasoning levels
+and delivery hints (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -40,8 +41,9 @@ A preset is an **ordered program of blocks** plus **declared options**, **declar
 user's option selections, the state snapshot for the current history, model capabilities, the generation type, a
 seed and a clock) and **assembles one canonical message list**: an array of `{role, content}`. Provider adapters
 shape that list for a specific API (merging system messages, Anthropic `system`, Gemini `systemInstruction`); that
-shaping is outside this spec. After the model replies and the reply is accepted, capture rules read the raw reply,
-and together with the writes staged during assembly they form **one state commit** attached to that reply.
+shaping is outside this spec, apart from the hints a preset may give in `delivery` (§12). After the model replies and
+the reply is accepted, capture rules read the raw reply, and together with the writes staged during assembly they
+form **one state commit** attached to that reply.
 
 ```
 options + state(history) + card + persona + lore + history + model + gen + seed + clock
@@ -82,6 +84,7 @@ type Preset = {
   captures?: Capture[];          // state rules over the completed reply (§9.4)
   transforms?: Transform[];      // regex transforms (§10)
   sampling?: Sampling;           // hints (§12)
+  delivery?: Delivery;           // hints for the adapter that sends the message list (§12)
   budget?: Budget;               // trimming policy (§8.3)
   native?: { [engine: string]: unknown };   // "<engine>@<version>": round-trip data, informative (§12)
   extensions?: { [key: string]: unknown };  // "<vendor>.<name>": anything else; MUST be preserved on re-export
@@ -155,8 +158,10 @@ type NumberOption = OptionBase & {
 
 **Implicit defaults.** Toggle `false`; text `""`; number `minimum` if declared, else `0`; choice the first `min`
 choices. An option whose implicit default would violate its own declaration (a range, `integer`) MUST declare
-`default`; an engine that runs such a preset anyway uses the implicit default as it is. A declared range with no allowed value (`minimum > maximum`, or `integer` with no integer in range) is
-invalid. `step` is a hint for the user interface and does not constrain values.
+`default` (a missing one is `preset.invalid`, check `option_default`); an engine that runs such a preset anyway uses
+the implicit default as it is. A declared range with no allowed value (`minimum > maximum`, or `integer` with no
+integer in range) is invalid (`number_range`); its default is then not checked against it. `step` is a hint for the
+user interface and does not constrain values.
 
 ### 4.1 Values
 
@@ -168,8 +173,9 @@ invalid. `step` is a hint for the user interface and does not constrain values.
 | text | string (may be empty) |
 | number | number |
 
-Because the shape of a choice value is known from `max`, validators can reject `opt.cast == 'x'` on a multi-select
-choice and suggest `'x' in opt.cast`.
+Because the shape of a choice value is known from `max`, validators warn (`logic.type`) on `==` or `!=` between a
+multi-select `opt.<id>` and a string literal, and suggest `'x' in opt.<id>`: `opt.cast == 'x'` is never true when
+`cast` allows several selections.
 
 ### 4.2 Invalid selections
 
@@ -190,9 +196,11 @@ An option whose `when` is false is inactive: the UI SHOULD show it disabled, and
 
 Options are resolved in dependency order. An option `when` reads other options only as `opt.<id>`; any other use
 of `opt` (a computed member `opt[x]`, or `opt` alone, as in `len(opt)`) is a load error, because the order must be
-known before anything runs. It sees their effective values, inactive ones included. The graph of these reads MUST
-be acyclic: a cycle is `preset.invalid`, and every option on it is inactive. Run-time problems in an option `when` are
-reported as in 7.8, with the option id.
+known before anything runs. It points at the token after `opt` (just after `opt` when `opt` ends the expression);
+each such use is one error. Parentheses around `opt` do not change what it is: `(opt).a` reads `opt.a`, and `(opt)`
+alone is a bare use. An option `when` sees the effective values of the options it reads, inactive ones included. The
+graph of these reads MUST be acyclic: a cycle is `preset.invalid`, and every option on it is inactive. Run-time
+problems in an option `when` are reported as in 7.8, with the option id.
 
 ### 4.4 Block toggles
 
@@ -266,7 +274,7 @@ the card's field when that field is a non-empty string:
   any other `{{…}}` in data. The result is trimmed and subject to 5.2.
 - An override on an `examples` block replaces its whole list with one message; `{{original}}` is the contents of
   the messages the examples block would emit (separators and name prefixes included), joined by `"\n"`. The history
-  block can't be overridden: `override` on it is ignored, and validators SHOULD warn.
+  block can't be overridden: `override` on it is ignored, and validators warn (`block.override_ignored`).
 - Without `override`, the block can't be replaced. Hosts MAY let the user turn overrides off. The trace records
   `override_applied` or `override_blocked` as the block's reason.
 
@@ -328,7 +336,8 @@ Prompt transforms (§10) apply here. Reasoning is not laid out as history in 0.1
 
 **Name prefixes** (`names`): the prefix is `<name>: `, on user and assistant messages only; the name is the message's
 own speaker, else the persona's (user) or the character's (assistant). It is added after prompt transforms. `group`
-adds prefixes only when `gen.group` is true; `always` adds them even to examples that already carry one.
+adds prefixes only when `gen.group` is true; `always` adds them even to examples whose text already starts with a
+speaker prefix (a host that splits examples itself may leave one in place).
 
 **Examples.** The input is a list of example dialogues, each a list of `{role, content}` messages; hosts that keep
 examples as one text split it first (Annex B gives the common convention). `examples` produces those messages; each
@@ -341,21 +350,37 @@ history by the engine at their own depth (5.4); the preset does not place them.
 ### 6.3 Lore anchors and channels
 
 A `lore` source emits the entries the lore engine assigned to that anchor (MORS Lore §5), joined as the lore spec
-says. Anchors are the ones MORS Trace uses. Lore entry text gets name substitution, then prompt transforms with input
-`lore`, then the entries of an anchor are joined.
+says. Anchor names are those of MORS Trace's `Anchor`; `LoreAnchor` lists the ones a block can name. `at_depth`
+entries are inserted into history (6.2), the append slots go into the card fields, and the Author's Note slots go
+with the `author_note` source (below). Lore entry text gets name substitution, then prompt transforms with input
+`lore`, then the entries of an anchor are joined. Entries that are dropped are not transformed.
 
-An anchor counts as **placed** when a valid block names it, whether or not that block runs. Entries of an ordinary
-anchor that is not placed are appended to `after_character`, else to `before_character`, else dropped; when several
-anchors fall back, they are appended in the order of the `LoreAnchor` list. Entries of a **`named` outlet that is
-not placed are dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet means it to appear
-only there. The engine reports `lore.unbound_anchor` once per assembly for each unplaced anchor or outlet that has
-entries. Validators SHOULD warn (with the same code) when a preset places neither `before_character` nor
+An anchor counts as **placed** when a valid block names it, whether or not that block runs. Entries of an
+**ordinary** anchor (a `LoreAnchor` other than `named`, `author_note_top` and `author_note_bottom`) that is not
+placed are appended to `after_character`, else to `before_character`, else dropped; when several anchors fall back,
+they are appended in the order of the `LoreAnchor` list. Entries of a **`named` outlet that is not placed are
+dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet means it to appear only there.
+The engine reports `lore.unbound_anchor` once per assembly for each unplaced ordinary anchor or outlet that has
+entries. Validators warn (with the same code) when a preset places neither `before_character` nor
 `after_character`.
 
-Lore entries for `personality_append` and `scenario_append` are appended to the card's personality or scenario text,
-separated by a blank line when the field is not empty, before the `card.*` sources and roots read it. Entries for
-the Author's Note slots are delivered with the `author_note` source and dropped when the host leaves the Author's
-Note out.
+**Append slots.** The text of the `personality_append` or `scenario_append` slot (its entries joined as MORS Lore §5
+says) is appended to the card's personality or scenario field after the field's name substitution, before the
+`card.*` sources and roots read it: the field, `"\n\n"`, then the slot's text; nothing is trimmed. A field that is
+empty after trimming whitespace is replaced by the slot's text; a slot whose text is empty after trimming changes
+nothing. The slot's text has had its own substitution and prompt transforms; nothing is substituted twice. The append
+slots are never unplaced: their text is part of the card field wherever the preset uses it, and nowhere if the
+preset never reads that field.
+
+**Author's Note slots.** The host states whether its Author's Note is in the prompt. While it is, the
+`author_note` source text is the `author_note_top` slot's text, the note, and the `author_note_bottom` slot's text,
+in that order, joined by `"\n"`, leaving out parts that are empty after trimming; the source is empty (6.1) only
+when all three parts are. The note gets no name substitution (6.4); the slot entries get theirs, and prompt
+transforms as lore text. A block that names an Author's Note slot as a lore anchor places that slot's entries there
+instead; they are then not part of the `author_note` source. Either way they are delivered only while the note is
+in the prompt. While it is left out, the `author_note` source is empty and the slot entries are dropped, with no
+diagnostic; a note in the prompt with empty text still carries its slot entries. Author's Note slot entries never
+fall back and are never reported unbound.
 
 `channel` sources are named host features that produce text for the prompt: summaries, long-term memory recalls,
 tracker panels, world events. Names are free-form in 0.1 (`"summary"`, `"world_events"`); a registry may follow. An
@@ -395,9 +420,10 @@ statically. It uses the familiar `{{ … }}` tags.
 
 **Tag syntax.** Every tag, comments included, is `"{{" "~"? ws* head ws* "~"? "}}"`: `{{ #if x }}`, `{{#if(x)}}`
 and `{{~// c ~}}` are tags; a `~` must touch the braces (`{{ x ~ }}` is a parse error). `{{#else x}}`, `{{/if x}}`,
-`{{#raw x}}` and unknown `{{#name}}` are parse errors. A tag ends at the first `}}` that is not inside a string
-literal; a comment ends at the first `}}` even inside quotes (`{{// '}}' }}` leaves `' }}` as text); `{{#raw}}`
-ends at the first `{{/raw}}`. A literal `{{` outside `#raw` is written `{{ '{{' }}`.
+`{{#raw x}}` and unknown `{{#name}}` are parse errors. In a run of three or more `{`, the leftmost `{{` starts the
+tag. A tag ends at the first `}}` that is not inside a string literal; a comment ends at the first `}}` even inside
+quotes (`{{// '}}' }}` leaves `' }}` as text); `{{#raw}}` ends at the first `{{/raw}}`. A literal `{{` outside `#raw`
+is written `{{ '{{' }}`.
 
 **Targets.** `target` is `turn.<name>` or `chat.<name>`, optionally followed by `.<key>` segments; a key is
 1 to 64 characters of `[A-Za-z0-9_]`, the same grammar as capture `var` keys (a key that is not a name, such as `0`, is read back with
@@ -445,10 +471,10 @@ name     = letter { letter | digit | "_" } ;               (* ASCII; case-sensit
 Comparison operators do not chain (`a < b < c` is a parse error). `and`, `or`, `not`, `in`, `true`, `false`, `null`
 are reserved words; after `.` a reserved word is a member name (`opt.in`). Postfix applies to names, calls, lists
 and parenthesised expressions, not to literals: `1.x`, `'abc'[0]` and `null.x` are parse errors; `[1, 2][0]` and
-`('abc')[0]` are not. There is no unary `+`; `-` is the only prefix operator. Number literals are ASCII digits; `1.` and
-`.5` are parse errors; a literal too large for a double is a load error. In strings, `\u{…}` takes 1–6 hex digits
-naming a code point in 0–10FFFF that is not a surrogate; `\uXXXX` without braces and any other escape are load
-errors; raw line breaks inside strings are allowed.
+`('abc')[0]` are not. There is no unary `+`; `-` and `not` are the only prefix operators. Number literals are ASCII
+digits; `1.` and `.5` are parse errors; a literal too large for a double is a load error. In strings, `\u{…}` takes
+1–6 hex digits naming a code point in 0–10FFFF that is not a surrogate; `\uXXXX` without braces and any other escape
+are load errors; raw line breaks inside strings are allowed.
 
 ### 7.3 Roots
 
@@ -521,7 +547,7 @@ All functions are pure, except the random ones, which consume draws (7.7).
 | `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace |
 | `contains(s, t)`, `starts_with(s, t)`, `ends_with(s, t)` | string tests |
 | `replace(s, a, b)` | replace every literal occurrence of `a` |
-| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4), use no lookaround and no backreferences, and have no number above 1,000 in a braced quantifier, so it runs in linear time. A literal pattern is checked at load (invalid or not allowed: `logic.parse` at the pattern literal); a computed one at run time (invalid or not allowed: `false` + `logic.type`) |
+| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4, checked as a pattern whose flags are `u`), use no lookaround and no backreferences, have no number above 1,000 in a braced quantifier, and, along any chain of nested braced quantifiers, a product of counts of at most 1,000 (the count of `{n}` and `{n,}` is `n`, of `{m,n}` it is `n`; a count of 0 counts as 1), so an automaton-based matcher runs it in linear time. `(?:a{10}){100}` is allowed; `(?:a{100}){11}` is not. A literal pattern is checked at load (invalid or not allowed: `logic.parse` at the pattern literal); a computed one at run time (invalid or not allowed: `false` + `logic.type`). An engine whose matcher backtracks MUST run each call under a time budget (as 10.4); a call that runs over it gives `false` + `logic.type`, and conformance tests never rely on one |
 | `split(s, sep)`, `join(list, sep)` | `split(s, '')` gives code points |
 | `number(x)` | number from a number or numeric string, else `null` (no diagnostic: `number` is how a template tests a value) |
 | `text(x)` | output text of `x` (7.6) |
@@ -554,10 +580,12 @@ Each generation has a 64-bit **seed** supplied by the engine and recorded in the
 
 Draw `k` is `u = (x_k >> 11) / 2^53`, a number in `[0, 1)`, where `x_k` is the k-th output (0-based) of SplitMix64
 (Steele, Lea, Flood 2014) seeded with `seed`: state `seed + (k + 1) * 0x9E3779B97F4A7C15` (wrapping, 64-bit) passed
-through the SplitMix64 mixing function. `random` picks index `floor(u * n)`; `randint(lo, hi)` returns
-`lo + floor(u * (hi - lo + 1))`; `weighted` returns the first element whose cumulative weight exceeds `u * total`;
-`roll` consumes one draw per die, a die being `1 + floor(u * S)`. Dice notation is `^([0-9]+)?d([0-9]+)([+-][0-9]+)?$`
-(no spaces, a lowercase `d`) with `1 ≤ N ≤ 100` (an empty `N` is 1), `1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`.
+through the SplitMix64 mixing function `mix64`: `z ← (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9`;
+`z ← (z ⊕ (z >> 27)) × 0x94D049BB133111EB`; the result is `z ⊕ (z >> 31)`, all modulo 2^64 (`>>` is a logical
+shift). `random` picks index `floor(u * n)`; `randint(lo, hi)` returns `lo + floor(u * (hi - lo + 1))`; `weighted`
+returns the first element whose cumulative weight exceeds `u * total`; `roll` consumes one draw per die, a die being
+`1 + floor(u * S)`. Dice notation is `^([0-9]+)?d([0-9]+)([+-][0-9]+)?$` (no spaces, a lowercase `d`) with
+`1 ≤ N ≤ 100` (an empty `N` is 1), `1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`.
 
 **Degenerate calls** return `null` with `logic.type` and consume no draw: `random()`, `random([])`, `pick([], k)`,
 `weighted` with empty or mismatched lists, a negative weight or a zero total, `randint` with non-integers or
@@ -580,8 +608,11 @@ writes to read-only roots; writes to undeclared `chat` variables; `choice_label`
 literal naming a choice option; reads of a root the expression may not use (table below); calls to `random`,
 `weighted`, `randint`, `roll` or `pick` in any `when` or transform tag (conditions are decided before evaluation,
 8.1 step 4, and must not depend on evaluation order or consume draws). Validators MUST reject such a preset; they
-report every error they find (conformance compares codes and the first position only). A load error points at the
-first character of the token that cannot be accepted; when there is none, the end-of-input rule of §14 applies.
+report every error they find (conformance compares each error's code, the position it points at, and the normative
+`data` members of §14). A load error points at the first character of the token that cannot be accepted; when there
+is none, the end-of-input rule of §14 applies. Each tag is checked on its own: a control tag where none is allowed,
+an empty tag and an unterminated `{{` are one error each, at the tag's `{{` (an unterminated `{{` is not an
+end-of-input error).
 
 | Expression | May read |
 |---|---|
@@ -591,24 +622,35 @@ first character of the token that cannot be accepted; when there is none, the en
 | capture `when`, transform `when` | `opt`, `chat` |
 | transform tags in `find` / `replace` | `opt`, `chat`, `global`, `char`, `user` |
 
-**What an engine that still runs an invalid preset skips.** It MUST skip every invalid block (trace reason
-`invalid`), capture and transform, and MUST NOT send the raw text of an invalid block to the model. An option whose
+An item is **invalid** when an engine that runs the preset skips it (below): a load error in one of its expressions
+or templates, a pattern that does not compile, a non-portable capture, a capture writing an undeclared variable, the
+later of two items sharing an id, an extra history block. Other static checks (an undeclared `group`) leave it valid;
+`enabled: false` does not make a transform invalid.
+
+**What an engine that still runs an invalid preset skips.** A file that is not JSON or fails the schema is refused
+as a whole: nothing in it runs. Otherwise the engine MUST skip every invalid block (trace reason `invalid`), capture
+and transform, and MUST NOT send the raw text of an invalid block to the model. An option whose
 `when` is invalid, or that has no valid value, is inactive. Of two items sharing an id, the later one is skipped.
 Extra history blocks are skipped. A capture writing an undeclared variable is disabled. A placement switch whose `by`
 is not a single choice uses its `default`, else `sequence`. A refused option default gives way to the implicit
 default. It reports `logic.parse` or `preset.invalid`.
 
 **Runtime problems** (type mismatches, division by zero, degenerate random calls) produce `null` or `false` as
-defined above and a `logic.type` warning with the item id and source position. They never abort assembly.
+defined above and a `logic.type` warning with the item id and source position. They never abort assembly. A
+run-time diagnostic raised by a function call points at the start of the call.
 
 **Limits** per assembly, each with the name `logic.limit` reports in `data.limit`: 10,000 loop iterations in total
-(`loops`), 10,000 random draws (`draws`), nesting depth 64 (`depth`; counted separately for block tags and for
-expression nesting, where each parenthesis, call, list or operand of an operator opens one level), 1 MiB (1,048,576
-UTF-8 bytes) of output per block (`output`) and for any value a template builds, measured as the UTF-8 length of its
-output form (7.6) (`size`), and a **work bound** of 64 Mi units (`work`): every function call counts the size of its
-evaluated arguments (a string its length in UTF-16 code units, a list or map the total of its keys and values) and
-every `~` the length it builds. Results near the work bound may differ between engines; conformance tests stay far
-from it.
+(`loops`), 10,000 random draws (`draws`), nesting depth 64 (`depth`, below), 1 MiB (1,048,576 UTF-8 bytes) of output
+per block (`output`) and for any value a template builds, measured as the UTF-8 length of its output form (7.6)
+(`size`), which also bounds the text of each transform tag, and a **work bound** of 64 Mi units (`work`): every
+function call counts the size of its evaluated arguments (a string its length in UTF-16 code units, a list or map the
+total of its keys and values) and every `~` the length it builds. Results near the work bound may differ between
+engines; conformance tests stay far from it.
+
+Nesting depth is counted separately for block tags and for expression nesting. In an expression, each of these is one
+level deeper than the expression that holds it: a parenthesised expression, a list, an index `[…]`, the arguments of
+a call, a branch of `? :`, and the operand of a prefix `-` or `not`. Binary operators open no level, so
+`1 + 1 + … + 1` is flat however long.
 
 A block that exceeds a limit contributes no message (trace reason `limit`); its `turn` and `chat` writes and picks
 are undone; the draws and loop iterations it consumed stay consumed. A `when` that exceeds a limit is false. A
@@ -624,7 +666,8 @@ For one generation of type `T`:
    `when` (4.3). Run-time problems are reported as in 7.8, with the option id.
 2. **State snapshot.** Load chat state as of the current history (§9.6) and the read-only global store. Initialise
    every turn variable to its default or `null`.
-3. **Lore.** Run lore activation (MORS Lore §6). Lore conditions may read `opt`, `chat`, `global`; never `turn`.
+3. **Lore.** Run lore activation (MORS Lore §6). Lore 0.1 reads no state; when the state module defines
+   `activation.when`, it may read `opt`, `chat` and `global`, never `turn`.
 4. **Decide which blocks run** (5.1). This uses options, the snapshot and the read-only roots, never `turn` or
    writes staged in this assembly, so it does not depend on order.
 5. **Evaluate** the running blocks in three passes: blocks with `evaluate: "early"`, then `"normal"`, then `"late"`;
@@ -747,7 +790,8 @@ as MORS Logic, now or when read later.
 - `as` converts the text: `json` must parse; `number` must be a numeric string (7.4); `bool` must be one of `true`,
   `false`, `yes`, `no`, `on`, `off`, `1`, `0` (ASCII case-insensitive, after trimming whitespace), and gives `true`
   for the first of each pair. Anything else fails the operation, so `[FLAG: maybe]` stays visible instead of
-  silently becoming `true`. `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
+  silently becoming `true`. A failed `as` gives the reason `not_numeric` (`number`), `json` (`json`) or `not_bool`
+  (`bool`). `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
 - `set` overwrites; `unset` sets `null`; `remove` deletes every element equal to the value (7.4 equality);
   `append` concatenates text; `pop` and `shift` on an empty list do nothing. A list operation on `null` stores the
   resulting list (`[]` for `remove`, `pop` and `shift`).
@@ -755,15 +799,17 @@ as MORS Logic, now or when read later.
 - `merge` is a JSON deep merge: maps merge recursively; `null` in the source sets `null`; lists of maps are merged
   by `key` when every element on both sides is a map: an element whose key matches an existing one is merged into it
   in place, the others (also those without the key) are appended in order; other lists inside the maps are
-  replaced. Both the variable and the source must be maps (`null` counting as `{}`); anything else fails.
+  replaced. Both the variable and the source must be maps; `null` on either side counts as `{}`, so a `null` source
+  changes nothing. Anything else fails (`not_a_map`).
 - `patch` is JSON Patch (RFC 6902) on the variable's value, all or nothing, `null` included (a JSON document like
   any other); `test` uses strict JSON equality.
 - **`null`** counts as `0` for `add`, `{}` for `merge`, `[]` for list operations and `""` for `append`, so a
   variable declared without a default can be counted and merged into.
-- An operation **fails** only when it is impossible: a list operation on a non-list, `add` of non-numeric text or to
-  a non-numeric value, `merge` with a non-map on either side, an `as` conversion that fails (invalid JSON, text that
-  is not numeric for `number`, text outside the list for `bool`), a failed `patch`, a non-map in the way of a key
-  path.
+- An operation **fails** only when it is impossible: a list operation on a non-list (`not_a_list`); `add` of
+  non-numeric text or to a non-numeric value, or whose sum is not a finite double (`not_numeric`); `append` to a
+  value that is not text (`not_text`; `null` counts as `""`); `merge` with a value that is neither a map nor `null`
+  on either side (`not_a_map`); an `as` conversion that fails (invalid JSON, text that is not numeric for `number`,
+  text outside the list for `bool`); a failed `patch` (`patch`); a non-map in the way of a key path (`path`).
 
 **Algorithm**, for each accepted assistant reply. `R` is the text the model returned, without the prefill (a host
 that shows the prefill as part of the message still runs captures on the returned text only). The stored message is
@@ -780,8 +826,8 @@ made from `R`; a host that shows the prefill prepends it for display only.
    visible, so the user sees that something went wrong and can fix the text and reprocess (9.7). Staged template
    writes still commit. The engine reports `capture.error` (never `transform.timeout`) on that reply with `data`:
    `capture` (its id), `match` and `op` (0-based indexes; absent for a matching failure) and `reason`, one of
-   `not_a_list`, `not_numeric`, `not_a_map`, `not_text`, `json`, `patch`, `path` (a non-map in the way of a key
-   path), `timeout`, `regex_error`.
+   `not_a_list`, `not_numeric`, `not_a_map`, `not_text`, `not_bool`, `json`, `patch`, `path` (a non-map in the way of
+   a key path), `timeout`, `regex_error`.
 4. Otherwise, remove the matched text of every capture with `strip: true` (the union of the match ranges) from `R`.
    If anything was removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range
    that spans a line break joins the lines, and the joined line counts), runs of three or more line breaks reduced
@@ -794,13 +840,17 @@ Captures run only on completed assistant replies, never on user messages, stoppe
 rendering, or display. A capture whose pattern never matches in a run is recorded in the trace as `no_match`, which
 is how authors find a rule the model stopped feeding.
 
-**Continue.** A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to
-the template part, and picks it stages itself join the target's picks; captures re-run over the target's **raw**
-reply followed by the raw continuation, from the target's baseline plus that template part, and their result
-replaces the target's capture part. The template part is carried as it is: an operation in it that no longer applies
-(9.6) is skipped whenever the commit is applied. The stored message is steps 4–5 run over the raw original followed
-by the raw continuation. Nothing is applied twice, and names or values already written in the text don't change.
-Hosts keep the raw text of a reply as long as it can be continued.
+**Continue.** A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to the
+template part, and picks it stages itself join the target's picks; captures re-run over the target's **raw** reply
+followed by the raw continuation, from the target's baseline plus that template part, and their result replaces the
+target's capture part. The target keeps its manual commits; they replay after the new commit (9.6), so a manual change
+keeps the last word for that message, also over the continue's own writes. The snapshot (8.2) leaves out the target's
+capture part on purpose: the captures re-run over the whole reply and template writes are stored as values (9.5), so a
+template that read the captured values would apply them twice. A manual commit that does not apply to the snapshot is
+skipped there (`state.replay`) and may still apply after the new commit. The template part is carried as it is: an
+operation in it that no longer applies (9.6) is skipped whenever the commit is applied. The stored message is steps
+4–5 run over the raw original followed by the raw continuation. Nothing is applied twice, and names or values already
+written in the text don't change. Hosts keep the raw text of a reply as long as it can be continued.
 
 ### 9.5 Commit
 
@@ -816,21 +866,26 @@ type Commit = {
 ```
 
 Operations are stored **resolved**: capture templates expanded, `as` applied, `merge` and `patch` values parsed,
-`add` holding a number. Replaying a commit never reads text again.
+`add` holding a number. A resolved operation has no `as`: its `value` is the converted value. Replaying a commit never
+reads text again. `capture_error.reason` is one of the reasons of 9.4 step 3.
 
 ### 9.6 State levels
 
 **State** is the chat variables plus the pick map (7.7). The state for a history `H = m1 … mn` is defined as: the
-declared defaults and an empty pick map, then, for each message in path order, its commit (the active swipe's, for
-messages with swipes; a `continue` or reprocess replaces it, 9.4 and 9.7), then its manual commits (9.7). A message
-that the host excludes from the prompt but keeps on the path keeps its commit; only messages off the path lose
-theirs. A commit operation that can no longer be applied on replay (the preset changed, or the history was edited by
-hand) is skipped and reported as `state.replay`, which carries the history message's id and a path to the
-operation in the host's record; a capture part or manual commit that doesn't apply is skipped whole.
+declared defaults and an empty pick map, then the chat's start-state manual commits (9.7), then, for each message in
+path order, its commit (the active swipe's, for messages with swipes; a `continue` or reprocess replaces it, 9.4 and
+9.7), then its manual commits (9.7). A message that the host excludes from the prompt but keeps on the path keeps its
+commit; only messages off the path lose theirs. A commit operation that can no longer be applied on replay (the preset
+changed, or the history was edited by hand) is skipped and reported as `state.replay`, which carries the history
+message's id and a path to the operation in the host's record; a capture part or manual commit that doesn't apply is
+skipped whole. Within one run, each state the run derives reports its own skips: the snapshot for the history it
+replays, and the state after the new commit only for what it adds to the baseline (for a continue, also the target's
+manual commits).
 
 - **S0, no state.** `chat` reads return declared defaults, also inside the assembly (staged writes are not
   visible); writes, picks and captures are ignored with `state.unsupported` (once per block or capture that tried;
-  captured tags are still stripped); `pick` draws on every call.
+  captured tags are still stripped, unless a capture's matching fails or exceeds its budget: then nothing is stripped
+  and `capture.error` is reported, 9.4 step 3); `pick` draws on every call.
 - **S1, chat state.** State persists across turns, but the engine does not guarantee the definition above after
   swipes, regenerations, deletions or forks: writes from discarded replies may remain. Engines at S1 MUST say so.
 - **S2, history-correct state.** For every history the user can reach (choosing a swipe, regenerating, deleting
@@ -859,10 +914,10 @@ message sees the new value on the next generation.
 
 Hosts MAY let users change chat variables directly. Such a change is recorded as a **manual commit**
 (`{ops: Op[]}`, resolved, all or nothing, declared chat variables only) attached to the message (the active swipe)
-that was last when it was made, whatever its role; with an empty history, to the chat's start state. It replays after that reply's own commit, so switching swipes switches the manual changes with
-it. Both actions are recorded in the
-trace (`reprocess`, `manual`) with before and after values. S1 engines MAY offer either action without the replay
-guarantee.
+that was last when it was made, whatever its role; with an empty history, to the chat's start state. It replays after
+that message's own commit, if it has one, so switching swipes switches the manual changes with it. Both actions are
+recorded in the trace (`reprocess`, `manual`) with before and after values. S1 engines MAY offer either action without
+the replay guarantee.
 
 ## 10. Transforms
 
@@ -935,12 +990,17 @@ text and interpolated values are inserted literally.
 
 **`find`** may contain `{{ expr }}` output tags with the same roots, and comment tags. Each tag's value is inserted
 as a non-capturing group `(?:…)` around the value with exactly these characters escaped: `^ $ \ . * + ? ( ) [ ] { }
-| /`. A tag may stand only where an atom may; a tag anywhere else (inside a character class, a group name, an
-escape or quantifier braces) is a load error (`logic.parse`), and so are control tags, empty tags and an unterminated
-`{{` in `find` or `replace`. A value is therefore always one literal atom: it can't change the pattern's structure,
-and a quantifier after a tag repeats the whole value. Write `\{\{` for literal braces. A pattern that doesn't compile
-after interpolation skips the transform for that message (`transform.error`); a `find` that is empty after
-interpolation does nothing for that message.
+| /`. A tag of any kind, comments included, may stand only where an atom may. Whether a tag stands where an atom may
+is judged by the syntax rules of the `u` flag, whatever the pattern's flags. A tag anywhere else is a load error
+(`logic.parse`): inside a character class; inside an escape (after `\c`, `\x`, `\u`, `\p`, `\P` or `\k`, before
+`\cX`, `\xHH`, `\uHHHH`, `\u{…}`, `\p{…}`, `\P{…}` or `\k<name>` is complete); inside a group opener or name (from
+`(?` to its `:`, `=`, `!` or `>`); or inside braces (after an unescaped `{` that does not start a tag, before the `}`
+that closes it). Control tags, empty tags and an unterminated `{{` in `find` or `replace` are load errors too. A value
+is therefore always one literal atom: it can't change the pattern's structure, and a quantifier after a tag repeats
+the whole value. Write `\{\{` for literal braces. A pattern that doesn't compile after interpolation skips the
+transform for that message (`transform.error`), a safeguard: for a valid transform every value is one escaped atom. A
+`find` made only of tags (output and comment tags, nothing else) whose output tags all give `""` does nothing for
+that message.
 
 **`trim`**: each string, in order, is removed everywhere in the matched text before the text is substituted for
 `$0`, `$&` and `{{match}}`; groups and text outside the match are not affected; empty strings are ignored.
@@ -950,17 +1010,19 @@ interpolation does nothing for that message.
 Patterns use ECMAScript 2018 syntax (including named groups and lookbehind of variable length). Flags `y`, `d` and
 `v` are not allowed. After replacing each `{{ … }}` output tag by a single literal character (and each comment tag
 by nothing), a pattern is **portable** when it is valid under the syntax rules of the `u` flag (no Annex B forms),
-uses no syntax newer than ES2018, uses no escape whose meaning depends on `u` (`\p`, `\P`, `\u{…}`) unless its own
-flags include `u`, and:
+uses no syntax newer than ES2018, uses no escape whose meaning depends on `u` (only `\p`, `\P` and `\u{…}`) unless
+its own flags include `u`, and:
 
 1. it is at most 1,000 UTF-16 code units long;
 2. no group that contains an unbounded quantifier (`*`, `+`, `{n,}`) is itself repeated by a quantifier whose
    maximum is greater than 1 (`*`, `+`, `{n,}`, and `{n}` or `{m,n}` with `n > 1`): no nested repetition;
 3. it has at most two **broad wildcards**, and no two of them are adjacent. A broad wildcard is an unbounded
    quantifier on `.`, `\s`, `\S`, `\w`, `\W`, `\d`, `\D`, `[^]`, or a set made of a class escape and its complement
-   (`[\s\S]`, `[\w\W]`, `[\d\D]`, either order, and `[\p{X}\P{X}]` under `u`), or on a group whose only content is
-   one of these (`(.)*`, `(?:[\s\S])+`). `\s`, `\w` and `\d` count on
-   purpose: the strictest validator a major engine ships counts them too. Narrow classes such as `[^<>]*` or
+   (`[\s\S]`, `[\w\W]`, `[\d\D]`, either order, and `[\p{X}\P{X}]` under `u`), or on a group (capturing,
+   non-capturing or named) whose only content is one of these with no quantifier of its own, or such a group. Plain
+   groups are transparent, so `(.)*`, `(?:[\s\S])+` and `((.))*` are broad wildcards, while a group with quantified
+   content, such as `(.{2})*` or `(.?)*`, is not, and neither is an alternation such as `(.|\s)*`. `\s`, `\w` and `\d`
+   count on purpose: the strictest validator a major engine ships counts them too. Narrow classes such as `[^<>]*` or
    `[ \t]*` don't count. Two broad wildcards are adjacent when only group delimiters and quantifiers stand between
    them (`(.*)(.*)` fails); `|` and zero-width assertions separate them;
 4. every number in a braced quantifier is at most 1,000,000.
@@ -972,11 +1034,15 @@ with `transform.timeout`. Engines SHOULD allow at least 50 ms. A timeout makes o
 tests never rely on one. An engine MAY also skip a transform whose output exceeds a size limit, with
 `transform.timeout`.
 
-Validators report `transform.not_portable` for every transform that fails the portable checks, whatever its
-`profile` says, and when `requires.transforms` says `portable` while a valid transform isn't. `profile: "native"` on a
-passing transform is allowed (info). An engine that runs a non-portable transform reports a warning; one that refuses
-it, an error. `transform.not_portable` is a load diagnostic: an engine reports it once when it loads the preset, not
-for each message. Captures MUST be portable (a non-portable capture is `preset.invalid`).
+Validators report `transform.not_portable` for every transform that fails the portable checks, valid or not,
+whatever its `profile` says, except one whose `find` cannot be checked: a tag where an atom may not stand, a control,
+empty or unterminated tag, or a pattern that does not compile (`regex_pattern`). They report it once more, at
+`/requires/transforms` with no id (warning), when `requires.transforms` says `portable` while a valid transform
+isn't. A capture or transform pattern that does not compile is `regex_pattern` only; it is not also checked for
+portability. `profile: "native"` on a passing transform is allowed (info). An engine that runs a non-portable
+transform reports a warning; one that refuses it, an error. `transform.not_portable` is a load diagnostic: an engine
+reports it once when it loads the preset, not for each message. Captures MUST be portable (a non-portable capture is
+`preset.invalid`).
 
 Calibration (December 2026): a 685-pattern pack that passes the strictest validator a major engine ships also
 passes these four rules, so packs written for that engine are portable (open question Q5).
@@ -1004,13 +1070,14 @@ Why: presets, lorebooks and cards travel through hubs and chat servers and are o
 They must not be programs. Code would also remove what makes the format measurable: termination, determinism,
 static analysis, replay, and proofs that a conversion is equivalent.
 
-## 12. Sampling, forbidden fields, native data, extensions
+## 12. Sampling, delivery, forbidden fields, native data, extensions
 
 ```ts
 type Sampling = {
   temperature?: number; top_p?: number; top_k?: number; top_a?: number; min_p?: number;
   frequency_penalty?: number; presence_penalty?: number; repetition_penalty?: number;
-  reasoning_effort?: "low" | "medium" | "high";
+  reasoning_effort?: "auto" | "min" | "low" | "medium" | "high" | "max";
+  bias?: Array<{ text: string; value: number }>;   // logit bias as text; value from -100 to 100
   stop?: string[];
 };
 ```
@@ -1018,15 +1085,50 @@ type Sampling = {
 Sampling values are **hints**: engines MAY ignore them, and users' own settings win. Other sampler names go to
 `extensions`.
 
+`reasoning_effort` asks for a level of reasoning. `low`, `medium` and `high` are levels as the provider defines them;
+`min` and `max` are the lowest and the highest level the model offers; `auto` leaves the level to the provider's
+default, which is not the same as an absent `reasoning_effort` (that says nothing). Engines map these values to
+whatever the provider supports.
+
+`bias` is a logit bias given as text, never as token ids. Each entry's `text` is non-empty and taken literally (a
+leading space is part of it); its `value` is a number from −100 to 100: negative discourages the text, positive
+encourages it. The engine maps `text` to the target model's tokens and applies `value` to each of them; how text maps
+to tokens is the engine's business, because it depends on the model's tokenizer. Like every sampling value, `bias` is
+a hint: engines MAY ignore it, and engines or providers without logit bias ignore it. Token-id lists are not portable
+(16).
+
+**Delivery hints.**
+
+```ts
+type Delivery = {
+  merge_system_messages?: boolean;   // default false
+  names_field?: boolean;             // default false
+};
+```
+
+`delivery` holds hints for the adapter that sends the assembled message list to a model API (§2). It does not change
+the canonical message list: the list the preset produces, and every trace and test of it, are the same with or
+without it. Engines MAY ignore delivery hints.
+
+- `merge_system_messages`: send consecutive `system` messages as one message, their texts joined with `"\n"`.
+- `names_field`: send the speaker name of each user and assistant message (the name 6.2 would use for a prefix) in
+  the API's `name` field, where the API has one. The message text is not changed: a `names` prefix (6.2) stays in the
+  text.
+
+Role post-processing of the kind some apps offer per connection (modes such as "merge", "semi", "strict" or "single")
+is connection behaviour, not preset data: it goes in `native`, not in `delivery`. `delivery` counts for no profile
+(13): Core is enough to ignore it.
+
 **Forbidden**: endpoints, API keys, passwords, proxy settings, account or provider identifiers. Producers MUST NOT
 write them anywhere in the file (including `native` and `extensions`); importers converting from other formats MUST
 drop them and report `import.connection_dropped`. Validators check the reserved member names, at any depth:
 `api_key`, `apiKey`, `secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`,
 `endpoint`, `custom_url`, `api_url`, `base_url` (a validator can't tell an API key from other text, so names are what it
 checks). A reserved member name is `preset.invalid` (check `reserved_name`) at the member's path; values are never
-checked. Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`
-(choice values, 5.4) and anything inside a variable's `default` (9.2). A choice answer called `proxy` or a story map
-with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions` included, are not.
+checked. Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`,
+valid or not (choice values, 5.4), and anything inside a variable's `default` (9.2). A choice answer called `proxy`
+or a story map with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions`
+included, are not.
 
 **`native`** holds data for round-tripping a specific engine, keyed `"<engine>@<version>"` (e.g.
 `"sillytavern@1.13"`). It is informative: no conformance behaviour depends on it.
@@ -1046,8 +1148,12 @@ re-export.
 An engine states what it implements, e.g. "MORS Preset 0.1: Core, Logic, State (S2), Transforms (portable)", or
 "State (S2, library only)" (9.6). A preset's `requires.profiles` lists what it uses; validators derive it if absent.
 A member counts when it is present with a value other than its default (`evaluate: "normal"` and `requires.state:
-"S0"` don't count); a derived set includes the profiles a profile builds on (State brings Logic). Validators warn
-(`preset.profiles`) when a declared `requires.profiles` leaves out a profile the preset uses.
+"S0"` don't count), whether or not its item is valid; a template or expression that does not parse adds nothing of
+its own. A derived set includes the profiles a profile builds on (State brings Logic). Validators warn once
+(`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves out a profile the preset uses.
+The declared list is compared as written with the derived set: it must name every profile the preset uses, Core and
+the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic (State brings Logic) and `[]`
+leaves out Core. An empty `captures` or `transforms` list is not a use.
 
 | A preset uses | Profile |
 |---|---|
@@ -1060,12 +1166,13 @@ A member counts when it is present with a value other than its default (`evaluat
 
 | Code | Level | When |
 |---|---|---|
-| `preset.invalid` | error | schema violation, or a static check of §3–§10 (3); patterns that don't compile; non-portable captures; a reserved member name (12) |
+| `preset.invalid` | error | schema violation (the file is refused, 7.8), or a static check of §3–§10 (3); capture and transform patterns that don't compile (`regex_pattern`); non-portable captures; a reserved member name (12) |
 | `logic.parse` | error | load-time template or expression error (7.8); the item is skipped |
-| `logic.type` | warning | runtime type problem (7.4, 9.2); also load-time type lints (7.1, 9.2) |
-| `logic.limit` | error | a limit in 7.8 exceeded; the block contributes nothing |
+| `logic.type` | warning | runtime type problem (7.4, 9.2); also load-time type lints (4.1, 7.1, 9.2) |
+| `logic.limit` | error | a limit in 7.8 exceeded (7.8 says what is skipped) |
 | `option.invalid_selection` | warning | 4.2 |
-| `block.depth_without_history` | warning | 5.4, once per assembly; also at load, once for each depth placement in a preset without a history block |
+| `block.depth_without_history` | warning | 5.4, once per assembly; also at load, once for each block with a depth placement (a placement switch counts once) in a preset without a valid history block |
+| `block.override_ignored` | warning | 5.3: `override` on the history block, which is ignored |
 | `lore.unbound_anchor` | warning | 6.3; also at load, when neither character anchor is placed |
 | `source.unknown_channel` | info | 6.3 |
 | `assembly.prefill_unsupported` | warning | 8.1 |
@@ -1081,23 +1188,29 @@ A member counts when it is present with a value other than its default (`evaluat
 | `import.connection_dropped` | info | 12 |
 
 Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id)
-and a `path` to the member. For strings, `pos` is a position in the string `path` points to: 1-based line and column
-in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an
-expression points just after its last character; any other load error points at the first character of the token
-that cannot be accepted.
+and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
+(`regex_pattern`, `transform.not_portable`, `capture_not_portable`, and a matching failure of `capture.error`);
+`/captures/<i>/ops/<j>` for a failed capture operation; the `group` or `parent` member for an undeclared group; the
+`id` of the later item for a duplicate (`value` for a choice, `name` for a variable); `/requires/profiles` and
+`/requires/transforms` for the requires-level reports; `/blocks/<i>/override` for `block.override_ignored`;
+`/blocks/<i>/placement` for `block.depth_without_history` at load. For strings, `pos` is a position in the string
+`path` points to: 1-based line and column in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF
+or CR. An error at the end of an expression points just after its last character that is not whitespace; any other
+load error points at the first character of the token that cannot be accepted.
 
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
 - `data.reason` of `option.invalid_selection`: `count`, `duplicate`, `unknown`, `range`, `type` (4.2);
 - `data.reason`, `data.capture`, `data.match` and `data.op` of `capture.error` (9.4 step 3);
 - `data.limit` of `logic.limit`: `loops`, `draws`, `depth`, `output`, `size`, `work` (7.8);
-- `data.check` of `preset.invalid`: `schema`, `duplicate_id`, `duplicate_group`, `duplicate_variable`,
-  `unknown_group`, `group_cycle`, `duplicate_choice`, `choice_range`, `number_range`, `option_default`,
-  `option_cycle`, `placement_switch`, `history_blocks`, `capture_var`, `regex_pattern`, `capture_not_portable`,
-  `reserved_name`.
+- `data.check` of `preset.invalid`: `schema` (the file is not JSON, is not a MORS preset, or fails the schema),
+  `duplicate_id`, `duplicate_group`, `duplicate_variable`, `unknown_group`, `group_cycle`, `duplicate_choice`,
+  `choice_range`, `number_range`, `option_default`, `option_cycle`, `placement_switch`, `history_blocks`,
+  `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`.
 
-Other members are informative. A condition that can be found both at load and at run is reported by a validator at
-load and by an engine at run; an engine that does both reports both, unless the code says otherwise.
+Other members are informative. How many diagnostics one schema violation gives is up to the validator. A condition
+that can be found both at load and at run is reported by a validator at load and by an engine at run; an engine that
+does both reports both, unless the code says otherwise.
 
 ## 15. Trace (reserved for MORS Trace 0.3)
 
@@ -1140,6 +1253,7 @@ list. It MUST report every construct it inferred or could not convert.
 | comments and readmes inside prompts | `description` fields |
 | EJS / JavaScript | translate the expressible subset (variables, conditions, comparisons, loops over lists); refuse the rest |
 | regex scripts | `transforms`, mapped by Annex A |
+| logit bias as token-id lists (`[123, 456]`) | not portable (ids depend on the model's tokenizer): kept in `native`; bias written as text goes to `sampling.bias` |
 
 ## Annex A. Transform stages in existing engines (informative)
 
