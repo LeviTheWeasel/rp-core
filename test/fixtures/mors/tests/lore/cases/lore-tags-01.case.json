@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-tags-01",
-  "description": "Step 7 tag chaining with max_recursion 2: an `always` entry emits `tide-lore`; `spring-tide` (tag `tide-lore`) emits `storm-lore`; `storm-wall` (tag `storm-lore`) closes a chain of length 2. `fog-horn` waits for `fog-lore`, which only `fog-bank` emits, and `fog-bank` is not a candidate. No entry's content contains another entry's keyword, so text recursion plays no part. The chain is no longer than max_recursion, so the outcome is the same whether `max_recursion` limits tag chaining (LS-16) or not. Open points touched: LS-1 (numbering of `pass` in decisions), LS-16 (sidestepped). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 7 tag chaining with max_recursion 2: an `always` entry emits `tide-lore`; `spring-tide` (tag `tide-lore`) emits `storm-lore`; `storm-wall` (tag `storm-lore`) closes a chain of length 2. `fog-horn` waits for `fog-lore`, which only `fog-bank` emits, and `fog-bank` is not a candidate. No entry's content contains another entry's keyword, so text recursion plays no part. The chain is no longer than max_recursion, which tag chaining and text recursion share (step 7). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -100,13 +100,5 @@
     ],
     "passes": 3,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/3": "LS-33: Lore steps are not mapped onto Trace stages; an entry that never becomes a candidate is reported at match with no_key_match (an unfired tag trigger included)",
-    "/expect/decisions/4": "LS-33: Lore steps are not mapped onto Trace stages; an entry that never becomes a candidate is reported at match with no_key_match (an unfired tag trigger included)",
-    "/expect/passes": "LS-1/LS-16: pass 0 direct, the tag chain fills recursion passes 1 and 2; max_recursion 2 allows no pass 3, so passes is 3 under every reading of the pass count"
   }
 }

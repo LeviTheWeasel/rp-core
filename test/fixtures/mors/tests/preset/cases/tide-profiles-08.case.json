@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "tide-profiles-08",
-  "description": "§13 profiles: declared transforms only; the preset uses Core, Logic (through State), State and Transforms, so three profiles are missing (one warning, a reading). Only `diagnostics` are compared.",
+  "description": "§13 profiles: declared transforms only; the preset uses Core, Logic (through State), State and Transforms, so three profiles are missing (one warning). Only `diagnostics` are compared.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -139,8 +139,5 @@
         "path": "/requires/profiles"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed. Three missing profiles give one warning."
   }
 }

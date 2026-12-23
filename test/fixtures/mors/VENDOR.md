@@ -7,11 +7,13 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `ff1831ccde910f816dccdb04b6af3909b1f0ae6a` (the default source commit)
-- Note: spec, schemas and tests from main ff1831c (Lore 0.1 revision 2, Preset 0.1 revision 4, Trace 0.2 revision 2; spec commit 5a435d8)
+- Note: spec, schemas and tests from main ff1831c (Lore 0.1 revision 2, Preset 0.1 revision 4, Trace 0.2 revision 2; spec commit 5a435d8); the revision 2 / revision 4 fixtures from MORS tests-rev4 (Lore 176f551, Preset f261c4d)
 
 Source commits:
 
 - `ff1831c` = `ff1831ccde910f816dccdb04b6af3909b1f0ae6a` (Checker and converter: follow the 2026-12-23 revisions), committed 2026-12-23T14:58:53+02:00; every file not listed with another commit
+- `176f551` = `176f551e502362ddb979f6a80c75486e1f4d48fd` (Tests: Lore 0.1 revision 2 fixtures), committed 2026-12-23T16:45:33+02:00
+- `f261c4d` = `f261c4d905e26c08251b76b240c97359404783ed` (Tests: Preset 0.1 revision 4 fixtures), committed 2026-12-23T16:45:40+02:00
 
 ## Licences
 
@@ -46,8 +48,9 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `ff1831c` | `61636f289ee32c62a3b2df812fd6640aa41894ab370561a355edd900f14ac259` |
 | `spec/trace/0.2/spec.md` | CC BY 4.0 | `ff1831c` | `f277025c48c1cf2e8039b2caef9fc071e154c30efe9e7f29ee08b2e8c919c2bc` |
 | `tests/FORMAT.md` | CC0 1.0 | `ff1831c` | `0effd667234c1659f61860b15c3f43a44528809fb599089bbda0f0ccc8e729bb` |
-| `tests/README.md` | CC0 1.0 | `ff1831c` | `a5d473a62a318bba54eedfa826cbf6b809f3a6b0a1cb50faf55a01ccc2f502d8` |
-| `tests/lore/README.md` | CC0 1.0 | `ff1831c` | `fc3635db5a69d7766f8fed52f7217e9d7ccd5b19f90140a5a743bc5e9e6fa438` |
+| `tests/README.md` | CC0 1.0 | `f261c4d` | `ed23ccab84491bdca9cd4e6b5069f5310b16e904f18ac012d6038e1f6d6c97fa` |
+| `tests/lore/README.md` | CC0 1.0 | `176f551` | `df0d9559a5154fbdfd00fa3f91debd44616c0125349db8625690318472ac4e9d` |
+| `tests/lore/books/bell-tower.json` | CC0 1.0 | `176f551` | `0c75d390ca5ec644ff63a585d447110e2eb94533b888507251e9b7e385d3fd6a` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `ff1831c` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
 | `tests/lore/books/bindings-chat.json` | CC0 1.0 | `ff1831c` | `4a825a8099d4478bf658872b2a35cfc64ec2b08804fd406b3b14773bdf8deaf1` |
 | `tests/lore/books/boundary-cjk.json` | CC0 1.0 | `ff1831c` | `a78aa6a638e1e73dcb199117e64951caaeac493578ad8b87bfeb6bcd32651f10` |
@@ -91,49 +94,54 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `tests/lore/books/static-window.json` | CC0 1.0 | `ff1831c` | `cba5b7c97b6b52ffb09d64b0c4a9fc36a21c2f6cc7548ef8081e005b68ef0c3e` |
 | `tests/lore/books/static-zero-weights.json` | CC0 1.0 | `ff1831c` | `0aef0e2baf17c9227e7dbc75107c5a54d5ef725fa8fb2158b0cf9b22681fe115` |
 | `tests/lore/books/tags.json` | CC0 1.0 | `ff1831c` | `1782483761116a46878f4877c4045d041b058bd709d13cd1b308041f379f1a1e` |
+| `tests/lore/books/tide-board.json` | CC0 1.0 | `176f551` | `2c83c74fe3da6c6a3e47a66738080999119042f6ab311fb61355f9efd81324e0` |
 | `tests/lore/books/timers.json` | CC0 1.0 | `ff1831c` | `463834114dec10b87f594c5f6ce950e31bccb4befae9e4fda966edfd1460d79d` |
 | `tests/lore/books/unsupported.json` | CC0 1.0 | `ff1831c` | `c8c8ee4fa647779fce6399d1bfb5d3153686673e06c039141bec443f5813ab76` |
+| `tests/lore/books/watch-house.json` | CC0 1.0 | `176f551` | `c8aafea7069ed7666d647aeac0830506ea09ae1a62f7a820590a0cdc5d0da043` |
 | `tests/lore/books/window.json` | CC0 1.0 | `ff1831c` | `1bf744ec7a42cd5a9b94f9435bd3f51231ef23bbda18e162dfb9262d7330ce31` |
-| `tests/lore/cases/lore-bindings-01.case.json` | CC0 1.0 | `ff1831c` | `77c5986b6ae09821db19dec1fb42fe67dd812b1a790643ea418ad5f118e19411` |
-| `tests/lore/cases/lore-boundary-cjk-01.case.json` | CC0 1.0 | `ff1831c` | `a5362db8c800bc9dd7b0e5c69f65bcc8f94645d2c81735256c6d5034f67d23b8` |
-| `tests/lore/cases/lore-boundary-cyrillic-01.case.json` | CC0 1.0 | `ff1831c` | `46d2c01cab7e05d1341d121c908b4618e95709c0358e8375f9238b506f9189be` |
-| `tests/lore/cases/lore-boundary-latin-01.case.json` | CC0 1.0 | `ff1831c` | `c03d20e49d7789996092e15670098f04564b6b4485e90ca7f451fdc34b973db9` |
-| `tests/lore/cases/lore-budget-book-01.case.json` | CC0 1.0 | `ff1831c` | `f4f084096b44b087e1ac6d8fdaafc78f23bd1de75f7cf860863932ead4f29033` |
-| `tests/lore/cases/lore-budget-exempt-01.case.json` | CC0 1.0 | `ff1831c` | `d5b0c17014374beed6e42655ef6c9b4e263cc0018cbc3f8bc7afced3f20eb1ad` |
-| `tests/lore/cases/lore-budget-exempt-02.case.json` | CC0 1.0 | `ff1831c` | `2aff5800ca8bca72daa894dc672f80346ade498995f3158d858ed91abb8ed67a` |
-| `tests/lore/cases/lore-budget-fraction-01.case.json` | CC0 1.0 | `ff1831c` | `9029f3cbc687b50d4c5cbb126687ae59c167613bd34573d2bba64dbf0a629417` |
-| `tests/lore/cases/lore-budget-merged-01.case.json` | CC0 1.0 | `ff1831c` | `32d5274de492d723dc913ff62acc21d34bbf58aa4ae2ebac437b24c7b0a91686` |
-| `tests/lore/cases/lore-candidates-01.case.json` | CC0 1.0 | `ff1831c` | `aca2905f29ac6b38083dc9374a62caba7c5126555d59a1c09d75ff84d1bc3b45` |
-| `tests/lore/cases/lore-filter-order-01.case.json` | CC0 1.0 | `ff1831c` | `6351f58350572c8c31d1ad13fe25a64ca53586313c660367ae8a8af6fa3bb37b` |
-| `tests/lore/cases/lore-greetings-01.case.json` | CC0 1.0 | `ff1831c` | `323f79eda039e9a7f04c8d9382cd1c93761ccff60d42e965da48a46b58e2493a` |
-| `tests/lore/cases/lore-group-multi-01.case.json` | CC0 1.0 | `ff1831c` | `c8fc73a26b28de3f6c73071ba44ef8cbddf8ecc51d77f219c9b345df3d735c04` |
-| `tests/lore/cases/lore-group-order-01.case.json` | CC0 1.0 | `ff1831c` | `7813c207197773a9622398df47228b9c825b8092002047ef4c7367402e5ab0cf` |
-| `tests/lore/cases/lore-group-score-01.case.json` | CC0 1.0 | `ff1831c` | `9023047126e48f6303ceb59779fb29e8e0c51cf6a662d99516db6ed385e9a46d` |
-| `tests/lore/cases/lore-group-weight-01.case.json` | CC0 1.0 | `ff1831c` | `9697629309159a811d81d8b88952dbf0deab6cd3078d2b4774823eff2dd27693` |
-| `tests/lore/cases/lore-names-01.case.json` | CC0 1.0 | `ff1831c` | `14e58f888883972910adbb2f47096fd92d7c7a8d26c4b0daf9cfd26bfc1c5cd3` |
-| `tests/lore/cases/lore-namespace-01.case.json` | CC0 1.0 | `ff1831c` | `ff017818a6dfbc16a27ee96f7acf008e13094646c327b9a6c3e95aee2f74c558` |
-| `tests/lore/cases/lore-outlet-01.case.json` | CC0 1.0 | `ff1831c` | `d7a9ea6abbff33b801279d2eeef2ea45d0dd21a71617ddbe49cdc8c1c7beb200` |
-| `tests/lore/cases/lore-prefix-01.case.json` | CC0 1.0 | `ff1831c` | `54e5d8311729bfcb6dcd535899822f51572dfb0954767b1ea686906a65f1544f` |
-| `tests/lore/cases/lore-probability-01.case.json` | CC0 1.0 | `ff1831c` | `3239897c451266be71be77502f5679387dc4769748bbe4bb6c98df349d4228b6` |
-| `tests/lore/cases/lore-recursion-0-01.case.json` | CC0 1.0 | `ff1831c` | `4368c1d83d74c2d81282084085e67e119041cfd9b1275acae5452efd3d0a53db` |
-| `tests/lore/cases/lore-recursion-0-tags-01.case.json` | CC0 1.0 | `ff1831c` | `992c79b45ba2b49c3912180601b8c18ddc5d3f998918192bb93787f1edaf1d7b` |
-| `tests/lore/cases/lore-recursion-2-01.case.json` | CC0 1.0 | `ff1831c` | `33e677c008ed05c146ac50486a67be5be35fbe1e8396c57021e27d5a0dfca28f` |
-| `tests/lore/cases/lore-recursion-unlimited-01.case.json` | CC0 1.0 | `ff1831c` | `c0376be27cb924a99f6a770c336ef469cc82e22e58e52359310c2ea4145d6b9a` |
-| `tests/lore/cases/lore-retrieval-01.case.json` | CC0 1.0 | `ff1831c` | `77610188d565ed27dd19cc3d406186c1b7ea10ed5076ef6e859b7e3c9fd0b8dc` |
-| `tests/lore/cases/lore-scan-01.case.json` | CC0 1.0 | `ff1831c` | `d6edde7448f89c3039b3e5a76857ac549e66cc59707a4e132d6a2e865aff222d` |
-| `tests/lore/cases/lore-scan-depth-01.case.json` | CC0 1.0 | `ff1831c` | `f44bfb70c57ad079a7b8ba26728cb648b1ee36feff9f852e8cfefc2c761d6d8b` |
-| `tests/lore/cases/lore-secondary-01.case.json` | CC0 1.0 | `ff1831c` | `3de0a11d32173161809f491d2a91aaf313d5a1b93aabe7274f6fb371a65095b4` |
-| `tests/lore/cases/lore-static-duplicate-01.case.json` | CC0 1.0 | `ff1831c` | `95280649e2c5706d30b707cc990c790e0c2794c4b5eb5a43a83af31edaed45ce` |
-| `tests/lore/cases/lore-static-parent-cycle-01.case.json` | CC0 1.0 | `ff1831c` | `13f649cf3209c9d454c319fff6f0f5863f21c16dac7cefc116996428884d5445` |
-| `tests/lore/cases/lore-static-regex-01.case.json` | CC0 1.0 | `ff1831c` | `eed078df72c3a8512b047859bc0072c5f4a0e3fb1dffdd950c67215e1790cb59` |
-| `tests/lore/cases/lore-static-unknown-parent-01.case.json` | CC0 1.0 | `ff1831c` | `2c67853563af14af2465848be27678e799e8cdee8947438aa5a2d4dba3781052` |
-| `tests/lore/cases/lore-static-window-01.case.json` | CC0 1.0 | `ff1831c` | `6caa046bba7c92a32729d373f6e682d8b454d0bc66eab490f5a94f30c27d4827` |
-| `tests/lore/cases/lore-static-zero-weights-01.case.json` | CC0 1.0 | `ff1831c` | `b4a7593d15c58c1dc314224ed21d8cbfb4694f024e1d1639ffc6424afa91d1cc` |
-| `tests/lore/cases/lore-tags-01.case.json` | CC0 1.0 | `ff1831c` | `380faf2445b0422da7766b7cbd84618a5e7c22b35a3330bd6e428f6b20e63a52` |
-| `tests/lore/cases/lore-timers-swipe-01.case.json` | CC0 1.0 | `ff1831c` | `1869e1c8729f861a5bb9f76269302ee5e8ca85d3a4bec449b01451e64d802b49` |
-| `tests/lore/cases/lore-timers-swipe-02.case.json` | CC0 1.0 | `ff1831c` | `2aeb2f9455a5c8287f7f2612fd89b6748b0784203fa1d936d29373ebe527f6dd` |
-| `tests/lore/cases/lore-unsupported-01.case.json` | CC0 1.0 | `ff1831c` | `30b98a3e2f858bd153030f58190a1aa9d243d2325d8f7a769f41e0a4d3e9277a` |
-| `tests/lore/cases/lore-window-01.case.json` | CC0 1.0 | `ff1831c` | `a50e6726152c61f0c3e1d58cbe5fd025d873b17e26bc58215164c90f82d86e17` |
+| `tests/lore/cases/lore-bindings-01.case.json` | CC0 1.0 | `176f551` | `c58813abca1f1d6e419cb46ed6f7e9e8c3f588482e4e9109f6e8c1a7e1a9e3f1` |
+| `tests/lore/cases/lore-boundary-cjk-01.case.json` | CC0 1.0 | `176f551` | `fe66bb71ffa0f3de3149f95942bf567a72039f60c4c9d9003707b7eb5011d266` |
+| `tests/lore/cases/lore-boundary-cyrillic-01.case.json` | CC0 1.0 | `176f551` | `833e432bad2b4647becd53db1b7b2c6bee6b3d10bfd80ffb6074d2a2db0bcefa` |
+| `tests/lore/cases/lore-boundary-latin-01.case.json` | CC0 1.0 | `176f551` | `99d557181a3b751b8eacb12993cbf940c7622da57b65269d4861a046afb9bc7b` |
+| `tests/lore/cases/lore-budget-book-01.case.json` | CC0 1.0 | `176f551` | `a4ae21be1f7965bfc59ec835678f5858bfd67b02f0b4b2e93563b4d349a9267a` |
+| `tests/lore/cases/lore-budget-exempt-01.case.json` | CC0 1.0 | `176f551` | `14bf73ce7e15c82e80b985a8164f396c2b910c721af1063d9711c344d6676747` |
+| `tests/lore/cases/lore-budget-exempt-02.case.json` | CC0 1.0 | `176f551` | `2d8ba2edfa9763e4520c7e10385cc4f609c524e6b79c55c17d780eec54a17fa6` |
+| `tests/lore/cases/lore-budget-fraction-01.case.json` | CC0 1.0 | `176f551` | `006a32612cbc05bc8cc06dbf4404ac576eeb7ab0c2941c7cdd223f7143871c70` |
+| `tests/lore/cases/lore-budget-merged-01.case.json` | CC0 1.0 | `176f551` | `a9a6a175bfb218ada2cd55be2821266d8c9e534f23c9b7012dd79e2de2364b1a` |
+| `tests/lore/cases/lore-candidates-01.case.json` | CC0 1.0 | `176f551` | `b9b34e394f1d6635ac7d8be053af8d4bc004918a9a0b5b7d9d21cc8dbca76436` |
+| `tests/lore/cases/lore-filter-order-01.case.json` | CC0 1.0 | `176f551` | `f96c09a7ccd4a4bd620e7be8b2f7ce8d901101a810d164d2a23f5538932c0c63` |
+| `tests/lore/cases/lore-greetings-01.case.json` | CC0 1.0 | `176f551` | `46293e6a5416de909dcfea71a45a2e234a00b628b533d7ad6282cd6a2308023a` |
+| `tests/lore/cases/lore-group-multi-01.case.json` | CC0 1.0 | `176f551` | `3398876b579d79a5ae21c8d955ea0304401de0f40313c15619e2777ce40e7a3e` |
+| `tests/lore/cases/lore-group-order-01.case.json` | CC0 1.0 | `176f551` | `009d21e4d2e362c0699ec820b82913012e48a6a092ea89517736dc1d7acc8d9d` |
+| `tests/lore/cases/lore-group-score-01.case.json` | CC0 1.0 | `176f551` | `83db5d6ac6117bc46d6cdfe772ec43ff7a70aa6f6c49d3ce7819a0d391eed917` |
+| `tests/lore/cases/lore-group-select-01.case.json` | CC0 1.0 | `176f551` | `8f02f247f3f498c3dc62bf366e4c42cb43caa24074ce751e0cf737e91cd3137e` |
+| `tests/lore/cases/lore-group-weight-01.case.json` | CC0 1.0 | `176f551` | `200c19bb891f636c097f99f72e2e2a581ba18c8bc7ed8843c956a73df97bbf91` |
+| `tests/lore/cases/lore-names-01.case.json` | CC0 1.0 | `176f551` | `3d6a2dbce166d72d8bbcef43bc42223e06f6e692d8c8240ebdbab3a484e38c84` |
+| `tests/lore/cases/lore-namespace-01.case.json` | CC0 1.0 | `176f551` | `c4e96b29d7102e68ea2cb6a56f2574ba5388c50e19a6b50463afeee1ef330676` |
+| `tests/lore/cases/lore-outlet-01.case.json` | CC0 1.0 | `176f551` | `11042446b9c3152ab9371365d363ffea04e742d2dda63587d5021043a79ae793` |
+| `tests/lore/cases/lore-prefix-01.case.json` | CC0 1.0 | `176f551` | `29f996edd4768df04fe44b165b55a291fb076640db510fbf2328b28cfc29740b` |
+| `tests/lore/cases/lore-probability-01.case.json` | CC0 1.0 | `176f551` | `91fe907343f80d9a03de997c6d764972d70cd16f08d1f97e017981d1c5535b0b` |
+| `tests/lore/cases/lore-recursion-0-01.case.json` | CC0 1.0 | `176f551` | `d23c6e1d086d9415645fab862efec7b34378987f2ccc7246a6845d10e6e652f9` |
+| `tests/lore/cases/lore-recursion-0-tags-01.case.json` | CC0 1.0 | `176f551` | `048cba9efc74c4a5bc6d604c0e722a1e118d35f7129da147e6a3819c1f537027` |
+| `tests/lore/cases/lore-recursion-2-01.case.json` | CC0 1.0 | `176f551` | `c4845479ac7021f6749d0c88133f7eb895011fbbd56f6c72f8c546c1c2bd54a2` |
+| `tests/lore/cases/lore-recursion-unlimited-01.case.json` | CC0 1.0 | `176f551` | `a28af2ed5d7b4053ff39a8d7b4aa1ac51da9c873131d86d3550ccaf01396d160` |
+| `tests/lore/cases/lore-regex-count-01.case.json` | CC0 1.0 | `176f551` | `63955e7cf8f8217629b4c64215ba4bc55033cf575c5499cda58d00841c66bff6` |
+| `tests/lore/cases/lore-retrieval-01.case.json` | CC0 1.0 | `176f551` | `1d154e9aeb8acc3cbb5f0b0138161d31ec65a9cbab0f715efba6b3c817620500` |
+| `tests/lore/cases/lore-scan-01.case.json` | CC0 1.0 | `176f551` | `8f1f4be530264d5398449ce30c758203dbf4c5c2c6a7b499a2a428c4722d1686` |
+| `tests/lore/cases/lore-scan-depth-01.case.json` | CC0 1.0 | `176f551` | `02351cba128553e026f3d94ca99c3c995d7ec6e323f93958170eede6d424d60a` |
+| `tests/lore/cases/lore-secondary-01.case.json` | CC0 1.0 | `176f551` | `c395acb022bd6ceccaa425533266cdf1e94b8614d81a42dc70f2cb6234ad2576` |
+| `tests/lore/cases/lore-static-duplicate-01.case.json` | CC0 1.0 | `176f551` | `e851355f430f2d1b6632ab994de6e11872156359dbc6054d12b24bec95ecfb21` |
+| `tests/lore/cases/lore-static-parent-cycle-01.case.json` | CC0 1.0 | `176f551` | `362cafab665ddb413e9dd085d6425bd59532020ea791ced990c91091f5c542a4` |
+| `tests/lore/cases/lore-static-regex-01.case.json` | CC0 1.0 | `176f551` | `d08297ef11e9703f84829780a6c5d53704e897dfdab35c9fb9c970a071502cf6` |
+| `tests/lore/cases/lore-static-regex-02.case.json` | CC0 1.0 | `176f551` | `c568772d7a70e5938bcaa91168f5bda368d252bbd44131613ff52999f730f24b` |
+| `tests/lore/cases/lore-static-unknown-parent-01.case.json` | CC0 1.0 | `176f551` | `0f10ae2750d2718f657db7d7c95cff2513eed6deb27e76aed29f4ff344a9b905` |
+| `tests/lore/cases/lore-static-window-01.case.json` | CC0 1.0 | `176f551` | `c988ab9286ee93cd4188d1e1be024a529e7f83f68392704fce11fc6d9e977f3a` |
+| `tests/lore/cases/lore-static-zero-weights-01.case.json` | CC0 1.0 | `176f551` | `144eeb7a5db974fda2ae4b2a60b2a0eefe30da12590d1a7edd6500b76962437a` |
+| `tests/lore/cases/lore-tags-01.case.json` | CC0 1.0 | `176f551` | `a08bad1f521a2b0f2fd26e8ea046499f8f41a700a607064fbf54977904ea700e` |
+| `tests/lore/cases/lore-timers-swipe-01.case.json` | CC0 1.0 | `176f551` | `bbe222106cb6b0be5aead2504b9ab215d170f266494ec9e75a6b9632f062a2fe` |
+| `tests/lore/cases/lore-timers-swipe-02.case.json` | CC0 1.0 | `176f551` | `1bb4914c1954542647548be61c1889dbd91b170ad35267cbb6a0c113c51c4fd5` |
+| `tests/lore/cases/lore-unsupported-01.case.json` | CC0 1.0 | `176f551` | `ce3feefd80b9a88342d28fd5ef404378c5e3df13828b8f38259f4cb782f879bc` |
+| `tests/lore/cases/lore-window-01.case.json` | CC0 1.0 | `176f551` | `2b8f07a4868ed1e3ebc105fcd1b839b899c65df0387b1863d7f6c1469d96c4a5` |
 | `tests/lore/native/sillybunny/README.md` | CC0 1.0 | `ff1831c` | `4ea76b080d17545682d8deb8baa6941ace88b6546db41713858dcc3f0495ec78` |
 | `tests/lore/native/sillybunny/books/depth-sources.json` | CC0 1.0 | `ff1831c` | `2012a1824927510a1addd5cca90785434c640034aeda0a9b39be284459710eb4` |
 | `tests/lore/native/sillybunny/books/wi-budget.json` | CC0 1.0 | `ff1831c` | `0177e0ee1f39d908aebefb3a4936c50e6081cfd6a49131e319b7217c69540e4b` |
@@ -145,59 +153,72 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `tests/lore/native/sillybunny/cases/wi-keys.case.json` | CC0 1.0 | `ff1831c` | `39d4cd11fb0a197647e8252ebec9905b2d0aa942796878a938925769ec212dfa` |
 | `tests/lore/native/sillybunny/cases/wi-positions.case.json` | CC0 1.0 | `ff1831c` | `461920018b6ad0cb3420430c4be1f7d433d33c8a00fd5109607c2db62133d67c` |
 | `tests/lore/native/sillybunny/cases/wi-recursion.case.json` | CC0 1.0 | `ff1831c` | `f7986748f08756b9f73fc77b600c964a152f7e8c2fcbfd072a74ab56bf5a8866` |
-| `tests/lore/roll-vectors.json` | CC0 1.0 | `ff1831c` | `fec1a753a7f02fa3d5533132063a5f3ccc28adf0714a845b35902cce2c14f986` |
+| `tests/lore/roll-vectors.json` | CC0 1.0 | `176f551` | `72ebd907622be1d588d13442aa4c5b36874b3e31d5dbbf5fab7767d698f5ef02` |
 | `tests/preset/cases/beacon-bool-01.case.json` | CC0 1.0 | `ff1831c` | `93e6b5c7c10e9d9020671724390820e8c63b36f5165dcc0778defc646d3f9c51` |
-| `tests/preset/cases/beacon-bool-fail-01.case.json` | CC0 1.0 | `ff1831c` | `c3ea277fe5e451ffbc9e284b21c3ca376710e5266d4d577b22b666e57f7e8e0e` |
-| `tests/preset/cases/beacon-bool-fail-02.case.json` | CC0 1.0 | `ff1831c` | `ec17ac49add342c6c5d92943c9b669b0bcf6a26d5c40b41db854c5243ae82779` |
+| `tests/preset/cases/beacon-bool-fail-01.case.json` | CC0 1.0 | `f261c4d` | `b3a6ebc47ead7786941971b306e5b4894e66da053c135f5128dd7741f4c3d3e4` |
+| `tests/preset/cases/beacon-bool-fail-02.case.json` | CC0 1.0 | `f261c4d` | `e7661379a153ca5804e408953ba12e96d8effcdf2104220331327b69c5eec2c2` |
+| `tests/preset/cases/berth-depth-01.case.json` | CC0 1.0 | `f261c4d` | `38f87fa1081c39a3551429e801e07bce4174f495b87a73e8eecdc740d1860574` |
+| `tests/preset/cases/brine-dropped-01.case.json` | CC0 1.0 | `f261c4d` | `769815bde66de61a6c14580bd113de6603f1db4699ea54576af17d9362fe9ebe` |
 | `tests/preset/cases/buoy-portable-01.case.json` | CC0 1.0 | `ff1831c` | `f3459e13db0f9c700828a62a6e4ec04d05b42870daa3a610858ad3c2dd0edf5b` |
-| `tests/preset/cases/buoy-portable-02.case.json` | CC0 1.0 | `ff1831c` | `584ec98ab36f38baf25d67c37fc65fcabde2118b9fe1e9bf7230d22e4134dd42` |
-| `tests/preset/cases/buoy-requires-01.case.json` | CC0 1.0 | `ff1831c` | `956ad78959958ab52666f7f597a2a658b4ad6563d3e850bd2518e3b6a4e572b8` |
-| `tests/preset/cases/buoy-requires-02.case.json` | CC0 1.0 | `ff1831c` | `3a6a23209af0fef1cf9256ada771a96c552907fd1ed489191c12b9b65dc8b986` |
-| `tests/preset/cases/buoy-tags-01.case.json` | CC0 1.0 | `ff1831c` | `c1ca10c86faff4fbe3732050c3e6a21249d965996eb808f2a488874ba7f13b26` |
-| `tests/preset/cases/buoy-tags-02.case.json` | CC0 1.0 | `ff1831c` | `b3f2c8a2a3ec5213d18635d0b516d618bf21a310de176eab75663840d60f9251` |
+| `tests/preset/cases/buoy-portable-02.case.json` | CC0 1.0 | `f261c4d` | `9f0a25f8e3f008f5fa63c64ba35883a520b92e94c18c27166e2c9f456c0270f3` |
+| `tests/preset/cases/buoy-requires-01.case.json` | CC0 1.0 | `f261c4d` | `aaeee56aa137982558fc8aaf80732078eca49e6ac14ca7bdec11d6db45d5e7c3` |
+| `tests/preset/cases/buoy-requires-02.case.json` | CC0 1.0 | `f261c4d` | `eab3dce0b65a9dd17f40fc36faf2b4cf459823aec550cb727b9eba4237eb2ef3` |
+| `tests/preset/cases/buoy-tags-01.case.json` | CC0 1.0 | `f261c4d` | `dc83f2ee840800d83a3ec03fdca348981b90834aaf4be39a48e96f88c9940020` |
+| `tests/preset/cases/buoy-tags-02.case.json` | CC0 1.0 | `f261c4d` | `c958cdece15034513cbf57aeb583ab7ace9e41adab83cac5c5fae1c89e84622e` |
+| `tests/preset/cases/crane-override-01.case.json` | CC0 1.0 | `f261c4d` | `02aeb3f89abdece73cf52e04a1a2e86047f3c432b0c5bc15298947d089c286bb` |
 | `tests/preset/cases/ferry-options-02.case.json` | CC0 1.0 | `ff1831c` | `0d381a90550d9b99420e43f2ff67eb63d77b82a7ba6adf76ef2a04beed87b605` |
 | `tests/preset/cases/ferry-options.case.json` | CC0 1.0 | `ff1831c` | `2e51bed0c2dff9011b75c6209e8e8d67a2215a3831d484b8bb2b27f5f29c319d` |
-| `tests/preset/cases/gate-invalid-01.case.json` | CC0 1.0 | `ff1831c` | `67715a144f5fd90b07fbc097c0a5bc6691183bc53c01cda4e6d94f878a3002a7` |
-| `tests/preset/cases/gate-invalid-02.case.json` | CC0 1.0 | `ff1831c` | `369a3b57b44218bde96ceac357f08b4a3c9f02afbaf3acdcee120c2d63a3bcf5` |
-| `tests/preset/cases/gate-invalid-03.case.json` | CC0 1.0 | `ff1831c` | `f115b67790142aee2275e27ad2ccd652a532927b497d3c3569e626dbe574ce3e` |
+| `tests/preset/cases/gate-invalid-01.case.json` | CC0 1.0 | `f261c4d` | `8a49ce6169d1bd6f66d5e443ba06e85f553e12d622493074e1c4ad3419a2544b` |
+| `tests/preset/cases/gate-invalid-02.case.json` | CC0 1.0 | `f261c4d` | `6a52e2ff82d37c5b9b4eee67bd41f5b89eb42fa2fca3a573f371e2500f86a2b7` |
+| `tests/preset/cases/gate-invalid-03.case.json` | CC0 1.0 | `f261c4d` | `c3c668d1eaaa972574044d7caac038b8712c67ecef838b68f2b333f13cb8090b` |
 | `tests/preset/cases/gate-reserved-exempt-01.case.json` | CC0 1.0 | `ff1831c` | `3847a1f17390a01f868908a4a9b1b791faee024d07b14d595f2a8955ae09f969` |
-| `tests/preset/cases/gate-schema-01.case.json` | CC0 1.0 | `ff1831c` | `f77c566d228d9a2d62d41840e7570e567a9c9ab15253e02ef3592401295f501c` |
-| `tests/preset/cases/gate-schema-02.case.json` | CC0 1.0 | `ff1831c` | `b0893b2c6f296162068362fb13e3760c7508834566fbe6e0ef22c59b4e057365` |
+| `tests/preset/cases/gate-schema-01.case.json` | CC0 1.0 | `f261c4d` | `3b5739f7e57597a3ddf41eb6afe035626f2b336e0ca832623b4cfe0ffa87f0a4` |
+| `tests/preset/cases/gate-schema-02.case.json` | CC0 1.0 | `f261c4d` | `b50e274b546174d83bf6134c4a0297260c85da56b74ef3d3916a1bd7e8f8ad55` |
+| `tests/preset/cases/gate-schema-03.case.json` | CC0 1.0 | `f261c4d` | `cbd90aec6f4f79d7337a9678eae7aa4fe460827820258bf9427f76852dd3c458` |
+| `tests/preset/cases/gate-schema-04.case.json` | CC0 1.0 | `f261c4d` | `65c9823c55c78f2e9e8df214fafff5389676d784d034da3e839a97f50b8d5aac` |
+| `tests/preset/cases/gate-schema-05.case.json` | CC0 1.0 | `f261c4d` | `00450f9650d982405a573ff3933013085a424d57e4d6bcfea033f3584d28ec82` |
+| `tests/preset/cases/gate-schema-06.case.json` | CC0 1.0 | `f261c4d` | `93fcc4aad651109b9ba3d87e47193759090034bed47a68c2458dbb3a6e489380` |
+| `tests/preset/cases/jetty-anchor-01.case.json` | CC0 1.0 | `f261c4d` | `d2fe7eff5f403b82fac4fd2ee10e6ac480f8616d3547e553291dfdc31930f291` |
+| `tests/preset/cases/jetty-anchor-02.case.json` | CC0 1.0 | `f261c4d` | `8fd1dae974341801febd251120457b76fc8868e3d66ccbe137b661164b59845f` |
 | `tests/preset/cases/kettle-null-ops.case.json` | CC0 1.0 | `ff1831c` | `eb93ee84e21512e57009c86d2a2421ce3a9634f06e5213980bd42a56f6f00099` |
 | `tests/preset/cases/lantern.case.json` | CC0 1.0 | `ff1831c` | `69e74a43c155005e9650cd069e8ca9892e698a9dfcf68e62b0401b61828bb551` |
 | `tests/preset/cases/ledger-continue-manual-01.case.json` | CC0 1.0 | `ff1831c` | `2cee881089307890ed925cd78e521dd4531482cf14241d0cb33e6ae216c431d3` |
 | `tests/preset/cases/ledger-continue-manual-02.case.json` | CC0 1.0 | `ff1831c` | `4de5038c4dce6398d1f0017e81bd3c414d2e4746dd3e4c657ea7d549ef1696e4` |
 | `tests/preset/cases/ledger-continue-manual-03.case.json` | CC0 1.0 | `ff1831c` | `5bce8185407f91a6fa19d7fe1ea277fabfdb4dbc1553cfa5cecd3803ed4dfec6` |
-| `tests/preset/cases/ledger-continue-manual-04.case.json` | CC0 1.0 | `ff1831c` | `586aa5a1a36aecacc41b39e4347981ac8a8b6f102c9542ceef7dcbf6c6d5d77f` |
-| `tests/preset/cases/ledger-continue-manual-05.case.json` | CC0 1.0 | `ff1831c` | `a7135dbdc8752257eddc1127c2a0335e15bb3ba18801bd687b16b0e1295f6572` |
+| `tests/preset/cases/ledger-continue-manual-04.case.json` | CC0 1.0 | `f261c4d` | `70f57268024be913414cf4094eadc1d0a524e20d9e1caa4ede3533e1682a57e3` |
+| `tests/preset/cases/ledger-continue-manual-05.case.json` | CC0 1.0 | `f261c4d` | `fc55f8cfc24fcba1d4f6ad0dd23727af32c46eae6c2e31a2abc0b089620a96e6` |
 | `tests/preset/cases/ledger-continue.case.json` | CC0 1.0 | `ff1831c` | `8000fe789d3d227badda0b834fa51bf9efa90fd534a47297025b087ef7145640` |
 | `tests/preset/cases/ledger-resume.case.json` | CC0 1.0 | `ff1831c` | `f7306f54d14c27ebbeefd3c41f17c580490a0ec84905e586c4001b01d34d1a22` |
 | `tests/preset/cases/ledger-state.case.json` | CC0 1.0 | `ff1831c` | `3cc9cd1bfb25db3fc82e1efbe392add156852edc8a3885695113acdb516bb54b` |
 | `tests/preset/cases/lighthouse-layout.case.json` | CC0 1.0 | `ff1831c` | `8037484a33c82eac533c19cb52bf0d0c47cb3c90b0324d9027dd024fb0268987` |
 | `tests/preset/cases/lock-capture-fail.case.json` | CC0 1.0 | `ff1831c` | `290495d57774d358093ddb38890601bf6a56edd44fe8be730e3c5666001a388b` |
 | `tests/preset/cases/lock-stopped.case.json` | CC0 1.0 | `ff1831c` | `037188100137e54aea09f63b565ef28abfcb731d082eedac604224ee7bc7df04` |
+| `tests/preset/cases/pennant-hints-01.case.json` | CC0 1.0 | `f261c4d` | `0802bb38e6a4b5f8dd9996d8b03b959d6e973af0aadbed9f1790d660b8b25613` |
 | `tests/preset/cases/pier-capture-reasons-01.case.json` | CC0 1.0 | `ff1831c` | `ace8e476c7f41782bbd0f29dcf5e9c76a72e462fcadac3e56214f9ac041c5073` |
 | `tests/preset/cases/pier-capture-reasons-02.case.json` | CC0 1.0 | `ff1831c` | `70efbc94563d8738dae2769610ff43b075a618caa28d0cf939c84e2278ce7fc1` |
 | `tests/preset/cases/pier-capture-reasons-03.case.json` | CC0 1.0 | `ff1831c` | `76927498bc3026a42fc3e9641d8098b3c3d6f35f350d20f167ed121e7194ff0e` |
 | `tests/preset/cases/pier-capture-reasons-04.case.json` | CC0 1.0 | `ff1831c` | `7236f9c35b0dc41d07769a5eccd52976e7f515791adb0461fa58cc194ce25147` |
-| `tests/preset/cases/quay-capture-escapes-01.case.json` | CC0 1.0 | `ff1831c` | `8a0be7006489ad4ead1a81e66d3226fa27e0ee6f7ffc72103698f1c5e199f791` |
+| `tests/preset/cases/quay-capture-escapes-01.case.json` | CC0 1.0 | `f261c4d` | `239531ad7d0ae22940c326fe9fa71bb7ea5bfc26d2083a52881024965c18e5c4` |
 | `tests/preset/cases/quay-empty-sources.case.json` | CC0 1.0 | `ff1831c` | `ac0237d96bed6a5f50d7bebd81ef832ddbadfe88e047559c627faf6f33aa07f6` |
 | `tests/preset/cases/signpost-transforms.case.json` | CC0 1.0 | `ff1831c` | `5ba116effdb0f9455d4c933f5fe317b7157bb51677a9e85267b2810da802e1f9` |
-| `tests/preset/cases/tide-profiles-01.case.json` | CC0 1.0 | `ff1831c` | `81c42e0f2a7d655bfb0e9491ec9fff17fc10440061f9ec82d1f64a61d67f44ef` |
+| `tests/preset/cases/skiff-merge-null-01.case.json` | CC0 1.0 | `f261c4d` | `3a27704bfc0deaf6d96b02e30c2fec8fad2dc7b73701e12f2d58b8ff1b3dc5d7` |
+| `tests/preset/cases/slipway-display-01.case.json` | CC0 1.0 | `f261c4d` | `f9638395ea1929fa348d87f2482a70e9625d1d10681cd83ddb4c573d6d93d6e6` |
+| `tests/preset/cases/tally-multi-01.case.json` | CC0 1.0 | `f261c4d` | `1d604922c175a08b6ea6aab74a529f16af269f90b0b722d781c15500f8ce7388` |
+| `tests/preset/cases/tide-profiles-01.case.json` | CC0 1.0 | `f261c4d` | `eecc346d0467aebdf8f89832cbe63fa9a4df44124e60b6d8002338a8abfc19b6` |
 | `tests/preset/cases/tide-profiles-02.case.json` | CC0 1.0 | `ff1831c` | `33cd5959d946011cbd83fdab2cd743afd8102a4d681ff0dd4bac70b167169c9e` |
-| `tests/preset/cases/tide-profiles-03.case.json` | CC0 1.0 | `ff1831c` | `f424580b44d8d1d43a9c071ece8fd88eed3cc772744259da33179e4388870cac` |
-| `tests/preset/cases/tide-profiles-04.case.json` | CC0 1.0 | `ff1831c` | `02efe5624cf0ccb293985c804400756d48fc17fd160286a935ae20a94088aecf` |
-| `tests/preset/cases/tide-profiles-05.case.json` | CC0 1.0 | `ff1831c` | `3b99f9634469453dc9f67c517f23278432536ffb3d03745cd9662ad45433904d` |
+| `tests/preset/cases/tide-profiles-03.case.json` | CC0 1.0 | `f261c4d` | `d918608df23adb400742b64197197e5f13e850b747c2a486dc411f71541db958` |
+| `tests/preset/cases/tide-profiles-04.case.json` | CC0 1.0 | `f261c4d` | `d69dfcac142d13b7c9c9f557821c760f5ad6c352b643c23e1eabf9b52c4c1422` |
+| `tests/preset/cases/tide-profiles-05.case.json` | CC0 1.0 | `f261c4d` | `23a5dedd9f68e6d2f0b13a4a46a49c7361905a791fc64998e83263d929287cfa` |
 | `tests/preset/cases/tide-profiles-06.case.json` | CC0 1.0 | `ff1831c` | `e01d81139281b44e79d1e81fd4bb462c65895830da0117594c04733fb0d9b8dc` |
-| `tests/preset/cases/tide-profiles-07.case.json` | CC0 1.0 | `ff1831c` | `5b5eede86fd4d8de39027695ba7432bcaf64c5c92f2d89afa74a097e7e6aa34f` |
-| `tests/preset/cases/tide-profiles-08.case.json` | CC0 1.0 | `ff1831c` | `abc330a2497f36ce354d5f5d20382aed4b2dde93f13f689577bd96dd72aef64a` |
-| `tests/preset/cases/tide-profiles-09.case.json` | CC0 1.0 | `ff1831c` | `c4c82f567844aa37ed16779176405b8839d098040697a7bc869c310d5160e606` |
+| `tests/preset/cases/tide-profiles-07.case.json` | CC0 1.0 | `f261c4d` | `02236f33712bf4c7e3d678879e2418a7b8494297aebfdc9d86b4ebf123d3442d` |
+| `tests/preset/cases/tide-profiles-08.case.json` | CC0 1.0 | `f261c4d` | `e58a0b1e8bf5cd97b3ca29de0c0b8f20f58a2e9faa9b8df4d188313ef53c71ec` |
+| `tests/preset/cases/tide-profiles-09.case.json` | CC0 1.0 | `f261c4d` | `bbd15caf4d818d1aa3d93c03b9f05d6ca5ca34f094ea025eb65606c7e0389f03` |
 | `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `ff1831c` | `7ad77e5472f0213ae639bb8c2982d40354d9dd22c11502f470b247e66d9cc9de` |
 | `tests/preset/cases/toll-depth-blocks.case.json` | CC0 1.0 | `ff1831c` | `32230365416c52dead8490db4cf3d52f9c868a9d5ae556c200818c13cdacee13` |
 | `tests/preset/cases/toll-no-history.case.json` | CC0 1.0 | `ff1831c` | `82a30ee4c012c4f15e5c7502aad6994797a61e47bf6a824daa3c1ee7d611d2b6` |
-| `tests/preset/cases/wharf-lore-slots.case.json` | CC0 1.0 | `ff1831c` | `d6b61f6982a3024faa45fb81f675b6bfcb3d18f3106f760290600756d39216d3` |
-| `tests/preset/cases/wharf-note-off.case.json` | CC0 1.0 | `ff1831c` | `4b364f794b98a4b57a449037800ebd5fea4e877b2487d29a5c316e3a66fed19b` |
-| `tests/preset/logic-cases.json` | CC0 1.0 | `ff1831c` | `a35d78952e491f84b1229469c261d40a90eac2cfe33ebd6b678166441b297328` |
+| `tests/preset/cases/wharf-lore-slots.case.json` | CC0 1.0 | `f261c4d` | `925fdcd1a19f0691faa8df3ab28ea781f2bc6cac7d647529a3b83f6ab48f5597` |
+| `tests/preset/cases/wharf-note-off.case.json` | CC0 1.0 | `f261c4d` | `6efee52310095af0990b11d415b1439500fe467f91f815905adf0c8d62e86587` |
+| `tests/preset/logic-cases.json` | CC0 1.0 | `f261c4d` | `2f7935d3a9d5006c6a654907b99f6363721a8b0851aa551bb8040bb52bc1092b` |
 | `tests/preset/presets/beacon.json` | CC0 1.0 | `ff1831c` | `dced4a0524f5ac524b406a0cdfab1a47e93ec34f3a9e8f379632cff8aa60db1f` |
 | `tests/preset/presets/buoy.json` | CC0 1.0 | `ff1831c` | `df966201bab549e2557d3c401cdd32c36567eff780491a4f25b565345c04e606` |
 | `tests/preset/presets/ferry-options.json` | CC0 1.0 | `ff1831c` | `0334fdd3fe6e203505a46303455b2bd45b11923164cf4ccaba1fd228bac94170` |
@@ -205,6 +226,7 @@ src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 | `tests/preset/presets/ledger.json` | CC0 1.0 | `ff1831c` | `ad1ed6aac2a9df2795478a8de7f22347b00efcb0b4ceef5ef7a13383dbe8ae28` |
 | `tests/preset/presets/lighthouse-layout.json` | CC0 1.0 | `ff1831c` | `a01385cacd31a211c0e4ea529c045c174f5bc7dfc8e96f3955a2cb8a7c49cd7d` |
 | `tests/preset/presets/lock.json` | CC0 1.0 | `ff1831c` | `220d3253b2d41cd765ebf19c29fb97531579c47cd4be03c274b00d77ff02d45c` |
+| `tests/preset/presets/pennant.json` | CC0 1.0 | `f261c4d` | `75e256a7cc19bbccb5c1fbdf697a739b013636053cc3063164e00b2f6467ca02` |
 | `tests/preset/presets/pier.json` | CC0 1.0 | `ff1831c` | `97d24f83e3801fc79f3d547a682e2fa96f5e8c2e7ae5d073ef0de2381ba30f02` |
 | `tests/preset/presets/quay.json` | CC0 1.0 | `ff1831c` | `75a36a63e11781d8b6dd0f362659fe6e70a5940f74369ac7a34f823ce95e9314` |
 | `tests/preset/presets/signpost.json` | CC0 1.0 | `ff1831c` | `b0757c84def0f240ff05212dc06d7090a960674639129c28e27d38638b4ff7c7` |
@@ -222,7 +244,95 @@ None.
 From the rp-core root, with a MORS checkout that has the commits. This set was made with:
 
 ```sh
-bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ff1831ccde910f816dccdb04b6af3909b1f0ae6a
+bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ff1831ccde910f816dccdb04b6af3909b1f0ae6a \
+  --at tests/lore/README.md@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/books/bell-tower.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/books/tide-board.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/books/watch-house.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-bindings-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-boundary-cjk-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-boundary-cyrillic-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-boundary-latin-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-budget-book-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-budget-exempt-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-budget-exempt-02.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-budget-fraction-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-budget-merged-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-candidates-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-filter-order-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-greetings-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-group-multi-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-group-order-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-group-score-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-group-select-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-group-weight-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-names-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-namespace-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-outlet-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-prefix-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-probability-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-recursion-0-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-recursion-0-tags-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-recursion-2-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-recursion-unlimited-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-regex-count-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-retrieval-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-scan-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-scan-depth-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-secondary-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-duplicate-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-parent-cycle-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-regex-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-regex-02.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-unknown-parent-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-window-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-static-zero-weights-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-tags-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-timers-swipe-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-timers-swipe-02.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-unsupported-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/cases/lore-window-01.case.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/lore/roll-vectors.json@176f551e502362ddb979f6a80c75486e1f4d48fd \
+  --at tests/README.md@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/beacon-bool-fail-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/beacon-bool-fail-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/berth-depth-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/brine-dropped-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/buoy-portable-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/buoy-requires-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/buoy-requires-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/buoy-tags-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/buoy-tags-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/crane-override-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-invalid-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-invalid-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-invalid-03.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-03.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-04.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-05.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/gate-schema-06.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/jetty-anchor-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/jetty-anchor-02.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/ledger-continue-manual-04.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/ledger-continue-manual-05.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/pennant-hints-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/quay-capture-escapes-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/skiff-merge-null-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/slipway-display-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tally-multi-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-01.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-03.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-04.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-05.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-07.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-08.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/tide-profiles-09.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/wharf-lore-slots.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/cases/wharf-note-off.case.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/logic-cases.json@f261c4d905e26c08251b76b240c97359404783ed \
+  --at tests/preset/presets/pennant.json@f261c4d905e26c08251b76b240c97359404783ed
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 ```
 

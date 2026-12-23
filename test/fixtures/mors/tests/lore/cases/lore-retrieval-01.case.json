@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-retrieval-01",
-  "description": "§6.3 retrieval evidence as input. Evidence lists three entries of the archive: `wreck-of-the-heron` (retrieval true, no triggers), `old-charter` (retrieval true, but its window needs 10 messages; the count is 4) and `toll-rates` (retrieval absent, its key not in the chat). `lost-bell` accepts evidence but is not listed. Evidence candidates then go through steps 4-9 like any other. Open points touched: LS-76 (evidence for an entry without `retrieval: true`: the text routes only retrieval entries; any diagnostic is unspecified), LS-28 (not reached: no secondary), LS-22 (explicit message_count). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.3 retrieval evidence as input. Evidence lists three entries of the archive: `wreck-of-the-heron` (retrieval true, no triggers), `old-charter` (retrieval true, but its window needs 10 messages; the count is 4) and `toll-rates` (retrieval absent, its key not in the chat). `lost-bell` accepts evidence but is not listed. Evidence candidates then go through steps 4-9 like any other. Evidence that names an entry without `retrieval: true` is ignored, with no diagnostic (§6.3). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -103,13 +103,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions/0": "New spec problem `evidence via`: Trace 0.2 names the evidence route via `semantic` (Lore 6.3 calls it retrieval evidence)",
-    "/expect/decisions/1": "6.3: an evidence candidate goes through steps 4-9; LS-33/LS-34: the window filter is reported at eligibility with `window`",
-    "/expect/decisions/2": "LS-76: evidence makes only entries with retrieval: true candidates (6.3); naming another entry is ignored without a diagnostic",
-    "/expect/decisions/3": "LS-33: Lore steps are not mapped onto Trace stages; an entry that never becomes a candidate is reported at match with no_key_match",
-    "/expect/diagnostics": "LS-76: Lore defines no diagnostic for evidence naming a non-retrieval entry",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-zero-weights-01",
-  "description": "§3.1 `zero_weights`: both members of the group `crew` (default `select: weight`, both enabled) declare weight 0 and both are candidates; `cook` is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-45 (which entries the check invalidates, and whether it should be a warning), LS-5 (zero total at run time). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§3.1 `zero_weights`: both members of the group `crew` (default `select: weight`, both enabled) declare weight 0 and both are candidates; `cook` is the control. The book has no namespace, so the static check applies: every member of the group is invalid, with one `lore.invalid` (level error) each and an eligibility stop with reason `invalid`. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -56,12 +56,14 @@
       {
         "entry": "town/bosun",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid"
       },
       {
         "entry": "town/deckhand",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid"
       },
       {
         "entry": "town/cook",
@@ -76,21 +78,19 @@
     "diagnostics": [
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/bosun",
         "check": "zero_weights"
       },
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/deckhand",
         "check": "zero_weights"
       }
     ]
   },
   "readings": {
-    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
-    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/1": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry; LS-45: every member of the zero-weight group is invalid, ref = the member"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

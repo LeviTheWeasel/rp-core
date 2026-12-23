@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-secondary-01",
-  "description": "Step 4 secondary filter, the four logics, one passing and one failing entry each, all with primary key `quay` against one buffer (m2, m3) that holds `rope` and `tar` and lacks `anchor` and `sail`. `always-with-secondary` is an `always` entry with a secondary filter that would fail: s4 applies `secondary` to keyword and regex candidates only. Open points touched: LS-27 (the logics are named, not defined; the case uses the meaning every engine shares: and_any = at least one, and_all = every, not_any = none, not_all = not every), LS-28 (only for the `always` entry, which has no triggers). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 4 secondary filter, the four logics, one passing and one failing entry each, all with primary key `quay` against one buffer (m2, m3) that holds `rope` and `tar` and lacks `anchor` and `sail`. `always-with-secondary` is an `always` entry with a secondary filter that would fail: `secondary` removes a candidate only when every route that made it one was a keyword or regex match, so an `always` candidate skips it (step 4). A keyed entry that passed its filter is reported via `secondary`, and `matched_keys` lists its primary key only (§6.9). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -61,56 +61,89 @@
     "decisions": [
       {
         "entry": "town/and-any-pass",
-        "result": "delivered"
+        "result": "delivered",
+        "via": "secondary",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/and-any-fail",
         "result": "stopped",
         "stage": "match",
-        "reason": "secondary_logic"
+        "reason": "secondary_logic",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/and-all-pass",
-        "result": "delivered"
+        "result": "delivered",
+        "via": "secondary",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/and-all-fail",
         "result": "stopped",
         "stage": "match",
-        "reason": "secondary_logic"
+        "reason": "secondary_logic",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/not-any-pass",
-        "result": "delivered"
+        "result": "delivered",
+        "via": "secondary",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/not-any-fail",
         "result": "stopped",
         "stage": "match",
-        "reason": "secondary_logic"
+        "reason": "secondary_logic",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/not-all-pass",
-        "result": "delivered"
+        "result": "delivered",
+        "via": "secondary",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/not-all-fail",
         "result": "stopped",
         "stage": "match",
-        "reason": "secondary_logic"
+        "reason": "secondary_logic",
+        "matched_keys": [
+          "quay"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/always-with-secondary",
         "result": "delivered",
         "via": "constant",
-        "reading": "§6 step 4: secondary applies to keyword and regex candidates only; an always entry is neither (LS-28)"
+        "matched_keys": [],
+        "pass": 0
       }
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-27: and_any = at least one secondary key matches, and_all = every one, not_any = none, not_all = at least one does not; secondary keys matched like keyword keys against the same buffer. `via` and `matched_keys` are left out for the secondary entries: Trace 0.2 has both `key` and `secondary` vias and does not say which keys `matched_keys` lists when a secondary filter is involved",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

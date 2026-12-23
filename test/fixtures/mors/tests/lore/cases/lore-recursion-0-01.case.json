@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-recursion-0-01",
-  "description": "Step 7 with max_recursion 0 (text recursion off). `net-loft` matches the chat; its content contains the key of `tar-pot`, which is absent from the chat. The book lists `lore` in `sources`, so the case does not depend on whether the lore buffer must be listed (LS-18). Open points touched: LS-18 (sidestepped), LS-15 (one book, no per-entry override). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 7 with max_recursion 0 (text recursion off). `net-loft` matches the chat; its content contains the key of `tar-pot`, which is absent from the chat. The book lists `lore` in `sources`, which is accepted and has no effect (step 1). `tar-pot` would become a candidate in pass 1, which `max_recursion: 0` does not allow: it stops at match with `recursion_limit`, `pass` 1, and no pass after pass 0 runs. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -72,11 +72,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/1": "LS-33/LS-15: `tar` occurs only in net-loft's content; max_recursion 0 runs no recursion pass, reported like a limit stop (Trace recursion_limit, `pass` = the pass that would have run). Alternative: match/no_key_match",
-    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/passes": "max_recursion 0 turns recursion off (step 7 '0 turns recursion off'): only the direct scan runs"
   }
 }

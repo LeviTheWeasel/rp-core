@@ -1,0 +1,206 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "slipway-display-01",
+  "description": "§10.3: a `find` made only of tags (output and comment tags, nothing else) whose output tags all give \"\" does nothing for that message; a `find` with other text next to the same empty tag runs as usual.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.slipway-display",
+      "name": "Slipway display (conformance fixture)",
+      "description": "Display transforms whose find interpolates a chat variable that is empty. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "name",
+          "scope": "chat",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The slipway."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "hide",
+          "find": "{{ chat.name }}",
+          "flags": "g",
+          "replace": "[x]",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        },
+        {
+          "id": "oar",
+          "find": "o{{ chat.name }}",
+          "flags": "g",
+          "replace": "0",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        },
+        {
+          "id": "hush",
+          "find": "{{ chat.name }}{{// the deckhand's name }}",
+          "flags": "g",
+          "replace": "[y]",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "display"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Row on.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The slipway."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "diagnostics": [],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {
+        "name": ""
+      },
+      "picks": {}
+    },
+    "stored": "Row on.",
+    "display": "R0w 0n."
+  }
+}

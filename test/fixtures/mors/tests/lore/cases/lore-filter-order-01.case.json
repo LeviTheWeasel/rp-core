@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-filter-order-01",
-  "description": "Step 4 filter order (secondary -> window -> greetings -> cooldown): an entry failing several filters is removed by the first. m2 is the only earlier generation and activated the three `lantern` entries (at that generation the buffer m0, m1 held `lantern` and `anchor`, and the count was 2); now the buffer m2, m3 holds `lantern` but not `anchor` and the count is 4. `secondary-then-cooldown` fails secondary and is in cooldown; `window-then-greetings` (always, never fired) fails window and greetings; `window-then-cooldown` fails window (max 3) and is in cooldown; `cooldown-only` is the control. Timer history has one generation, which sidesteps LS-64. Open points touched: LS-33 (which stop and which Trace stage is reported for an entry failing several filters; the text says only that failing one removes the candidate), LS-22 (explicit message_count). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 4 filter order (secondary -> window -> greetings -> cooldown): an entry failing several filters is removed by the first. m2 is the only earlier generation and activated the three `lantern` entries (at that generation the buffer m0, m1 held `lantern` and `anchor`, and the count was 2); now the buffer m2, m3 holds `lantern` but not `anchor` and the count is 4. `secondary-then-cooldown` fails secondary and is in cooldown; `window-then-greetings` (always, never fired) fails window and greetings; `window-then-cooldown` fails window (max 3) and is in cooldown; `cooldown-only` is the control. An entry is reported at the filter that removed it, with the Trace stage of that reason (§6.9). Timer history has one generation. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -63,8 +63,7 @@
         "entry": "town/secondary-then-cooldown",
         "result": "stopped",
         "stage": "match",
-        "reason": "secondary_logic",
-        "reading": "LS-33: reported at the first step-4 filter that removed it, with the Trace 0.2 stage that carries that reason"
+        "reason": "secondary_logic"
       },
       {
         "entry": "town/window-then-greetings",
@@ -73,8 +72,7 @@
         "reason": "window",
         "requires": [
           "reason.window"
-        ],
-        "reading": "LS-33: reported at the first step-4 filter that removed it, with the Trace 0.2 stage that carries that reason"
+        ]
       },
       {
         "entry": "town/window-then-cooldown",
@@ -83,8 +81,7 @@
         "reason": "window",
         "requires": [
           "reason.window"
-        ],
-        "reading": "LS-33: reported at the first step-4 filter that removed it, with the Trace 0.2 stage that carries that reason"
+        ]
       },
       {
         "entry": "town/cooldown-only",
@@ -95,9 +92,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-33: an entry failing several step-4 filters is reported at the first filter that removed it, with the Trace 0.2 stage that carries that reason (secondary_logic at match even though window/greeting/cooldown are eligibility reasons); LS-34: `window`, not `delay`; LS-22 sidestepped (message_count given). One-generation history keeps LS-64 out",
-    "/expect/passes": "nothing is activated, so step 7 has no emits and no lore buffer and no recursion pass can run under any reading of LS-15 (a pass after an activating pass, or a pass only for new candidates)"
   }
 }

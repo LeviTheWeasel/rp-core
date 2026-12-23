@@ -150,6 +150,7 @@
       {
         "code": "preset.invalid",
         "level": "error",
+        "path": "/groups/1/id",
         "data": {
           "check": "duplicate_group"
         }
@@ -157,6 +158,7 @@
       {
         "code": "preset.invalid",
         "level": "error",
+        "path": "/variables/1/name",
         "data": {
           "check": "duplicate_variable"
         }
@@ -165,6 +167,7 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "main",
+        "path": "/blocks/2/id",
         "data": {
           "check": "duplicate_id"
         }
@@ -173,6 +176,7 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "note",
+        "path": "/blocks/3/group",
         "data": {
           "check": "unknown_group"
         }
@@ -194,8 +198,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: one preset.invalid per violation. `path` is listed only where the text fixes it (§12: a reserved name is reported 'at the member's path'); for a duplicate the text does not say which of the two items it names, nor for the undeclared group whether it names the block or its `group` member."
   }
 }

@@ -36,8 +36,13 @@ describe('Lore schema copy', () => {
 });
 
 describe('vendored books', () => {
-  // Every vendored book is schema-valid; only the static-* books carry findings, and exactly the ones they are for.
+  // Every vendored book is schema-valid; only the static-* books and the three revision 2 books (MORS tests-rev4
+  // 176f551) carry findings, and exactly the ones they are for. watch-house gives one group_select per member whose
+  // select differs from the effective one (reading R4-9; lore-group-select-01 lists the one item without a ref).
   const expected: Record<string, string[]> = {
+    'bell-tower.json': ['lore.invalid error regex_pattern b/bell-over', 'lore.invalid error regex_pattern b/bell-wrap', 'lore.invalid error regex_pattern b/bell-hush'],
+    'tide-board.json': ['lore.invalid error regex_pattern b/high-board', 'lore.invalid error regex_pattern b/spring-board'],
+    'watch-house.json': ['lore.lint warning group_select b/bell-watch'],
     'static-duplicate.json': ['lore.invalid error duplicate_id b/lamp-post', 'lore.invalid error duplicate_id b/lamp-post'],
     'static-parent-cycle.json': ['lore.lint warning parent_cycle b/north-pier', 'lore.lint warning parent_cycle b/south-pier'],
     'static-regex.json': ['lore.invalid error regex_pattern b/old-mill', 'lore.invalid error regex_pattern b/broken-lamp', 'lore.invalid error regex_pattern b/gull-echo'],

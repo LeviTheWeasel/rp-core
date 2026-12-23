@@ -1,0 +1,71 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.pennant-hints",
+  "name": "Pennant hints (conformance fixture)",
+  "description": "Hints only: logit bias as text, a reasoning level and delivery hints; a trim list with an empty string. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "flags",
+      "content": "Flags up."
+    },
+    {
+      "id": "wind",
+      "content": "Wind from the west."
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    }
+  ],
+  "transforms": [
+    {
+      "id": "brackets",
+      "find": "\\([a-z]{1,20}\\)",
+      "flags": "g",
+      "replace": "[$0]",
+      "trim": [
+        "",
+        "(",
+        ")"
+      ],
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ]
+    }
+  ],
+  "sampling": {
+    "reasoning_effort": "auto",
+    "bias": [
+      {
+        "text": " storm",
+        "value": -100
+      },
+      {
+        "text": "calm",
+        "value": 100
+      }
+    ]
+  },
+  "delivery": {
+    "merge_system_messages": true,
+    "names_field": true
+  }
+}

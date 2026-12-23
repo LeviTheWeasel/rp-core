@@ -3,8 +3,8 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (MORS main ff1831c, see test/fixtures/mors/VENDOR.md; the cases are unchanged
-// since ca59428, the specs are Lore 0.1 revision 2 and Trace 0.2 revision 2).
+// vendored test/fixtures/mors/tests/lore (the Lore 0.1 revision 2 fixtures of MORS tests-rev4 176f551 over main
+// ff1831c, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 2 and Trace 0.2 revision 2).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
@@ -16,7 +16,7 @@
 //   (with its Annex A row as Lore 0.1 revision 2 words it, or that there is none), or a portable feature rp-core does
 //   not implement.
 //   Portable cases run the Lore static checks first (src/mors/lore/check.ts; Lore 0.1 revision 2), so the static
-//   cases run; the two parent cases still differ only because the vendored fixtures predate revision 2 (LS-46).
+//   cases run, the revision 2 parent cases (broken parents as lore.lint, LS-46) included.
 //   As with KNOWN_STALE elsewhere, every KNOWN pointer must still differ and every UNSUPPORTED case must still be
 //   unsupported, so drift is noticed.
 
@@ -61,8 +61,7 @@ const KNOWN: Known[] = [
   ...known('lore-recursion-0-01', ['/expect/decisions/1/reason', '/expect/decisions/1/pass'], 'ST-mode reporting: with recursion off the lore buffer is never scanned, so the entry stops at match/no_key_match at pass 0 (case: recursion_limit at the pass that would have run, LS-33)'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'rp-core difference: the engine stops after 3 recursion loops (deviation G-5, rp-core\'s own: Annex A "Recursion limit" maps "unlimited" to SillyTavern\'s 0 = no limit), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in reverse activation order (Annex A "Ties in insertion"), not by id'),
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, which for one book in one pass is reverse book order (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
-  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/result', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1', '/expect/diagnostics'], 'stale fixture: the vendored case predates Lore 0.1 revision 2, where a parent cycle is a lore.lint warning and the entries stay valid (§3.1, LS-46); rp-core follows the revision (both piers delivered, two parent_cycle lints). Even then by_slot differs: equal-order ties come out in reverse activation order (Annex A "Ties in insertion")'),
-  ...known('lore-static-unknown-parent-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/diagnostics/0', '/expect/diagnostics'], 'stale fixture: the vendored case predates Lore 0.1 revision 2, where an unknown parent is a lore.lint warning and the entry stays valid (§3.1, LS-46); rp-core follows the revision (salt-cellar delivered, one unknown_parent lint)'),
+  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so south-pier comes before north-pier (Annex A "Ties in insertion"; portable §5: order, rank, id). The parent_cycle lints and both delivered piers match the case (Lore 0.1 revision 2, §3.1)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4; Annex A "Timers"; Trace §1), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
   ...known('lore-timers-swipe-02', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u'], 'not implemented: §6.7 addressed rolls; the engine\'s own RNG gives ferry u 0.5009681005, which drops it'),
 ];
@@ -80,6 +79,9 @@ const UNSUPPORTED: Record<string, string[]> = {
   'lore-group-multi-01': ['group select "order"'],
   'lore-group-order-01': ['group select "order"'],
   'lore-group-score-01': ['group select "score"'],
+  // The effective select of `watch` is its first member's, `order` (§6 step 6, reading R4-8), which the engine lacks;
+  // the group_select lint itself is checked in check.test.ts against the case's book.
+  'lore-group-select-01': ['group select "order"'],
   'lore-namespace-01': ['tag triggers', 'emits (tag chaining)'],
   'lore-prefix-01': ['prefix keys (Lore §6.1)'],
   'lore-recursion-0-tags-01': ['tag triggers', 'emits (tag chaining)'],

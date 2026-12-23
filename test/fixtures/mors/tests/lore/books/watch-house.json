@@ -1,0 +1,83 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Watch house",
+    "description": "A local group whose members disagree on select, for lore-group-select-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "anchor-watch",
+      "content": "The anchor watch keeps the night log.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "anchor"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 50
+    },
+    {
+      "id": "bell-watch",
+      "content": "The bell watch rings the hours.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "weight",
+          "weight": 1
+        }
+      },
+      "order": 10
+    },
+    {
+      "id": "crow-watch",
+      "content": "The crow watch sits in the mast top.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "watch"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "order",
+          "weight": 1
+        }
+      },
+      "order": 30
+    }
+  ]
+}

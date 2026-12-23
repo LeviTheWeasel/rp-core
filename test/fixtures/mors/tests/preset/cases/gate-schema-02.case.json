@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "gate-schema-02",
-  "description": "A document that is not a MORS preset (another `format`): preset.invalid with check `schema` (a reading).",
+  "description": "A document that is not a MORS preset (another `format`): preset.invalid with check `schema`.",
   "preset": {
     "inline": {
       "format": "example.harbour-chart",
@@ -90,8 +90,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: a document whose `format` is not `mors.preset` fails the schema (check `schema`); as in gate-schema-01, it is refused as a whole and the case lists one item for the one violation."
   }
 }

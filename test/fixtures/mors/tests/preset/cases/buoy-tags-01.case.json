@@ -273,12 +273,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: whether a tag stands where an atom may (§10.3) is judged by the syntax rules of the `u` flag (as §10.4), so `\\x`, `\\c` and `\\u00` followed by a tag are incomplete escapes, not identity escapes of Annex B: after `(?<=` and before a quantifier a tag stands where an atom may; inside a class, a group name, a `\\k<…>` name, quantifier braces or an escape it does not. A comment tag counts like any other tag, so inside a class it is misplaced. logic.parse points at the misplaced tag's `{{`. Each misplaced tag here stands in a class, and the pattern is portable once the tag is replaced by a single literal character (comment tags by nothing, §10.4), so no transform.not_portable is expected whether or not an invalid transform is checked for portability.",
-    "/expect/diagnostics/2": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/3": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/4": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
-    "/expect/diagnostics/5": "Reading: an unterminated `{{` is reported at the `{{`, as the Logic row parse.unclosed_tag (the end-of-input rule of §14 would point just after the last character)."
   }
 }

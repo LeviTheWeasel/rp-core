@@ -197,8 +197,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/3": "Reading: `knots` declares no default and its implicit default (the minimum 1.5) is not an integer although `integer` is set (§4 'MUST declare default'); §14 has no check name for exactly this, read as option_default. The range [1.5, 3] holds integers, so there is no number_range."
   }
 }

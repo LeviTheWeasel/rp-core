@@ -1,0 +1,222 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "skiff-merge-null-01",
+  "description": "§9.4: `merge` treats `null` on either side as {}, so a `null` source changes nothing and the operation does not fail. The variable holds a map (its default), so only the source is null.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.skiff-merge-null",
+      "name": "Skiff merge null (conformance fixture)",
+      "description": "A capture that merges a JSON value, which may be null, into a map. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "chart",
+          "scope": "chat",
+          "type": "map",
+          "default": {
+            "reef": "north"
+          }
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Reef: {{ chat.chart.reef }}"
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "chart",
+          "pattern": "<chart>(null|\\{[^<>\\n]{1,80}\\})</chart>",
+          "strip": true,
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.chart",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The skiff noses out past the reef. <chart>null</chart>",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "chart": {
+          "reef": "north"
+        }
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Reef: north"
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "captures": [
+      {
+        "id": "chart",
+        "ran": true,
+        "matches": [
+          "<chart>null</chart>"
+        ],
+        "ranges": [
+          [
+            35,
+            54
+          ]
+        ],
+        "ops": [
+          {
+            "op": "merge",
+            "var": "chat.chart",
+            "value": null
+          }
+        ]
+      }
+    ],
+    "diagnostics": [],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "merge",
+          "var": "chat.chart",
+          "value": null
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "chart": {
+          "reef": "north"
+        }
+      },
+      "picks": {}
+    },
+    "stored": "The skiff noses out past the reef.",
+    "display": "The skiff noses out past the reef."
+  }
+}

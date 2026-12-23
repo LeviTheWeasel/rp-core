@@ -103,7 +103,8 @@
       "capture_error": {
         "capture": "signal",
         "match": 1,
-        "op": 0
+        "op": 0,
+        "reason": "not_bool"
       }
     },
     "state_after": {
@@ -123,13 +124,10 @@
         "data": {
           "capture": "signal",
           "match": 1,
-          "op": 0
+          "op": 0,
+          "reason": "not_bool"
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/commit": "Reading: §9.4 step 3 names no `reason` for a failed `as: \"bool\"`, so `reason` is left out here and in the diagnostic's `data`, and `capture_error` is compared on the members it lists.",
-    "/expect/diagnostics/0": "Reading: §9.4 step 3 names no `reason` for a failed `as: \"bool\"`, so `reason` is left out here and in the diagnostic's `data`, and `capture_error` is compared on the members it lists."
   }
 }

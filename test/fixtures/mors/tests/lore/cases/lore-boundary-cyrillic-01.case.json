@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-boundary-cyrillic-01",
-  "description": "§6.1 with Cyrillic text. Buffer (m2, m3): `мост` only inside `мостовой`; `мельница` followed by a comma; `Маяк` capitalised against the lowercase key `маяк` (case folding) and against a case_sensitive copy; `мир` only inside `мирный`; the key `берёза` written with precomposed U+0451 against `берёза` written in the chat as U+0435 + U+0308 (NFC makes them equal); `причал` as a prefix key against `причала`. Each key occurs once. Open points touched: LS-36 only nominally (simple and full case folding agree for these letters). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.1 with Cyrillic text. Buffer (m2, m3): `мост` only inside `мостовой`; `мельница` followed by a comma; `Маяк` capitalised against the lowercase key `маяк` (case folding) and against a case_sensitive copy; `мир` only inside `мирный`; the key `берёза` written with precomposed U+0451 against `берёза` written in the chat as U+0435 + U+0308 (NFC makes them equal); `причал` as a prefix key against `причала`. Each key occurs once. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -111,9 +111,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-36 only nominally: simple and full case folding agree for these letters; matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form), as in lore-prefix-01: `маяк` (matched by `Маяк`) and the precomposed `берёза` (matched by the decomposed chat form after NFC)",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-budget-merged-01",
-  "description": "Step 8 per-book budget first, then the merged budget of the run (tokens 100, max_entries 3) across two books, with the portable sort (always, priority descending, order ascending, rank, id) and skip and continue. Fixed costs. Book `char` (tokens 60) holds an `always` entry (50) and an entry (30) that its own budget cuts; the chat book has no budget. The costs were chosen so that the entry cut by its book's budget would not fit the merged room either at its place in the walk, which sidesteps LS-57 (whether the merged walk sees entries already cut by their book). No cost equals the room left (LS-61). Open points touched: LS-57 (sidestepped), LS-61 (reason name for a max_entries cut), LS-68 (no rank tie is needed). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 8 per-book budget first, then the merged budget of the run (tokens 100, max_entries 3) across two books, with the portable sort (always, priority descending, order ascending, rank, id) and skip and continue. Fixed costs. Book `char` (tokens 60) holds an `always` entry (50) and an entry (30) that its own budget cuts; the chat book has no budget. The costs were chosen so that the entry cut by its book's budget would not fit the merged room either at its place in the walk (step 8 walks only the entries that passed their book's budget against the merged one; an entry is cut at most once). No cost equals the room left; a max_entries cut is a `budget_cut`. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -139,11 +139,5 @@
     "passes": 1,
     "budget_used": 90,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/by_slot/after_character": "LS-68: lower rank is placed first (section 5 'then binding rank'); the explicit ranks also follow the default kind order of 6.5",
-    "/expect/decisions/1": "LS-57 sidestepped: cut by its book budget (room 10 of 60); the merged room at its place would also be 10",
-    "/expect/decisions/5": "LS-61: a max_entries cut is reported as budget_cut and the walk continues (step 8 'skipped (budget_cut) and the walk continues'); cost.left is the token room when the entry was tried",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

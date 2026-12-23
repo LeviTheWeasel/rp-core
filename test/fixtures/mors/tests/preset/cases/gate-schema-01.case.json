@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "gate-schema-01",
-  "description": "§9.4: `as` is not allowed on `append` (schema). A schema violation is preset.invalid with check `schema`; the file is refused as a whole (a reading).",
+  "description": "§9.4: `as` is not allowed on `append` (schema). A schema violation is preset.invalid with check `schema`; the file is refused as a whole.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -140,8 +140,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: a file that fails the schema is refused as a whole, so no other check runs and nothing is assembled. The text does not say how many diagnostics one schema violation gives (validators differ), so the case lists one item for the one violation and, as tests/FORMAT.md proposes, further `schema` diagnostics of the refused file are not extra."
   }
 }

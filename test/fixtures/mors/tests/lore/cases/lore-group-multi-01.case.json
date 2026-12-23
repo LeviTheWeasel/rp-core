@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-multi-01",
-  "description": "Step 6 with an entry in two groups: `captain` is in `harbour-watch` and `night-watch`; `cadet` only in `harbour-watch`; `sentry` only in `night-watch`; all `select: order`, so no roll is involved. Groups are resolved in (namespace, name) code-point order (`harbour-watch` before `night-watch`, one book, no namespace), and an entry that wins one group is removed from the others. Open points touched: LS-2 only nominally (both groups belong to the same book, so any scope reading orders them by name), LS-13 (not reached: the entry in two groups wins the first). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 6 with an entry in two groups: `captain` is in `harbour-watch` and `night-watch`; `cadet` only in `harbour-watch`; `sentry` only in `night-watch`; all `select: order`, so no roll is drawn. Groups are resolved in name order (code points) within each scope; the book has no namespace, so both are local groups of binding `town` and `harbour-watch` comes first. An entry that wins a group leaves the groups not yet resolved: `captain` wins `harbour-watch` (order 50 over 10) and leaves `night-watch`, where `sentry` is the only member left and wins. Nothing is drawn at either group's `lgroup` address. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -62,7 +62,8 @@
         "via": "key",
         "matched_keys": [
           "watch"
-        ]
+        ],
+        "pass": 0
       },
       {
         "entry": "town/cadet",
@@ -73,7 +74,11 @@
         "group": {
           "name": "harbour-watch",
           "winner": "town/captain"
-        }
+        },
+        "matched_keys": [
+          "watch"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/sentry",
@@ -81,14 +86,15 @@
         "via": "key",
         "matched_keys": [
           "watch"
-        ]
+        ],
+        "pass": 0
       }
     ],
     "rolls": [
       {
         "address": [
-          "group",
-          "",
+          "lgroup",
+          "town",
           "harbour-watch",
           "0"
         ],
@@ -96,8 +102,8 @@
       },
       {
         "address": [
-          "group",
-          "",
+          "lgroup",
+          "town",
           "night-watch",
           "0"
         ],
@@ -107,9 +113,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
-    "/expect/by_slot/after_character": "§5: order ascending, sentry (20) before captain (50)",
-    "/expect/decisions": "§6 step 6: groups resolved in (namespace, name) code-point order, harbour-watch before night-watch (one book, so LS-2 does not change the order); captain wins harbour-watch (order 50 > 10) and is removed from night-watch, where sentry is the only member left; LS-13 not reached; Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`",
-    "/expect/rolls": "`select: order` draws nothing; the addresses are written with the empty namespace (LS-2) and pass 0 (LS-1), but no address of these groups may be drawn under any reading"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

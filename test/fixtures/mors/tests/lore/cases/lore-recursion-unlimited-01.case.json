@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-recursion-unlimited-01",
-  "description": "Step 7 with max_recursion \"unlimited\": a text chain lighthouse -> keeper -> logbook -> storm -> wreck -> salvage needs five recursion passes (more than the default 3). `quiet-note` matches the chat but has can_trigger false, so its mention of `smuggler` must not wake `smuggler`. `pilot` has triggerable_by_lore false and its key `keeper` occurs first in the content of `lighthouse` (not in the chat). Each chain key appears first in the content of the entry before it (and otherwise only in its own entry's content or in entries that cannot trigger); `lighthouse` is the key of two entries, both matched by the chat. `lore` is listed in `sources`. Open points touched: LS-18 (sidestepped), LS-19 (sidestepped as above), LS-1 (pass numbering). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 7 with max_recursion \"unlimited\": a text chain lighthouse -> keeper -> logbook -> storm -> wreck -> salvage needs five recursion passes (more than the default 3). `quiet-note` matches the chat but has can_trigger false, so its mention of `smuggler` must not wake `smuggler`. `pilot` has triggerable_by_lore false and its key `keeper` occurs first in the content of `lighthouse` (not in the chat). Each chain key appears first in the content of the entry before it (and otherwise only in its own entry's content or in entries that cannot trigger); `lighthouse` is the key of two entries, both matched by the chat. `lore` is listed in `sources`. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -139,15 +139,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/1/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/3/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/4/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/5/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/6/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/7": "`smuggler` occurs only in quiet-note's content, which has can_trigger false and is not in the lore buffer; LS-33 for the reason",
-    "/expect/decisions/8": "LS-33: key `keeper` occurs only in the lore buffer and pilot has triggerable_by_lore false: Trace exclude_recursion (alternative: no_key_match)",
-    "/expect/passes": "Pass count (new spec problem `pass count`): a recursion pass runs after every pass that activated an entry, while max_recursion allows, and counts even when it wakes nothing. Deciding text: Trace 0.2 'passes counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included)' and Lore step 7 'unlimited: until a pass adds nothing'. Chain passes 0-5, pass 6 adds nothing and ends the loop -> 7. Other reading (a pass runs only when step 7 yields new candidates): 6"
+    "/expect/passes": "Lore §6 step 7: after a pass that activated an entry, another pass runs \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and it counts even when it activates nothing. The chain fills passes 0-5; after pass 5 `smuggler` has not been a candidate and `unlimited` allows pass 6, which activates nothing; no pass follows it: 7"
   }
 }

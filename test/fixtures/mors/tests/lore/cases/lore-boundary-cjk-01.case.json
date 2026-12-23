@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-boundary-cjk-01",
-  "description": "§6.1 scripts without spaces. Buffer (m2, m3): the Han key `灯台` between Hiragana `の` and `は`; the Han key `港` after the space of the name prefix and before Hiragana `の`; the Latin key `lighthouse` between Han letters (neighbours from Han never block); the Latin key `beacon` followed by Latin `s` and then Han (the `s` blocks); the Latin key `ferry` followed by Lao `ເ` (Lao never blocks). Each key occurs once. CJK keys have no Latin or digit neighbour, which keeps LS-37 (Script vs Script_Extensions, Unicode version) out of the case. Open points touched: LS-37 nominally (every neighbour used has the same Script and Script_Extensions). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.1 scripts without spaces. Buffer (m2, m3): the Han key `灯台` between Hiragana `の` and `は`; the Han key `港` after the space of the name prefix and before Hiragana `の`; the Latin key `lighthouse` between Han letters (neighbours from Han never block); the Latin key `beacon` followed by Latin `s` and then Han (the `s` blocks); the Latin key `ferry` followed by Lao `ເ` (Lao never blocks). Each key occurs once. CJK keys have no Latin or digit neighbour, and every neighbour used has the same Script and Script_Extensions. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -99,9 +99,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-37 only nominally: every neighbour used has the same Script and Script_Extensions; matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form), as in lore-prefix-01; here every key occurs in the buffer exactly as written, so the choice changes nothing",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

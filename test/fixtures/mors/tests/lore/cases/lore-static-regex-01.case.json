@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-regex-01",
-  "description": "§3.1 `regex_pattern` with §6.2: `old-mill` uses lookbehind, `broken-lamp` does not compile (unbalanced parenthesis), `gull-echo` uses a backreference; each of these is the entry's only trigger, so the case does not depend on whether an invalid trigger invalidates the whole entry (§3.1) or only itself (§6.2), LS-31. The text of the buffer would match each pattern under a permissive regex engine. `ferry-times` is an allowed pattern with flag `i` and is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-31 (sidestepped). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§3.1 `regex_pattern` with §6.2: `old-mill` uses lookbehind, `broken-lamp` does not compile (unbalanced parenthesis), `gull-echo` uses a backreference; each of these is the entry's only trigger. A pattern outside the rules makes its entry invalid, never activated: the decision is an eligibility stop with reason `invalid`, and `regex_errors` lists the failing pattern as written. The text of the buffer would match each pattern under a permissive regex engine. `ferry-times` is an allowed pattern with flag `i` and is the control. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -56,17 +56,29 @@
       {
         "entry": "town/old-mill",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "(?<=old )mill"
+        ]
       },
       {
         "entry": "town/broken-lamp",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "lamp("
+        ]
       },
       {
         "entry": "town/gull-echo",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "(gull)\\s\\1"
+        ]
       },
       {
         "entry": "town/ferry-times",
@@ -75,34 +87,34 @@
         "pass": 0,
         "requires": [
           "via.regex"
+        ],
+        "matched_keys": [
+          "ferr(y|ies)"
         ]
       }
     ],
     "diagnostics": [
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/old-mill",
         "check": "regex_pattern"
       },
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/broken-lamp",
         "check": "regex_pattern"
       },
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/gull-echo",
         "check": "regex_pattern"
       }
     ]
   },
   "readings": {
-    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
-    "/expect/decisions/0": "LS-31: 3.1 makes the entry with the invalid trigger invalid and skipped (6.2 alone would only leave the trigger unevaluated); LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/1": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/2": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/3/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/3/via": "Trace 0.2: a regex key match SHOULD be reported as `regex`",
-    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

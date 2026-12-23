@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-duplicate-01",
-  "description": "§3.1 `duplicate_id`: two entries share the id `lamp-post`, both keyed on a word in the buffer; `quay-steps` is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also LS-44 (which of the duplicates is invalid: array order has no meaning, so the reading 'every entry sharing the id' is the likely one) and LS-83 (the ref `town/lamp-post` names two entries). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§3.1 `duplicate_id`: two entries share the id `lamp-post`, both keyed on a word in the buffer; `quay-steps` is the control. Every entry that shares the id is invalid: the engine skips both, reports one `lore.invalid` (level error) per invalid entry and check, and uses the rest of the book. Both invalid entries are named by the one ref `town/lamp-post` (FORMAT Refs), so the expected decision is compared against each and the two diagnostics carry the same ref. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -56,7 +56,8 @@
       {
         "entry": "town/lamp-post",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid"
       },
       {
         "entry": "town/quay-steps",
@@ -64,26 +65,24 @@
         "via": "key",
         "matched_keys": [
           "quay"
-        ]
+        ],
+        "pass": 0
       }
     ],
     "passes": 1,
     "diagnostics": [
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/lamp-post",
         "check": "duplicate_id"
       },
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/lamp-post",
         "check": "duplicate_id"
       }
     ]
-  },
-  "readings": {
-    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry; LS-44: array order has no meaning, so every entry sharing the duplicated id is invalid (two diagnostics with the same ref; LS-83: the ref names both)",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

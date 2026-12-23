@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-greetings-01",
-  "description": "Step 4 greetings filter with selected greeting 1 (m0 is that alternate greeting). Entries list [1], [0, 2], [1, 2], and a `triggered` entry whose key is present lists [0]. Open points touched: LS-32 (index meaning and the no-greeting case; the case selects a greeting and compares indices only). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 4 greetings filter with selected greeting 1 (m0 is that alternate greeting). Entries list [1], [0, 2], [1, 2], and a `triggered` entry whose key is present lists [0]. Greeting 0 is the card's first message; 1 and up are its alternate greetings in order (step 4). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -82,15 +82,10 @@
         "reason": "greeting",
         "requires": [
           "reason.greeting"
-        ],
-        "reading": "LS-33: 'gulls' matches (m2), so it is a candidate and is removed by the greetings filter; reported with the Trace reason `greeting` (eligibility)"
+        ]
       }
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-32 sidestepped: a greeting is selected and only indices are compared",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

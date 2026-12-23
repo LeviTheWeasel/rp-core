@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-prefix-01",
-  "description": "§6.1 prefix keys and per-key options. Buffer (m2, m3): `Ropewalk` (capitalised), `windmill`, lowercase `gull`. `rope-prefix` (prefix) vs `rope-plain` (whole word) on `Ropewalk`; `mill-prefix` (prefix: boundary needed at the start) on `windmill` only; `mill-loose` (whole_words false) on `windmill`; `gull-exact-case` (case_sensitive `Gull`) and `gull-any-case` (`GULL`, default case-insensitive) on `gull`. Each key occurs once. Open points touched: none known (ASCII only, so LS-36 folding questions do not arise). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.1 prefix keys and per-key options. Buffer (m2, m3): `Ropewalk` (capitalised), `windmill`, lowercase `gull`. `rope-prefix` (prefix) vs `rope-plain` (whole word) on `Ropewalk`; `mill-prefix` (prefix: boundary needed at the start) on `windmill` only; `mill-loose` (whole_words false) on `windmill`; `gull-exact-case` (case_sensitive `Gull`) and `gull-any-case` (`GULL`, default case-insensitive) on `gull`. Each key occurs once. ASCII only. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -97,14 +97,10 @@
         "via": "key",
         "matched_keys": [
           "GULL"
-        ],
-        "reading": "matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form)"
+        ]
       }
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

@@ -1,0 +1,65 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Tide board",
+    "description": "Regex triggers with repeated flags, for lore-static-regex-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "high-board",
+      "content": "High water is chalked on the board outside the harbour office.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "high tide",
+            "flags": "ii"
+          }
+        ]
+      },
+      "order": 10
+    },
+    {
+      "id": "low-board",
+      "content": "At low water the old slipway is bare.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "low tide",
+            "flags": "i"
+          }
+        ]
+      },
+      "order": 20
+    },
+    {
+      "id": "spring-board",
+      "content": "The harbourmaster posts the spring and neap tables each month.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "spring tide",
+            "flags": "i"
+          },
+          {
+            "type": "regex",
+            "pattern": "neap tide",
+            "flags": "uu"
+          }
+        ]
+      },
+      "order": 30
+    }
+  ]
+}

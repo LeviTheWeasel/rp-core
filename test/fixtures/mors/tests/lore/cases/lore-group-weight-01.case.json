@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-weight-01",
-  "description": "Step 6 `select: weight` (default) with the weighted choice of §6.7. The group `lookout` spans two books that share `book.namespace` \"brindle\": quay/gull-watch (50), light/keeper (30), light/lens (20); members are taken in (binding rank, id) order. A third book without namespace has its own local group `lookout` with one member (inn/tap-room): §6.6 keeps it apart from the shared group. Seed 221 was chosen so that the shared group's winner is the same whether the direct scan is pass 0 or pass 1. Open points touched: LS-1 (pass in the group address; roll value only), LS-68 (rank direction: the case gives ranks that also follow the default kind order, lower first), LS-2 (address and resolution order of the inn's local group; one member, so no effect on its winner), LS-5 (roll for a one-survivor group). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 6 `select: weight` (default) with the weighted choice of §6.7. The group `lookout` spans two books that share `book.namespace` \"brindle\": quay/gull-watch (50), light/keeper (30), light/lens (20); members are taken in (binding rank, id) order. A third book without namespace has its own local group `lookout` with one member (inn/tap-room): §6.6 keeps it apart from the shared group. Lower rank comes first. The inn's local group has a sole survivor, which wins without a draw (§6.7), so nothing is drawn at its `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -81,8 +81,7 @@
         "group": {
           "name": "lookout",
           "winner": "light/keeper"
-        },
-        "reading": "LS-68: lower rank first, so the members in (binding rank, id) order are quay/gull-watch 50, light/keeper 30, light/lens 20; u = 0.6627921375 (LS-1, pass 0), u x 100 = 66.28; running sums 50, 80 > 66.28, so light/keeper wins (with pass 1, u = 0.6743289310, same winner). `group.name` is the name as written (Trace 0.2 does not say whether it is namespace-qualified)"
+        }
       },
       {
         "entry": "light/keeper",
@@ -109,8 +108,7 @@
         "via": "key",
         "matched_keys": [
           "lookout"
-        ],
-        "reading": "§6.6: the inn's group `lookout` is local to its book (no namespace), so tap-room is the sole member of its own group"
+        ]
       }
     ],
     "rolls": [
@@ -122,14 +120,20 @@
           "0"
         ],
         "u": 0.6627921375
+      },
+      {
+        "address": [
+          "lgroup",
+          "inn",
+          "lookout",
+          "0"
+        ],
+        "u": null
       }
     ],
     "diagnostics": []
   },
   "readings": {
-    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
-    "/expect/by_slot/after_character": "LS-68: order 100 for both, then binding rank light (4) before inn (5); joiner of the later entry's book (inn, default \"\\n\")",
-    "/expect/decisions": "§6.6: the inn's `lookout` is local to its book (no namespace), so tap-room is alone in its own group; Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`",
-    "/expect/rolls": "LS-1: the direct scan is pass 0 (Trace 0.2 §2 'every pass is below passes', 1 = direct scan only); Lore does not number passes. The inn's one-member local group roll is not listed: its address depends on LS-2 and whether a one-survivor group draws is LS-5"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

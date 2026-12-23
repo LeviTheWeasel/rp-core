@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-window-01",
-  "description": "§3.1 `window_range`: `night-market` has min_messages 5 > max_messages 2 (the schema cannot express the relation); its key is in the buffer. `day-market` is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§3.1 `window_range`: `night-market` has min_messages 5 > max_messages 2 (the schema cannot express the relation); its key is in the buffer. `day-market` is the control. The invalid entry is skipped and reported (`lore.invalid`, level error, eligibility stop with reason `invalid`), and the rest of the book is used. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -56,7 +56,8 @@
       {
         "entry": "town/night-market",
         "result": "stopped",
-        "stage": "eligibility"
+        "stage": "eligibility",
+        "reason": "invalid"
       },
       {
         "entry": "town/day-market",
@@ -64,21 +65,18 @@
         "via": "key",
         "matched_keys": [
           "boats"
-        ]
+        ],
+        "pass": 0
       }
     ],
     "passes": 1,
     "diagnostics": [
       {
         "code": "lore.invalid",
+        "level": "error",
         "ref": "town/night-market",
         "check": "window_range"
       }
     ]
-  },
-  "readings": {
-    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

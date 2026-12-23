@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-budget-exempt-01",
-  "description": "Step 8 `budget_exempt`: the merged budget is tokens 100, max_entries 2; an exempt entry (cost 30) and three non-exempt entries of cost 20 at priorities 2, 1, 0. The exempt entry always fits and does not count toward max_entries. The costs were chosen so that admission is the same whether or not the exempt entry's cost is subtracted from the room left (LS-56): only the expected `budget_used` (and any `cost.left`) depends on it. Open points touched: LS-56 (affects budget_used only), LS-61 (reason name for a max_entries cut). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 8 `budget_exempt`: the merged budget is tokens 100, max_entries 2; an exempt entry (cost 30) and three non-exempt entries of cost 20 at priorities 2, 1, 0. The exempt entry always fits and does not count toward max_entries. The exempt entry's cost is subtracted from what is left (step 8); the costs were chosen so that admission would be the same without that, and only the `cost.left` of the entry cut by max_entries (a `budget_cut`) shows it. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -107,10 +107,5 @@
     "passes": 1,
     "budget_used": 70,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/budget_used": "LS-56: budget_exempt entries skip the fit check and max_entries but their cost is subtracted from the room left (step 8 'admit an entry if its cost fits what is left'; Trace 0.2 cost.left counts ignore-budget text): 30 + 20 + 20 = 70 (40 under the other reading)",
-    "/expect/decisions/3": "LS-61: a max_entries cut is reported as budget_cut and the walk continues (step 8 'skipped (budget_cut) and the walk continues'); cost.left is the token room when the entry was tried; left 30 rests on LS-56 (60 under the other reading)",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

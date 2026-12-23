@@ -197,6 +197,7 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "name_plain",
+        "path": "/captures/0/pattern",
         "data": {
           "check": "capture_not_portable"
         }
@@ -205,13 +206,11 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "code_plain",
+        "path": "/captures/1/pattern",
         "data": {
           "check": "capture_not_portable"
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Both patterns compile with and without `u`, so there is no regex_pattern (reading: one report per capture). `path` is not listed: the text does not say whether it names the capture, its `pattern` or its `flags`."
   }
 }

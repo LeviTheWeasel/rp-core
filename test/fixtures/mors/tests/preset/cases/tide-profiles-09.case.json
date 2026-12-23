@@ -121,6 +121,6 @@
     ]
   },
   "readings": {
-    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed. A read of an undeclared `chat` variable is not a load error (§7.8 and §9.2 name writes only)."
+    "/expect/diagnostics": "Reading: a read of an undeclared `chat` variable is not a load error (§7.8 and §9.2 name writes only)."
   }
 }

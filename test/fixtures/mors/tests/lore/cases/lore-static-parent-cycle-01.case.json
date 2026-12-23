@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-static-parent-cycle-01",
-  "description": "§3.1 `parent_cycle`: `north-pier` and `south-pier` name each other as parent (a 2-cycle), both keyed on words in the buffer; `east-pier` has a valid parent and is the control. The book loads and the rest of it is used: §3.1 says an engine that still loads the book skips the invalid entries, reports them and never activates them. Open points touched: LS-42 (no level for `lore.invalid`), LS-43 (whether an engine may refuse the whole book), LS-47 (no Trace eligibility reason `invalid`). Also S3/LS-44-like (which entries of a cycle are invalid and how many diagnostics; the likely reading is every entry on the cycle, one diagnostic each) and LS-46. Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§3.1 `parent_cycle`: `north-pier` and `south-pier` name each other as parent (a 2-cycle), both keyed on words in the buffer; `east-pier` has a valid parent (`piers`, an entry without activation) and is the control. A broken parent invalidates nothing: a cycle is a `lore.lint` warning with check `parent_cycle`, reported for every entry on the cycle, and the engine ignores those entries' `parent`, so both stay valid and activate. The three keyed entries have the default order in one book, so they are placed by id. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -46,22 +46,32 @@
   "expect": {
     "by_slot": {
       "after_character": [
-        "town/east-pier"
+        "town/east-pier",
+        "town/north-pier",
+        "town/south-pier"
       ]
     },
     "texts": {
-      "after_character": "The east pier is closed for repairs."
+      "after_character": "The east pier is closed for repairs.\nThe north pier takes the fishing fleet.\nThe south pier takes the ferry."
     },
     "decisions": [
       {
         "entry": "town/north-pier",
-        "result": "stopped",
-        "stage": "eligibility"
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "north"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/south-pier",
-        "result": "stopped",
-        "stage": "eligibility"
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "south"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/east-pier",
@@ -69,34 +79,32 @@
         "via": "key",
         "matched_keys": [
           "east"
-        ]
+        ],
+        "pass": 0
       },
       {
         "entry": "town/piers",
         "result": "stopped",
         "stage": "match",
-        "reason": "no_key_match"
+        "reason": "no_key_match",
+        "matched_keys": [],
+        "pass": 0
       }
     ],
     "passes": 1,
     "diagnostics": [
       {
-        "code": "lore.invalid",
+        "code": "lore.lint",
+        "level": "warning",
         "ref": "town/north-pier",
         "check": "parent_cycle"
       },
       {
-        "code": "lore.invalid",
+        "code": "lore.lint",
+        "level": "warning",
         "ref": "town/south-pier",
         "check": "parent_cycle"
       }
     ]
-  },
-  "readings": {
-    "/expect/decisions/0": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/1": "LS-47: Trace 0.2 has no reason for a skipped invalid entry; stage eligibility (step 3 requires `valid`), reason not compared",
-    "/expect/decisions/3": "LS-35: an entry without `activation` is never a candidate in Keyword/Extended; reported at match with no_key_match",
-    "/expect/diagnostics": "LS-42: Lore gives no level for lore.invalid (level not compared); LS-43: the book loads and only the invalid entries are skipped (3.1 'skips the invalid entries and reports them'); one diagnostic per invalid entry; every entry on the cycle is invalid (reading, like LS-44)",
-    "/expect/passes": "Keyword runs section 6 without the Extended steps, so only the direct scan runs (Trace `passes` 1 = direct scan only)"
   }
 }

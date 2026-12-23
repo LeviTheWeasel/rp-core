@@ -1,7 +1,7 @@
 {
   "format": "mors.lore.roll-cases",
   "version": "0.1",
-  "description": "MORS Lore 0.1 addressed-roll vectors (§6.7). Every row's `expect` was computed by two independent scripts and checked by a third. Kind `roll`: `address` is the list of address parts (purpose, then binding and entry for `prob`, or namespace and group name for `group`, then the pass as decimal text), joined with U+0000 and encoded as UTF-8; `seed` is a decimal string (u64). The expected members are `h` (64-bit FNV-1a of the address bytes, hex), `x` (mix64((seed XOR h) + 0x9E3779B97F4A7C15), wrapping, hex) and `u` ((x >> 11) / 2^53). Kind `choice`: the weighted choice of §6.7 for the roll at `address`; `members` are listed in (binding rank, id) order with their weights, and the expected members are `u` and `winner` (the first member whose cumulative weight exceeds u x total). A row without `reading` is a pure function of its inputs. A row with `reading` stands for a roll of a case whose address depends on an open point of the text: LS-1 (whether the direct scan is pass 0 or pass 1) or LS-2 (what stands in the namespace position for a group of a book without `book.namespace`); the reading names the interpretation the row's address assumes. `used_by` names the case the row belongs to. `note`, `reading` and `used_by` are annotations and are never compared. Written for this work; free to copy (CC0).",
+  "description": "MORS Lore 0.1 addressed-roll vectors (§6.7). Every row's `expect` was computed by two independent scripts and checked by a third. Kind `roll`: `address` is the list of address parts (the purpose; then binding and entry for `prob`, namespace and group name for `group`, or binding and group name for `lgroup`, a group of a book without a namespace; then the pass as decimal text, the direct scan being pass 0), joined with U+0000 and encoded as UTF-8; `seed` is a decimal string (u64). The expected members are `h` (64-bit FNV-1a of the address bytes, hex), `x` (mix64((seed XOR h) + 0x9E3779B97F4A7C15), wrapping, hex) and `u` ((x >> 11) / 2^53). Kind `choice`: the weighted choice of §6.7 for the roll at `address`; `members` are listed in (binding rank, id) order with their weights, and the expected members are `u` and `winner` (the first member whose cumulative weight exceeds u x total). Every row is a pure function of its inputs; rows at pass 1 give the roll a recursion pass would draw. `used_by` names the case the row belongs to. `note` and `used_by` are annotations and are never compared. Written for this work; free to copy (CC0).",
   "rows": [
     {
       "id": "prob.timers.ferry.pass0",
@@ -13,7 +13,6 @@
         "0"
       ],
       "seed": "3",
-      "reading": "LS-1: the direct scan is pass 0",
       "used_by": "lore-timers-swipe-02",
       "note": "ferry's roll in the direct scan of lore-timers-swipe-02 (p 0.5)",
       "expect": {
@@ -32,9 +31,7 @@
         "1"
       ],
       "seed": "3",
-      "reading": "LS-1: the direct scan is pass 1",
-      "used_by": "lore-timers-swipe-02",
-      "note": "the same roll if passes are numbered from 1",
+      "note": "the same roll at pass 1, as a recursion pass would address it",
       "expect": {
         "h": "0x2f8571df232b2b3e",
         "x": "0x40795a697b53ed04",
@@ -51,7 +48,6 @@
         "0"
       ],
       "seed": "3",
-      "reading": "LS-1: the direct scan is pass 0",
       "used_by": "lore-timers-swipe-01",
       "note": "bell's would-be roll in lore-timers-swipe-01 (p 0.3); never drawn there, because a sticky entry skips step 5; not below 0.3, so an engine that rolls sticky entries drops bell",
       "expect": {
@@ -70,9 +66,7 @@
         "1"
       ],
       "seed": "3",
-      "reading": "LS-1: the direct scan is pass 1",
-      "used_by": "lore-timers-swipe-01",
-      "note": "the same roll if the direct scan is pass 1; also not below 0.3",
+      "note": "the same roll at pass 1, as a recursion pass would address it; also not below 0.3",
       "expect": {
         "h": "0x239cb507a4bdc9ed",
         "x": "0x61e45620f789eecd",
@@ -89,7 +83,6 @@
         "0"
       ],
       "seed": "215",
-      "reading": "LS-1: the direct scan is pass 0",
       "used_by": "lore-probability-01",
       "expect": {
         "h": "0x7eb61c0ac7e9ce2b",
@@ -107,7 +100,6 @@
         "0"
       ],
       "seed": "215",
-      "reading": "LS-1: the direct scan is pass 0",
       "used_by": "lore-probability-01",
       "expect": {
         "h": "0xcca98461ad5bfc4e",
@@ -125,9 +117,8 @@
         "0"
       ],
       "seed": "215",
-      "reading": "LS-1: the direct scan is pass 0",
       "used_by": "lore-probability-01",
-      "note": "harbourmaster's roll in lore-probability-01 if it were drawn (its secondary filter fails first); with pass1 it shows that the LS-1 reading can flip an outcome at p 0.5",
+      "note": "harbourmaster's roll in lore-probability-01 if it were drawn (its secondary filter fails first)",
       "expect": {
         "h": "0x5c8831bfd424a243",
         "x": "0x9d5cd37aa3aea19c",
@@ -144,9 +135,7 @@
         "1"
       ],
       "seed": "215",
-      "reading": "LS-1: the direct scan is pass 1",
-      "used_by": "lore-probability-01",
-      "note": "the same roll if the direct scan is pass 1: below 0.5 here, not below it at pass 0",
+      "note": "the same roll at pass 1, as a recursion pass would address it: below 0.5 here, not below it at pass 0",
       "expect": {
         "h": "0x5c8830bfd424a090",
         "x": "0x76ab47df373aac34",
@@ -163,7 +152,6 @@
         "0"
       ],
       "seed": "221",
-      "reading": "LS-1: the direct scan is pass 0 (the namespace is declared, so LS-2 does not apply)",
       "used_by": "lore-group-weight-01",
       "expect": {
         "h": "0x0b94957ed9bd8963",
@@ -195,7 +183,6 @@
           "weight": 20
         }
       ],
-      "reading": "LS-1: the direct scan is pass 0; LS-68: lower rank first (quay rank 3, light rank 4)",
       "used_by": "lore-group-weight-01",
       "note": "u x total = 66.27921375055006 (total 100)",
       "expect": {
@@ -204,40 +191,47 @@
       }
     },
     {
-      "id": "group.local-empty.lookout.pass0",
+      "id": "lgroup.inn.lookout.pass0",
       "kind": "roll",
       "address": [
-        "group",
-        "",
+        "lgroup",
+        "inn",
         "lookout",
         "0"
       ],
-      "seed": "221",
-      "reading": "LS-2: a book without namespace contributes the empty string; LS-1: pass 0",
-      "used_by": "lore-group-weight-01",
-      "note": "the inn's local group (one member, so the winner does not depend on it)",
+      "seed": "42",
+      "note": "a weighted choice in a group of a book without a namespace (§6.7): the inn's local group `lookout`, as bound in lore-group-weight-01 (a sole survivor there, so never drawn)",
       "expect": {
-        "h": "0x3983530c9b636f91",
-        "x": "0xc37f5438cd159c50",
-        "u": 0.7636616362261378
+        "h": "0xa071476c2c6b0db8",
+        "x": "0xe6ff0da622ecaba8",
+        "u": 0.90232930475297
       }
     },
     {
-      "id": "group.local-scope.lookout.pass0",
-      "kind": "roll",
+      "id": "choice.lgroup.town.watch",
+      "kind": "choice",
       "address": [
-        "group",
-        "b:inn",
-        "lookout",
+        "lgroup",
+        "town",
+        "watch",
         "0"
       ],
-      "seed": "221",
-      "reading": "LS-2: proposed scope \"b:\" + binding id for a book without namespace; LS-1: pass 0",
-      "used_by": "lore-group-weight-01",
+      "seed": "7",
+      "members": [
+        {
+          "ref": "town/bell-watch",
+          "weight": 1
+        },
+        {
+          "ref": "town/crow-watch",
+          "weight": 1
+        }
+      ],
+      "used_by": "lore-group-select-01",
+      "note": "the weighted choice a `weight` rule would draw among the two candidates of lore-group-select-01; the group selects by `order` there (its first valid member), so the case draws nothing at this address",
       "expect": {
-        "h": "0xd7e60d5f0841ac9e",
-        "x": "0x97ab302dee224de0",
-        "u": 0.5924558746465972
+        "u": 0.20459454719878556,
+        "winner": "town/bell-watch"
       }
     },
     {

@@ -1,0 +1,272 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "tally-multi-01",
+  "description": "§4.1: validators warn (`logic.type`, load) on `==` or `!=` between a multi-select `opt.<id>` and a string literal, in either operand order; `in` on the multi-select and `==` on a single choice are not linted. At run, a list never equals a string (§7.4).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.tally-multi",
+      "name": "Tally multi (conformance fixture)",
+      "description": "Conditions on a multi-select choice and on a single choice. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "cargo",
+          "type": "choice",
+          "label": "Cargo",
+          "min": 0,
+          "max": 3,
+          "choices": [
+            {
+              "value": "salt",
+              "label": "Salt"
+            },
+            {
+              "value": "tar",
+              "label": "Tar"
+            },
+            {
+              "value": "rope",
+              "label": "Rope"
+            }
+          ]
+        },
+        {
+          "id": "deck",
+          "type": "choice",
+          "label": "Deck",
+          "choices": [
+            {
+              "value": "upper",
+              "label": "Upper"
+            },
+            {
+              "value": "lower",
+              "label": "Lower"
+            }
+          ],
+          "default": "upper"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "eq",
+          "when": "opt.cargo == 'salt'",
+          "content": "Salt aboard."
+        },
+        {
+          "id": "ne",
+          "when": "opt.cargo != 'tar'",
+          "content": "No tar."
+        },
+        {
+          "id": "rev",
+          "when": "'rope' == opt.cargo",
+          "content": "Rope first."
+        },
+        {
+          "id": "listed",
+          "when": "'salt' in opt.cargo",
+          "content": "Salt is listed."
+        },
+        {
+          "id": "single",
+          "when": "opt.deck == 'upper'",
+          "content": "Upper deck."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {
+    "cargo": [
+      "salt"
+    ],
+    "deck": "upper"
+  },
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The gate creaks open.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "options": {
+      "cargo": [
+        "salt"
+      ],
+      "deck": "upper"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "No tar."
+      },
+      {
+        "role": "system",
+        "content": "Salt is listed."
+      },
+      {
+        "role": "system",
+        "content": "Upper deck."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "eq",
+        "ran": false,
+        "reason": "when_false"
+      },
+      {
+        "id": "ne",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "rev",
+        "ran": false,
+        "reason": "when_false"
+      },
+      {
+        "id": "listed",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "single",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "diagnostics": [
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "eq",
+        "path": "/blocks/0/when"
+      },
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "ne",
+        "path": "/blocks/1/when"
+      },
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "rev",
+        "path": "/blocks/2/when"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The gate creaks open.",
+    "display": "The gate creaks open."
+  },
+  "readings": {
+    "/expect/diagnostics": "`pos` is left out: §4.1 and §14 do not fix where a load-time type lint points. The `rev` item reads 'between a multi-select opt.<id> and a string literal' (§4.1) as order-free (a literal on the left is linted too); the text does not mention operand order."
+  }
+}

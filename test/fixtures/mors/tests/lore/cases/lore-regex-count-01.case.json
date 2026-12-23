@@ -1,0 +1,119 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-regex-count-01",
+  "description": "§6.2 with Preset §7.5 (by reference): along any chain of nested braced quantifiers the counts multiply to at most 1,000; the count of `{n}` and `{n,}` is n, of `{m,n}` it is n, and a count of 0 counts as 1. Every trigger here would find `bell` in the buffer under a matcher that ignored the rule. `bell-cap` multiplies to 10 x 100 = 1,000 (at the cap). `bell-over` multiplies to 10 x 101 = 1,010. `bell-side` has two sibling counts inside one repeated group; siblings are not a chain, so its chains are 10 x 10 and 100 x 10. `bell-wrap` puts a plain group between the two counts: the group is not quantified, so the chain is 100 x 11 = 1,100. `bell-hush` has a count of 0 in the middle of the chain, which counts as 1: 1,000 x 1 x 2 = 2,000. No chain uses an unbraced quantifier. The book sets `max_recursion: 0`, so no recursion pass can run and the pass count does not depend on which entries could be woken. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/bell-tower.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Listen."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is that the bell?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/bell-cap",
+        "town/bell-side"
+      ]
+    },
+    "texts": {
+      "after_character": "The tower bell was cast in the old foundry.\nBats roost above the bell frame."
+    },
+    "decisions": [
+      {
+        "entry": "town/bell-cap",
+        "result": "delivered",
+        "via": "regex",
+        "matched_keys": [
+          "bel(?:l{1,10}){1,100}"
+        ],
+        "pass": 0,
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "town/bell-over",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "bel(?:l{1,10}){1,101}"
+        ]
+      },
+      {
+        "entry": "town/bell-side",
+        "result": "delivered",
+        "via": "regex",
+        "matched_keys": [
+          "(?:b{1,10}el{1,100}){1,10}"
+        ],
+        "pass": 0,
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "town/bell-wrap",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "bel(?:(?:l{1,100})){1,11}"
+        ]
+      },
+      {
+        "entry": "town/bell-hush",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "bel(?:(?:l{1000}){0}){2}"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "town/bell-over",
+        "check": "regex_pattern"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "town/bell-wrap",
+        "check": "regex_pattern"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "town/bell-hush",
+        "check": "regex_pattern"
+      }
+    ]
+  }
+}

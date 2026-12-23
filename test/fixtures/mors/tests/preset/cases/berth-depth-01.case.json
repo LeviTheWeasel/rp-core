@@ -1,0 +1,237 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "berth-depth-01",
+  "description": "§5.4 and §14: the only history block is invalid (its `when` does not parse), so the preset has no valid history block; `block.depth_without_history` is then reported at load once for each block with a depth placement (a placement switch once) and once per assembly, and the depth insertions go after the last sequence message. Every case of the switch is a depth placement, and both depth blocks are valid.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.berth-depth",
+      "name": "Berth depth (conformance fixture)",
+      "description": "An invalid history block, a depth block and a placement switch whose cases are all depths. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "where",
+          "type": "choice",
+          "label": "Where",
+          "choices": [
+            {
+              "value": "near",
+              "label": "Near"
+            },
+            {
+              "value": "far",
+              "label": "Far"
+            }
+          ],
+          "default": "near"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Berth rules."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          },
+          "when": "1 <"
+        },
+        {
+          "id": "note",
+          "content": "Mind the tide.",
+          "placement": {
+            "position": "depth",
+            "depth": 1
+          }
+        },
+        {
+          "id": "mood",
+          "content": "Calm water.",
+          "placement": {
+            "by": "where",
+            "cases": {
+              "near": {
+                "position": "depth",
+                "depth": 0
+              },
+              "far": {
+                "position": "depth",
+                "depth": 2
+              }
+            }
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {
+    "where": "near"
+  },
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The gate creaks open.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "options": {
+      "where": "near"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Berth rules."
+      },
+      {
+        "role": "system",
+        "content": "Mind the tide."
+      },
+      {
+        "role": "system",
+        "content": "Calm water."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "note",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "mood",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "history",
+        "path": "/blocks/1/when",
+        "pos": {
+          "line": 1,
+          "col": 4
+        }
+      },
+      {
+        "code": "block.depth_without_history",
+        "level": "warning",
+        "id": "note",
+        "path": "/blocks/2/placement"
+      },
+      {
+        "code": "block.depth_without_history",
+        "level": "warning",
+        "id": "mood",
+        "path": "/blocks/3/placement"
+      },
+      {
+        "code": "block.depth_without_history",
+        "level": "warning"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The gate creaks open.",
+    "display": "The gate creaks open."
+  }
+}

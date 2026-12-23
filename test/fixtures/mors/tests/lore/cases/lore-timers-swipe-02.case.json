@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-timers-swipe-02",
-  "description": "§6.4 timers derived from the activation history across a swipe. lore-timers-swipe-01 and -02 have the same chat except m4, which has two swipes: on the path of -01 the kept swipe activated `bell` and `ferry` (their rolls passed when m4 was generated), on the path of -02 the other swipe activated nothing (its rolls failed); m4 was generated with its own seed, and seed 3 is the seed of the generation under test. m2 activated `lamp` in both. Generations on the path: m2, m4, then the generation under test; the current buffer (m4, m5) holds `lamp` and `ferry` but not `bell`. `lamp` (cooldown 1) fired two generations ago; `bell` (sticky 1, p 0.3, secondary `horn`) and `ferry` (cooldown 2, p 0.5) fired one generation ago on -01's path only. `bell` is delivered in -01 only if a sticky entry skips both step 4 and step 5: its secondary key `horn` was in the buffer when m4 was generated (m3) but is not in the current buffer, and its would-be roll (u 0.3438 at pass 0, 0.3823 at pass 1) is not below 0.3. No sticky entry appears in two generations, which sidesteps LS-64 (self-extending stickiness). Seed 3 was chosen so that `ferry`'s roll, where it is drawn, has the same outcome whether the direct scan is pass 0 or pass 1. Open points touched: LS-64 (sidestepped), LS-63 (what the history records; here it is given), LS-65/LS-66 (timer unit: generations; only assistant messages with `activated` count), LS-1 (roll values only), LS-12 (not reached: no groups). This case: the swipe that activated nothing is on the path. Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.4 timers derived from the activation history across a swipe. lore-timers-swipe-01 and -02 have the same chat except m4, which has two swipes: on the path of -01 the kept swipe activated `bell` and `ferry` (their rolls passed when m4 was generated), on the path of -02 the other swipe activated nothing (its rolls failed); m4 was generated with its own seed, and seed 3 is the seed of the generation under test. m2 activated `lamp` in both. Generations on the path: m2, m4, then the generation under test; the current buffer (m4, m5) holds `lamp` and `ferry` but not `bell`. `lamp` (cooldown 1) fired two generations ago; `bell` (sticky 1, p 0.3, secondary `horn`) and `ferry` (cooldown 2, p 0.5) fired one generation ago on -01's path only. `bell` is delivered in -01 only if a sticky entry skips both step 4 and step 5: its secondary key `horn` was in the buffer when m4 was generated (m3) but is not in the current buffer, and its would-be roll (u 0.3438) is not below 0.3. No sticky entry appears in two generations. Timers count generations: only assistant messages with `activated` count (§6.4, FORMAT). This case: the swipe that activated nothing is on the path. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -123,12 +123,8 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect": "`passes` is not listed: it depends on the open pass-count reading (new spec problem `pass count`) and is not what this case tests",
-    "/expect/decisions/0/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken",
     "/expect/decisions/1": "m4 activated nothing, so bell has no history; its key is in m3, outside scan depth 2: never a candidate, so its secondary filter (step 4) is not reached either (LS-33 for the reason)",
-    "/expect/decisions/2/pass": "LS-1: passes are numbered from 0 (the direct scan is pass 0), as Trace 0.2 `passes` implies ('every pass is below passes')",
-    "/expect/decisions/2/roll": "6.7: roll(prob, harbour, ferry, pass 0), seed 3, u = 0.21181417541 < 0.5 kept (LS-1: pass 1 would give 0.2518517024, same outcome); computed by three independent scripts",
-    "/expect/rolls/0": "LS-1: the pass part of the address is 0 for the direct scan, written in decimal",
-    "/expect/rolls/1": "LS-1: the pass part of the address is 0 for the direct scan, written in decimal"
+    "/expect/decisions/2/roll": "§6.7: roll(prob, harbour, ferry, 0), seed 3, u = 0.21181417541 < 0.5, kept (roll-vectors row prob.timers.ferry.pass0)"
   }
 }

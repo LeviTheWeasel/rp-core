@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-window-01",
-  "description": "Step 4 window filter at the bounds: the message count is 5 (given explicitly and equal to the chat length); entries with min_messages 5 and 6, max_messages 5 and 4, and both bounds 3..7. All `always`. Probes that [min_messages, max_messages] is inclusive. Open points touched: LS-22 (which messages count; sidestepped by an explicit message_count equal to the chat length), LS-34 (Trace reason `window` vs `delay`). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 4 window filter at the bounds: the message count is 5 (given explicitly and equal to the chat length); entries with min_messages 5 and 6, max_messages 5 and 4, and both bounds 3..7. All `always`. Probes that [min_messages, max_messages] is inclusive. The portable policy reports both bounds with `window` (§6.9). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -76,8 +76,7 @@
         "reason": "window",
         "requires": [
           "reason.window"
-        ],
-        "reading": "LS-34: the portable policy reports a failed min_messages as `window`, not the native `delay`"
+        ]
       },
       {
         "entry": "town/max-at-count",
@@ -101,9 +100,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/decisions": "LS-22 sidestepped (message_count given, equal to the chat length); LS-33: a failed `window` is reported at eligibility, the only Trace stage that has the reason",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

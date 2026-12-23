@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "tide-profiles-03",
-  "description": "§13 profiles: declared core and state; the preset uses State, which brings Logic; the declared list leaves Logic out (a declared list is compared as written, a reading). Only `diagnostics` are compared.",
+  "description": "§13 profiles: declared core and state; the preset uses State, which brings Logic; the declared list leaves Logic out. Only `diagnostics` are compared.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -127,8 +127,5 @@
         "path": "/requires/profiles"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed. A declared list is compared as written against the derived set, which includes what State brings (Logic), so leaving Logic out warns."
   }
 }

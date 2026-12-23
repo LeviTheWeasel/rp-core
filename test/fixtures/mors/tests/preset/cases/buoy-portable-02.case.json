@@ -140,8 +140,5 @@
         "id": "nest"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: a group whose only content is a group around one broad atom counts as 'a group whose only content is one of these' (§10.4 rule 3), so `((.))*((.))*` has two adjacent broad wildcards; `(.{2})*` has quantified content and is not broad, so `pair` has one broad wildcard and is portable."
   }
 }

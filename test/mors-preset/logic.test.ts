@@ -2,8 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // MORS Logic (MORS Preset 0.1 spec §7; lead's note D-272): runs the vendored MORS Logic table
-// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS ac777de; see
-// test/fixtures/mors/VENDOR.md), plus a few focused tests where a table row is awkward (static facts, the store
+// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS tests-rev4 f261c4d;
+// see test/fixtures/mors/VENDOR.md), plus a few focused tests where a table row is awkward (static facts, the store
 // contract, the SplitMix64 helpers, purity of reads).
 //
 // Table rows: {id, template, kind?: 'template' | 'expr' | 'rng', inputs?, seed?, check?, expect}. A row without
@@ -16,8 +16,8 @@
 //
 // KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
 // why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
-// every other row must pass. The list is empty: no vendored row contradicts Preset 0.1 revision 3 (MORS main
-// ca59428; the table itself from MORS tests-rev3 b634377, 625 rows), and every row passes. Row-level `note` and
+// every other row must pass. The list is empty: no vendored row contradicts Preset 0.1 revision 4 (MORS main
+// ff1831c; the table itself from MORS tests-rev4 f261c4d, 646 rows), and every row passes. Row-level `note` and
 // `reading` are annotations and are never compared; a row's diagnostic `data` is compared only on the §14 normative
 // members of its code (diagnostics.ts NORMATIVE_DATA).
 

@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "buoy-tags-02",
-  "description": "§10.3: a tag in a group name, a named backreference, quantifier braces or an escape is a load error (logic.parse at the tag), and so are control, empty and unterminated tags in `find`; the transform is skipped. Unlike buoy-tags-01, these patterns are not all portable once their tags are replaced (§10.4), so the case rests on a reading: a transform made invalid by a tag is not checked for portability.",
+  "description": "§10.3: a tag in a group name, a named backreference, quantifier braces or an escape is a load error (logic.parse at the tag), and so are control, empty and unterminated tags in `find`; the transform is skipped. Unlike buoy-tags-01, these patterns are not all portable once their tags are replaced (§10.4), and a transform whose `find` cannot be checked is not reported as not portable (§10.4).",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -355,12 +355,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: whether a tag stands where an atom may (§10.3) is judged by the syntax rules of the `u` flag (as §10.4), so `\\x`, `\\c` and `\\u00` followed by a tag are incomplete escapes, not identity escapes of Annex B: after `(?<=` and before a quantifier a tag stands where an atom may; inside a class, a group name, a `\\k<…>` name, quantifier braces or an escape it does not. A comment tag counts like any other tag, so inside a class it is misplaced. logic.parse points at the misplaced tag's `{{`. A transform made invalid by a misplaced or malformed tag is skipped (§7.8) and read as not checked for portability, so none of these gets transform.not_portable. §10.4 says validators report it 'for every transform that fails the portable checks': with the tags replaced by a single literal character, `\\x…` and `\\u00…` are invalid under the `u` flag, and whether the others pass depends on the character, so a reading that checks invalid transforms too would expect warnings here. Control, empty and unterminated tags in `find` have no replacement defined at all.",
-    "/expect/diagnostics/7": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/8": "Reading: each control tag is a load error of its own (§10.3), so `{{#if …}}` (col 1) and `{{/if}}` (col 17) are two diagnostics.",
-    "/expect/diagnostics/9": "Reading: an empty tag is reported at its `{{`, as the Logic row parse.empty_tag.",
-    "/expect/diagnostics/10": "Reading: an unterminated `{{` is reported at the `{{`, as the Logic row parse.unclosed_tag (the end-of-input rule of §14 would point just after the last character)."
   }
 }

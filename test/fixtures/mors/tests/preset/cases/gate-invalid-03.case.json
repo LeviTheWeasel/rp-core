@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "gate-invalid-03",
-  "description": "§5, §5.4 and §9.4 static checks, one mistake each: a second history block, a placement switch whose `by` names a toggle rather than a single choice (its case key `proxy` is still exempt from the reserved-name check, a reading), and a capture writing an undeclared chat variable.",
+  "description": "§5, §5.4 and §9.4 static checks, one mistake each: a second history block, a placement switch whose `by` names a toggle rather than a single choice (its case key `proxy` is still exempt from the reserved-name check), and a capture writing an undeclared chat variable.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -177,8 +177,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: §12 exempts the keys of a placement switch's `cases` without condition, so the key `proxy` of this invalid switch gives no reserved_name."
   }
 }

@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-scan-01",
-  "description": "Step 1 scan buffer. Book depth 2 (m2, m3). `stairs` is keyed on a word in m2. `loft` is keyed on a word that appears only in m1 (outside depth 2); `loft-deep` has the same key with a per-entry depth of 4. `speaker-named` is keyed on the assistant's name, which appears only as the `Name: ` prefix (include_names default true); `speaker-unnamed` has the same key with include_names false. `compass-sourced` lists the `character` source, whose text holds its key; `compass-chat` has the same key with default sources. Open points touched: LS-22 (whether depth counts the greeting; the design keeps every key out of m0), LS-23 (names are given on every message), LS-25 (the character source text is given directly by the case), LS-51 (no profile row lists extra `sources`; the case assumes a Keyword engine reads them, as the §6 step 1 text does). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 1 scan buffer. Book depth 2 (m2, m3). `stairs` is keyed on a word in m2. `loft` is keyed on a word that appears only in m1 (outside depth 2); `loft-deep` has the same key with a per-entry depth of 4. `speaker-named` is keyed on the assistant's name, which appears only as the `Name: ` prefix (include_names default true); `speaker-unnamed` has the same key with include_names false. `compass-sourced` lists the `character` source, whose text holds its key; `compass-chat` has the same key with default sources. No key is in the greeting m0 and every message has a name; the Keyword profile reads `scan` sources (§4.1), and the `character` source is appended on its own line after the chat messages (step 1). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -105,8 +105,7 @@
         "via": "key",
         "matched_keys": [
           "compass"
-        ],
-        "reading": "LS-51/LS-24: the character source is appended on its own line after the chat messages and read by a Keyword engine (step 1 text); LS-25 sidestepped (text given)"
+        ]
       },
       {
         "entry": "town/compass-chat",
@@ -117,9 +116,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/by_slot/after_character": "LS-22 sidestepped (no key in the greeting m0); LS-23 sidestepped (every message has a name); a per-entry `scan` overrides only the members it lists (§3 `scan?: Partial<ScanSettings>`)",
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

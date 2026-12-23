@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-boundary-latin-01",
-  "description": "§6.1 whole-word matching with Latin text. Each key occurs once in the buffer (m2, m3), each with a different neighbour: `mill` inside `windmill` (letter before); `kiln` before `_` (U+005F, Pc); `sluice` before U+FF3F FULLWIDTH LOW LINE (Pc); `weir` before `-` (Pd); `pier` before a digit (N); `dock` before U+0332 COMBINING LOW LINE (Mn, does not compose under NFC); the two-word key `salt store` followed by `s`; `quay` followed by a comma. Open points touched: none known; the boundary rule (L, N, M, Pc) is applied to a key with a space as to any key (B16/K7 asks the text to say so explicitly). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "§6.1 whole-word matching with Latin text. Each key occurs once in the buffer (m2, m3), each with a different neighbour: `mill` inside `windmill` (letter before); `kiln` before `_` (U+005F, Pc); `sluice` before U+FF3F FULLWIDTH LOW LINE (Pc); `weir` before `-` (Pd); `pier` before a digit (N); `dock` before U+0332 COMBINING LOW LINE (Mn, does not compose under NFC); the two-word key `salt store` followed by `s`; `quay` followed by a comma. The whole-word rule applies to every key, the key with a space included (§6.1). Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -111,8 +111,5 @@
     ],
     "passes": 1,
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

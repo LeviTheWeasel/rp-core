@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-score-01",
-  "description": "Step 6 `select: score`. Buffer (m2, m3) holds `cellar`, `barrel` and `lantern`, each exactly once. `smuggler` matches two distinct keys of its one keyword trigger, `ghost` and `taxman` one each; the top score is unique, so no weight tie-break is needed, and the low weight of `smuggler` shows that score comes before weight. Open points touched: LS-9 (score undefined; the design gives the same order whether one counts distinct keys, occurrences, or keys plus triggers). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 6 `select: score`. Buffer (m2, m3) holds `cellar`, `barrel` and `lantern`, each exactly once. `smuggler` matches two distinct keys of its one keyword trigger, `ghost` and `taxman` one each; the top score is unique, so no weight tie-break is needed, and the low weight of `smuggler` shows that score comes before weight. An entry's score is the number of distinct primary keys that matched (step 6), and the weighted choice is drawn only when more than one member is tied, so nothing is drawn at the group's `lgroup` address. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -62,8 +62,7 @@
         "matched_keys": [
           "cellar",
           "barrel"
-        ],
-        "reading": "LS-9: score read as distinct matched keys (2 vs 1 vs 1; counting occurrences or keys plus triggers gives the same order); `matched_keys` lists keys as written, in book order (Trace 0.2 does not fix the form or order; here book order and buffer order agree)"
+        ]
       },
       {
         "entry": "town/ghost",
@@ -88,10 +87,20 @@
         }
       }
     ],
-    "diagnostics": []
+    "diagnostics": [],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "town",
+          "rumour",
+          "0"
+        ],
+        "u": null
+      }
+    ]
   },
   "readings": {
-    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
-    "/expect/decisions": "Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`. No `rolls` listed: whether 'then `weight` among them' draws a weighted choice for a unique top scorer is open (LS-9, LS-5)"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

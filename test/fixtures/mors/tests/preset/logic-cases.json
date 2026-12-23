@@ -1,7 +1,7 @@
 {
  "format": "mors.preset.logic-cases",
  "version": "0.1",
- "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. A load error (logic.parse) points at the first character of the token that cannot be accepted, or just after the last character at the end of an expression (Preset §7.8, §14); where that rule leaves the token open (an empty or unterminated tag), the table's position is a reading that holds for the whole table. The 'check' member of an expected logic.parse 'data' and the 'reason' member of an expected logic.type 'data' use the table's own names; Preset §14 makes them informative, so they are not compared. 'limit' uses the names of Preset §7.8, which §14 makes normative. Written for this work; free to copy (CC0).",
+ "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. A load error (logic.parse) points at the first character of the token that cannot be accepted, or just after the last character at the end of an expression (Preset §7.8, §14); an empty tag and an unterminated `{{` are reported at the tag's `{{` (Preset §7.8). The 'check' member of an expected logic.parse 'data' and the 'reason' member of an expected logic.type 'data' use the table's own names; Preset §14 makes them informative, so they are not compared. 'limit' uses the names of Preset §7.8, which §14 makes normative. Written for this work; free to copy (CC0).",
  "defaults": {
   "seed": "42",
   "roots": {
@@ -4527,7 +4527,6 @@
   {
    "id": "fn.matches_escapes",
    "template": "{{ matches('A', '\\\\u{41}') }} {{ matches('é', '\\\\p{L}') }} {{ matches('ab', '(?<n>a)b') }}",
-   "reading": "matches() always runs with flag `u` (§7.5); that implicit `u` is read as the pattern's own flags for the §10.4 rule on `\\p`, `\\P` and `\\u{…}`.",
    "expect": {
     "output": "true true true"
    }
@@ -7666,7 +7665,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: `opt` alone inside a call in an option when",
-   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
    "expect": {
     "diagnostics": [
      {
@@ -7692,7 +7690,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: `opt` alone as the whole expression (it ends the input)",
-   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
    "expect": {
     "diagnostics": [
      {
@@ -7718,7 +7715,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: `opt` alone as the right operand of `in`, last in the input",
-   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
    "expect": {
     "diagnostics": [
      {
@@ -7744,7 +7740,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: a legal `opt.a` followed by a bare `opt`; only the second use is wrong",
-   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
    "expect": {
     "diagnostics": [
      {
@@ -7770,7 +7765,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: two bare uses in one expression (one diagnostic per use)",
-   "reading": "Position: the first character of the token after `opt`, or just after the last character when `opt` ends the input; one diagnostic per bare use. §4.3 makes the use a load error, but `opt` itself is a well-formed token, so §7.8/§14 ('the token that cannot be accepted') do not say whether the error points at `opt` or at the token after it.",
    "expect": {
     "diagnostics": [
      {
@@ -7803,7 +7797,6 @@
     "kind": "option_when"
    },
    "note": "§4.3: a computed member `opt[x]` is a load error",
-   "reading": "As cond.option_when_bare_opt_len: the token after `opt`, here the `[`.",
    "expect": {
     "diagnostics": [
      {
@@ -8062,7 +8055,6 @@
     }
    },
    "note": "computed pattern over the cap (§7.5: run time)",
-   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -8085,7 +8077,6 @@
     }
    },
    "note": "computed pattern: portable by rule 4, over the §7.5 cap",
-   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -8108,7 +8099,6 @@
     }
    },
    "note": "computed {n,} over the cap",
-   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -8258,7 +8248,6 @@
    "id": "parse.matches_literal_nested_group_broad",
    "template": "{{ matches('ab', '((.))*(.)*') }}",
    "note": "§10.4 rule 3: a group whose only content is a group of that shape counts too",
-   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
    "expect": {
     "diagnostics": [
      {
@@ -8275,7 +8264,6 @@
    "id": "fn.matches_group_two_atoms_not_broad",
    "template": "{{ matches('abcd', '^(..)*(.)*$') }}",
    "note": "a group of two atoms is not a group-wrapped broad wildcard",
-   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
    "expect": {
     "output": "true",
     "diagnostics": []
@@ -8285,7 +8273,6 @@
    "id": "fn.matches_group_counted_not_broad",
    "template": "{{ matches('abcd', '^(.{2})*(.)*$') }}",
    "note": "a group whose content is quantified is not a group-wrapped broad wildcard",
-   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
    "expect": {
     "output": "true",
     "diagnostics": []
@@ -8295,7 +8282,6 @@
    "id": "fn.matches_group_alternation_not_broad",
    "template": "{{ matches('a b', '^(.|\\\\s)*(.)*$') }}",
    "note": "an alternation inside the group is not a group-wrapped broad wildcard",
-   "reading": "A broad wildcard 'on a group whose only content is one of these' (§10.4 rule 3) is read as a group (capturing, non-capturing or named; not a lookaround) whose only content is one unquantified broad atom, nested groups of that shape included; any other content is not broad.",
    "expect": {
     "output": "true",
     "diagnostics": []
@@ -8342,7 +8328,6 @@
     }
    },
    "note": "computed, two adjacent: not portable at run time",
-   "reading": "Position of the logic.type: the start of the `matches` call, as fn.matches_dynamic_invalid (§7.8 asks only for 'the item id and source position').",
    "expect": {
     "output": "false",
     "diagnostics": [
@@ -8360,10 +8345,365 @@
    "id": "fn.matches_negated_property_implicit_u",
    "template": "{{ matches('1', '^\\\\P{L}$') }}",
    "note": "matches() runs with flag u (§7.5)",
-   "reading": "matches() always runs with flag `u` (§7.5); that implicit `u` is read as the pattern's own flags for the §10.4 rule on `\\p`, `\\P` and `\\u{…}`.",
    "expect": {
     "output": "true",
     "diagnostics": []
+   }
+  },
+  {
+   "id": "fn.matches_literal_nested_product_1000",
+   "template": "{{ matches(global.s, '^(?:a{10}){100}$') }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1000
+      ]
+     }
+    }
+   },
+   "note": "§7.5: a chain of nested braced quantifiers with product 1,000 (the text's own allowed example)",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_product_1100",
+   "template": "{{ matches('a', '(?:a{100}){11}') }}",
+   "note": "§7.5: product 1,100 in a literal pattern (the text's own refused example)",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_nested_product_1100",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(?:a{100}){11}"
+    }
+   },
+   "note": "§7.5: the same pattern computed: checked at run time",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_product_range_max",
+   "template": "{{ matches('a', '(?:a{2}){1,501}') }}",
+   "note": "§7.5: the count of {m,n} is n: 2 × 501 = 1,002",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_nested_product_range_max_1000",
+   "template": "{{ matches('aa', '^(?:a{2}){0,500}$') }}",
+   "note": "§7.5: 2 × 500 = 1,000; the lower bound 0 of {m,n} is not the count",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_product_open",
+   "template": "{{ matches('a', '(?:a{11}){100,}') }}",
+   "note": "§7.5: the count of {n,} is n: 11 × 100 = 1,100",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_nested_product_open_1000",
+   "template": "{{ matches(global.s, '^(?:a{10}){100,}$') }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "a",
+       1000
+      ]
+     }
+    }
+   },
+   "note": "§7.5: 10 × 100 = 1,000 with {n,}",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_product_zero_counts_one",
+   "template": "{{ matches('a', '(?:(?:a{1000}){0}){2}') }}",
+   "note": "§7.5: a count of 0 counts as 1: 1,000 × 1 × 2 = 2,000",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_nested_product_zero_counts_one",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(?:(?:a{1000}){0}){2}"
+    }
+   },
+   "note": "§7.5: the same chain computed: checked at run time",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_zero_count_at_cap",
+   "template": "{{ matches('b', '^b(?:a{0}){1000}$') }}",
+   "note": "§7.5: a count of 0 counts as 1, not more: 1 × 1,000 = 1,000",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_unquantified_group",
+   "template": "{{ matches('a', '(?:(?:a{100})){11}') }}",
+   "note": "§7.5: a plain group between two braced quantifiers keeps the chain: 100 × 11 = 1,100",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_nested_unquantified_group",
+   "template": "{{ matches('a', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(?:(?:a{100})){11}"
+    }
+   },
+   "note": "§7.5: the same chain computed: checked at run time",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_group_with_siblings",
+   "template": "{{ matches('a', '(?:x(?:a{100})y){11}') }}",
+   "note": "§7.5: atoms next to the inner group do not break the chain from a{100} to {11}: 1,100",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_siblings_not_a_chain",
+   "template": "{{ matches('abb', '^(?:a{1,10}b{1,100}){1,10}$') }}",
+   "note": "§7.5: siblings are separate chains (10 × 10 and 100 × 10), not multiplied together",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_sibling_chain_over",
+   "template": "{{ matches('ab', '(?:a{1,10}b{1,101}){1,10}') }}",
+   "note": "§7.5: one sibling chain over the cap: 101 × 10 = 1,010",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_literal_unbraced_not_counted",
+   "template": "{{ matches('aa', '^(?:a{1000})?a?a?$') }}",
+   "note": "§7.5: `?` is not a braced quantifier, so it adds no count: the only chain is a{1000}",
+   "expect": {
+    "output": "true",
+    "diagnostics": []
+   }
+  },
+  {
+   "id": "parse.matches_literal_nested_product_through_optional",
+   "template": "{{ matches('a', '(?:(?:a{100})?){11}') }}",
+   "note": "§7.5: an unbraced `?` between two braced quantifiers (bounded, so §10.4 rule 2 does not apply): 100 × 11 = 1,100 if it keeps the chain",
+   "reading": "An unbraced quantifier (here `?`) between two braced ones neither counts nor breaks the chain, so a{100} stays nested in {11} (1,100). §7.5 says 'along any chain of nested braced quantifiers' and does not say whether an unbraced quantifier in between keeps the chain.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_count_and_product_one_error",
+   "template": "{{ matches('a', '(?:a{2}){1001}') }}",
+   "note": "§7.5: a number above 1,000 that also makes the product 2,002: one pattern literal, checked at load, `logic.parse` at the literal",
+   "reading": "One logic.parse for the one pattern literal, although both the number check (1,001) and the product (2,002) fail. §7.5 says 'logic.parse at the pattern literal' but not how many items two failed checks give; §7.8 'report every error they find' could be read as two.",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 17
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_trailing_space",
+   "template": "opt ",
+   "kind": "expr",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3 / §14: `opt` ends the expression; the trailing space is not part of it (an end-of-expression error points just after the last character that is not whitespace)",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.option_when_bare_opt_trailing_newline",
+   "template": "opt\n  ",
+   "kind": "expr",
+   "inputs": {
+    "opt": {
+     "a": true
+    }
+   },
+   "check": {
+    "kind": "option_when"
+   },
+   "note": "§4.3 / §14: as the trailing-space row, with a line break and spaces after `opt`",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cond.condition_end_trailing_space",
+   "template": "1 + ",
+   "kind": "expr",
+   "check": {
+    "kind": "condition"
+   },
+   "note": "§14: an expression that ends early, with trailing spaces, in a block `when`",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
    }
   }
  ]

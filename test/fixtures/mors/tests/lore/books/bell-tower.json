@@ -1,0 +1,85 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Bell tower",
+    "description": "Regex triggers near the product cap of nested braced quantifiers, for lore-regex-count-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "bell-cap",
+      "content": "The tower bell was cast in the old foundry.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "bel(?:l{1,10}){1,100}"
+          }
+        ]
+      },
+      "order": 10
+    },
+    {
+      "id": "bell-over",
+      "content": "The bell rope was replaced last spring.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "bel(?:l{1,10}){1,101}"
+          }
+        ]
+      },
+      "order": 20
+    },
+    {
+      "id": "bell-side",
+      "content": "Bats roost above the bell frame.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(?:b{1,10}el{1,100}){1,10}"
+          }
+        ]
+      },
+      "order": 30
+    },
+    {
+      "id": "bell-wrap",
+      "content": "The ringers' room smells of candle wax.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "bel(?:(?:l{1,100})){1,11}"
+          }
+        ]
+      },
+      "order": 40
+    },
+    {
+      "id": "bell-hush",
+      "content": "A leather muffle hangs on a hook by the stairs.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "bel(?:(?:l{1000}){0}){2}"
+          }
+        ]
+      },
+      "order": 50
+    }
+  ]
+}

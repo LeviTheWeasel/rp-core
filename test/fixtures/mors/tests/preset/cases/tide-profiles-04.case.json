@@ -116,8 +116,5 @@
         "path": "/requires/profiles"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading: one preset.profiles warning per preset, at /requires/profiles (§13 names neither a count nor a path); `data` is informative and not listed."
   }
 }

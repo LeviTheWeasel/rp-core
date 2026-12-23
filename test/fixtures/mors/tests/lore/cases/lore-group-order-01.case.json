@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-order-01",
-  "description": "Step 6 `select: order`: three members of `tide-bell`, all candidates, with orders 10, 30 and 20 (no tie). Every member declares the same `select`. Note the direction: the group keeps the highest `order`, while placement puts lower `order` first. Open points touched: LS-10 (ties; none here), LS-8 (mixed select; none here). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 6 `select: order`: three members of `tide-bell`, all candidates, with orders 10, 30 and 20 (no tie). Every member declares the same `select` (members that disagree are tested by lore-group-select-01). Note the direction: the group keeps the highest `order`, while placement puts lower `order` first. The book has no namespace, so `tide-bell` is a local group of binding `town`, and nothing is drawn at its `lgroup` address. Expectations derived by hand from the Lore 0.1 revision 2 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -64,7 +64,11 @@
         "group": {
           "name": "tide-bell",
           "winner": "town/flood-bell"
-        }
+        },
+        "matched_keys": [
+          "bell"
+        ],
+        "pass": 0
       },
       {
         "entry": "town/flood-bell",
@@ -72,7 +76,8 @@
         "via": "key",
         "matched_keys": [
           "bell"
-        ]
+        ],
+        "pass": 0
       },
       {
         "entry": "town/slack-bell",
@@ -83,14 +88,18 @@
         "group": {
           "name": "tide-bell",
           "winner": "town/flood-bell"
-        }
+        },
+        "matched_keys": [
+          "bell"
+        ],
+        "pass": 0
       }
     ],
     "rolls": [
       {
         "address": [
-          "group",
-          "",
+          "lgroup",
+          "town",
           "tide-bell",
           "0"
         ],
@@ -100,8 +109,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
-    "/expect/decisions": "LS-10 not reached (no tie): the highest `order` wins; Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`",
-    "/expect/rolls": "`select: order` draws nothing; the address is written with the empty namespace (LS-2) and pass 0 (LS-1), but no address of this group may be drawn under any reading"
+    "/expect": "`passes` is not listed: after a pass that activated an entry, Lore §6 step 7 runs another pass \"if some entry could be woken in it (its effective `max_recursion` allows the pass)\", and does not say whether entries already decided in an earlier pass, or invalid ones, count as entries that could be woken"
   }
 }

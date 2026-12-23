@@ -182,8 +182,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "`tag_bad` is invalid through a tag inside a class; once the tag is replaced by a single literal character its pattern `he+[a…]` passes the portable checks (§10.4), so it gets only its logic.parse whether or not an invalid transform is checked for portability. `when_bad` is invalid through its `when` (a transform `when` may not read `turn`, §7.8) but its pattern `(?:ha+)+` fails rule 2, so it gets transform.not_portable (§10.4 'every transform that fails the portable checks'), level warning (§14: not portable is a warning unless an engine refuses the transform). Only valid transforms count for `requires.transforms` (§10.4 'while a valid transform isn't')."
   }
 }
