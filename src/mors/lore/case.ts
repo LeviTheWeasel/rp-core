@@ -1,48 +1,68 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md with the rp-core proposals of
-// 2026-12-23) run against rp-core's lore engine. Test tooling only (lead's ruling "Portable mode", option D): rp-core
-// has no portable evaluator, so a case runs through the SillyTavern-mode engine (src/lore/**) unchanged. The adapter
-// maps what that engine can represent and reports everything else as `unsupported`, with one reason per feature:
+// MORS Lore 0.1 (revision 2) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
+// lore engine. Test tooling only (lead's ruling "Portable mode", option D): rp-core has no portable evaluator, so a
+// case runs through the SillyTavern-mode engine (src/lore/**) unchanged. The adapter maps what that engine can
+// represent and reports everything else as `unsupported`, with one reason per feature:
 //
+// - static checks (portable cases only; native snapshots keep the native behaviour): before mapping, check.ts runs
+//   the schema, Lore §3.1, §3.2 and the §6.8 lints over the bound books. A book that is not bound leaves the run, and
+//   its entries get no decisions (R4-4). An invalid entry is taken out of the engine input and gets the decision
+//   {result: stopped, stage: eligibility, reason: invalid}, plus `regex_errors` (the failing patterns as written)
+//   when it failed `regex_pattern`; no pass, matched_keys, via or cost (Lore §6.9, Trace 0.2 rev 2 T1; LS-47). Its
+//   diagnostics are check.ts's (`lore.invalid` per entry and check, LS-44; `lore.lint`, LS-46 / LS-8), with levels.
+//   A valid pattern the engine (re2js, RE2 syntax) still refuses is an rp-core limit: the case is unsupported.
 // - books: `mors.lore` → LoreBook. The binding id is the source key, except one `persona` and one `character` book,
 //   which take '@persona' / '@card' so the engine gathers them in its own order; session books follow by rank.
 //   mode always → constant; keyword keys → keys (per-key case/whole-word flags must agree within an entry: the engine
 //   has them per entry); regex triggers → '/pattern/flags'; secondary → secondary + logic; probability → 0–100;
-//   group (select weight) → groups + groupWeight, the name scoped to the book or its namespace (Lore §6.6);
-//   recursion → preventRecursion / excludeRecursion; window.min_messages → delay; timing → sticky / cooldown;
-//   budget_exempt → ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 0 → not recursive,
-//   3 or "unlimited" → recursive (the engine stops after 3 loops, deviation G-5). Profile `keyword` → not recursive
-//   (Keyword runs §6 without the Extended steps, so there is no step 7).
-// - chat: newest first, "{name}: {text}" when include_names; `activated` on message i → past fires at chat length i
-//   (all fresh), and message i counts as a scan; chat length = message_count, else the chat's length.
+//   group → groups + groupWeight, the name scoped to the book or its namespace (Lore §6.6), when the group's
+//   effective `select` is `weight` (LS-8: the select of its first valid member, R4-8; check.ts); recursion →
+//   preventRecursion / excludeRecursion; window.min_messages → delay; timing → sticky / cooldown; budget_exempt →
+//   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 0 → not recursive, 3 or
+//   "unlimited" → recursive (the engine stops after 3 loops, deviation G-5). Profile `keyword` → not recursive
+//   (Keyword runs §6 without the Extended steps, so there is no step 7). `lore` in `sources` is accepted and changes
+//   nothing (LS-18: text recursion never depended on it). Defaults are not a use of a condition (LS-50): an empty
+//   `greetings` and zero sticky / cooldown need nothing the engine lacks.
+// - chat: newest first, "{name}: {text}" when include_names; `activated` on message i → past fires at chat length i,
+//   and message i counts as a scan; chat length = message_count, else the chat's length. The list is the admitted
+//   set, taken as given (LS-63). A listed entry that was sticky at message i (in the engine's message unit, from the
+//   fires before it) is a sticky reinjection (why 'sticky'), which starts no window: stickiness cannot renew itself
+//   (LS-64). Sticky candidates are reported at pass 0 (§6.9 is silent; report).
 // - costs: the engine counts the joined accepted text; `count` splits it back into the entries' texts and adds their
 //   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free; a text it cannot split is an
-//   error, never a guess. The engine's strict `total < budget` check stays.
+//   error, never a guess. The engine's strict `total < budget` check stays. Fixed costs must list every entry of
+//   every bound book, else the case is invalid (FORMAT `cost`; "needs" read statically, R4-2; D4-3). A merged
+//   `context_fraction` budget is ⌊fraction × context.tokens⌋ (Lore §6 step 8); without `context` the case is
+//   unsupported, never silently unlimited (D4-11).
 // - seed: the decimal u64 string's low 32 bits (the engine's seed is 32-bit, so roll values never match Lore §6.7).
 // - placement: placeLoreRefs/placeLore; `placed.outlets` (absent = all) decides which `named` outlets are sent, an
 //   unsent one stops its entries at placement (unbound_outlet, as the engine's trace says); `author_note: false`
-//   drops the Author's Note slots (their entries stop at placement, `dropped`), and only `author_note` decides them
-//   (`placed.slots` names ordinary slots). Decisions come from explain's mapVerdict (Trace 0.2), refs as
-//   "binding/entry".
-//   Diagnostics: only regex keys that did not compile (lore.invalid / regex_pattern); the engine has no others.
+//   drops the Author's Note slots: their entries stop at placement with `unbound_slot` (placement status unbound,
+//   requested: their slot), no diagnostic, never a fallback (Lore §5, FORMAT `author_note`; P63-3/-4/-6), and only
+//   `author_note` decides them (`placed.slots` names ordinary slots). Decisions come from explain's mapVerdict
+//   (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written (§6.9).
+//   Diagnostics: portable, check.ts's; native, regex keys that did not compile (lore.invalid / regex_pattern, level
+//   error); every diagnostic carries `level` (D4-2).
 // Represented with the engine's own behaviour (the difference then shows in the comparison): manual mode → an entry
 // with no keys (0.1 cases make no explicit requests); a book `joiner` is ignored (the engine joins with "\n");
 // an ordinary slot missing from `placed.slots` is not sent and its entries stop at placement (unbound_slot), never
 // moved (the engine sends a lore slot only where the preset names it; no Lore §5.1 fallback, no diagnostic).
-// Not representable (→ unsupported): tag triggers and emits, prefix keys, mixed key flags in one entry, group select
-// order/score, window.max_messages, greetings, retrieval and evidence, priority with a budget, scan sources other
-// than chat (and lore), mixed include_names, max_recursion other than 0/3/"unlimited", per-book budgets,
-// budget.max_entries, slots the engine lacks, duplicate entry ids, two persona or character books, timers with a
-// message_count other than the chat length, two entries with the same text and different costs (the engine's count
-// sees texts, not entries).
+// Not representable (→ unsupported): tag triggers and emits, prefix keys, mixed key flags in one entry, a group
+// whose effective select is order/score, window.max_messages, non-empty greetings, retrieval and evidence, priority
+// with a budget, scan sources other than chat (and lore), mixed include_names, max_recursion other than
+// 0/3/"unlimited", per-book budgets, budget.max_entries, slots the engine lacks, duplicate entry ids (native cases;
+// portable ones are invalid first), two persona or character books, timers with a message_count other than the chat
+// length, two entries with the same text and different costs (the engine's count sees texts, not entries). Lore §4.2
+// suppression is not done (no `lore.unsupported`): a case that needs it stays unsupported (report).
 //
 // Comparison (compareLoreCase) follows the preset comparator: only listed members compare; by_slot / texts per key
 // (absent = [] / ""); decisions and rolls by `entry` / `address` (a ref naming several entries compares each of
 // them); diagnostics as a multiset with no extra allowed; `null` in an expected item = must not be produced;
 // `reading`, `requires` and the top-level `readings` are never compared, and a decision field gated by a `requires`
-// capability rp-core's producer does not claim (TRACE_CAPABILITIES) is left out.
+// capability the run does not claim is left out: native cases use the producer's TRACE_CAPABILITIES, portable cases
+// PORTABLE_CAPABILITIES (Trace §1: `unsupported_condition` is required under `portable`).
 // Difference paths are JSON pointers into the case (/expect/...).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -53,7 +73,8 @@ import type { TraceDecision, TraceRef } from '../../explain/types.ts';
 import type { ChatRole, LoreBook, LoreEntry, LorePosition } from '../../formats/native.ts';
 import { CARD_BOOK_KEY, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource } from '../../lore/engine.ts';
 import { placeLore, placeLoreRefs } from '../../lore/place.ts';
-import type { PastFire } from '../../lore/timers.ts';
+import { isSticky, timerState, type PastFire } from '../../lore/timers.ts';
+import { checkLoreBooks, groupKey, type LoreCheckResult } from './check.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -84,7 +105,8 @@ export type LoreCaseDocument = {
   evidence?: unknown[];
   seed?: string;
   cost?: { kind: 'fixed'; costs: Record<string, number> } | { kind: 'codepoints/4' };
-  budget?: { tokens?: number; max_entries?: number };
+  budget?: { tokens?: number; context_fraction?: number; max_entries?: number };
+  context?: { tokens: number };
   placed?: { slots?: string[]; outlets?: string[] };
   author_note?: boolean;
   names?: { char: string; user: string };
@@ -105,7 +127,9 @@ export type LoreActual = {
 export type LoreCaseRun =
   | { status: 'ran'; actual: LoreActual }
   | { status: 'unsupported'; reasons: string[] }
-  | { status: 'skipped'; reason: string };
+  | { status: 'skipped'; reason: string }
+  /** The case itself is invalid (FORMAT), e.g. fixed costs that leave out an entry of a bound book. */
+  | { status: 'invalid'; reasons: string[] };
 export type LoreCaseDifference = { path: string; message: string; expected?: unknown; actual?: unknown };
 
 /**
@@ -115,6 +139,14 @@ export type LoreCaseDifference = { path: string; message: string; expected?: unk
  * `portable` cases run too (report only).
  */
 export const NATIVE_POLICY = 'native:sillybunny@3021edcae';
+
+/**
+ * The policy-optional Trace 0.2 values the adapter claims for `portable` cases (Trace §1: "A producer under the
+ * `portable` policy that suppresses an entry … reports it at eligibility with `unsupported_condition`", so a portable
+ * run claims it; the regex via comes from the engine, as for the native producer). Native cases are compared under
+ * the producer's TRACE_CAPABILITIES.
+ */
+export const PORTABLE_CAPABILITIES: readonly string[] = ['reason.unsupported_condition', 'via.regex'];
 
 // ---------------------------------------------------------------------------------------------------- reading
 
@@ -165,19 +197,35 @@ const SLOTS: Record<string, LorePosition> = {
 const GROUP_SEP = '\u0001';
 const KIND_ORDER = ['persona', 'character'];
 
-type Mapped = { sources: LoreSource[]; bindingOf: Map<string, string>; keyOf: Map<string, string>; reasons: string[]; includeNames: boolean };
+type Mapped = {
+  sources: LoreSource[];
+  bindingOf: Map<string, string>;
+  keyOf: Map<string, string>;
+  /** Engine entry key (entryKey) → the mapped entry. */
+  entryOf: Map<string, LoreEntry>;
+  /** Engine regex key ('/pattern/flags') → the pattern as written. */
+  patternOf: Map<string, string>;
+  reasons: string[];
+  includeNames: boolean;
+};
 
-function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
+/** A binding with its book as the engine should see it (unbound books and invalid entries already left out). */
+type BoundBook = { b: LoreCaseBook; book: Obj };
+
+function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked?: LoreCheckResult): Mapped {
   const why = new Map<string, string[]>();
   const no = (feature: string, ref: string): void => void (why.get(feature) ?? why.set(feature, []).get(feature)!).push(ref);
   const bindingOf = new Map<string, string>();
   const keyOf = new Map<string, string>();
+  const entryOf = new Map<string, LoreEntry>();
+  const patternOf = new Map<string, string>();
   const names = new Set<boolean>();
-  const order = doc.books.map((b, i) => ({ b, book: books[i] as Obj, i }));
+  const order = bound.map(({ b, book }, i) => ({ b, book, i }));
   for (const kind of KIND_ORDER) if (order.filter((o) => o.b.kind === kind).length > 1) no(`two ${kind} books (the engine has one '@${kind === 'character' ? 'card' : kind}')`, kind);
   order.sort((x, y) => KIND_ORDER.indexOf(y.b.kind) - KIND_ORDER.indexOf(x.b.kind) || x.b.rank - y.b.rank || x.i - y.i);
   const sources = order.map(({ b, book }) => {
     const key = b.kind === 'persona' ? PERSONA_BOOK_KEY : b.kind === 'character' ? CARD_BOOK_KEY : b.binding;
+    const bookKey = key;
     bindingOf.set(key, b.binding);
     keyOf.set(b.binding, key);
     const meta = isObj(book.book) ? book.book : {};
@@ -191,7 +239,8 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
     // Keyword has no step 7 (§4.1: section 6 without the Extended steps), whatever the book's max_recursion says.
     const keyword = doc.profile === 'keyword';
     const recursive = keyword ? false : recursion(scan.max_recursion, b.binding);
-    const scope = typeof meta.namespace === 'string' ? `ns:${meta.namespace}` : `b:${b.binding}`;
+    const namespace = typeof meta.namespace === 'string' ? meta.namespace : undefined;
+    const scope = namespace !== undefined ? `ns:${namespace}` : `b:${b.binding}`;
     const seen = new Set<string>();
     const entries = (book.entries as Obj[]).map((e): LoreEntry => {
       const id = String(e.id);
@@ -216,8 +265,11 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
         if (t.type === 'keyword') out.keys.push(...(t.keys as unknown[]).map(key));
         // Escape every unescaped '/' for the '/pattern/flags' form; an escape pair (`\\x`) is copied as it is, so
         // `://` and a literal backslash before a slash both survive.
-        else if (t.type === 'regex') out.keys.push(`/${String(t.pattern).replace(/\\.|\//g, (m) => (m === '/' ? '\\/' : m))}/${String(t.flags ?? '')}`);
-        else no('tag triggers', ref);
+        else if (t.type === 'regex') {
+          const k = `/${String(t.pattern).replace(/\\.|\//g, (m) => (m === '/' ? '\\/' : m))}/${String(t.flags ?? '')}`;
+          patternOf.set(k, String(t.pattern));
+          out.keys.push(k);
+        } else no('tag triggers', ref);
       }
       if (isObj(a.secondary)) {
         out.secondary = (a.secondary.keys as unknown[]).map(key);
@@ -237,7 +289,12 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
       if (typeof a.probability === 'number') out.probability = Math.round(a.probability * 1e6) / 1e4; // 0.29 → 29, not 28.999…
       if (isObj(a.group)) {
-        if ((a.group.select ?? 'weight') !== 'weight') no(`group select "${String(a.group.select)}"`, ref);
+        // LS-8: the group's effective select (its first valid member's, R4-8) decides, when the checker ran; a
+        // native case keeps the entry's own select.
+        for (const n of a.group.names as string[]) {
+          const select = checked?.groups.get(groupKey(namespace, b.binding, n))?.select ?? String(a.group.select ?? 'weight');
+          if (select !== 'weight') no(`group select "${select}"`, ref);
+        }
         out.groups = (a.group.names as string[]).map((n) => `${scope}${GROUP_SEP}${n}`);
         if (typeof a.group.weight === 'number') out.groupWeight = a.group.weight;
       }
@@ -253,12 +310,15 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       if (isObj(a.timing)) {
         if (typeof a.timing.sticky === 'number') out.sticky = a.timing.sticky;
         if (typeof a.timing.cooldown === 'number') out.cooldown = a.timing.cooldown;
-        if (doc.message_count !== undefined && doc.message_count !== doc.chat.length) no('timers with a message_count other than the chat length', ref);
+        // LS-50: zero sticky / cooldown is the default, not a use of timers.
+        const timed = (out.sticky ?? 0) > 0 || (out.cooldown ?? 0) > 0;
+        if (timed && doc.message_count !== undefined && doc.message_count !== doc.chat.length) no('timers with a message_count other than the chat length', ref);
       }
-      if (Array.isArray(a.greetings)) no('greetings', ref);
+      // LS-50: an empty `greetings` list is the same as none (Lore §4.2).
+      if (Array.isArray(a.greetings) && a.greetings.length > 0) no('greetings', ref);
       if (a.retrieval === true) no('retrieval', ref);
       if (a.budget_exempt === true) out.ignoreBudget = true;
-      if (typeof e.priority === 'number' && e.priority !== 0 && doc.budget?.tokens !== undefined) no('priority with a budget', ref);
+      if (typeof e.priority === 'number' && e.priority !== 0 && (doc.budget?.tokens !== undefined || doc.budget?.context_fraction !== undefined)) no('priority with a budget', ref);
       if (typeof e.order === 'number') out.order = e.order;
       const pl = isObj(e.placement) ? e.placement : { slot: 'after_character' };
       const slot = String(pl.slot);
@@ -266,16 +326,21 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       else if (slot === 'named') out.position = { outlet: String(pl.name) };
       else if (SLOTS[slot]) out.position = SLOTS[slot];
       else no(`slot ${slot} (no ST-mode position)`, ref);
+      entryOf.set(entryKey(bookKey, id), out);
       return out;
     });
     const lb: LoreBook = { name: String(meta.name ?? b.binding), recursive, entries };
     return { key, book: lb };
   });
   if (doc.evidence?.length) no('retrieval evidence (Lore §6.3)', 'evidence');
+  if (doc.budget?.context_fraction !== undefined) {
+    if (doc.budget.tokens !== undefined) no('a merged budget with both tokens and context_fraction', 'budget');
+    else if (doc.context?.tokens === undefined) no('a context_fraction budget without the context size (FORMAT `context`)', 'budget');
+  }
   if (doc.budget?.max_entries !== undefined) no('budget.max_entries', 'budget');
   if (names.size > 1) no('include_names differs between entries', 'scan');
   const reasons = [...why].map(([f, refs]) => `${f}: ${[...new Set(refs)].join(', ')}`);
-  return { sources, bindingOf, keyOf, reasons, includeNames: !names.has(false) };
+  return { sources, bindingOf, keyOf, entryOf, patternOf, reasons, includeNames: !names.has(false) };
 }
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -285,8 +350,46 @@ const cp4 = (s: string): number => Math.ceil([...s].length / 4);
 export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun {
   const policy = doc.policy ?? 'portable';
   if (policy !== 'portable' && policy !== NATIVE_POLICY) return { status: 'skipped', reason: `policy ${policy} is not implemented` };
-  const m = mapBooks(doc, doc.books.map((b) => loadBook(b, baseDir)));
+  const raw = doc.books.map((b) => loadBook(b, baseDir));
+  // Lore §3.1, §3.2, §6.8 before mapping, for portable cases only (native snapshots keep the native behaviour): an
+  // unbound book leaves the run (its entries get no decisions, R4-4); invalid entries leave the engine input and are
+  // reported at eligibility with `invalid` (LS-47, Trace 0.2 rev 2 T1).
+  const checked = policy === 'portable' ? checkLoreBooks(doc.books.map((b, i) => ({ binding: b.binding, rank: b.rank, doc: raw[i] }))) : undefined;
+  const bound: BoundBook[] = [];
+  const boundRaw: { b: LoreCaseBook; book: Obj }[] = [];
+  const invalidDecisions: Obj[] = [];
+  doc.books.forEach((b, i) => {
+    const book = raw[i]!;
+    const c = checked?.books[i];
+    if (c && !c.bound) return;
+    boundRaw.push({ b, book });
+    if (!c) {
+      bound.push({ b, book });
+      return;
+    }
+    for (const [j, f] of [...c.invalid].sort((x, y) => x[0] - y[0])) {
+      invalidDecisions.push({ entry: c.refs[j], result: 'stopped', stage: 'eligibility', reason: 'invalid', ...(f.regexErrors.length ? { regex_errors: [...f.regexErrors] } : {}) });
+    }
+    bound.push({ b, book: { ...book, entries: (book.entries as unknown[]).filter((_, j) => !c.invalid.has(j)) } });
+  });
+  // FORMAT `cost`: fixed costs must cover every entry the runner may need; rp-core reads that statically as every
+  // entry of every bound book (R4-2; D4-3). A case that leaves one out is invalid.
+  if (doc.cost?.kind === 'fixed') {
+    const costs = isObj(doc.cost.costs) ? doc.cost.costs : {};
+    const missing: string[] = [];
+    for (const { b, book } of boundRaw) {
+      for (const e of book.entries as unknown[]) {
+        const id = isObj(e) && typeof e.id === 'string' && e.id !== '' ? e.id : undefined;
+        if (id !== undefined && !Object.hasOwn(costs, `${b.binding}/${id}`) && !missing.includes(`${b.binding}/${id}`)) missing.push(`${b.binding}/${id}`);
+      }
+    }
+    if (missing.length) return { status: 'invalid', reasons: [`fixed costs list no cost for ${missing.join(', ')} (FORMAT \`cost\`)`] };
+  }
+  const m = mapBooks(doc, bound, checked);
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
+  // Lore §6 step 8: a context_fraction budget is that fraction of the context size, rounded down (D4-11).
+  const budget =
+    doc.budget?.context_fraction !== undefined && doc.context?.tokens !== undefined ? Math.floor(doc.budget.context_fraction * doc.context.tokens) : (doc.budget?.tokens ?? Infinity);
   const label = (key: string): string => m.bindingOf.get(key) ?? key;
   const subst = (s: string): string => (doc.names ? s.replace(/\{\{char\}\}/gi, doc.names.char).replace(/\{\{user\}\}/gi, doc.names.user) : s);
 
@@ -334,10 +437,15 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   const scans: number[] = [];
   chat.forEach((msg, i) => {
     if (!msg.activated) return;
+    // LS-64: an entry that was sticky at this message is a sticky reinjection, which starts no new window (the
+    // engine's own record of a reinjection; timers in its message unit, from the fires before this message).
+    const state = timerState(fires, i, scans);
     scans.push(i);
     for (const ref of msg.activated) {
       const [b, id] = split(ref);
-      fires.push({ book: m.keyOf.get(b) ?? b, id, why: 'key', at: i });
+      const book = m.keyOf.get(b) ?? b;
+      const e = m.entryOf.get(entryKey(book, id));
+      fires.push({ book, id, why: e !== undefined && isSticky(state, entryKey(book, id), e.sticky) ? 'sticky' : 'key', at: i });
     }
   });
   const seed = doc.seed === undefined ? 0 : Number(BigInt(doc.seed) & 0xffffffffn);
@@ -348,7 +456,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     fires,
     scans,
     seed,
-    budget: doc.budget?.tokens ?? Infinity,
+    budget,
     count,
     expand,
     explain: true,
@@ -390,21 +498,38 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     const k = entryKey(v.book, v.id);
     const h = hit.get(k);
     const outlet = h && typeof h.entry.position === 'object' && 'outlet' in h.entry.position ? h.entry.position.outlet.trim() : undefined;
+    // Author's Note entries while the note is left out: never placed, so `unbound_slot` with placement status
+    // unbound, requested at their own slot; no diagnostic, no fallback (Lore §5; FORMAT `author_note`).
+    const noteOut = h !== undefined && h.text !== '' && isNote(h.entry.position) && doc.author_note === false;
     const d: TraceDecision = mapVerdict(v, {
       ...(h?.text === '' ? { emptyText: true } : {}),
       ...(outlet !== undefined && !outletSent(outlet) ? { unsent: `{{outlet::${outlet}}}` } : {}),
       ...(h && outlet === undefined && h.text !== '' && !isNote(h.entry.position) && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
+      ...(noteOut ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}`, requested: { anchor: morsSlot(h.entry.position) as 'author_note_top' | 'author_note_bottom' } } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
     });
     const out: Obj = { entry: refStr(d.ref), result: d.result };
     if (d.stopped_at) out.stage = d.stopped_at;
-    for (const f of ['reason', 'via', 'pass', 'matched_keys', 'roll', 'cost', 'timers'] as const) if (d[f] !== undefined) out[f] = d[f];
+    for (const f of ['reason', 'via', 'pass', 'matched_keys', 'roll', 'cost', 'timers', 'placement'] as const) if (d[f] !== undefined) out[f] = d[f];
+    // §6.9: a matched regex trigger is listed by its pattern as written, not by the engine's '/pattern/flags' key.
+    if (d.matched_keys) out.matched_keys = d.matched_keys.map((x) => m.patternOf.get(x) ?? x);
     if (d.woken_by) out.woken_by = d.woken_by.map(refStr);
     if (d.group) out.group = { name: d.group.name.split(GROUP_SEP).pop(), ...(d.group.winner ? { winner: refStr(d.group.winner) } : {}) };
     actual.decisions.push(out);
     if (v.detail?.rolled !== undefined) actual.rolls.push({ address: ['prob', label(v.book), v.id, String(v.loop)], u: truncRoll(v.detail.rolled) });
   }
-  for (const e of r.regexErrors) actual.diagnostics.push({ code: 'lore.invalid', check: 'regex_pattern', ref: `${label(e.book)}/${e.id}` });
+  if (checked) {
+    // After the checker only an allowed pattern reaches the engine; one that re2js (RE2 syntax) still refuses is an
+    // rp-core limit, never a diagnostic of the book.
+    if (r.regexErrors.length) {
+      return { status: 'unsupported', reasons: [`regex triggers the engine (re2js) cannot compile: ${[...new Set(r.regexErrors.map((e) => `${label(e.book)}/${e.id}`))].join(', ')}`] };
+    }
+    actual.decisions.push(...invalidDecisions);
+    for (const x of checked.diagnostics) actual.diagnostics.push({ code: x.code, level: x.level, check: x.check, ref: x.ref, ...(x.path !== undefined ? { path: x.path } : {}) });
+  } else {
+    // Native snapshots: the engine finds a broken pattern when it evaluates it (once per entry and key).
+    for (const e of r.regexErrors) actual.diagnostics.push({ code: 'lore.invalid', level: 'error', check: 'regex_pattern', ref: `${label(e.book)}/${e.id}` });
+  }
   return { status: 'ran', actual };
 }
 
@@ -483,5 +608,7 @@ export function runLoreCaseFile(file: string): { doc?: LoreCaseDocument; errors:
   } catch (e) {
     return { doc, errors: [(e as Error).message] };
   }
-  return { doc, errors, run, ...(run.status === 'ran' && hasExpectations(doc.expect) ? { differences: compareLoreCase(doc.expect!, run.actual) } : {}) };
+  if (run.status === 'invalid') return { doc, errors: run.reasons.map((x) => `invalid case: ${x}`), run };
+  const capabilities = (doc.policy ?? 'portable') === 'portable' ? PORTABLE_CAPABILITIES : TRACE_CAPABILITIES;
+  return { doc, errors, run, ...(run.status === 'ran' && hasExpectations(doc.expect) ? { differences: compareLoreCase(doc.expect!, run.actual, capabilities) } : {}) };
 }

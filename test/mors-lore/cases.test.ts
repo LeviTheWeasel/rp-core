@@ -15,6 +15,8 @@
 //   the ST-mode engine is not changed, and no expectation was bent to fit it). Each says why: an ST-mode difference
 //   (with its Annex A row as Lore 0.1 revision 2 words it, or that there is none), or a portable feature rp-core does
 //   not implement.
+//   Portable cases run the Lore static checks first (src/mors/lore/check.ts; Lore 0.1 revision 2), so the static
+//   cases run; the two parent cases still differ only because the vendored fixtures predate revision 2 (LS-46).
 //   As with KNOWN_STALE elsewhere, every KNOWN pointer must still differ and every UNSUPPORTED case must still be
 //   unsupported, so drift is noticed.
 
@@ -59,10 +61,8 @@ const KNOWN: Known[] = [
   ...known('lore-recursion-0-01', ['/expect/decisions/1/reason', '/expect/decisions/1/pass'], 'ST-mode reporting: with recursion off the lore buffer is never scanned, so the entry stops at match/no_key_match at pass 0 (case: recursion_limit at the pass that would have run, LS-33)'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'rp-core difference: the engine stops after 3 recursion loops (deviation G-5, rp-core\'s own: Annex A "Recursion limit" maps "unlimited" to SillyTavern\'s 0 = no limit), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in reverse activation order (Annex A "Ties in insertion"), not by id'),
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, which for one book in one pass is reverse book order (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
-  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/result', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §3.1 parent_cycle check, so the invalid entries activate and no lore.invalid is reported'),
-  ...known('lore-static-regex-01', ['/expect/decisions/0/stage', '/expect/decisions/1/stage', '/expect/decisions/2/stage'], 'ST-mode reporting: an entry whose regex key does not compile stops at match/regex_error instead of being skipped at eligibility as invalid (§3.1, LS-47); the diagnostics agree'),
-  ...known('lore-static-unknown-parent-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/diagnostics/0'], 'not implemented: no §3.1 unknown_parent check, so the entry activates and no lore.invalid is reported'),
-  ...known('lore-static-zero-weights-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §3.1 zero_weights check; the engine resolves the group anyway (bosun wins, deckhand loses)'),
+  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/result', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1', '/expect/diagnostics'], 'stale fixture: the vendored case predates Lore 0.1 revision 2, where a parent cycle is a lore.lint warning and the entries stay valid (§3.1, LS-46); rp-core follows the revision (both piers delivered, two parent_cycle lints). Even then by_slot differs: equal-order ties come out in reverse activation order (Annex A "Ties in insertion")'),
+  ...known('lore-static-unknown-parent-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/diagnostics/0', '/expect/diagnostics'], 'stale fixture: the vendored case predates Lore 0.1 revision 2, where an unknown parent is a lore.lint warning and the entry stays valid (§3.1, LS-46); rp-core follows the revision (salt-cellar delivered, one unknown_parent lint)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/1/pass', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4; Annex A "Timers"; Trace §1), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
   ...known('lore-timers-swipe-02', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u'], 'not implemented: §6.7 addressed rolls; the engine\'s own RNG gives ferry u 0.5009681005, which drops it'),
 ];
@@ -86,8 +86,6 @@ const UNSUPPORTED: Record<string, string[]> = {
   'lore-recursion-2-01': ['max_recursion other than 0, 3 or "unlimited"'],
   'lore-retrieval-01': ['retrieval evidence (Lore §6.3)'],
   'lore-scan-01': ['scan sources other than chat and lore', 'include_names differs between entries'],
-  'lore-static-duplicate-01': ['duplicate entry ids (Lore §3.1)'],
-  'lore-static-window-01': ['window.max_messages'],
   'lore-tags-01': ['tag triggers', 'emits (tag chaining)', 'max_recursion other than 0, 3 or "unlimited"'],
   'lore-unsupported-01': ['tag triggers', 'emits (tag chaining)'],
   'lore-window-01': ['window.max_messages'],
@@ -245,7 +243,14 @@ describe('lore case adapter', () => {
     expect(on.by_slot).toEqual({ after_character: ['town/mill'], author_note_top: ['town/bell'] });
     const off = ran(caseOf([entry('mill', ['mill']), note], { ...placed, author_note: false }));
     expect(off.by_slot).toEqual({ after_character: ['town/mill'] });
-    expect(off.decisions.find((x) => x.entry === 'town/bell')).toMatchObject({ result: 'stopped', stage: 'placement', reason: 'dropped' });
+    // Lore §5, FORMAT `author_note`: never placed, so unbound_slot (status unbound), with no diagnostic.
+    expect(off.decisions.find((x) => x.entry === 'town/bell')).toMatchObject({
+      result: 'stopped',
+      stage: 'placement',
+      reason: 'unbound_slot',
+      placement: { requested: { anchor: 'author_note_top' }, status: 'unbound' },
+    });
+    expect(off.diagnostics).toEqual([]);
   });
 
   test('probability maps to the engine\'s 0-100 without float noise', () => {
@@ -268,6 +273,100 @@ describe('lore case adapter', () => {
     expect(compareLoreCase(gated, a, ['via.tag']).map((d) => d.path)).toEqual(['/expect/decisions/0/via']);
     const twice: LoreActual = { ...a, decisions: [{ entry: 'town/x', result: 'delivered' }, { entry: 'town/x', result: 'stopped' }] };
     expect(compareLoreCase({ decisions: [{ entry: 'town/x', result: 'delivered' }] }, twice).map((d) => d.path)).toEqual(['/expect/decisions/0/result']);
+  });
+
+  test('portable: invalid entries leave the engine, stop at eligibility with `invalid`, regex_errors as written; diagnostics with levels', () => {
+    const regex = (id: string, pattern: string, flags?: string): Record<string, unknown> => ({
+      id,
+      content: `${id} text.`,
+      activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, ...(flags ? { flags } : {}) }] },
+    });
+    // `mill(` would fire by its literal fallback in the engine; `mill` with a repeated flag would run as /mill/i.
+    const doc = caseOf([regex('lit', 'mill('), regex('twice', 'mill', 'ii'), entry('mill', ['mill']), entry('lamp', ['quay']), entry('lamp', ['bell'])], {
+      chat: [{ id: 'm0', name: 'Pell', role: 'user', text: 'mill( and the quay and the bell.' }],
+    });
+    const a = ran(doc);
+    expect(a.by_slot).toEqual({ after_character: ['town/mill'] });
+    const d = (id: string): Record<string, unknown>[] => a.decisions.filter((x) => x.entry === `town/${id}`);
+    expect(d('lit')).toEqual([{ entry: 'town/lit', result: 'stopped', stage: 'eligibility', reason: 'invalid', regex_errors: ['mill('] }]);
+    expect(d('twice')).toEqual([{ entry: 'town/twice', result: 'stopped', stage: 'eligibility', reason: 'invalid', regex_errors: ['mill'] }]);
+    expect(d('lamp')).toEqual([
+      { entry: 'town/lamp', result: 'stopped', stage: 'eligibility', reason: 'invalid' },
+      { entry: 'town/lamp', result: 'stopped', stage: 'eligibility', reason: 'invalid' },
+    ]);
+    expect(a.diagnostics.map((x) => `${x.code} ${x.level} ${x.check} ${x.ref}`)).toEqual([
+      'lore.invalid error regex_pattern town/lit',
+      'lore.invalid error regex_pattern town/twice',
+      'lore.invalid error duplicate_id town/lamp',
+      'lore.invalid error duplicate_id town/lamp',
+    ]);
+    // Native snapshots keep the engine's behaviour: no static checks (here: duplicate ids stay unsupported).
+    expect(runLoreCase({ ...doc, policy: NATIVE_POLICY }, import.meta.dir)).toMatchObject({ status: 'unsupported', reasons: ['duplicate entry ids (Lore §3.1): town/lamp'] });
+    const native = ran({ ...doc, policy: NATIVE_POLICY, books: [{ ...doc.books[0]!, book: { inline: { format: 'mors.lore', version: '0.1', book: { name: 'T' }, entries: [regex('lit', 'mill(')] } } }] });
+    expect(native.decisions[0]).toMatchObject({ entry: 'town/lit', result: 'delivered' }); // the engine's literal fallback
+    expect(native.diagnostics).toEqual([{ code: 'lore.invalid', level: 'error', check: 'regex_pattern', ref: 'town/lit' }]);
+  });
+
+  test('portable: an unbound book leaves the run; its entries get no decisions (R4-4), its budget no unsupported', () => {
+    const doc = caseOf([entry('mill', ['mill'])]);
+    const sea = { format: 'mors.lore', version: '0.1', book: { name: 'Sea' }, scan: { budget: { tokens: 3 } }, extensions: { x: { endpoint: 'e' } }, entries: [entry('bell', ['bell'])] };
+    const a = ran({ ...doc, books: [...doc.books, { binding: 'sea', kind: 'global', rank: 3, book: { inline: sea } }] });
+    expect(a.decisions.map((x) => x.entry)).toEqual(['town/mill']);
+    expect(a.diagnostics).toEqual([{ code: 'lore.invalid', level: 'error', check: 'reserved_name', ref: 'sea', path: '/extensions/x/endpoint' }]);
+  });
+
+  test('LS-8: a group runs on its effective select (first valid member), with a group_select lint', () => {
+    const g = (id: string, keys: string[], group: Record<string, unknown>): Record<string, unknown> => entry(id, keys, { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys }], group } });
+    // `aaa` comes first in id order and says weight, so the group is weighted although `mill` says order.
+    const mixed = ran(caseOf([entry('bell', ['bell']), g('mill', ['mill'], { names: ['g'], select: 'order' }), g('aaa', ['quay'], { names: ['g'] })]));
+    expect(mixed.diagnostics).toEqual([{ code: 'lore.lint', level: 'warning', check: 'group_select', ref: 'town/mill', path: '/entries/1' }]);
+    const r = runLoreCase(caseOf([g('aaa', ['quay'], { names: ['g'], select: 'order' }), g('mill', ['mill'], { names: ['g'] })]), import.meta.dir);
+    expect(r).toEqual({ status: 'unsupported', reasons: ['group select "order": town/aaa, town/mill'] });
+  });
+
+  test('LS-50: an empty greetings list and zero sticky/cooldown are defaults, not unsupported conditions', () => {
+    const e = entry('mill', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], greetings: [], timing: { sticky: 0, cooldown: 0 } } });
+    expect(runLoreCase(caseOf([e], { message_count: 9 }), import.meta.dir).status).toBe('ran');
+    const sticky = entry('mill', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], timing: { sticky: 1 } } });
+    expect(runLoreCase(caseOf([sticky], { message_count: 9 }), import.meta.dir)).toMatchObject({ status: 'unsupported' });
+  });
+
+  test('LS-64: an entry listed again while it was sticky is a reinjection, so its window does not restart', () => {
+    const bell = entry('bell', ['zzz'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['zzz'] }], timing: { sticky: 3 } } });
+    const chat = (text: string, i: number, activated?: string[]) => ({ id: `m${i}`, name: i % 2 ? 'Mara' : 'Pell', role: (i % 2 ? 'assistant' : 'user') as 'assistant' | 'user', text, ...(activated ? { activated } : {}) });
+    // Fresh at chat length 1, sticky through 3 (window [1, 4)); listed again at 3 while sticky: no new window, so at
+    // chat length 5 it is no longer sticky. Were the second listing fresh, the window [3, 6) would still hold it.
+    const doc = caseOf([bell], { chat: [chat('a', 0), chat('b', 1, ['town/bell']), chat('c', 2), chat('d', 3, ['town/bell']), chat('e', 4)] });
+    expect(ran(doc).decisions[0]).toMatchObject({ result: 'stopped', stage: 'match', reason: 'no_key_match' });
+    const fresh = caseOf([bell], { chat: [chat('a', 0), chat('b', 1), chat('c', 2), chat('d', 3, ['town/bell']), chat('e', 4)] });
+    expect(ran(fresh).decisions[0]).toMatchObject({ result: 'delivered', via: 'sticky' });
+  });
+
+  test('D4-3: fixed costs must list every entry of every bound book, else the case is invalid', () => {
+    const doc = caseOf([entry('mill', ['mill']), entry('bell', ['bell'])], { cost: { kind: 'fixed', costs: { 'town/mill': 5 } } });
+    expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'invalid', reasons: ['fixed costs list no cost for town/bell (FORMAT `cost`)'] });
+    const dir = mkdtempSync(join(tmpdir(), 'lore-case-'));
+    const file = join(dir, 'x.case.json');
+    writeFileSync(file, JSON.stringify(doc));
+    expect(runLoreCaseFile(file).errors).toEqual(['invalid case: fixed costs list no cost for town/bell (FORMAT `cost`)']);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('D4-11: a merged context_fraction budget is the fraction of the context size, rounded down; without it, unsupported', () => {
+    const doc = caseOf([entry('mill', ['mill'], { order: 1 }), entry('bell', ['bell'], { order: 2 })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 5, 'town/bell': 5 } },
+      budget: { context_fraction: 0.5 },
+    });
+    const a = ran({ ...doc, context: { tokens: 21 } }); // ⌊10.5⌋ = 10; the engine's check is strict (total < budget)
+    expect(a.decisions.filter((x) => x.stage === 'admission').length).toBe(1);
+    expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['a context_fraction budget without the context size (FORMAT `context`): budget'] });
+  });
+
+  test('a matched regex trigger is listed by its pattern as written; a valid pattern re2js refuses makes the case unsupported', () => {
+    const regex = (id: string, pattern: string): Record<string, unknown> => ({ id, content: `${id}.`, activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, flags: 'i' }] } });
+    const a = ran(caseOf([regex('mill', 'mi(l)l')]));
+    expect(a.decisions[0]).toMatchObject({ result: 'delivered', via: 'regex', matched_keys: ['mi(l)l'] });
+    expect(runLoreCase(caseOf([regex('any', 'a[^]b')]), import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['regex triggers the engine (re2js) cannot compile: town/any'] });
   });
 
   test('a book needs a path or an inline book', () => {
