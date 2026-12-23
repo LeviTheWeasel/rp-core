@@ -183,9 +183,25 @@ describe('details', () => {
     expect(mapVerdict(verdict('key', { matched: ['mill', 'mill'] }), { delivery: 0 }).matched_keys).toEqual(['mill']);
   });
 
-  test('regex errors ride on the decision', () => {
-    expect(mapVerdict(verdict('regex-error', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['/(?<=a)b/']);
-    expect(mapVerdict(verdict('key', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['/(?<=a)b/']);
+  test('regex errors ride only on a regex_error stop, as patterns without flags (Trace §2 revision 3)', () => {
+    // R5-12: a native '/re/' key's pattern as written is the text between its delimiters, without the flags.
+    expect(mapVerdict(verdict('regex-error', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['(?<=a)b']);
+    expect(mapVerdict(verdict('regex-error', { regexErrors: ['/mi(ll/i'] })).regex_errors).toEqual(['mi(ll']);
+    // Before the `\/` unescape, as written; deduplicated again once the flags are gone; trigger order kept.
+    expect(mapVerdict(verdict('regex-error', { regexErrors: ['/a\\/(/', '/x(/i', '/x(/'] })).regex_errors).toEqual(['a\\/(', 'x(']);
+    // "Present only on a regex_error stop" (and invalid, which the native producer never gives): a fire through
+    // another key, or any other stop of an entry with a broken key, carries none.
+    for (const v of [
+      verdict('key', { regexErrors: ['/(?<=a)b/'] }),
+      verdict('no-key-match', { regexErrors: ['/a(/'] }),
+      verdict('no-key-match', { regexErrors: ['/a(/'], detail: { recursionLimit: 1 } }),
+      verdict('secondary-logic', { regexErrors: ['/a(/'] }),
+      verdict('exclude-recursion', { regexErrors: ['/a(/'], loop: 1 }),
+      verdict('chance', { via: 'key', regexErrors: ['/a(/'], detail: { needed: 0 } }),
+      verdict('group-lost', { via: 'key', regexErrors: ['/a(/'] }),
+      verdict('budget-cut', { via: 'key', regexErrors: ['/a(/'], detail: { cost: 9, left: 0 }, room: 1 }),
+      verdict('budget-cut', { via: 'key', regexErrors: ['/a(/'], detail: { cost: 9, left: 0, overflowed: true }, room: 1 }),
+    ]) expect([v.why, mapVerdict(v).regex_errors]).toEqual([v.why, undefined]);
     expect(mapVerdict(verdict('key')).regex_errors).toBeUndefined();
   });
 

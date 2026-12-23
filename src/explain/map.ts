@@ -9,7 +9,7 @@
 
 import type { ChatRole, LorePosition } from '../formats/native.ts';
 import type { LoreFireReason, LoreSkipReason, LoreVerdict } from '../lore/engine.ts';
-import { parseRegexKey } from '../lore/keys.ts';
+import { parseRegexKey, regexKeyPatternAsWritten } from '../lore/keys.ts';
 import { normDepth } from '../prompt/depth.ts';
 import { ownPlaceAnchor } from './anchor.ts';
 import type { TraceAnchor, TraceDecision, TraceRef, TraceRoll, TraceVia } from './types.ts';
@@ -136,7 +136,7 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
     case 'secondary':
     case 'sticky':
     case 'recursion':
-      return withErrors(fired(base, v, why, ctx), v);
+      return fired(base, v, why, ctx);
     case 'disabled':
       return { ...base, stopped_at: 'eligibility', reason: 'disabled' };
     case 'delay':
@@ -148,41 +148,32 @@ export function mapVerdict(verdict: LoreVerdict, ctx: DecisionContext = {}): Tra
       // (the engine's `loop` stays its own: the last loop it was judged in). recursion_limit keeps the
       // loop that would have run.
       return v.detail?.recursionLimit !== undefined
-        ? withErrors({ ...base, stopped_at: 'match', reason: 'recursion_limit', ...matchFacts(v, ctx) }, v)
-        : withErrors({ ...base, stopped_at: 'match', reason: 'no_key_match', ...matchFacts(v, ctx), pass: 0 }, v);
+        ? { ...base, stopped_at: 'match', reason: 'recursion_limit', ...matchFacts(v, ctx) }
+        : { ...base, stopped_at: 'match', reason: 'no_key_match', ...matchFacts(v, ctx), pass: 0 };
     case 'secondary-logic':
-      return withErrors({ ...base, stopped_at: 'match', reason: 'secondary_logic', ...matchFacts(v, ctx) }, v);
+      return { ...base, stopped_at: 'match', reason: 'secondary_logic', ...matchFacts(v, ctx) };
     case 'regex-error':
       return withErrors({ ...base, stopped_at: 'match', reason: 'regex_error', ...matchFacts(v, ctx) }, v);
     case 'exclude-recursion':
-      return withErrors({ ...base, stopped_at: 'match', reason: 'exclude_recursion', ...matchFacts(v, ctx) }, v);
+      return { ...base, stopped_at: 'match', reason: 'exclude_recursion', ...matchFacts(v, ctx) };
     case 'chance':
-      return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'chance', ...afterMatch(v, ctx), ...rollOf(v) },
-        v,
-      );
+      return { ...base, stopped_at: 'selection', reason: 'chance', ...afterMatch(v, ctx), ...rollOf(v) };
     case 'group-lost':
-      return withErrors(
-        { ...base, stopped_at: 'selection', reason: 'group_lost', ...afterMatch(v, ctx), ...groupOf(v) },
-        v,
-      );
+      return { ...base, stopped_at: 'selection', reason: 'group_lost', ...afterMatch(v, ctx), ...groupOf(v) };
     case 'budget-cut':
-      return withErrors(
-        {
-          ...base,
-          stopped_at: 'admission',
-          reason: v.detail?.overflowed ? 'budget_overflowed' : 'budget_cut',
-          ...afterMatch(v, ctx),
-          // Trace 0.2 rev 2 §2 `left`: the room of the budget, limit − used, negative when budget-exempt
-          // text went past the limit (R4-18). From the engine's explain-only `room`, never from
-          // `detail.left` (clamped at 0 and one less: the most an entry could still add).
-          cost: {
-            units: v.detail?.cost ?? v.tokens,
-            ...(v.room !== undefined ? { left: v.room } : {}),
-          },
+      return {
+        ...base,
+        stopped_at: 'admission',
+        reason: v.detail?.overflowed ? 'budget_overflowed' : 'budget_cut',
+        ...afterMatch(v, ctx),
+        // Trace 0.2 rev 2 §2 `left`: the room of the budget, limit − used, negative when budget-exempt
+        // text went past the limit (R4-18). From the engine's explain-only `room`, never from
+        // `detail.left` (clamped at 0 and one less: the most an entry could still add).
+        cost: {
+          units: v.detail?.cost ?? v.tokens,
+          ...(v.room !== undefined ? { left: v.room } : {}),
         },
-        v,
-      );
+      };
     default: {
       const unmapped: never = why;
       throw new Error(`unmapped lore reason ${String(unmapped)}`);
@@ -313,7 +304,15 @@ function timer(
   return remaining === undefined ? {} : { timers: { [key]: Math.max(0, Math.trunc(remaining)) } };
 }
 
-/** '/re/' keys of the entry that did not compile, on any decision that reached matching. */
+/**
+ * `regex_errors` (Trace 0.2 revision 3 §2): "present only on a `regex_error` stop and on an `invalid` stop" (the native
+ * producer has no `invalid`), listing "failing patterns as written (without flags), in the entry's trigger order, each
+ * once". A native '/re/' key's pattern as written is the text between its delimiters, before `\/` is unescaped (reading
+ * R5-12: `/mi(ll/i` lists `mi(ll`), deduplicated again after the flags go (`/a(/i` and `/a(/` list `a(` once). The
+ * engine's order is primary keys, then secondary keys (those evaluated). Other decisions of an entry with a broken key
+ * (a fire through another key, or the broken key's literal fallback, a chance or budget stop) carry none.
+ */
 function withErrors(d: TraceDecision, v: ExplainVerdict): TraceDecision {
-  return v.regexErrors !== undefined && v.regexErrors.length > 0 ? { ...d, regex_errors: [...v.regexErrors] } : d;
+  if (v.regexErrors === undefined || v.regexErrors.length === 0) return d;
+  return { ...d, regex_errors: [...new Set(v.regexErrors.map((k) => regexKeyPatternAsWritten(k.trim()) ?? k))] };
 }

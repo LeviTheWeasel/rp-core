@@ -144,10 +144,14 @@ export const RETIRED_LORE_DEVIATIONS: readonly LoreDeviation[] = [
 ];
 
 /**
- * The policy-optional values rp-core emits (D-258, spec §1): the `routed` reason (Compendium entries)
- * and the `regex` via (a match by '/re/' keys only). Values every policy must know are not listed.
+ * The policy-optional values rp-core emits (D-258, Trace §1), in §1's order: `delay` (an entry still in its delay),
+ * the `routed` reason (Compendium entries), `regex_error` (a broken '/re/' key that left the entry unmatched),
+ * `budget_overflowed` (the cut that stops the budget pass) and the `regex` via (a match by '/re/' keys only). Trace 0.2
+ * revision 3 made `delay`, `regex_error` and `budget_overflowed` policy-optional, so they are claimed here
+ * (test/explain/acceptance-mapping.test.ts checks that every policy-optional value the real runs produce is claimed
+ * and that nothing is claimed that they do not produce). Values every policy must know are not listed.
  */
-export const TRACE_CAPABILITIES: readonly string[] = ['reason.routed', 'via.regex'];
+export const TRACE_CAPABILITIES: readonly string[] = ['reason.delay', 'reason.routed', 'reason.regex_error', 'reason.budget_overflowed', 'via.regex'];
 
 /** The trace producer (D-252, D-258): no policy_notes. */
 export function traceProducer(): TraceProducer {

@@ -114,13 +114,18 @@ function buildEnv(row: Row): { env: LogicEnv; chat: MemoryStore; turn: MemorySto
   return { env, chat, turn, picks };
 }
 
-function checkDiagnostics(actual: MorsDiagnostic[], wanted: Array<{ code: string; pos?: { line: number; col: number }; data?: Record<string, unknown> }>): void {
+function checkDiagnostics(actual: MorsDiagnostic[], wanted: Array<{ code: string; pos?: { line: number; col: number; offset?: number }; data?: Record<string, unknown> }>): void {
   expect(actual.map((d) => d.code)).toEqual(wanted.map((d) => d.code));
   wanted.forEach((w, i) => {
     const a = actual[i] as MorsDiagnostic;
     expect(a.message.length).toBeGreaterThan(0);
     expect(a.level).toBe(w.code === 'logic.type' ? 'warning' : 'error');
-    if (w.pos) expect({ line: a.pos?.line, col: a.pos?.col }).toEqual(w.pos);
+    // FORMAT (c9710e5): `pos` is `{line, col, offset}` and each member compares when listed (posDiffers in
+    // src/mors/preset/case.ts; this reverses the earlier line-and-col-only comparison).
+    if (w.pos) {
+      const listed = Object.keys(w.pos) as Array<keyof typeof w.pos>;
+      expect(Object.fromEntries(listed.map((m) => [m, (a.pos as Record<string, unknown> | undefined)?.[m]]))).toEqual(w.pos);
+    }
     // §14 rev3 (N-7.8-3 / W2-39): only the normative members of the code that the row lists are compared (in this
     // table, `logic.limit`'s `limit`); the table's `logic.parse` `check` and `logic.type` `reason` are informative.
     if (w.data) {

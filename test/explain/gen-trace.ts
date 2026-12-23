@@ -378,7 +378,7 @@ export function genTrace(o: GenOptions = {}): TraceDocument {
   return {
     format: 'mors.trace',
     version: '0.2',
-    producer: { name: 'rp-core', version: '0.0.0', policy: 'native:sillytavern', capabilities: ['reason.routed', 'via.regex'] },
+    producer: { name: 'rp-core', version: '0.0.0', policy: 'native:sillytavern', capabilities: ['reason.delay', 'reason.routed', 'reason.regex_error', 'reason.budget_overflowed', 'via.regex'] },
     run: {
       mode: 'replayed',
       seed: '7',

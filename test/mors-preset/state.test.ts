@@ -546,9 +546,10 @@ describe('commit stage (§9.3–§9.5)', () => {
       COUNTER,
     );
     const r = await commitText(loaded, '[MOOD:glad] [ITEM:rope]');
-    expect(r.captures.map((c) => [c.id, c.ran, c.reason ?? null])).toEqual([
-      ['mood', false, 'when_false'],
-      ['item', true, null],
+    // FORMAT: a capture that did not run has `ran: false` and, having no match, `no_match: true`.
+    expect(r.captures.map((c) => [c.id, c.ran, c.reason ?? null, c.no_match ?? null])).toEqual([
+      ['mood', false, 'when_false', true],
+      ['item', true, null, null],
     ]);
     expect(r.state_after.chat).toMatchObject({ mood: 'calm', items: ['rope'] });
     expect(r.stored).toBe('[MOOD:glad]');
@@ -561,6 +562,18 @@ describe('commit stage (§9.3–§9.5)', () => {
     expect(r.captures[1]!.no_match).toBeUndefined();
     expect(r.state_after.chat.mood).toBe(7);
     expect(r.diagnostics.map((d) => [d.code, d.id])).toEqual([['logic.type', 'num']]);
+  });
+
+  test('a capture skipped as invalid has ran false and no_match true (FORMAT)', async () => {
+    const lr = loadPreset({ format: 'mors.preset', version: '0.1', id: 'test.state', name: 'State', variables: VARS, blocks: [{ id: 'history', source: { from: 'history' } }], captures: [{ id: 'bad', pattern: '(a', ops: [{ op: 'set', var: 'chat.mood', value: '$0' }] }, CAPTURES[0]] });
+    if (lr.status !== 'loaded') throw new Error(lr.status);
+    const loaded = lr.loaded;
+    expect(loaded.invalid.captures.has(0)).toBe(true);
+    const r = await commitText(loaded, 'plain');
+    expect(r.captures.map((c) => [c.id, c.ran, c.reason ?? null, c.no_match ?? null])).toEqual([
+      ['bad', false, 'invalid', true],
+      [CAPTURES[0]!.id, true, null, true],
+    ]);
   });
 
   test('zero-length matches advance one code point with u, one code unit without; they remove nothing (no tidy)', async () => {

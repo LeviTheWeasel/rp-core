@@ -514,10 +514,38 @@ describe('explain, replayed: 0.2 run facts', () => {
     expect(diags.every((d) => /^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(d.code))).toBe(true);
     // data never holds a file path.
     expect(JSON.stringify(diags.map((d) => d.data ?? {}))).not.toContain(dir);
+    // Trace 0.2 revision 3 §3: a finding about a book carries data.binding; the card's own fields name no book.
+    const keptFrom = (field: string) => codes('import.field_kept').find((d) => d.data!['field'] === field)!.data!['binding'];
+    expect(keptFrom('sparkle')).toBeUndefined();
+    expect(codes('import.field_kept').filter((d) => d.data!['binding'] !== undefined).every((d) => ['lantern-cove', 'fog-shelf'].includes(d.data!['binding'] as string))).toBe(true);
 
     // A RoleCall preset read with RoleCall's rules.
     const rc = readReplayInputs({ home: join(dir, 'home'), card: f.card, preset: f.signs, chat: f.chat });
     expect(rc.findings.filter((x) => x.diagnostic.code === 'import.preset_rules').map((x) => x.diagnostic.data)).toEqual([expect.objectContaining({ rules: 'rolecall' })]);
+  });
+
+  test('load findings about a book carry data.binding, the stderr lines unchanged (Trace §3, revision 3)', () => {
+    const dir = tmp('rp-core-explain-binding-');
+    const card = structuredClone(LOAD.CARD) as unknown as { data: Record<string, unknown> };
+    card.data['character_book'] = { scan_depth: 5, oddity: 1, entries: [{ id: 0, keys: ['lamp'], content: 'A lamp.', weird: 2 }] };
+    const world = { ...structuredClone(LOAD.WORLD), shelf_colour: 'grey' };
+    const f = { card: join(dir, 'wren.json'), world: join(dir, 'cove.json'), chat: join(dir, 'chat.jsonl') };
+    writeFileSync(f.card, JSON.stringify(card));
+    writeFileSync(f.world, JSON.stringify(world));
+    writeFileSync(f.chat, LOAD.jsonl(LOAD.CHAT_LINES));
+    const inputs = readReplayInputs({ home: join(dir, 'home'), card: f.card, lore: [f.world], chat: f.chat });
+    const was = (file: string) => readImportFile(file).warnings.map((w) => `${file}: ${w.message}`);
+    expect(inputs.notices.slice(0, was(f.card).length + was(f.world).length)).toEqual([...was(f.card), ...was(f.world)]);
+    const kept = (field: string) => inputs.findings.find((x) => x.diagnostic.code === 'import.field_kept' && x.diagnostic.data!['field'] === field)!.diagnostic.data;
+    // The embedded book's whole-book field and entry field name the card's book; the card's own field names none.
+    expect(kept('oddity')).toEqual({ field: 'oddity', binding: '@card' });
+    expect(kept('weird')).toEqual({ field: 'weird', binding: '@card' });
+    expect(kept('sparkle')).toEqual({ field: 'sparkle' });
+    expect(inputs.findings.filter((x) => x.diagnostic.code === 'import.book_setting_ignored').map((x) => x.diagnostic.data)).toEqual(
+      expect.arrayContaining([{ field: 'scan_depth', value: 5, binding: '@card' }]),
+    );
+    // A file book's unknown book field (a finding about the whole book) names its binding.
+    expect(kept('shelf_colour')).toEqual({ field: 'shelf_colour', binding: 'lantern-cove' });
   });
 
   test('a library book keeps its ignored scan settings in extras: diagnostics, no stderr line (as before)', () => {

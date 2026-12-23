@@ -58,8 +58,8 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 - `preset/logic-cases.json`: 646 MORS Logic rows (revision 4 added the product rule of `matches()` for nested braced
   quantifiers, §7.5, and end-of-expression positions with trailing whitespace, §14).
 
-First written by the rp-core implementation from the Preset 0.1 draft text (expectations derived by hand, then
-compared with rp-core and with an earlier sketch), and released here under CC0.
+First written by the first independent implementation from the Preset 0.1 draft text (expectations derived by hand,
+then compared with that implementation and with an earlier sketch), and released here under CC0.
 
 ### Status
 
@@ -83,7 +83,7 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 40 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 43 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks (§3.1).
 - `lore/books/`: the books they load.
@@ -91,10 +91,11 @@ means").
 - `lore/native/sillybunny/`: five informative native snapshots of one build of SillyBunny, a SillyTavern fork (not
   conformance cases).
 
-First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. Expectations were
-derived by hand from the text, independently twice, and adjudicated; readings follow the Preset convention above.
-Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these readings name; no case
-is held any more. Details: [lore/README.md](lore/README.md).
+First written by the first independent implementation from the Lore 0.1 text, and released here under CC0.
+Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
+convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
+readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
+step 7 pass rule and a few other points that some readings still name. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 

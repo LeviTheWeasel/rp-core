@@ -435,9 +435,18 @@ function extrasFindings(binding: string, book: LoreBook | undefined): LoadFindin
 /**
  * One import warning → its findings (D-261): the stderr line `text`, and the diagnostics. A book's
  * ignored scan settings (`not_honoured` with data.fields) are one line and one diagnostic per field;
- * a RoleCall preset's merged macro line (data.macros) one diagnostic per macro.
+ * a RoleCall preset's merged macro line (data.macros) one diagnostic per macro. With a `binding` (the
+ * warning came from reading that book), every diagnostic carries `data.binding`: Trace 0.2 revision 3 §3,
+ * "A finding about a whole book carries `data.binding`" (an entry-level one from the same book carries it
+ * too, which `data` allows). The stderr line `text` is unchanged.
  */
 export function importFindings(text: string, w: ImportWarning, binding?: string): LoadFinding[] {
+  const found = importFindingsOf(text, w, binding);
+  if (binding === undefined) return found;
+  return found.map((f) => ({ ...f, diagnostic: { ...f.diagnostic, data: { ...f.diagnostic.data, binding } } }));
+}
+
+function importFindingsOf(text: string, w: ImportWarning, binding: string | undefined): LoadFinding[] {
   const data = w.data;
   const each = (list: TraceDiagnostic[]): LoadFinding[] => list.map((diagnostic, i) => (i === 0 ? { text, diagnostic } : { diagnostic }));
   const prefix = text.slice(0, text.length - w.message.length);
@@ -848,9 +857,15 @@ function readRef<T>(
   return { key: typed, value: v.value, file: false, typed, warnings: [] };
 }
 
-/** A ref's findings: its conversion's warnings (`<ref as typed>: <message>`, as printed before 0.2). */
-const refFindings = (r: { typed: string; warnings: readonly ImportWarning[] }, binding?: string): LoadFinding[] =>
-  r.warnings.flatMap((w) => importFindings(`${r.typed}: ${w.message}`, w, binding));
+/**
+ * A ref's findings: its conversion's warnings (`<ref as typed>: <message>`, as printed before 0.2). `binding` names
+ * the book the warnings are about; `about` keeps it to the warnings that are (a card's own fields are not its book's).
+ */
+const refFindings = (r: { typed: string; warnings: readonly ImportWarning[] }, binding?: string, about: (w: ImportWarning) => boolean = () => true): LoadFinding[] =>
+  r.warnings.flatMap((w) => importFindings(`${r.typed}: ${w.message}`, w, about(w) ? binding : undefined));
+
+/** A card warning about its embedded book: its path runs through `character_book` or `character_books` (card.ts). */
+const inCardBook = (w: ImportWarning): boolean => /(^|[.[/])character_books?([.[\]/]|$)/.test(w.path);
 
 /**
  * Read a file-mode run's inputs, writing nothing (D-251). A missing file or library id is
@@ -862,7 +877,7 @@ export function readReplayInputs(refs: ReplayRefs): ReplayInputs {
   const card = readRef(refs.home, refs.card, 'character', 'characters', validateCharacter, env);
   const character = card.value;
   // A card's only book-level finding is its own book's (`@card`); a library card's book keeps them in extras.
-  findings.push(...(card.file ? refFindings(card, CARD_BOOK_KEY) : extrasFindings(CARD_BOOK_KEY, character.book)));
+  findings.push(...(card.file ? refFindings(card, CARD_BOOK_KEY, inCardBook) : extrasFindings(CARD_BOOK_KEY, character.book)));
 
   // Binding keys: a library id as is; a file book under the id an import would give it, with the
   // import's numeric suffix when an earlier book of this run took that id (D-249).

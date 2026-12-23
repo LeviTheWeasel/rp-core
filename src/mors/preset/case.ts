@@ -41,7 +41,7 @@
 // Comparison (compareCase): `messages` compares role and content of the whole list; `blocks` the listed fields of
 // each listed block, by id; `draws`, `writes`, `picks`, `removed` the listed fields of each item, the lists having
 // the same length; `diagnostics` as a multiset over the listed fields (code, level, id, path, pos, data), with no
-// extra diagnostics, a listed `pos` compared on line and col (rp-core's `offset` is its own), a listed `data`
+// extra diagnostics, a listed `pos` compared on each member it lists (line, col, offset: FORMAT since c9710e5), a listed `data`
 // compared only on the §14 normative members of its code that it lists
 // (diagnostics.ts NORMATIVE_DATA: `option.invalid_selection` reason; `capture.error` capture, match, op, reason;
 // `logic.limit` limit; `preset.invalid` check), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
@@ -634,10 +634,21 @@ function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, un
 function diagnosticDiffs(expected: Record<string, unknown>, actual: Record<string, unknown>): string[] {
   const { data, pos, ...rest } = expected;
   const out = fieldDiffs(rest, actual);
-  // A position is 1-based line and column (FORMAT); rp-core's own `offset` member is not compared.
-  if (pos !== undefined && !same(pos, isObj(actual.pos) ? { line: actual.pos.line, col: actual.pos.col } : actual.pos)) out.push('pos');
+  if (pos !== undefined && posDiffers(pos, actual.pos)) out.push('pos');
   if (data !== undefined && normativeDataDiffs(expected.code ?? actual.code, data, actual.data, same).length > 0) out.push('data');
   return out;
+}
+
+/**
+ * Whether an expected `pos` differs from the actual one. FORMAT (c9710e5): `pos` is `{line, col, offset}` as Preset §14
+ * defines them (`offset` the 0-based UTF-16 offset in the string `path` points to), and each member compares when
+ * listed, so `{line, col}` checks those two and `{line, col, offset}` all three. This reverses the earlier decision
+ * (docs/ARCHITECTURE.md, "`offset` is rp-core's own member, FORMAT does not know it") that compared line and col
+ * only. A `pos` listed as null means "absent".
+ */
+export function posDiffers(expected: unknown, actual: unknown): boolean {
+  if (!isObj(expected)) return !same(expected, actual);
+  return Object.keys(expected).some((k) => k !== READING && !same(expected[k], isObj(actual) ? actual[k] : undefined));
 }
 
 function compareItems(name: string, expected: Array<Record<string, unknown>>, actual: ReadonlyArray<object>, diffs: CaseDifference[]): void {

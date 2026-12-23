@@ -62,7 +62,7 @@ const FULL: TraceDecision = {
   cost: { units: 1302, left: 467 },
   timers: { sticky_left: 2, cooldown_left: 3, delay_left: 6 },
   placement: { requested: { anchor: 'named', outlet: 'hidden', role: 'user' }, status: 'unbound' },
-  regex_errors: ['/(/'],
+  regex_errors: ['lamp('],
   woken_by: [ref('rain'), ref('fog')],
 };
 const ANCHOR_FULL: TraceAnchor = { anchor: 'other', depth: 3, role: 'assistant', outlet: 'scene', label: 'recap' };
@@ -162,7 +162,7 @@ describe('sentences carry the numbers and data, and hide data with --no-titles',
       REASON_WORDS.regex_error.sentence(FULL, c),
       anchorShort({ anchor: 'named', outlet: 'hidden' }, c),
     ].join(' | ');
-    for (const secret of ['mill', 'grain', 'weather', 'hidden', '/(/']) expect(said).not.toContain(secret);
+    for (const secret of ['mill', 'grain', 'weather', 'hidden', 'lamp(']) expect(said).not.toContain(secret);
   });
 });
 

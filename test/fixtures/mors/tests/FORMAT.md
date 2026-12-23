@@ -1,6 +1,6 @@
 # Conformance fixture formats (draft)
 
-Four formats, all drafts. The rp-core implementation first built them while it read the Preset 0.1 and Lore 0.1
+Four formats, all drafts. The first independent implementation built them while it read the Preset 0.1 and Lore 0.1
 drafts. MORS adopted the two Preset formats on 2026-12-23 ([decision 0007](../decisions/0007-conformance-formats.md))
 and the two Lore formats with Lore 0.1 revision 2 the same day. Changes go through this repository like any spec
 change.
@@ -66,7 +66,7 @@ One JSON file holds every input of one generation and, optionally, what the run 
   from the preset's declared defaults.
 - **History commits**: a commit that no longer applies (§9.6) is replayed with `state.replay`, as an engine would; a
   malformed commit (not the shape of §9.5) makes the case invalid. In a case the host's record is the case file: the
-  `path` of `state.replay` is a JSON pointer into it (`/history/3/commit/captures/1`, `/history/2/manual/0`).
+  `path` of `state.replay` is a JSON pointer into it (`/history/3/commit/captures/1`, `/history/2/manual/0/ops/0`).
 - **History ids** are required. `gen.target` names the message being replaced or extended; without it, the last
   message if it is an assistant message.
 - **Seed**: a decimal string up to 2^64−1, or `0x` with up to 16 hex digits (JSON numbers lose precision above
@@ -95,6 +95,15 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - `messages` compares the whole list (role and content).
 - Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each
   expected item lists, and must have the same length. `blocks` compares the listed blocks by id.
+- **Expected items.** `blocks`: `{id, ran, reason}`, where `reason` is the block's trace reason (Preset §5.1, §5.2,
+  §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
+  ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,
+  result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
+  `{block, key, value}`. `removed`: one item per budget removal (Preset §8.3); its members are fixed with the first
+  case that lists one. `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map:
+  the snapshot the assembly starts from, the writes and picks it staged (also when Preset §9.3 discards them), and the
+  state after the commit. For a continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
+  `pos`: `{line, col, offset}` as Preset §14 defines them. Each member compares when listed.
 - `captures` has one record per capture of the preset, in document order, invalid ones included. A capture that did
   not run (its `when` false, or skipped as invalid) has `ran: false`; one with no match, whether it ran or not, has
   `no_match: true`.
@@ -106,9 +115,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
   as the expected item lists them; `level` and `id` compare when listed, as for any diagnostic.
 - Warnings that the spec requires validators to give are diagnostics like any other: a case that does not list one
   asserts that it is absent.
-- A case lists one `preset.invalid` item with `data.check` `schema` per schema violation; further `schema`
-  diagnostics of a refused preset are not extra (how many diagnostics one violation gives is up to the validator,
-  Preset §14).
+- A case lists one `preset.invalid` item with `data.check` `schema` per schema violation, without `path` or `pos`;
+  further `schema` diagnostics of a refused preset are not extra (how many diagnostics one violation gives is up to
+  the validator, Preset §14).
 - A case whose preset is refused (not JSON, or fails the schema; Preset §7.8) lists only `diagnostics`: nothing runs,
   and an engine that produces any other result fails the case.
 - A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
@@ -165,7 +174,7 @@ Shape:
   "sources": { "character": "", "persona": "", "scenario": "" },
   "evidence": [{ "binding": "char", "entry": "ghosts", "score": 0.82 }],
   "seed": "42",
-  "cost": { "kind": "codepoints/4" },            // or { "kind": "fixed", "costs": { "char/mill": 40 } }
+  "cost": { "kind": "codepoints/4" },            // or { "kind": "fixed", "costs": { "char/mill": 40, … } }
   "budget": { "tokens": 1000, "max_entries": 10 },
   "context": { "tokens": 8000 },
   "profile": "extended",
@@ -199,20 +208,21 @@ explicit `manual` requests, the generation type and its target; they come with t
   cases are informative snapshots of one engine build (decision 0001) and never count toward a conformance claim. In
   a native case, a member the capture cannot show is left out of `expect`; where the capture merges a slot's text
   with other text, `texts` holds only the entries' part; `readings` say which.
-- **`activated`** on a chat message: the message is a generation whose reply was accepted, and the list gives the
-  entries that generation activated, as refs: its activation history (Lore §6.4), which holds the entries it
-  admitted, those later dropped at placement included; `[]` when it activated none. Only assistant messages carry
-  it. Timers count only messages that carry it. Absent: the message is not a generation (a greeting, an imported or
-  hand-written message). The list is an input taken as given; a runner does not recompute it.
+- **`activated`** on a chat message: the message is a generation whose reply was accepted, and the list gives that
+  generation's activation history (Lore §6.4) as refs: the entries it admitted, those later dropped at placement
+  included; `[]` when it admitted none. (The member keeps its name; in Lore's terms these are the admitted entries.)
+  Only assistant messages carry it. Timers count only messages that carry it. Absent: the message is not a
+  generation (a greeting, an imported or hand-written message). The list is an input taken as given; a runner does
+  not recompute it.
 - **`message_count`**: the message count of the Lore §6 input, read by `window`. Absent: the number of messages in
   `chat`.
 - **`profile`**: the Lore profile the case is written for (§4.1), `keyword` or `extended`.
-- **`placed`**: `{slots, outlets}`, the ordinary slots (`at_depth` stands for every depth) and the named outlets that
-  the host prompt places (Lore §5.1, step 9). Absent, or a member absent: every slot (or outlet) of that kind is
-  placed. `author_note_top`, `author_note_bottom`, `personality_append` and `scenario_append` are not listed: the
-  first two follow `author_note`, and the append slots always go with their card field (Preset §6.3). `placed` says
-  what the host places, not what the consumer implements: a slot outside the consumer's profile is handled as Lore
-  §4.2 says, whether or not it is listed.
+- **`placed`**: `{slots, outlets}`, the ordinary slots (Lore §5.1) and the named outlets that the host prompt
+  places (Lore §5.1, step 9). Absent, or a member absent: every slot (or outlet) of that kind is placed.
+  `author_note_top`, `author_note_bottom`, `personality_append` and `scenario_append` are not listed: the first two
+  follow `author_note`, and the append slots always go with their card field (Preset §6.3). `at_depth` is always
+  placed; listing it changes nothing. `placed` says what the host places, not what the consumer implements: a slot
+  outside the consumer's profile is handled as Lore §4.2 says, whether or not it is listed.
 - **`author_note`**: whether the host's Author's Note is in the prompt. Absent: `true`. With `false`, the entries of
   `author_note_top` and `author_note_bottom` are dropped: no fallback, no diagnostic, and their decisions are
   `placement` stops with reason `unbound_slot`. They appear under no `by_slot` key. With `true` they are listed
@@ -224,12 +234,13 @@ explicit `manual` requests, the generation type and its target; they come with t
   substitution, and the case must not depend on it. Which other text sees the substitution is Lore's: keys and
   patterns are matched as written (§6.1), and the lore buffer holds substituted content (§6, step 7).
 - **`context`**: `{tokens}`, the host's context size in cost units, of which a `context_fraction` budget is a
-  fraction (rounded down, Lore §6 step 8). Absent: the case must not use `context_fraction`.
+  fraction (the double product, rounded down, Lore §6 step 8). Absent: the case must not use `context_fraction`.
 - **`cost`**: `{"kind": "codepoints/4"}`: an entry costs ⌈n ÷ 4⌉, where n is the number of Unicode code points in its
   content after name substitution, as written (not normalised); joiners cost nothing.
-  `{"kind": "fixed", "costs": {"<ref>": n}}`: the listed costs; a runner that needs the cost of an unlisted entry
-  reports the case as invalid. Absent: `codepoints/4`. Budget figures (`budget.tokens`, book budgets,
-  `context.tokens`) are in the same units.
+  `{"kind": "fixed", "costs": {"<ref>": n}}`: the cost of each entry; `costs` lists every entry of every bound book,
+  and a case that leaves one out is invalid (an entry without a usable id, Lore §3.1, has no ref and is not
+  listed). Absent: `codepoints/4`. Budget figures (`budget.tokens`, book budgets, `context.tokens`) are in the same
+  units.
 - **Refs**: an entry is named by the string `"<binding>/<entry>"`, split at the first `/`. Binding ids MUST NOT
   contain `/`; entry ids may. A ref that names several entries (a duplicated id, Lore §3.1) names all of them: an
   expected decision is compared against each, and in `activated` and `costs` the ref applies to each. `evidence`
@@ -246,16 +257,20 @@ explicit `manual` requests, the generation type and its target; they come with t
   there.
 - **`decisions`**: compared by `entry` (a ref), not by position or length; entries not listed are not compared. An
   item may list any MORS Trace 0.2 `Decision` field except `ref`; `stage` stands for `stopped_at`. Object-valued
-  fields compare by JSON equality, except `roll.value` (see `rolls`). In a lore case, `delivered` means admitted and
-  placed in a slot; an admitted, placed entry with empty content is `fired_empty`. `matched_keys` holds what Trace §2
-  says (the primary keys as written and, for a regex trigger, its pattern; secondary keys are not listed, and a tag,
-  `always`, sticky, evidence or requested route lists none) and compares as a set.
+  fields compare by JSON equality, except `roll.value` (see `rolls`) and `placement`, which compares `requested` and
+  `status` only: a lore case has no delivery records, so `delivery` and `deliveries` are never listed. In a lore
+  case, `delivered` means admitted and placed in a slot; an admitted, placed entry with empty content is
+  `fired_empty`. `matched_keys` holds what Trace §2 says (the primary keys as written and, for a regex trigger, its
+  pattern; secondary keys are not listed, and a tag, `always`, sticky, evidence or requested route lists none) and
+  compares as a set.
 - **`requires`** on an expected decision: the policy-optional Trace 0.2 values (Trace §1) that its `via` or `reason`
   uses, as capability names (`via.tag`, `reason.window`). The runner takes the producer's capabilities from its Trace
   `producer.capabilities`. For an engine that writes no trace, they come from the runner's configuration, which the
   runner reports with its results. A capability the producer does not claim takes that field out of the comparison
   (`via` for `via.*`, `reason` for `reason.*`), and the rest of the item is compared. `requires` is an annotation and
-  is never compared itself. Absent: every listed field is compared.
+  is never compared itself. Absent: every listed field is compared. A producer under the `portable` policy is taken to
+  claim the values Trace §1 makes non-optional for it; `requires` naming one of them changes nothing in a portable
+  case.
 - **`rolls`**: addressed rolls of Lore §6.7, each `{address, u}`. `address` lists the address parts, the pass in
   decimal. `u` is the roll truncated toward zero to 10 decimals. Compared by address; `"u": null` means no roll was
   drawn at that address. Rolls the run drew at addresses the case does not list are not compared.
@@ -263,15 +278,16 @@ explicit `manual` requests, the generation type and its target; they come with t
   truncated toward zero to 10 decimals; the two are equal when they differ by less than 5 × 10⁻¹¹.
 - **`passes`**: the number of scan passes that ran, as MORS Trace 0.2 `passes`. A case lists it only where the count
   does not rest on an open point of Lore, or with a reading. Absent: not compared.
-- **`budget_used`**: the cost charged to the run's merged budget, as Trace `budget.used`. Only a case with a merged
-  `budget` lists it. Absent: not compared.
+- **`budget_used`**: Trace `budget.used`: the total cost of the entries admitted at Lore §6 step 8, budget-exempt
+  ones included, with or without a merged budget. Absent: not compared.
 - **Diagnostic items**: `code`, `level` (Trace's `severity`), `ref` (an entry ref, or a binding id for a book-level
-  finding), and per code: `check` for `lore.invalid` and `lore.lint`; `feature` for `lore.unsupported`; `slot` and
-  `fallback` for `lore.unbound_anchor` (`slot` in the slot-key syntax; `fallback` is the slot key the entries went
-  to, or `null` when they were dropped). These flat fields stand for the `data` members of the same names in Lore
-  §6.8, which lists their values: `feature` is the activation member (`secondary`, `window`, `greetings`,
-  `probability`, `group`, `timing`), the trigger type (`regex`, `tag`), or `slot`. Levels are those of Lore §6.8.
-  A field the item leaves out is not compared. The diagnostics rule of `mors.preset.case` applies (a
+  finding), and per code: `check` for `lore.invalid` and `lore.lint`; `index` for a `lore.invalid` item about an
+  entry without a usable id (Lore §3.1), whose `ref` is then the binding id; `feature` for `lore.unsupported`;
+  `slot` and `fallback` for `lore.unbound_anchor` (`slot` in the slot-key syntax; `fallback` is the slot key the
+  entries went to, or `null` when they were dropped). These flat fields stand for the `data` members of the same
+  names in Lore §6.8, which lists their values: `feature` is the activation member (`secondary`, `window`,
+  `greetings`, `probability`, `group`, `timing`), the trigger type (`regex`, `tag`), or `slot`. Levels are those of
+  Lore §6.8. A field the item leaves out is not compared. The diagnostics rule of `mors.preset.case` applies (a
   multiset; no extra diagnostic), so how many items one finding gives follows Lore, or the case's reading.
 
 ## `mors.lore.roll-cases` 0.1 — Lore addressed rolls
@@ -282,8 +298,8 @@ them with U+0000 and encodes UTF-8) and a `seed` (decimal string), optional anno
 `used_by` (never compared), and an `expect`:
 
 - kind `roll`: `h` (64-bit FNV-1a of the address), `x` (the mixed value) and `u` (the roll as a JSON number);
-- kind `choice`: also `members` (`{ref, weight}` in (binding rank, id) order) in the row, and `u` and `winner` (the
-  first member whose cumulative weight exceeds `u` × total) in `expect`.
+- kind `choice`: also `members` (`{ref, weight}` in (binding rank, id) order) in the row; `expect` lists `u` and
+  `winner` (the first member whose cumulative weight exceeds `u` × total), and may add `h` and `x`.
 
 `x` is `mix64((seed ⊕ h) + 0x9E3779B97F4A7C15)`, before the shift; `h` and `x` are written as `0x` and 16 lower-case
 hex digits and compare as integers; `u` compares by equality.

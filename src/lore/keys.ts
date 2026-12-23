@@ -69,6 +69,16 @@ export function parseRegexKey(key: string): { source: string; flags: string } | 
   return { source: source.replace(/\\\//g, '/'), flags: m[2] as string };
 }
 
+/**
+ * The pattern of a '/pattern/flags' key as written: the text between the delimiters, before an escaped `\/` is
+ * unescaped, without the flags; null when the key is not a delimited regex. Trace 0.2 revision 3 §2 lists failing
+ * patterns "as written (without flags)" in `regex_errors` (reading R5-12 for a native key).
+ */
+export function regexKeyPatternAsWritten(key: string): string | null {
+  const m = /^\/([\w\W]+?)\/([gimsuy]*)$/.exec(key);
+  return m && parseRegexKey(key) !== null ? (m[1] as string) : null;
+}
+
 /** Escapes a literal for a JS RegExp (the key text never acts as syntax). */
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

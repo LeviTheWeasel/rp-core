@@ -1,8 +1,7 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 4,
-2026-12-23: answers to the first independent implementation's notes on revision 3, plus logit bias, reasoning levels
-and delivery hints (see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 5,
+2026-12-23: answers to the implementation's notes on revision 4 (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -173,9 +172,10 @@ user interface and does not constrain values.
 | text | string (may be empty) |
 | number | number |
 
-Because the shape of a choice value is known from `max`, validators warn (`logic.type`) on `==` or `!=` between a
-multi-select `opt.<id>` and a string literal, and suggest `'x' in opt.<id>`: `opt.cast == 'x'` is never true when
-`cast` allows several selections.
+Because the shape of a choice value is known from `max`, validators warn (`logic.type`, at the operator) on `==` or
+`!=` between a multi-select `opt.<id>` and a string literal, on either side, and suggest `'x' in opt.<id>`:
+`opt.cast == 'x'` is never true when `cast` allows several selections. A choice option is multi-select when its `max`
+(declared, or the default `max(1, min)`) is above 1, whether or not the option is valid.
 
 ### 4.2 Invalid selections
 
@@ -274,7 +274,8 @@ the card's field when that field is a non-empty string:
   any other `{{…}}` in data. The result is trimmed and subject to 5.2.
 - An override on an `examples` block replaces its whole list with one message; `{{original}}` is the contents of
   the messages the examples block would emit (separators and name prefixes included), joined by `"\n"`. The history
-  block can't be overridden: `override` on it is ignored, and validators warn (`block.override_ignored`).
+  block can't be overridden: `override` on it is ignored, and validators warn (`block.override_ignored`), once for
+  each block with a `history` source that carries `override`, an extra history block included.
 - Without `override`, the block can't be replaced. Hosts MAY let the user turn overrides off. The trace records
   `override_applied` or `override_blocked` as the block's reason.
 
@@ -292,7 +293,9 @@ the card's field when that field is a non-empty string:
 - **No running history block**: depth insertions are placed as one run, deepest first and then in the order above,
   where the history block stands (a valid history block that does not run), or, without a valid history block,
   after the last sequence message that is not a trailing assistant message (so a prefill stays last). An invalid
-  history block counts as absent. The engine reports `block.depth_without_history` once per assembly.
+  history block counts as absent. Without a valid history block, the engine reports `block.depth_without_history`
+  once per assembly that places at least one depth insertion (a block, the card's depth prompt or a lore `at_depth`
+  entry).
 - Messages in `sequence` after the history block come after all depth-0 insertions.
 - A `PlacementSwitch` picks the placement from a single choice option (e.g. "put the planning note in the system
   prompt / before the reply"). Without a matching case and without `default`, the block is placed in `sequence`.
@@ -353,16 +356,22 @@ A `lore` source emits the entries the lore engine assigned to that anchor (MORS 
 says. Anchor names are those of MORS Trace's `Anchor`; `LoreAnchor` lists the ones a block can name. `at_depth`
 entries are inserted into history (6.2), the append slots go into the card fields, and the Author's Note slots go
 with the `author_note` source (below). Lore entry text gets name substitution, then prompt transforms with input
-`lore`, then the entries of an anchor are joined. Entries that are dropped are not transformed.
+`lore`, then the entries of an anchor are joined. An entry whose text is `""` after name substitution and the prompt
+transforms is left out, as MORS Lore §5 leaves out an entry with empty content: it is not joined, and an `at_depth`
+entry gives no message. Whitespace is text. Entries that are dropped are not transformed. Entries are dropped only
+where this section says so (an ordinary anchor with no placed fallback, an unplaced `named` outlet, the Author's Note
+slots while the note is left out); every other entry is transformed, even when its text then reaches no message: an
+anchor placed by a block that does not run, an append slot whose field the preset never reads, Author's Note slot
+entries while the note is in the prompt but no block delivers it.
 
 An anchor counts as **placed** when a valid block names it, whether or not that block runs. Entries of an
 **ordinary** anchor (a `LoreAnchor` other than `named`, `author_note_top` and `author_note_bottom`) that is not
-placed are appended to `after_character`, else to `before_character`, else dropped; when several anchors fall back,
-they are appended in the order of the `LoreAnchor` list. Entries of a **`named` outlet that is not placed are
-dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet means it to appear only there.
-The engine reports `lore.unbound_anchor` once per assembly for each unplaced ordinary anchor or outlet that has
-entries. Validators warn (with the same code) when a preset places neither `before_character` nor
-`after_character`.
+placed are appended to `after_character` if it is placed, else to `before_character` if it is placed, else dropped;
+when several anchors fall back, they are appended in the order of the `LoreAnchor` list. Entries of a **`named`
+outlet that is not placed are dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet
+means it to appear only there. The engine reports `lore.unbound_anchor` once per assembly for each unplaced ordinary
+anchor or outlet that has entries. Validators warn (with the same code) when a preset places neither
+`before_character` nor `after_character`.
 
 **Append slots.** The text of the `personality_append` or `scenario_append` slot (its entries joined as MORS Lore §5
 says) is appended to the card's personality or scenario field after the field's name substitution, before the
@@ -547,7 +556,7 @@ All functions are pure, except the random ones, which consume draws (7.7).
 | `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace |
 | `contains(s, t)`, `starts_with(s, t)`, `ends_with(s, t)` | string tests |
 | `replace(s, a, b)` | replace every literal occurrence of `a` |
-| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4, checked as a pattern whose flags are `u`), use no lookaround and no backreferences, have no number above 1,000 in a braced quantifier, and, along any chain of nested braced quantifiers, a product of counts of at most 1,000 (the count of `{n}` and `{n,}` is `n`, of `{m,n}` it is `n`; a count of 0 counts as 1), so an automaton-based matcher runs it in linear time. `(?:a{10}){100}` is allowed; `(?:a{100}){11}` is not. A literal pattern is checked at load (invalid or not allowed: `logic.parse` at the pattern literal); a computed one at run time (invalid or not allowed: `false` + `logic.type`). An engine whose matcher backtracks MUST run each call under a time budget (as 10.4); a call that runs over it gives `false` + `logic.type`, and conformance tests never rely on one |
+| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4, checked as a pattern whose flags are `u`), use no lookaround and no backreferences, have no number above 1,000 in a braced quantifier, and, along any chain of nested braced quantifiers (one inside the operand of another; groups, concatenation and alternation pass the chain through, and the quantifiers `*`, `+` and `?` between two braced quantifiers neither count nor break it), a product of counts of at most 1,000 (the count of `{n}` and `{n,}` is `n`, of `{m,n}` it is `n`; a count of 0 counts as 1), so an automaton-based matcher runs it in linear time. `(?:a{10}){100}` is allowed; `(?:a{100}){11}` and `(?:(?:a{100})?){11}` are not. A literal pattern is checked at load (invalid or not allowed: one `logic.parse` at the pattern literal, however many rules it breaks); a computed one at run time (invalid or not allowed: `false` + `logic.type`). An engine whose matcher backtracks MUST run each call under a time budget (as 10.4); a call that runs over it gives `false` + `logic.type`, and conformance tests never rely on one |
 | `split(s, sep)`, `join(list, sep)` | `split(s, '')` gives code points |
 | `number(x)` | number from a number or numeric string, else `null` (no diagnostic: `number` is how a template tests a value) |
 | `text(x)` | output text of `x` (7.6) |
@@ -603,16 +612,16 @@ call.
 
 ### 7.8 Errors and limits
 
-**Load-time errors** make the item that holds them invalid: parse errors; unknown roots or functions; wrong arity;
-writes to read-only roots; writes to undeclared `chat` variables; `choice_label` / `choice_text` without a string
-literal naming a choice option; reads of a root the expression may not use (table below); calls to `random`,
-`weighted`, `randint`, `roll` or `pick` in any `when` or transform tag (conditions are decided before evaluation,
-8.1 step 4, and must not depend on evaluation order or consume draws). Validators MUST reject such a preset; they
-report every error they find (conformance compares each error's code, the position it points at, and the normative
-`data` members of §14). A load error points at the first character of the token that cannot be accepted; when there
-is none, the end-of-input rule of §14 applies. Each tag is checked on its own: a control tag where none is allowed,
-an empty tag and an unterminated `{{` are one error each, at the tag's `{{` (an unterminated `{{` is not an
-end-of-input error).
+**Load-time errors** make the item that holds them invalid: parse errors (text that the grammar of 7.2, or the tag
+syntax and nesting of 7.1, rejects); unknown roots or functions; wrong arity; writes to read-only roots; writes to
+undeclared `chat` variables; `choice_label` / `choice_text` without a string literal naming a choice option; reads of
+a root the expression may not use (table below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any
+`when` or transform tag (conditions are decided before evaluation, 8.1 step 4, and must not depend on evaluation order
+or consume draws). Validators MUST reject such a preset; they report every error they find (conformance compares
+each error's code, the position it points at, and the normative `data` members of §14). A load error points at the
+first character of the token that cannot be accepted; when there is none, the end-of-input rule of §14 applies. Each
+tag is checked on its own: a control tag where none is allowed, an empty tag and an unterminated `{{` are one error
+each, at the tag's `{{` (an unterminated `{{` is not an end-of-input error).
 
 | Expression | May read |
 |---|---|
@@ -637,7 +646,8 @@ default. It reports `logic.parse` or `preset.invalid`.
 
 **Runtime problems** (type mismatches, division by zero, degenerate random calls) produce `null` or `false` as
 defined above and a `logic.type` warning with the item id and source position. They never abort assembly. A
-run-time diagnostic raised by a function call points at the start of the call.
+run-time diagnostic raised by a function call points at the start of the call; one raised by an operator points at
+the operator (at its first character: the `not` of `not in`).
 
 **Limits** per assembly, each with the name `logic.limit` reports in `data.limit`: 10,000 loop iterations in total
 (`loops`), 10,000 random draws (`draws`), nesting depth 64 (`depth`, below), 1 MiB (1,048,576 UTF-8 bytes) of output
@@ -800,7 +810,8 @@ as MORS Logic, now or when read later.
   by `key` when every element on both sides is a map: an element whose key matches an existing one is merged into it
   in place, the others (also those without the key) are appended in order; other lists inside the maps are
   replaced. Both the variable and the source must be maps; `null` on either side counts as `{}`, so a `null` source
-  changes nothing. Anything else fails (`not_a_map`).
+  merges nothing, and a `null` variable becomes a map (`{}` when the source is `null` too, as a list operation on
+  `null` stores a list). Anything else fails (`not_a_map`).
 - `patch` is JSON Patch (RFC 6902) on the variable's value, all or nothing, `null` included (a JSON document like
   any other); `test` uses strict JSON equality.
 - **`null`** counts as `0` for `add`, `{}` for `merge`, `[]` for list operations and `""` for `append`, so a
@@ -877,10 +888,10 @@ path order, its commit (the active swipe's, for messages with swipes; a `continu
 9.7), then its manual commits (9.7). A message that the host excludes from the prompt but keeps on the path keeps its
 commit; only messages off the path lose theirs. A commit operation that can no longer be applied on replay (the preset
 changed, or the history was edited by hand) is skipped and reported as `state.replay`, which carries the history
-message's id and a path to the operation in the host's record; a capture part or manual commit that doesn't apply is
-skipped whole. Within one run, each state the run derives reports its own skips: the snapshot for the history it
-replays, and the state after the new commit only for what it adds to the baseline (for a continue, also the target's
-manual commits).
+message's id and a path to the operation in the host's record (for a capture part or manual commit skipped whole, its
+first operation that does not apply); a capture part or manual commit that doesn't apply is skipped whole. Within
+one run, each state the run derives reports its own skips: the snapshot for the history it replays, and the state
+after the new commit only for what it adds to the baseline (for a continue, also the target's manual commits).
 
 - **S0, no state.** `chat` reads return declared defaults, also inside the assembly (staged writes are not
   visible); writes, picks and captures are ignored with `state.unsupported` (once per block or capture that tried;
@@ -966,16 +977,19 @@ Within one effect, transforms run in document order, each on the output of the p
 all matches if `g` is set, else the first (so `"flags": "i"` replaces one match; write `gi` for all). Effects are
 independent pipelines that all start from the stored text.
 
-For each message and effect, the engine first evaluates, for every transform that applies to that message, its
-`when`, then the tags in its `find`, then the tags in its `replace`; then it runs the pipeline. A transform filtered
-out by input, effect, depth, `enabled` or `on_edit` evaluates nothing and reports nothing; one whose `when` is false
-evaluates nothing further.
+For each message (each lore entry, for input `lore`) and effect, the engine first evaluates, for every transform that
+applies to that message, its `when`, then the tags in its `find`, then the tags in its `replace`; then it runs the
+pipeline. Each of these evaluations reports its own run-time problems (7.8). A transform filtered out by input,
+effect, depth, `enabled` or `on_edit` evaluates nothing and reports nothing; one whose `when` is false evaluates
+nothing further, and one whose `find` does nothing for that message (10.3) does not evaluate its `replace` tags.
 
 ### 10.3 Replacement and inputs
 
 **State.** `when` and the tags of a transform read the state for the history that ends at the message (S2), or the
-current state (S1); that state includes the message's own commit, so a display transform on a new reply sees what
-its captures just wrote. Lore entries (input `lore`) read the assembly's snapshot (8.1 step 2).
+current state (S1); that state includes the message's own commit and then its manual commits (9.6), so a display
+transform on a new reply sees what its captures just wrote, and a continue's `stored` and `display` transforms see its
+new commit followed by the target's manual commits. Lore entries (input `lore`) read the assembly's snapshot (8.1
+step 2).
 
 **`replace`** may contain:
 - `$` sequences as in ECMAScript GetSubstitution, except that index 0 (`$0`, `$00`) is the whole match and `` $` ``
@@ -999,8 +1013,8 @@ that closes it). Control tags, empty tags and an unterminated `{{` in `find` or 
 is therefore always one literal atom: it can't change the pattern's structure, and a quantifier after a tag repeats
 the whole value. Write `\{\{` for literal braces. A pattern that doesn't compile after interpolation skips the
 transform for that message (`transform.error`), a safeguard: for a valid transform every value is one escaped atom. A
-`find` made only of tags (output and comment tags, nothing else) whose output tags all give `""` does nothing for
-that message.
+`find` made only of tags (output and comment tags, nothing else; a `find` of comment tags only included) whose output
+tags all give `""` does nothing for that message: its `replace` tags are not evaluated (10.2) and nothing is replaced.
 
 **`trim`**: each string, in order, is removed everywhere in the matched text before the text is substituted for
 `$0`, `$&` and `{{match}}`; groups and text outside the match are not affected; empty strings are ignored.
@@ -1148,12 +1162,13 @@ re-export.
 An engine states what it implements, e.g. "MORS Preset 0.1: Core, Logic, State (S2), Transforms (portable)", or
 "State (S2, library only)" (9.6). A preset's `requires.profiles` lists what it uses; validators derive it if absent.
 A member counts when it is present with a value other than its default (`evaluate: "normal"` and `requires.state:
-"S0"` don't count), whether or not its item is valid; a template or expression that does not parse adds nothing of
-its own. A derived set includes the profiles a profile builds on (State brings Logic). Validators warn once
-(`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves out a profile the preset uses.
-The declared list is compared as written with the derived set: it must name every profile the preset uses, Core and
-the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic (State brings Logic) and `[]`
-leaves out Core. An empty `captures` or `transforms` list is not a use.
+"S0"` don't count), whether or not its item is valid; a template or expression with a parse error (7.8) adds nothing
+of its own, and one whose only load errors are of the other kinds (an unknown root, a wrong arity, a root it may not
+read) counts like any other. A derived set includes the profiles a profile builds on (State brings Logic).
+Validators warn once (`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves out a
+profile the preset uses. The declared list is compared as written with the derived set: it must name every profile
+the preset uses, Core and the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic
+(State brings Logic) and `[]` leaves out Core. An empty `captures` or `transforms` list is not a use.
 
 | A preset uses | Profile |
 |---|---|
@@ -1171,8 +1186,8 @@ leaves out Core. An empty `captures` or `transforms` list is not a use.
 | `logic.type` | warning | runtime type problem (7.4, 9.2); also load-time type lints (4.1, 7.1, 9.2) |
 | `logic.limit` | error | a limit in 7.8 exceeded (7.8 says what is skipped) |
 | `option.invalid_selection` | warning | 4.2 |
-| `block.depth_without_history` | warning | 5.4, once per assembly; also at load, once for each block with a depth placement (a placement switch counts once) in a preset without a valid history block |
-| `block.override_ignored` | warning | 5.3: `override` on the history block, which is ignored |
+| `block.depth_without_history` | warning | 5.4: once per assembly that places a depth insertion without a valid history block; also at load, once for each block with a depth placement, valid or not, in a preset without a valid history block (a placement switch counts once, when one of its cases or its `default` is a depth placement; one whose `by` is not a single choice counts only by its `default`, 7.8) |
+| `block.override_ignored` | warning | 5.3: `override` on a block with a `history` source (one for each such block); the override is ignored |
 | `lore.unbound_anchor` | warning | 6.3; also at load, when neither character anchor is placed |
 | `source.unknown_channel` | info | 6.3 |
 | `assembly.prefill_unsupported` | warning | 8.1 |
@@ -1189,28 +1204,38 @@ leaves out Core. An empty `captures` or `transforms` list is not a use.
 
 Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id)
 and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
-(`regex_pattern`, `transform.not_portable`, `capture_not_portable`, and a matching failure of `capture.error`);
+(`regex_pattern`, `transform.not_portable`, `capture_not_portable`, and a matching failure of `capture.error`); the
+`profile` member for the info-level `transform.not_portable` (a passing transform declared `native`);
 `/captures/<i>/ops/<j>` for a failed capture operation; the `group` or `parent` member for an undeclared group; the
 `id` of the later item for a duplicate (`value` for a choice, `name` for a variable); `/requires/profiles` and
 `/requires/transforms` for the requires-level reports; `/blocks/<i>/override` for `block.override_ignored`;
-`/blocks/<i>/placement` for `block.depth_without_history` at load. For strings, `pos` is a position in the string
-`path` points to: 1-based line and column in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF
-or CR. An error at the end of an expression points just after its last character that is not whitespace; any other
-load error points at the first character of the token that cannot be accepted.
+`/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks` for the load form of
+`lore.unbound_anchor` (the run form has no path). For strings, `pos` is a position in the string `path` points to:
+1-based line and column in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at
+the end of an expression points just after its last character that is not whitespace; any other load error points at
+the first character of the token that cannot be accepted.
 
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
 - `data.reason` of `option.invalid_selection`: `count`, `duplicate`, `unknown`, `range`, `type` (4.2);
 - `data.reason`, `data.capture`, `data.match` and `data.op` of `capture.error` (9.4 step 3);
 - `data.limit` of `logic.limit`: `loops`, `draws`, `depth`, `output`, `size`, `work` (7.8);
+- `data.slot` and `data.fallback` of `lore.unbound_anchor` at run, as MORS Lore §6.8 gives them (`slot`: the anchor,
+  or `named:<outlet>`; `fallback`: the anchor the entries went to, or `null` when they were dropped);
 - `data.check` of `preset.invalid`: `schema` (the file is not JSON, is not a MORS preset, or fails the schema),
   `duplicate_id`, `duplicate_group`, `duplicate_variable`, `unknown_group`, `group_cycle`, `duplicate_choice`,
   `choice_range`, `number_range`, `option_default`, `option_cycle`, `placement_switch`, `history_blocks`,
   `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`.
 
-Other members are informative. How many diagnostics one schema violation gives is up to the validator. A condition
-that can be found both at load and at run is reported by a validator at load and by an engine at run; an engine that
-does both reports both, unless the code says otherwise.
+Other members are informative. How many diagnostics one schema violation gives, and which `path` and `pos` each
+carries, is up to the validator.
+
+Load diagnostics are reported once, when the preset is loaded and checked, and not again in a run: `preset.invalid`,
+`logic.parse`, the load-time lints of `logic.type` (4.1, 7.1, 9.2), `block.override_ignored`,
+`transform.not_portable`, `preset.profiles`, `foreign_template`, and the load forms of `block.depth_without_history`
+and `lore.unbound_anchor`. The others are reported when their condition occurs. `block.depth_without_history` and
+`lore.unbound_anchor` have both a load form and a run form (5.4, 6.3); an engine that checks and runs a preset
+reports both.
 
 ## 15. Trace (reserved for MORS Trace 0.3)
 

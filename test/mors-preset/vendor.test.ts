@@ -3,9 +3,9 @@
 //
 // The vendored MORS material in test/fixtures/mors/ (rulings "Vendoring"; items N-vendor-golden, N-schema-flags):
 // every file VENDOR.md lists still has its recorded sha256 and a source commit the "Source commits" list names, no
-// file sits there unlisted, the normative texts are the ones the briefs named (the 2026-12-23 brief gives the hashes of
-// Lore 0.1 revision 2, Preset 0.1 revision 4 and Trace 0.2 revision 2, specs and schemas, and of tests/FORMAT.md, all
-// from MORS main ff1831c, spec commit 5a435d8), and src/mors/preset/schema-0.1.json is a byte copy of the vendored
+// file sits there unlisted, the normative texts are the ones the briefs named (the 2026-12-23 round-2 brief gives the hashes
+// of Lore 0.1 revision 3, Preset 0.1 revision 5 and Trace 0.2 revision 3, specs and schemas, and of tests/FORMAT.md,
+// all from MORS main c9710e5, spec commit d883254), and src/mors/preset/schema-0.1.json is a byte copy of the vendored
 // schema. The Trace schema and its example are vendored since rev4 (they were hand copies in test/fixtures/standards/).
 // tools/vendor-mors.ts writes VENDOR.md (per-file source commits: `--at <path>@<sha>`).
 
@@ -19,13 +19,13 @@ const SRC_SCHEMA = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 's
 
 /** The hashes the briefs give for the normative files, with the commit each comes from. */
 const PINNED: Record<string, { sha256: string; commit: string }> = {
-  'spec/lore/0.1/spec.md': { sha256: 'ce9d6b8c88e0d2d6a1cf312c76de993e4d3a580b726cf4f7604c74df40f6a8d7', commit: 'ff1831c' },
-  'schemas/lore/0.1/schema.json': { sha256: '341b2da5f32de8a5849eb80ca57984379df2c3378e5d991b2c3db874020985e0', commit: 'ff1831c' },
-  'spec/preset/0.1/spec.md': { sha256: '61636f289ee32c62a3b2df812fd6640aa41894ab370561a355edd900f14ac259', commit: 'ff1831c' },
-  'schemas/preset/0.1/schema.json': { sha256: 'd5214919a675928daad0439469564932b69cfec59c810893c095cb7ab74953a8', commit: 'ff1831c' },
-  'spec/trace/0.2/spec.md': { sha256: 'f277025c48c1cf2e8039b2caef9fc071e154c30efe9e7f29ee08b2e8c919c2bc', commit: 'ff1831c' },
-  'schemas/trace/0.2/schema.json': { sha256: 'ac5b70012bd80dd05d74a11e6fc99233242d06afb9b04c7445a43d956e1ed6d6', commit: 'ff1831c' },
-  'tests/FORMAT.md': { sha256: '0effd667234c1659f61860b15c3f43a44528809fb599089bbda0f0ccc8e729bb', commit: 'ff1831c' },
+  'spec/lore/0.1/spec.md': { sha256: 'a4e64e55ed8539893fc1b2f7a5fd95a4ad2d3f573f1d9db5302de917e769918c', commit: 'c9710e5' },
+  'schemas/lore/0.1/schema.json': { sha256: 'e70579989fb1befe233a62e62034fb66b8ab2378c46bd467930e5a391faca5d2', commit: 'c9710e5' },
+  'spec/preset/0.1/spec.md': { sha256: 'bdb63f64a6141875809c07ccdfd86f7eda1b9921610a36a0dcd9cd99e0ccbd65', commit: 'c9710e5' },
+  'schemas/preset/0.1/schema.json': { sha256: 'd5214919a675928daad0439469564932b69cfec59c810893c095cb7ab74953a8', commit: 'c9710e5' },
+  'spec/trace/0.2/spec.md': { sha256: '79618a669f083460db229609601db9483112804c824b04456ad12858d66bf6af', commit: 'c9710e5' },
+  'schemas/trace/0.2/schema.json': { sha256: 'a3aeaca0eb798306787884a30b9467df6d0e29c7d73b1239f34753cbd68a5580', commit: 'c9710e5' },
+  'tests/FORMAT.md': { sha256: 'f9bc52dafe89614a05075e6c2d0dd7aceb1fa6333754254c6aca0e0913989e6c', commit: 'c9710e5' },
 };
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');

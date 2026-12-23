@@ -56,6 +56,27 @@ const NEVER_PRODUCED: readonly TraceReason[] = [
   'disallowed_role',
 ];
 
+/** Trace 0.2 revision 3 §1 "Policy-optional values": a policy MAY never produce these; the producer lists the ones it
+ * does produce in `producer.capabilities`. Copied from the text, typed over the trace unions. */
+const POLICY_OPTIONAL: ReadonlyArray<`reason.${TraceReason}` | `via.${TraceVia}`> = [
+  'reason.invalid',
+  'reason.delay',
+  'reason.window',
+  'reason.generation_type',
+  'reason.character_filter',
+  'reason.greeting',
+  'reason.manual_not_requested',
+  'reason.unsupported_condition',
+  'reason.routed',
+  'reason.regex_error',
+  'reason.budget_overflowed',
+  'reason.disallowed_role',
+  'via.regex',
+  'via.tag',
+  'via.semantic',
+  'via.manual',
+];
+
 /** The ways rp-core says an entry triggered (D-248, D-258: regex too; never tag, semantic, manual). */
 const VIAS: Record<Extract<TraceVia, LoreFireReason | 'regex'>, true> = { constant: true, key: true, secondary: true, sticky: true, recursion: true, regex: true };
 
@@ -254,5 +275,20 @@ describe('acceptance 4: every reason appears in a real fixture', () => {
     expect([...vias].filter((v) => !(v in VIAS))).toEqual([]);
     const results = new Set(decisions.map((d) => d.result));
     expect(TRACE_RESULTS.filter((r) => !results.has(r))).toEqual([]);
+  });
+
+  test('producer.capabilities claims exactly the policy-optional values the runs produce (Trace §1, revision 3)', () => {
+    const decisions = Object.values(runs).flatMap((r) => r.turn.entries);
+    const produced = new Set<string>([
+      ...decisions.flatMap((d) => (d.reason ? [`reason.${d.reason}`] : [])),
+      ...decisions.flatMap((d) => (d.via ? [`via.${d.via}`] : [])),
+    ]);
+    const claimed = traceProducer().capabilities ?? [];
+    // produced ∩ POLICY_OPTIONAL ⊆ capabilities: a policy-optional value rp-core produces is claimed ...
+    expect(POLICY_OPTIONAL.filter((v) => produced.has(v) && !claimed.includes(v))).toEqual([]);
+    // ... and capabilities ⊆ produced: nothing is claimed that the runs never show, and only policy-optional values.
+    expect(claimed.filter((v) => !produced.has(v))).toEqual([]);
+    expect(claimed.filter((v) => !(POLICY_OPTIONAL as readonly string[]).includes(v))).toEqual([]);
+    for (const v of ['reason.delay', 'reason.regex_error', 'reason.budget_overflowed'] as const) expect(claimed).toContain(v);
   });
 });

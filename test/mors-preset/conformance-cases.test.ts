@@ -124,6 +124,26 @@ describe('comparison rules the cases rely on', () => {
     expect(paths()).toEqual(['/diagnostics', '/diagnostics']);
   });
 
+  test('a listed pos compares on each member it lists, offset included (FORMAT c9710e5)', async () => {
+    // FORMAT: `pos` is `{line, col, offset}` as Preset §14 defines them; each member compares when listed. This
+    // reverses rp-core's earlier comparison of line and col only (the ARCHITECTURE note on `offset`).
+    const doc = JSON.parse(readFileSync(join(CASES, 'tally-multi-01.case.json'), 'utf8')) as CaseDocument;
+    const r = await runCaseFile(join(CASES, 'tally-multi-01.case.json'));
+    expect(r.differences).toEqual([]);
+    const run = r.run!;
+    const withPos = (pos: Array<Record<string, number>>): CaseDocument['expect'] => {
+      const exp = structuredClone(doc.expect!);
+      (exp.diagnostics as Array<Record<string, unknown>>).forEach((d, i) => (d.pos = pos[i]));
+      return exp;
+    };
+    // `eq` and `ne` point at the operator at column 11 (offset 10), `rev` at column 8 (offset 7).
+    expect(compareCase(withPos([{ line: 1, col: 11 }, { line: 1, col: 11 }, { line: 1, col: 8 }])!, run)).toEqual([]);
+    expect(compareCase(withPos([{ line: 1, col: 11, offset: 10 }, { line: 1, col: 11, offset: 10 }, { line: 1, col: 8, offset: 7 }])!, run)).toEqual([]);
+    expect(compareCase(withPos([{ offset: 10 }, { col: 11 }, { line: 1 }])!, run)).toEqual([]);
+    // A wrong offset alone is a difference (the item is unmatched, and the run's diagnostic is then extra).
+    expect(compareCase(withPos([{ line: 1, col: 11, offset: 9 }, { line: 1, col: 11 }, { line: 1, col: 8 }])!, run).map((d) => d.path)).toEqual(['/diagnostics', '/diagnostics']);
+  });
+
   test('a preset refused at load is a result: its load diagnostics are compared', async () => {
     const doc = JSON.parse(readFileSync(join(CASES, 'gate-schema-01.case.json'), 'utf8')) as CaseDocument;
     const r = await runCaseFile(join(CASES, 'gate-schema-01.case.json'));

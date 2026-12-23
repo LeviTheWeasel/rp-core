@@ -136,7 +136,8 @@ export type CaptureTrace = {
   ranges: Array<[number, number]>;
   /** The ops resolved from the matches, in order (up to and including a failing one). */
   ops: CommitOp[];
-  /** The capture ran and its pattern matched nothing (§9.4). */
+  /** The capture has no match (§9.4): it ran and its pattern matched nothing, or it did not run (FORMAT: "one with no
+   * match, whether it ran or not, has `no_match: true`"). */
   no_match?: true;
   /** The regex step timed out or failed. */
   regex?: 'timed_out' | 'error';
@@ -950,6 +951,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
     const when = captureWhen(loaded, i, c);
     if (loaded.invalid.captures.has(i) || when === null) {
       t.reason = 'invalid';
+      t.no_match = true;
       return;
     }
     if (when) {
@@ -957,6 +959,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
       for (const d of r.diagnostics) diags.add(d);
       if (!truthy(r.value)) {
         t.reason = 'when_false';
+        t.no_match = true;
         return;
       }
     }

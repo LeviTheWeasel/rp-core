@@ -12,7 +12,7 @@ their own folder.
 
 ## Source
 
-The rp-core project's golden snapshots (`test/golden/st/02…06`): original inputs (a lighthouse card,
+Golden snapshots from the first independent implementation: original inputs (a lighthouse card,
 short chats, a world info file per case) and the request that SillyBunny 3021edcae, a SillyTavern fork, sent to a
 stand-in model server on 2026-10-26, with the engine's shipped world info settings (scan depth 2, budget 25 %,
 names in the scan text, recursion on with no step limit, case-insensitive, whole words). The policy string names

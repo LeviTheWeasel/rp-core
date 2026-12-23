@@ -3,8 +3,8 @@
 //
 // The vendored MORS Trace 0.2 schema (D-254, D-257): it is the upstream file byte for byte, the
 // worked example validates against it, hand-made broken documents do not (the 0.2 rules included),
-// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS ff1831c,
-// Trace 0.2 revision 2, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
+// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS c9710e5,
+// Trace 0.2 revision 3, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
 // revision's eligibility reason `invalid` (T1) is in the vocabularies.
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -25,8 +25,8 @@ import {
 import { TRACE_SCHEMA_PATH, validateTrace } from './schema-helper.ts';
 
 const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'trace', 'harbor-town.json');
-/** Trace 0.2 revision 2, the hash the 2026-12-23 brief gives (also pinned in test/mors-preset/vendor.test.ts). */
-const SCHEMA_SHA256 = 'ac5b70012bd80dd05d74a11e6fc99233242d06afb9b04c7445a43d956e1ed6d6';
+/** Trace 0.2 revision 3, the hash the 2026-12-23 round-2 brief gives (also pinned in test/mors-preset/vendor.test.ts). */
+const SCHEMA_SHA256 = 'a3aeaca0eb798306787884a30b9467df6d0e29c7d73b1239f34753cbd68a5580';
 
 const example = (): Record<string, any> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, any>;
 
@@ -128,7 +128,7 @@ describe("rp-core's producer", () => {
     expect(d.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillybunny@3021edcae' });
     expect(d.producer.policy_notes).toBeUndefined();
     // The policy-optional values rp-core emits (D-258).
-    expect(d.producer.capabilities).toEqual(['reason.routed', 'via.regex']);
+    expect(d.producer.capabilities).toEqual(['reason.delay', 'reason.routed', 'reason.regex_error', 'reason.budget_overflowed', 'via.regex']);
   });
 
   test('version is package.json version', () => {

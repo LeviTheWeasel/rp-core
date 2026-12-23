@@ -32,21 +32,25 @@ and are never compared. Where an open point could be sidestepped at no cost in c
 sidestep it, and the description says which. A case whose whole outcome waits on an open point says `HELD on …` at
 the start of its description. No case is held now: `lore-recursion-0-tags-01` (LS-16) and `lore-budget-exempt-02`
 (LS-56) were held until Lore 0.1 revision 2 settled their questions the way their readings assumed, so their
-expectations stand.
+expectations stand. Lore 0.1 revision 3 and Trace 0.2 revision 3 change no expectation here. Revision 3 settles when
+another pass runs (Lore §6 step 7), which members carry the `group_select` lint (step 6) and how `regex_errors` is
+listed (§6.9). Readings on these points now restate the text, and the cases that leave `passes` out on the step 7
+reading can list it.
 
 Two rules hold for the whole suite:
 
 - `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only), as
   Trace 0.2 and Lore §6 step 7 say. Passes are numbered from 0, the direct scan.
-- `budget_used` is listed only where the case has a merged budget.
+- `budget_used` is Trace `budget.used`, defined with or without a merged budget; the cases list it only where they
+  have one.
 
 A member a case leaves out of `expect` is not compared. Optional members are left out where their value would rest
 on an open point that the case does not test.
 
 ## How they were made
 
-First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. The inputs were
-designed first, with no expectations. The expectations were then derived by hand from the text, independently
-twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts
-and checked by a third. rp-core's results were compared only afterwards and did not change any expectation: rp-core
+First written by the first independent implementation from the Lore 0.1 text, and released here under CC0. The inputs
+were designed first, with no expectations. The expectations were then derived by hand from the text, independently
+twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts and
+checked by a third. That implementation's results were compared only afterwards and did not change any expectation: it
 implements a native policy rather than the portable rules, and its differences are recorded on its side.
