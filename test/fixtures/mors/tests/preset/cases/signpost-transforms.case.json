@@ -24,7 +24,7 @@
     "zone": "Asia/Nicosia"
   },
   "id": "signpost-transforms-01",
-  "description": "Transforms on the prompt, stored and display effects. Prompt: `mask` finds the option value \"1+1=2 (maybe)?\" as literal text (its regex metacharacters escaped, so the decoy \"11=2 maybe\" is untouched), only at distance 1..2, and its replacement reads each message's own state (S2: \"clear\" before m2's commit, \"grey\" after it); `aside` (display + prompt, no depth) trims \"((\" and \"))\" from the match; the stored-only `gold` does not touch history. Commit: the capture sets sky \"red\" and is stripped; `gold` ignores its depth window on the stored effect and writes \"$12 (12g)\" from $$, $<amt> and $1. Display: `aside`, then the non-portable `laugh` (transform.not_portable, still runs), `old_only` (depth min 1) skips the new reply at distance 0, and `badge` (depth max 0) reads the state after the reply's commit. Expectations derived by hand from the spec text. Expectations that rest on a reading of the decisions note have an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "Transforms on the prompt, stored and display effects. Prompt: `mask` finds the option value \"1+1=2 (maybe)?\" as literal text (its regex metacharacters escaped, so the decoy \"11=2 maybe\" is untouched), only at distance 1..2, and its replacement reads each message's own state (S2: \"clear\" before m2's commit, \"grey\" after it); `aside` (display + prompt, no depth) trims \"((\" and \"))\" from the match; the stored-only `gold` does not touch history. Commit: the capture sets sky \"red\" and is stripped; `gold` ignores its depth window on the stored effect and writes \"$12 (12g)\" from $$, $<amt> and $1. Display: `aside`, then the non-portable `laugh` (transform.not_portable, still runs), `old_only` (depth min 1) skips the new reply at distance 0, and `badge` (depth max 0) reads the state after the reply's commit. Expectations derived by hand from the spec text. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map (keyed by JSON pointer from the case root).",
   "preset": {
     "path": "../presets/signpost.json"
   },
@@ -97,9 +97,7 @@
     "reasoning": null
   },
   "readings": {
-    "/expect/messages": "D-276: prompt output tags read the state for the history that ends at that message, including its commit (S2); D-275: values in find are escaped with ^ $ \\ . * + ? ( ) [ ] { } | /.",
-    "/expect/display": "D-276: the reply being committed has distance 0 for display, and display reads the state after its commit.",
-    "/expect/diagnostics": "D-275: a native / non-portable transform runs under the budget and is reported once with transform.not_portable (warning)."
+    "/expect/diagnostics": "Reading: transform.not_portable is reported once. §10.4 has validators report it for a transform that fails the portable checks and an engine that runs such a transform report a warning; the text does not say whether the load-time finding and the run-time report are one diagnostic or two."
   },
   "expect": {
     "snapshot": {

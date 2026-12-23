@@ -1,0 +1,199 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "lock-stopped-01",
+  "description": "A stopped reply that the host keeps (§9.3): it is stored after stored transforms, with no captures and no commit. The assembly stages passes = 2; the reply stops mid-sentence after a [LEVEL 5] tag. The tag is not captured and not stripped; the stored transform still collapses '!!!'; staged writes are discarded, so the state after equals the snapshot; the display badge reads the state for the history ending at the message, which has no commit (level 3). Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/lock.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Tove",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The lock gates stand shut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "A skiff wants through."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The keeper waves the skiff in.",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.passes",
+            "value": 1
+          }
+        ],
+        "picks": {},
+        "captures": [
+          {
+            "op": "add",
+            "var": "chat.level",
+            "value": 3
+          },
+          {
+            "op": "push",
+            "var": "chat.boats",
+            "value": "skiff"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Now the barge."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "21",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "UTC"
+  },
+  "reply": {
+    "text": "The gates groan!!! [LEVEL 5] The wat",
+    "includes_prefill": false,
+    "status": "stopped",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "level": 3,
+        "boats": [
+          "skiff"
+        ],
+        "passes": 1
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Lock gauge: 3. Boats: [skiff]. Pass 2. Mark changes with [LEVEL n] and [BOAT name]."
+      },
+      {
+        "role": "assistant",
+        "content": "The lock gates stand shut."
+      },
+      {
+        "role": "user",
+        "content": "A skiff wants through."
+      },
+      {
+        "role": "assistant",
+        "content": "The keeper waves the skiff in."
+      },
+      {
+        "role": "user",
+        "content": "Now the barge."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "counter",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [
+      {
+        "block": "counter",
+        "target": "chat.passes",
+        "value": 2,
+        "staged": true
+      }
+    ],
+    "draws": [],
+    "staged": {
+      "chat": {
+        "passes": 2
+      },
+      "picks": {}
+    },
+    "commit": null,
+    "state_after": {
+      "chat": {
+        "level": 3,
+        "boats": [
+          "skiff"
+        ],
+        "passes": 1
+      },
+      "picks": {}
+    },
+    "stored": "The gates groan! [LEVEL 5] The wat",
+    "display": "[3] The gates groan! [LEVEL 5] The wat",
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/commit": "§9.3: a stopped reply that the host keeps gets no commit. Reading: `commit: null` expresses 'no commit attached' (FORMAT does not say how an absent commit is written).",
+    "/expect/staged": "Reading: `staged` describes the assembly (the writes it staged); §9.3 discards them when the reply is stopped, so they are absent from state_after."
+  }
+}

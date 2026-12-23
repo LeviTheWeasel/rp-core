@@ -1,0 +1,159 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "toll-no-history-01",
+  "description": "Depth insertions without a history block (§5.4): the preset has no history block and places nothing at depth itself; the card's depth prompt and two lore entries at depth 0 are placed, in the order of §5.4 (lore order 40 first; then at order 100 the card depth prompt before the lore entry), after the last sequence message that is not a trailing assistant message, so the prefill stays last; the assistant block `sample` in the middle is not trailing. History messages are not laid out (§8.1 step 6). The engine reports block.depth_without_history once: the load-time check of §14 does not apply, because no depth placement is in the preset. Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/toll-bridge.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hesk",
+    "description": "Hesk keeps the toll bridge.",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [],
+    "depth_prompt": {
+      "depth": 0,
+      "role": "system",
+      "order": 100,
+      "prompt": "Card note: {{char}} never lowers the toll."
+    }
+  },
+  "persona": {
+    "name": "Pim",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [
+      {
+        "id": "purse",
+        "depth": 0,
+        "order": 100,
+        "role": "user",
+        "content": "The traveller pats an empty purse."
+      },
+      {
+        "id": "flood",
+        "depth": 0,
+        "order": 40,
+        "role": "system",
+        "content": "The river is high this week."
+      }
+    ],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "A barrier pole blocks the bridge."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Can I cross?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hesk",
+    "target": null
+  },
+  "seed": "11",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "UTC"
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You voice Hesk, keeper of the toll bridge."
+      },
+      {
+        "role": "assistant",
+        "content": "Toll is one coin."
+      },
+      {
+        "role": "system",
+        "content": "Keep replies under three sentences."
+      },
+      {
+        "role": "system",
+        "content": "The river is high this week."
+      },
+      {
+        "role": "system",
+        "content": "Card note: Hesk never lowers the toll."
+      },
+      {
+        "role": "user",
+        "content": "The traveller pats an empty purse."
+      },
+      {
+        "role": "assistant",
+        "content": "Hesk folds her arms and"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "intro",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "sample",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "rules",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "prefill",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "diagnostics": [
+      {
+        "code": "block.depth_without_history",
+        "level": "warning"
+      }
+    ]
+  }
+}

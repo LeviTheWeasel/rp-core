@@ -24,7 +24,7 @@
     "zone": "Asia/Nicosia"
   },
   "id": "ledger-continue-01",
-  "description": "A continue of m2, whose original normal assembly counted a visit (block `counter`, which does not run on continue), picked clerk Sef and weather fog, and captured [COINS -2] from its raw text. Taken literally (spec §8.2, §9.4, §9.5; D-274): the continue assembly starts from m2's baseline (the defaults), so `visits` reads 0 and both picks draw again; the partial text is a trailing assistant message after the depth-0 status and the continue-only block (D-273); captures re-run over the raw original plus the raw continuation, so [COINS -2] is applied once, not twice; the new commit replaces m2's, so the original visit is lost (visits stays 0) and the picks change. Captures exercise add twice, push, merge by key, a JSON Patch with a passing test, and a nested var with a created intermediate map. Expectations derived by hand from the spec text. Expectations that rest on a reading of the decisions note have an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "A continue of m2, whose original normal assembly counted a visit (block `counter`, which does not run on continue), picked clerk Sef and weather fog, and captured [COINS -2] from its raw text. The continue keeps m2's template part and picks (§8.2, §9.4): the snapshot is m2's baseline (the defaults) plus that template part (visits 1) and those picks, so `visits` reads 1, both picks are read without a draw and nothing is staged. The partial text is a trailing assistant message after the depth-0 status and the continue-only block (§8.2). Captures re-run over the raw original plus the raw continuation, from the baseline plus the template part, so [COINS -2] is applied once, not twice, and their result replaces m2's capture part; the visit and the picks survive. Captures exercise add twice, push, merge by key, a JSON Patch with a passing test, and a nested var with a created intermediate map. Expectations derived by hand from the spec text. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map (keyed by JSON pointer from the case root).",
   "preset": {
     "path": "../presets/ledger.json"
   },
@@ -102,16 +102,14 @@
     "reasoning": null
   },
   "readings": {
-    "/expect/messages/5": "D-273: for continue, the stored text of the target is appended after layout as a trailing assistant message (the spec says only that history excludes it).",
-    "/expect/state_after": "D-274 literal continue: the continue commit replaces the message's commit, so the original assembly's template write (visits 1, from a block that does not run on continue) and its picks are lost.",
-    "/expect/draws": "D-274: pick reads the baseline (§8.2), which has no stored pick, so it draws again.",
-    "/expect/captures/4": "D-274 merge: a list of objects merged by `key` keeps existing elements in place and appends new ones in source order.",
-    "/expect/commit": "D-274 commit shape; capture ops carry converted values (add: a number, merge/patch: parsed JSON, `as: number`: a number)."
+    "/expect/messages/5": "Reading: the target's partial text that ends the canonical list (§8.2) is its stored text (content), not its raw text.",
+    "/expect/commit": "Reading: for a continue, `commit` is the target's whole commit after the continue (§9.4 Continue, §9.5): the kept template part with the continue's own staged writes (none) appended, the kept picks, and the re-run capture part.",
+    "/expect/stored": "Reading: the stored text of the continued message is §9.4 steps 4-5 applied to R = the target's raw text followed by the raw continuation (strip, tidy; the preset has no stored transforms). The text says R is used for the capture re-run and does not describe the stored text of a continue separately."
   },
   "expect": {
     "snapshot": {
       "chat": {
-        "visits": 0,
+        "visits": 1,
         "coins": 10,
         "mood": "calm",
         "bag": [],
@@ -130,12 +128,15 @@
         },
         "ledger": {}
       },
-      "picks": {}
+      "picks": {
+        "clerk": "Sef",
+        "weather": "fog"
+      }
     },
     "messages": [
       {
         "role": "system",
-        "content": "Ledger of Tamsin's stall. Clerk: Bram. Weather: rain.\nCoins: 10. Mood: calm. Bag: []. Visit 0."
+        "content": "Ledger of Tamsin's stall. Clerk: Sef. Weather: fog.\nCoins: 10. Mood: calm. Bag: []. Visit 1."
       },
       {
         "role": "assistant",
@@ -191,28 +192,10 @@
       }
     ],
     "writes": [],
-    "draws": [
-      {
-        "index": 0,
-        "fn": "pick",
-        "block": "main",
-        "u": 0.2615304715693846,
-        "result": "Bram"
-      },
-      {
-        "index": 1,
-        "fn": "pick",
-        "block": "main",
-        "u": 0.0316577610861849,
-        "result": "rain"
-      }
-    ],
+    "draws": [],
     "staged": {
       "chat": {},
-      "picks": {
-        "clerk": "Bram",
-        "weather": "rain"
-      }
+      "picks": {}
     },
     "captures": [
       {
@@ -370,10 +353,16 @@
       }
     ],
     "commit": {
-      "template": [],
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.visits",
+          "value": 1
+        }
+      ],
       "picks": {
-        "clerk": "Bram",
-        "weather": "rain"
+        "clerk": "Sef",
+        "weather": "fog"
       },
       "captures": [
         {
@@ -444,7 +433,7 @@
     },
     "state_after": {
       "chat": {
-        "visits": 0,
+        "visits": 1,
         "coins": 5,
         "mood": "glad",
         "bag": [
@@ -476,8 +465,8 @@
         }
       },
       "picks": {
-        "clerk": "Bram",
-        "weather": "rain"
+        "clerk": "Sef",
+        "weather": "fog"
       }
     },
     "stored": "Tamsin opens the strongbox and counts out a lamp.",

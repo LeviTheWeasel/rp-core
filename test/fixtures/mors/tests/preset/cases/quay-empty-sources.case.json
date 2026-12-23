@@ -1,0 +1,158 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "quay-empty-sources-01",
+  "description": "Whitespace-only sources (§6.1, §5.2): a source is empty after trimming whitespace (U+00A0 included). A plain card.scenario block with keep_empty emits an empty system message; a memory wrapper with keep_empty emits an empty message without evaluating its content, so its random call consumes nothing and the later 'wind' block takes draw 0; an author's-note wrapper and a plain persona block without keep_empty are skipped as source_empty. Seed 5. Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/quay.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brann",
+    "description": "",
+    "personality": "",
+    "scenario": "  \n  ",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Lisle",
+    "description": "\t \r\n",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": " \n",
+  "memory": "\t",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Gulls squabble over the quay."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any ships today?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Brann",
+    "target": null
+  },
+  "seed": "5",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "UTC"
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You keep the quay ledger."
+      },
+      {
+        "role": "system",
+        "content": ""
+      },
+      {
+        "role": "system",
+        "content": ""
+      },
+      {
+        "role": "assistant",
+        "content": "Gulls squabble over the quay."
+      },
+      {
+        "role": "user",
+        "content": "Any ships today?"
+      },
+      {
+        "role": "system",
+        "content": "Wind: north."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "intro",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "scenario_kept",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "memo_kept",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "note_wrap",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "persona_plain",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "wind",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [
+      {
+        "index": 0,
+        "fn": "random",
+        "block": "wind",
+        "u": 0.386768045983934,
+        "result": "north"
+      }
+    ],
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/messages/2": "Reading of §6.1: a keep_empty wrapper over an empty source is kept and its content is not evaluated ('When the source is empty, content is not evaluated' is read as unconditional), so it emits an empty message and its random call takes no draw.",
+    "/expect/blocks/1": "Reading: a block kept by keep_empty has no result reason (null); §15's source_empty and empty describe blocks that contribute no message.",
+    "/expect/blocks/2": "Reading: as /expect/blocks/1.",
+    "/expect/blocks/3": "Reading: whitespace in §6.1 is the ECMAScript whitespace of §7.1 (U+00A0 and line breaks included)."
+  }
+}

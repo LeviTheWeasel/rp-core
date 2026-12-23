@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "lighthouse-layout-01",
-  "description": "Layout (§5.3, §5.4, §6.1, §6.3, §6.4, §11), expectations derived by hand from the spec text. Four history messages. At depth 0: two lore entries (order 40 and 100), three preset blocks (order 50 as user, and two with order 100 in document order), and the card depth prompt; then a sequence block after the history. At the top: a block at depth 6 and a lore entry at depth 5 (both larger than the history) and a block at depth 4. A wrapper over a whitespace-only memory runs; one over an empty author's note is source_empty. The main block overrides with the card system prompt while its own output is empty; the exact {{original}} is replaced, a spaced one stays literal. A placement switch whose stored value has no case and that has no default stays in sequence. Lore for an anchor the preset does not place (before_examples) falls back to after_character. An unknown channel gives an empty source. EJS-looking text in a block is sent literally with a foreign_template warning. Expectations that rest on a reading of the decisions note carry \"reading\" (items) or an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "Layout (§5.3, §5.4, §6.1, §6.3, §6.4, §11), expectations derived by hand from the spec text. Four history messages. At depth 0: two lore entries (order 40 and 100), three preset blocks (order 50 as user, and two with order 100 in document order), and the card depth prompt; then a sequence block after the history. At the top: a block at depth 6 and a lore entry at depth 5 (both larger than the history) and a block at depth 4. Wrappers over a whitespace-only memory and over an empty author's note are both source_empty (§6.1). The main block overrides with the card system prompt while its own output is empty; the exact {{original}} is replaced, a spaced one stays literal. A placement switch whose stored value has no case and that has no default stays in sequence. Lore for an anchor the preset does not place (before_examples) falls back to after_character. An unknown channel gives an empty source. EJS-looking text in a block is sent literally with a foreign_template warning.",
   "preset": { "path": "../presets/lighthouse-layout.json" },
   "engine": { "state_level": "S2", "allow_overrides": true },
   "options": { "note_place": "aside" },
@@ -50,15 +50,14 @@
   "expect": {
     "options": { "verbose": false, "note_place": "aside" },
     "messages": [
-      { "role": "system", "content": "You keep the light with Wren. Say {{ original }} to Pell.", "reading": "D-273: overrides apply also when the block's output is empty; names substituted first, then every exact {{original}} replaced; result trimmed" },
-      { "role": "system", "content": "Check the lens before dusk.", "reading": "placement switch without default and without a matching case: the block's default placement { position: sequence } (§5 'default { position: \"sequence\" }'; §5.4 silent)" },
+      { "role": "system", "content": "You keep the light with Wren. Say {{ original }} to Pell." },
+      { "role": "system", "content": "Check the lens before dusk." },
       { "role": "system", "content": "Beacon Rock is a bare island." },
-      { "role": "system", "content": "Wren found a wreck once.", "reading": "§6.3: an unplaced anchor falls back to after_character" },
-      { "role": "system", "content": "Memory: [   ]", "reading": "D-273: only the empty string is an empty source; whitespace-only is not" },
+      { "role": "system", "content": "Wren found a wreck once." },
       { "role": "system", "content": "Keep <% if (storm) { %>the shutters closed<% } %> tonight." },
-      { "role": "system", "content": "Far above the history.", "reading": "D-273: clamped insertions keep their declared depth for ordering among themselves (deeper first)" },
-      { "role": "system", "content": "An old wreck lies off the point.", "reading": "D-273: deeper first among top insertions" },
-      { "role": "system", "content": "Four back.", "reading": "D-273: deeper first among top insertions" },
+      { "role": "system", "content": "Far above the history." },
+      { "role": "system", "content": "An old wreck lies off the point." },
+      { "role": "system", "content": "Four back." },
       { "role": "assistant", "content": "The lamp room smells of oil." },
       { "role": "user", "content": "I climb the stairs." },
       { "role": "assistant", "content": "The keeper points at the window." },
@@ -67,16 +66,16 @@
       { "role": "user", "content": "Answer as the keeper would." },
       { "role": "system", "content": "Depth zero, default order." },
       { "role": "system", "content": "Depth zero, later in the document." },
-      { "role": "system", "content": "Card note: Wren keeps the light.", "reading": "D-273: at one depth and order, preset blocks, then the card depth prompt, then lore entries; the card depth prompt ranks with order 100 and gets name substitution (card text, §6.4)" },
-      { "role": "system", "content": "The tide turns when Pell arrives.", "reading": "D-273: lore entries after the card depth prompt at the same order" },
+      { "role": "system", "content": "Card note: Wren keeps the light." },
+      { "role": "system", "content": "The tide turns when Pell arrives." },
       { "role": "system", "content": "After the history." }
     ],
     "blocks": [
-      { "id": "main", "ran": true, "reason": "override_applied", "reading": "D-273: override applies when the block's own output is empty" },
+      { "id": "main", "ran": true, "reason": "override_applied" },
       { "id": "switch_note", "ran": true, "reason": null },
       { "id": "lore_before", "ran": true, "reason": null },
       { "id": "lore_after", "ran": true, "reason": null },
-      { "id": "memory_wrap", "ran": true, "reason": null, "reading": "D-273: whitespace-only source is not empty" },
+      { "id": "memory_wrap", "ran": true, "reason": "source_empty" },
       { "id": "author_note_wrap", "ran": true, "reason": "source_empty" },
       { "id": "ticker", "ran": true, "reason": "source_empty" },
       { "id": "ejs_note", "ran": true, "reason": null },
@@ -91,7 +90,7 @@
     "draws": [],
     "diagnostics": [
       { "code": "foreign_template", "level": "warning", "id": "ejs_note" },
-      { "code": "lore.unbound_anchor", "level": "warning", "reading": "one report for the one unplaced anchor that holds entries (before_examples); D-273 'each time'" },
+      { "code": "lore.unbound_anchor", "level": "warning" },
       { "code": "source.unknown_channel", "level": "info", "id": "ticker" }
     ]
   }

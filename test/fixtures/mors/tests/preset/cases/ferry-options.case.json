@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "ferry-options-01",
-  "description": "Options (§4) and choice functions (§7.5), expectations derived by hand from the spec text. A valid multi-select stored in click order is read in declaration order; three multi-selects with min 1 / max 2 hold invalid stored selections (too many, a duplicate, an unknown value) and fall back to their defaults, the implicit one included; a single choice stored as a list falls back too; an inactive chain (lanterns when opt.night, lantern_count when it reads the inactive lanterns) reads null and reports nothing; number and text options without default take minimum / 0 / \"\"; out-of-range number and too-long text fall back; three block toggles (stored off, default off, stored on). Expectations that rest on a reading of the decisions note carry \"reading\" (items) or an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "Options (§4) and choice functions (§7.5), expectations derived by hand from the spec text. A valid multi-select stored in click order is read in declaration order; three multi-selects with min 1 / max 2 hold invalid stored selections (too many, a duplicate, an unknown value) and fall back to their defaults, the implicit one included; a single choice stored as a list falls back too; an inactive chain (lanterns when opt.night, lantern_count when it reads the inactive lanterns) reads null and reports nothing; number and text options without default take minimum / 0 / \"\"; out-of-range number and too-long text fall back; three block toggles (stored off, default off, stored on). The six option.invalid_selection reasons of §4.2 are count (cargo), duplicate (weather), unknown (sounds), type (tone), range (pace) and range (motto); they are not compared, because §14 names no diagnostic member that carries the reason.",
   "preset": { "path": "../presets/ferry-options.json" },
   "engine": { "state_level": "S2", "allow_overrides": true },
   "options": {
@@ -62,20 +62,20 @@
       "manifest": true
     },
     "messages": [
-      { "role": "system", "content": "Crew: The pilot reads the river. / The deckhand sings off-key. (no Bosun today)", "reading": "D-273: a valid multi-select is normalised to declaration order (§4.1 vs §4.2 'MUST NOT reorder')" },
-      { "role": "system", "content": "Pilot, Deckhand aboard (2).", "reading": "D-273: declaration order" },
-      { "role": "system", "content": "Cargo: salt; weather: rain, wind; sounds: gulls.", "reading": "D-273: duplicates are invalid; fallback is the effective default, the implicit 'first min choices' included" },
-      { "role": "system", "content": "Weather: Rain drums on the roof. (end of weather).", "reading": "D-272: choice_text skips choices without text" },
-      { "role": "system", "content": "Tone: Warm. Keep it warm.", "reading": "D-273: a single choice stored as a list is invalid" },
-      { "role": "system", "content": "Lanterns: none, count unset; text [].", "reading": "D-273: a when sees other options' effective values, inactivity included; choice_text of an option with no selection is the empty join (spec silent)" },
-      { "role": "system", "content": "Pace 3, knots 0, motto [], captain Oduya, night false.", "reading": "D-273: number default = minimum if declared else 0; text default \"\"; text over max_length is invalid" },
+      { "role": "system", "content": "Crew: The pilot reads the river. / The deckhand sings off-key. (no Bosun today)" },
+      { "role": "system", "content": "Pilot, Deckhand aboard (2)." },
+      { "role": "system", "content": "Cargo: salt; weather: rain, wind; sounds: gulls." },
+      { "role": "system", "content": "Weather: Rain drums on the roof. (end of weather)." },
+      { "role": "system", "content": "Tone: Warm. Keep it warm." },
+      { "role": "system", "content": "Lanterns: none, count unset; text []." },
+      { "role": "system", "content": "Pace 3, knots 0, motto [], captain Oduya, night false." },
       { "role": "system", "content": "Manifest on; aside false, coda false." },
       { "role": "assistant", "content": "The ferry bumps against the jetty." },
       { "role": "user", "content": "I pay the fare and find a seat." },
       { "role": "system", "content": "The deckhand is on watch." }
     ],
     "blocks": [
-      { "id": "lore_before", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty' (§5.2), not 'source_empty'" },
+      { "id": "lore_before", "ran": true, "reason": "source_empty" },
       { "id": "crew_note", "ran": true, "reason": null },
       { "id": "crew_labels", "ran": true, "reason": null },
       { "id": "cargo_note", "ran": true, "reason": null },
@@ -87,29 +87,18 @@
       { "id": "aside", "ran": false, "reason": "toggle_off" },
       { "id": "coda", "ran": false, "reason": "toggle_off" },
       { "id": "manifest", "ran": true, "reason": null },
-      { "id": "lore_after", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "lore_after", "ran": true, "reason": "source_empty" },
       { "id": "history", "ran": true, "reason": null },
       { "id": "crew_check", "ran": true, "reason": null }
     ],
     "draws": [],
     "diagnostics": [
       { "code": "option.invalid_selection", "level": "warning", "id": "cargo" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "weather", "reading": "D-273: duplicates in a multi-selection are invalid" },
+      { "code": "option.invalid_selection", "level": "warning", "id": "weather" },
       { "code": "option.invalid_selection", "level": "warning", "id": "sounds" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "tone", "reading": "D-273: a single choice stored as a list is invalid" },
+      { "code": "option.invalid_selection", "level": "warning", "id": "tone" },
       { "code": "option.invalid_selection", "level": "warning", "id": "pace" },
-      { "code": "option.invalid_selection", "level": "warning", "id": "motto", "reading": "D-273: text over max_length is invalid" }
+      { "code": "option.invalid_selection", "level": "warning", "id": "motto" }
     ]
-  },
-  "readings": {
-    "/options/crew": "D-273: a valid multi-select is normalised to declaration order",
-    "/options/cargo": "D-273: fallback is the effective default, the implicit 'first min choices' included (§4 default text + §4.2)",
-    "/options/weather": "D-273: duplicates are invalid",
-    "/options/tone": "D-273: a single choice stored as a list is invalid",
-    "/options/lanterns": "D-273: no option.invalid_selection for an inactive option",
-    "/options/lantern_count": "D-273: a when sees other options' effective values, inactivity included",
-    "/options/pace": "D-273: number default = minimum if declared",
-    "/options/knots": "D-273: number default = 0 without minimum",
-    "/options/motto": "D-273: text default \"\"; text over max_length is invalid"
   }
 }

@@ -1,0 +1,40 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.toll-bridge",
+  "name": "Toll bridge (no-history layout fixture)",
+  "description": "A conformance fixture: a preset without a history block and without depth placements. The card's depth prompt and lore entries at depth go after the last sequence message that is not a trailing assistant message, so the prefill stays last; an assistant message in the middle does not count. Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "intro",
+      "content": "You voice {{ char }}, keeper of the toll bridge."
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "sample",
+      "role": "assistant",
+      "content": "Toll is one coin."
+    },
+    {
+      "id": "rules",
+      "content": "Keep replies under three sentences."
+    },
+    {
+      "id": "prefill",
+      "role": "assistant",
+      "when": "model.prefill",
+      "content": "{{ char }} folds her arms and"
+    }
+  ]
+}

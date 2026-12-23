@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "tinker-logic-01",
-  "description": "MORS Logic inside assembly (§7.1, §7.7, §7.8, §8.1), expectations derived by hand from the spec text. #each over a map value list in keys order; one block mixes standalone lines (#each, /each, a comment, an inline #set) with lines that are not standalone (a block #set and its /set) and with ~ trimming (a ~ on a standalone comment line eats the previous line break; a ~ stops at a neighbouring tag); #raw keeps tags literal and a line of #raw tags is not standalone; an early block placed late in the document takes draw 0 and a late block placed first takes the last draw; a normal block exceeds the 10,000-iteration loop limit after one draw, so its chat and turn writes are rolled back (a later block reads the earlier turn value and the declared chat default) while its draw stays consumed and the late block's draw index does not move. Seed 2026; the u values were computed with a standalone SplitMix64 script. Expectations that rest on a reading of the decisions note carry \"reading\" (items) or an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "MORS Logic inside assembly (§7.1, §7.7, §7.8, §8.1), expectations derived by hand from the spec text. #each over a map value list in keys order; one block mixes standalone lines (#each, /each, a block #set and its /set, a comment, an inline #set) with ~ trimming (a ~ on a standalone comment line eats the previous line break; a ~ stops at a neighbouring tag); #raw keeps tags literal and a line of #raw tags is not standalone; an early block placed late in the document takes draw 0 and a late block placed first takes the last draw; a normal block exceeds the 10,000-iteration loop limit after one draw, so its chat and turn writes are rolled back (a later block reads the earlier turn value and the declared chat default) while its draw stays consumed and the late block's draw index does not move. Seed 2026; the u values were computed with a standalone SplitMix64 script.",
   "preset": { "path": "../presets/tinker-logic.json" },
   "engine": { "state_level": "S2", "allow_overrides": true },
   "options": {},
@@ -34,24 +34,24 @@
   "reply": { "text": "Ines counts the rope twice.", "includes_prefill": false, "status": "completed", "reasoning": null },
   "expect": {
     "messages": [
-      { "role": "system", "content": "Weather: squall; flag unset; tag [ok].", "reading": "D-272: a block that exceeds a limit has its turn/chat writes rolled back and its draws stay consumed" },
-      { "role": "system", "content": "Ledger:\n- 3\n- 1\n- 2\n\nKeys: Apple=3, lamp=1, rope=2Total: 3 items\nNote: noted 3", "reading": "D-272: #each over a map iterates values in keys order; a block #set / /set line is not standalone; a ~ on a standalone line's tag still trims (eats the previous line break); ~ stops at a neighbouring tag; comment tags take the tag-head grammar with ~" },
-      { "role": "system", "content": "Literal: {{ chat.flag }} {{#if}}.\n\nEnd.", "reading": "D-272: a line holding #raw tags is not standalone" },
+      { "role": "system", "content": "Weather: squall; flag unset; tag [ok]." },
+      { "role": "system", "content": "Ledger:\n- 3\n- 1\n- 2\nKeys: Apple=3, lamp=1, rope=2Total: 3 items\nNote: noted 3" },
+      { "role": "system", "content": "Literal: {{ chat.flag }} {{#if}}.\n\nEnd." },
       { "role": "system", "content": "Die: 18." },
-      { "role": "system", "content": "Roll: 9.", "reading": "D-272: a die maps u to 1 + floor(u*S)" },
+      { "role": "system", "content": "Roll: 9." },
       { "role": "assistant", "content": "The tinker's cart creaks to a stop." },
       { "role": "user", "content": "What do you have?" },
       { "role": "system", "content": "Rounds 1, note noted 3." }
     ],
     "blocks": [
       { "id": "late_roll", "ran": true, "reason": null },
-      { "id": "lore_before", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "lore_before", "ran": true, "reason": "source_empty" },
       { "id": "ledger", "ran": true, "reason": null },
       { "id": "raw_note", "ran": true, "reason": null },
       { "id": "early_roll", "ran": true, "reason": null },
       { "id": "dice", "ran": true, "reason": null },
-      { "id": "limit_hit", "ran": true },
-      { "id": "lore_after", "ran": true, "reason": "source_empty", "reading": "D-273: a plain source block with empty text is 'empty'" },
+      { "id": "limit_hit", "ran": true, "reason": "limit" },
+      { "id": "lore_after", "ran": true, "reason": "source_empty" },
       { "id": "history", "ran": true, "reason": null },
       { "id": "tail", "ran": true, "reason": null }
     ],
@@ -59,7 +59,7 @@
       { "index": 0, "fn": "randint", "block": "early_roll", "u": 0.8578542230112182, "result": 18 },
       { "index": 1, "fn": "roll", "block": "dice", "u": 0.4716273839414571 },
       { "index": 2, "fn": "roll", "block": "dice", "u": 0.667344955216218 },
-      { "index": 3, "fn": "random", "block": "limit_hit", "u": 0.38477441920770517, "result": "oak", "reading": "D-272: draws consumed by a block that hits a limit stay consumed" },
+      { "index": 3, "fn": "random", "block": "limit_hit", "u": 0.38477441920770517, "result": "oak" },
       { "index": 4, "fn": "weighted", "block": "late_roll", "u": 0.7916047643007892, "result": "squall" }
     ],
     "staged": { "chat": { "rounds": 1 }, "picks": {} },
@@ -71,9 +71,5 @@
       "picks": {}
     },
     "stored": "Ines counts the rope twice."
-  },
-  "readings": {
-    "/staged": "D-272: the chat write of the block that hit the limit (flag = 'raised') is rolled back",
-    "/state_after": "D-272 + D-274: rolled-back writes are not part of the commit"
   }
 }

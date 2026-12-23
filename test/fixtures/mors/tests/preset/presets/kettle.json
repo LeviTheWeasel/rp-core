@@ -1,0 +1,156 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.kettle",
+  "name": "Kettle (state fixture)",
+  "description": "A conformance fixture: capture operations on chat variables declared without a default (null counts as 0 for add, {} for merge, [] for list operations and \"\" for append), next to a template counter and a stored transform. Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": {
+    "state": "S2",
+    "transforms": "portable"
+  },
+  "variables": [
+    {
+      "name": "brews",
+      "scope": "chat",
+      "type": "number",
+      "default": 0
+    },
+    {
+      "name": "cups",
+      "scope": "chat",
+      "type": "number"
+    },
+    {
+      "name": "pantry",
+      "scope": "chat",
+      "type": "map"
+    },
+    {
+      "name": "guests",
+      "scope": "chat",
+      "type": "list"
+    },
+    {
+      "name": "log",
+      "scope": "chat",
+      "type": "text"
+    },
+    {
+      "name": "spoons",
+      "scope": "chat",
+      "type": "list"
+    },
+    {
+      "name": "plates",
+      "scope": "chat",
+      "type": "list"
+    },
+    {
+      "name": "forks",
+      "scope": "chat",
+      "type": "list"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "count",
+      "content": "{{#set chat.brews = chat.brews + 1}}"
+    },
+    {
+      "id": "main",
+      "content": "Kettle at {{ char }}'s hearth. Brews {{ chat.brews }}, cups {{ default(chat.cups, 'none') }}."
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    }
+  ],
+  "captures": [
+    {
+      "id": "cups",
+      "pattern": "\\[CUPS ([+-]?[0-9]{1,3})\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.cups",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "pantry",
+      "pattern": "<pantry>(\\{[^<>\\n]{1,200}\\})</pantry>",
+      "ops": [
+        {
+          "op": "merge",
+          "var": "chat.pantry",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "guest",
+      "pattern": "\\[GUEST: ([a-z]{1,20})\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.guests",
+          "value": "$1"
+        },
+        {
+          "op": "append",
+          "var": "chat.log",
+          "value": "$1;"
+        }
+      ]
+    },
+    {
+      "id": "clear",
+      "pattern": "\\[CLEAR\\]",
+      "ops": [
+        {
+          "op": "remove",
+          "var": "chat.spoons",
+          "value": "bent"
+        },
+        {
+          "op": "pop",
+          "var": "chat.plates"
+        },
+        {
+          "op": "shift",
+          "var": "chat.forks"
+        }
+      ]
+    }
+  ],
+  "transforms": [
+    {
+      "id": "steam",
+      "find": "!{2,}",
+      "flags": "g",
+      "replace": "!",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ],
+      "profile": "portable"
+    }
+  ]
+}

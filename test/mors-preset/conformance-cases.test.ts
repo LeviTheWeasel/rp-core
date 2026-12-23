@@ -2,17 +2,16 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md, MORS 7d8c3aa; see test/fixtures/mors/VENDOR.md; lead's note D-277,
+// `mors.preset.case` 0.1 per tests/FORMAT.md, MORS 2cee7fb; see test/fixtures/mors/VENDOR.md; lead's note D-277,
 // D-280) runs with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are
 // pinned here too: `reading` annotations on expected items and the top-level `readings` map are never compared, and
 // an expected `commit.capture_error` is compared on the fields it lists (§9.4 step 3, D-274).
 //
-// KNOWN lists the case pointers whose vendored expectation the 2026-12-23 revision (MORS 7d8c3aa) decided
-// differently: the cases MORS tests/README.md lists as stale ("Status: expectations partly stale"), at the pointers
-// rp-core now differs. A difference is "covered" by an entry when its path equals the entry's pointer or lies under
-// it; any uncovered difference fails, and every entry must still differ (the test asserts it), so one that starts
-// passing is noticed. Each entry names the decision and why the expectation is stale. The list is emptied when the
-// regenerated tests are re-vendored from MORS (branch tests-rev2).
+// KNOWN lists the case pointers whose vendored expectation rp-core knowingly does not meet. A difference is
+// "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
+// and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
+// the decision and why the expectation is stale. The list is empty: the cases were regenerated for the 2026-12-23
+// revision (MORS branch tests-rev2) and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -27,18 +26,7 @@ const FILES = readdirSync(CASES)
 type Known = { file: string; pointer: string; decision: string; why: string };
 
 /** Case pointers known to differ from the vendored expectation (see the header). */
-const KNOWN: Known[] = [
-  { file: 'tinker-logic.case.json', pointer: '/messages/1', decision: 'G1', why: '§7.1: the block {{/set}} line is standalone, so the blank line after "- 2" goes' },
-  { file: 'lighthouse-layout.case.json', pointer: '/messages', decision: 'AS2', why: '§6.1: the whitespace-only memory source is empty, so message 4 "Memory: [   ]" goes (20 → 19)' },
-  { file: 'lighthouse-layout.case.json', pointer: '/blocks/memory_wrap', decision: 'AS2', why: '§6.1: memory_wrap is `source_empty`, not a laid-out block' },
-  { file: 'ledger-state.case.json', pointer: '/stored', decision: 'ST4b', why: '§9.4: a failed capture set strips nothing; stored is the stored transforms over raw R' },
-  { file: 'ledger-continue.case.json', pointer: '/snapshot', decision: 'ST8', why: '§9.4: the continue snapshot is baseline + the target\'s template part and picks' },
-  { file: 'ledger-continue.case.json', pointer: '/messages/0', decision: 'ST8', why: '§9.4: the kept picks (Sef, fog) and visit 1 show in the main block' },
-  { file: 'ledger-continue.case.json', pointer: '/draws', decision: 'ST8', why: '§9.4: the target\'s picks are kept, so pick() draws nothing' },
-  { file: 'ledger-continue.case.json', pointer: '/staged', decision: 'ST8', why: '§9.4: nothing new is staged when the picks are kept' },
-  { file: 'ledger-continue.case.json', pointer: '/commit', decision: 'ST8', why: '§9.4: the commit keeps the target\'s template part and picks; captures re-run' },
-  { file: 'ledger-continue.case.json', pointer: '/state_after', decision: 'ST8', why: '§9.4: state after follows the kept template part and picks' },
-];
+const KNOWN: Known[] = [];
 
 const covers = (k: Known, path: string): boolean => path === k.pointer || path.startsWith(`${k.pointer}/`);
 
@@ -48,7 +36,7 @@ const uncovered = (file: string, paths: string[]): string[] => paths.filter((p) 
 describe('conformance cases', () => {
   test('the directory holds Lantern and the other cases', () => {
     expect(FILES).toContain('lantern.case.json');
-    expect(FILES.length).toBeGreaterThanOrEqual(7);
+    expect(FILES.length).toBeGreaterThanOrEqual(12);
   });
 
   test('every KNOWN entry names a vendored case', () => {

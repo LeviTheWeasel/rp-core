@@ -424,8 +424,9 @@ rp-core/
          fixtures/standards/  # рев. 20: схема trace v0 и пример из черновика, байт в байт; не AGPL, без шапки [D-254]
          explain/         # рев. 20: тесты explain, в том числе по пунктам приёмки задачи [D-245…D-256]
                           # рев. 21: + приёмка 0.2 и тесты отчёта; gen-trace.ts — генератор выдуманных трасс [D-257…D-268]
-         fixtures/mors/   # MORS 7d8c3aa по путям MORS: spec/, schemas/, examples/ (Lantern), tests/ (случаи, пресеты,
-                          # таблица Logic), LICENSE.md и LICENSES/; VENDOR.md — коммит и хеши; tools/vendor-mors.ts [D-280]
+         fixtures/mors/   # MORS по путям MORS (спецификация 7d8c3aa, тесты tests-rev2): spec/, schemas/, examples/ (Lantern),
+                          # tests/ (случаи, пресеты, таблица Logic), LICENSE.md и LICENSES/; VENDOR.md — коммит и хеши;
+                          # tools/vendor-mors.ts [D-280]
          mors-preset/     # рев. 22: тесты модуля MORS Preset, в том числе Lantern по его случаю [D-280]
 ```
 

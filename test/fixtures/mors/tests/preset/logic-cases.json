@@ -1,7 +1,7 @@
 {
  "format": "mors.preset.logic-cases",
  "version": "0.1",
- "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text and the readings recorded with the rows; positions are 1-based line/column in UTF-16 units. Written for this work; free to copy (CC0).",
+ "description": "MORS Logic (MORS Preset 0.1, §7) test table. Each row: a template (or, with kind 'expr', a condition), inputs, a seed (default 42) and the expected result. Expectations are derived from the spec text; where the text does not decide, the row's 'reading' says which reading it rests on. 'note' and 'reading' are annotations and are never compared. Positions are 1-based line/column in UTF-16 units. Written for this work; free to copy (CC0).",
  "defaults": {
   "seed": "42",
   "roots": {
@@ -195,6 +195,14 @@
    }
   },
   {
+   "id": "out.signed_numeric_string_as_is",
+   "template": "{{ '+1' }}|{{ '+1' ~ '' }}|{{ text('+1') }}|{{ '-0' }}",
+   "note": "a numeric string stays a string: output as is (§7.6)",
+   "expect": {
+    "output": "+1|+1|+1|-0"
+   }
+  },
+  {
    "id": "out.true",
    "template": "{{ true }}",
    "expect": {
@@ -354,6 +362,13 @@
    }
   },
   {
+   "id": "out.escape_u_max",
+   "template": "{{ len('\\u{10FFFF}') }}",
+   "expect": {
+    "output": "1"
+   }
+  },
+  {
    "id": "out.raw_newline_in_string",
    "template": "{{ 'a\nb' }}",
    "expect": {
@@ -407,6 +422,22 @@
   {
    "id": "parse.escape_u_too_big",
    "template": "{{ '\\u{110000}' }}",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.escape_u_seven_digits",
+   "template": "{{ '\\u{0000041}' }}",
+   "note": "\\u{…} takes 1–6 hex digits (§7.2), leading zeros included",
    "expect": {
     "diagnostics": [
      {
@@ -618,6 +649,14 @@
    },
    "expect": {
     "output": "T"
+   }
+  },
+  {
+   "id": "truthy.signed_zero_strings",
+   "template": "{{ has('+0') }}/{{ has('-0') }}/{{ not '+0' }}/{{#if '+0'}}T{{#else}}F{{/if}}/{{ '+0' == 0 }}",
+   "note": "only \"0\" and \"false\" are falsy strings; '+0' and '-0' are truthy like '00'",
+   "expect": {
+    "output": "true/true/false/T/true"
    }
   },
   {
@@ -834,10 +873,51 @@
    }
   },
   {
-   "id": "eq.plus_not_numeric",
+   "id": "eq.numstr_plus",
    "template": "{{ '+1' == 1 }}",
    "expect": {
-    "output": "false"
+    "output": "true"
+   }
+  },
+  {
+   "id": "eq.numstr_signed",
+   "template": "{{ '+1' == '1.0' }}/{{ '+0' == '-0' }}/{{ '+1' != 1 }}/{{ '+1' == '+1.0' }}/{{ '+1' == '1+' }}",
+   "note": "'1+' is not numeric, so it compares with '+1' as a string",
+   "expect": {
+    "output": "true/true/false/true/false"
+   }
+  },
+  {
+   "id": "eq.numstr_sign_not_doubled",
+   "template": "{{ '++1' == 1 }}/{{ '+-1' == -1 }}/{{ '+' == 0 }}/{{ '+ 1' == 1 }}",
+   "note": "one optional sign, then digits: none of these is numeric",
+   "expect": {
+    "output": "false/false/false/false"
+   }
+  },
+  {
+   "id": "eq.numstr_non_finite",
+   "template": "{{ global.s == global.s ~ '.0' }}/{{ global.s == global.s }}/{{ global.f == global.f ~ '.0' }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "9",
+       400
+      ]
+     },
+     "f": {
+      "$repeat": [
+       "9",
+       300
+      ]
+     }
+    }
+   },
+   "note": "s (400 nines) overflows a double, f (300 nines) does not",
+   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
+   "expect": {
+    "output": "false/true/true"
    }
   },
   {
@@ -1039,6 +1119,41 @@
    }
   },
   {
+   "id": "ord.signed_numeric_strings",
+   "template": "{{ '-2' < '1' }}/{{ '-2' < '-1' }}/{{ '+10' > '+9' }}/{{ '+10' > '9' }}/{{ '+5' >= 5 }}/{{ '-0.5' < '+0.25' }}",
+   "note": "numeric, not lexicographic",
+   "expect": {
+    "output": "true/true/true/true/true/true"
+   }
+  },
+  {
+   "id": "ord.numstr_non_finite",
+   "template": "[{{ global.s > 1 }}]",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "9",
+       400
+      ]
+     }
+    }
+   },
+   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
+   "expect": {
+    "output": "[false]",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 14
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "ord.mixed",
    "template": "{{ '-1' > -2 }}/{{ '1.5' >= 1.5 }}/{{ 1 <= 1 }}/{{ 2 >= 3 }}",
    "expect": {
@@ -1105,6 +1220,13 @@
    "template": "{{ 1 in ['1.0'] }}",
    "expect": {
     "output": "true"
+   }
+  },
+  {
+   "id": "in.list_signed_numeric",
+   "template": "{{ '+1' in [1] }}/{{ 1 in ['+1.0'] }}",
+   "expect": {
+    "output": "true/true"
    }
   },
   {
@@ -1294,6 +1416,40 @@
    "template": "{{ '2' * '3' }}/{{ 1 + '1' }}",
    "expect": {
     "output": "6/2"
+   }
+  },
+  {
+   "id": "arith.signed_numeric_strings",
+   "template": "{{ '+2' * '-3' }}/{{ '+1' + 1 }}/{{ -'+3' }}/{{ '+7' % '-3' }}",
+   "expect": {
+    "output": "-6/2/-3/1"
+   }
+  },
+  {
+   "id": "arith.numstr_non_finite",
+   "template": "[{{ global.s + 0 }}]",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "9",
+       400
+      ]
+     }
+    }
+   },
+   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
+   "expect": {
+    "output": "[]",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 14
+      }
+     }
+    ]
    }
   },
   {
@@ -1490,6 +1646,13 @@
       }
      }
     ]
+   }
+  },
+  {
+   "id": "arith.negative_fraction_literal",
+   "template": "{{ -0.5 }}/{{ -0.5 + 1 }}/{{ 1 - -0.5 }}",
+   "expect": {
+    "output": "-0.5/0.5/1.5"
    }
   },
   {
@@ -1815,20 +1978,30 @@
    }
   },
   {
-   "id": "root.member_of_literal_null",
+   "id": "parse.member_on_null_literal",
    "template": "[{{ null.x }}]",
+   "note": "§7.2: postfix does not apply to literals; '.x on null' (§7.3) is about null values",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
-    "output": "[]"
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 9
+      }
+     }
+    ]
    }
   },
   {
-   "id": "root.member_of_true",
+   "id": "parse.member_on_true_literal",
    "template": "[{{ true.x }}]",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
-    "output": "[]",
     "diagnostics": [
      {
-      "code": "logic.type",
+      "code": "logic.parse",
       "pos": {
        "line": 1,
        "col": 9
@@ -1894,6 +2067,22 @@
    }
   },
   {
+   "id": "root.index_list_signed_numeric_string",
+   "template": "{{ global.l['+1'] }}{{ global.l['-1'] }}",
+   "inputs": {
+    "global": {
+     "l": [
+      "a",
+      "b",
+      "c"
+     ]
+    }
+   },
+   "expect": {
+    "output": "bc"
+   }
+  },
+  {
    "id": "root.index_list_fraction",
    "template": "[{{ global.l[0.5] }}]",
    "inputs": {
@@ -1940,8 +2129,30 @@
    }
   },
   {
-   "id": "root.index_string",
+   "id": "parse.index_on_string_literal",
    "template": "[{{ 'abc'[0] }}]",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 10
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "root.index_string_value",
+   "template": "[{{ global.s[0] }}]",
+   "inputs": {
+    "global": {
+     "s": "abc"
+    }
+   },
+   "note": "indexing a string value: null + logic.type (§7.3); the literal form is a parse error",
    "expect": {
     "output": "[]",
     "diagnostics": [
@@ -1949,7 +2160,7 @@
       "code": "logic.type",
       "pos": {
        "line": 1,
-       "col": 10
+       "col": 13
       }
      }
     ]
@@ -2349,6 +2560,22 @@
    }
   },
   {
+   "id": "parse.unary_plus",
+   "template": "{{ +1 }}",
+   "note": "the grammar has unary '-' only; a leading '+' belongs to numeric strings",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "parse.exponent",
    "template": "{{ 1e5 }}",
    "expect": {
@@ -2492,16 +2719,123 @@
    }
   },
   {
-   "id": "expr.member_on_number_literal",
+   "id": "parse.member_on_number_literal",
    "template": "[{{ 1.x }}]",
+   "note": "§7.2: '1.x is a parse error'",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
    "expect": {
-    "output": "[]",
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 6
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.member_on_fraction_literal",
+   "template": "{{ 1.5.x }}",
+   "note": "'1.5' is one number literal; the second '.' is a postfix on it",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 7
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.index_on_number_literal",
+   "template": "{{ 1[0] }}",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.member_on_string_literal",
+   "template": "{{ 'ab'.x }}",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.member_on_false_literal",
+   "template": "{{ false.x }}",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 9
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.index_on_null_literal",
+   "template": "{{ null[0] }}",
+   "reading": "Position: the '.' or '[' that follows the literal (the text makes postfix on a literal a parse error but does not fix where a load error is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "expr.index_on_list_literal",
+   "template": "{{ [1, 2][0] }}|{{ ['a', 'b'][-1] }}|{{ [[1, 2]][0][1] }}",
+   "note": "§7.2: postfix applies to lists; a list is not a literal in the grammar",
+   "expect": {
+    "output": "1|b|2"
+   }
+  },
+  {
+   "id": "expr.postfix_on_parenthesised_literal",
+   "template": "[{{ ('ab').x }}][{{ ([1, 2])[1] }}]",
+   "note": "parentheses make postfix legal (§7.2); '.x' on a string value is null + logic.type (§7.3)",
+   "expect": {
+    "output": "[][2]",
     "diagnostics": [
      {
       "code": "logic.type",
       "pos": {
        "line": 1,
-       "col": 6
+       "col": 11
       }
      }
     ]
@@ -2881,7 +3215,7 @@
    }
   },
   {
-   "id": "each.map_values_code_point_order",
+   "id": "each.map_values_utf16_order",
    "template": "{{#each v in global.m}}{{ v }}{{/each}}",
    "inputs": {
     "global": {
@@ -2891,8 +3225,9 @@
      }
     }
    },
+   "note": "#each follows keys() order, UTF-16 units: U+1F600 (D83D…) before U+FF61",
    "expect": {
-    "output": "bmpastral"
+    "output": "astralbmp"
    }
   },
   {
@@ -3721,10 +4056,112 @@
    }
   },
   {
-   "id": "ws.block_set_not_standalone",
+   "id": "ws.block_set_standalone",
    "template": "A\n{{#set turn.x}}\nhi\n{{/set}}\nB",
    "expect": {
-    "output": "A\n\nB"
+    "output": "A\nB",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_standalone_tilde_left",
+   "template": "A\n{{~#set turn.x}}\nhi\n{{/set}}\nB",
+   "note": "standalone lines go first, then '~' takes the remaining line break before the tag",
+   "expect": {
+    "output": "AB",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_standalone_tilde_right",
+   "template": "A\n{{#set turn.x}}\nhi\n{{/set~}}\n\nB",
+   "note": "without '~' the empty line would stay: 'A\\n\\nB'",
+   "expect": {
+    "output": "A\nB",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_standalone_multiline",
+   "template": "{{#set turn.x}}\none\ntwo\n{{/set}}\n[{{ turn.x }}]",
+   "expect": {
+    "output": "[one\ntwo]",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "one\ntwo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_standalone_body_tags",
+   "template": "{{#set turn.x}}\n{{ 'a' }}\n{{/set}}\n[{{ turn.x }}]",
+   "note": "the body line holds an output tag, so only the two set lines are standalone",
+   "expect": {
+    "output": "[a]",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "a"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_standalone_indented_crlf",
+   "template": "A\r\n  {{#set turn.x}}\t\r\n  hi\r\n {{/set}}\r\nB",
+   "expect": {
+    "output": "A\r\nB",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_with_text_not_standalone",
+   "template": "A\n{{#set turn.x}}hi\n{{/set}} B",
+   "note": "text on the same line makes both lines non-standalone; the body 'hi\\n' is trimmed",
+   "expect": {
+    "output": "A\n B",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ws.block_set_with_raw_not_standalone",
+   "template": "A\n{{#set turn.x}}{{#raw}}r{{/raw}}{{/set}}\nB",
+   "note": "#raw tags make a line non-standalone, also inside a block #set",
+   "expect": {
+    "output": "A\n\nB",
+    "writes": [
+     {
+      "target": "turn.x",
+      "value": "r"
+     }
+    ]
    }
   },
   {
@@ -4114,38 +4551,48 @@
    }
   },
   {
-   "id": "fn.matches_lookahead",
+   "id": "parse.matches_literal_lookahead",
    "template": "{{ matches('x', '(?=x)') }}",
+   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
-    "output": "false",
     "diagnostics": [
      {
-      "code": "logic.type",
+      "code": "logic.parse",
       "pos": {
        "line": 1,
-       "col": 4
-      },
-      "data": {
-       "reason": "needs_backtracking"
+       "col": 17
       }
      }
     ]
    }
   },
   {
-   "id": "fn.matches_backreference",
+   "id": "parse.matches_literal_backreference",
    "template": "{{ matches('aa', '(a)\\\\1') }}",
+   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
    "expect": {
-    "output": "false",
     "diagnostics": [
      {
-      "code": "logic.type",
+      "code": "logic.parse",
       "pos": {
        "line": 1,
-       "col": 4
-      },
-      "data": {
-       "reason": "needs_backtracking"
+       "col": 18
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "parse.matches_literal_lookbehind",
+   "template": "{{ matches('ab', '(?<=a)b') }}",
+   "reading": "Code and position: logic.parse at the pattern literal, as parse.matches_literal_invalid (§7.8 allows 'logic.parse or preset.invalid'; the text does not say where a disallowed literal pattern is reported).",
+   "expect": {
+    "diagnostics": [
+     {
+      "code": "logic.parse",
+      "pos": {
+       "line": 1,
+       "col": 18
       }
      }
     ]
@@ -4170,6 +4617,49 @@
       },
       "data": {
        "reason": "invalid"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_lookahead",
+   "template": "{{ matches('x', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(?=x)"
+    }
+   },
+   "note": "a computed pattern is checked at run time: not allowed gives false + logic.type (§7.5)",
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.matches_dynamic_backreference",
+   "template": "{{ matches('aa', global.p) }}",
+   "inputs": {
+    "global": {
+     "p": "(a)\\1"
+    }
+   },
+   "expect": {
+    "output": "false",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
       }
      }
     ]
@@ -4298,6 +4788,37 @@
    "template": "[{{ number('x') }}{{ number(true) }}{{ number(' 1') }}]",
    "expect": {
     "output": "[]"
+   }
+  },
+  {
+   "id": "fn.number_signed",
+   "template": "{{ number('+3') }} {{ number('-0.5') }} {{ number('+3') + 1 }} [{{ number('+') }}{{ number('+-1') }}{{ number('+.5') }}{{ number('++1') }}]",
+   "expect": {
+    "output": "3 -0.5 4 []"
+   }
+  },
+  {
+   "id": "fn.number_non_finite",
+   "template": "[{{ number(global.s) }}]/{{ number(global.f) > 0 }}",
+   "inputs": {
+    "global": {
+     "s": {
+      "$repeat": [
+       "9",
+       400
+      ]
+     },
+     "f": {
+      "$repeat": [
+       "9",
+       300
+      ]
+     }
+    }
+   },
+   "reading": "A numeric string whose number is not finite as a double is not numeric (§7.4 does not say).",
+   "expect": {
+    "output": "[]/true"
    }
   },
   {
@@ -4442,6 +4963,13 @@
       }
      }
     ]
+   }
+  },
+  {
+   "id": "fn.abs_round_signed",
+   "template": "{{ abs('+2') }} {{ round('+2.5') }}",
+   "expect": {
+    "output": "2 3"
    }
   },
   {
@@ -4681,7 +5209,7 @@
    }
   },
   {
-   "id": "fn.keys_code_point_order",
+   "id": "fn.keys_utf16_order",
    "template": "{{ keys(global.m) }}",
    "inputs": {
     "global": {
@@ -4691,9 +5219,27 @@
      }
     }
    },
-   "note": "keys() sorts by code point (U+FF61 first), unlike map output",
+   "note": "UTF-16 units: U+1F600 (D83D…) before U+FF61, as in map output",
    "expect": {
-    "output": "｡, 😀"
+    "output": "😀, ｡"
+   }
+  },
+  {
+   "id": "fn.keys_utf16_order_mixed",
+   "template": "{{ keys(global.m) }}|{{#each v in global.m}}{{ v }}{{/each}}|{{ global.m }}",
+   "inputs": {
+    "global": {
+     "m": {
+      "｡": 1,
+      "😀": 2,
+      "é": 3,
+      "z": 4
+     }
+    }
+   },
+   "note": "UTF-16 units: 007A < 00E9 < D83D (U+1F600) < FF61; keys(), #each and map output agree",
+   "expect": {
+    "output": "z, é, 😀, ｡|4321|{\"z\":4,\"é\":3,\"😀\":2,\"｡\":1}"
    }
   },
   {
@@ -4743,15 +5289,65 @@
    }
   },
   {
-   "id": "fn.get_list",
+   "id": "fn.get_list_wrong_type",
    "template": "{{ get([1, 2], 1) }}|{{ get([1, 2], -1) }}|{{ get([1, 2], 5, 'd') }}",
+   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
    "expect": {
-    "output": "2|2|d"
+    "output": "||",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 4
+      }
+     },
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 25
+      }
+     },
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 47
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fn.get_list_default_unused",
+   "template": "[{{ get(global.l, 5, 'd') }}]",
+   "inputs": {
+    "global": {
+     "l": [
+      1,
+      2
+     ]
+    }
+   },
+   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
+   "expect": {
+    "output": "[]",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     }
+    ]
    }
   },
   {
    "id": "fn.get_list_bad_index",
    "template": "[{{ get([1], 'x') }}]",
+   "reading": "get(map, key, d?) takes a map; a list is an argument of the wrong type, so null + logic.type, and the default is not used (the text does not mention lists for get).",
    "expect": {
     "output": "[]",
     "diagnostics": [
@@ -5629,6 +6225,15 @@
    }
   },
   {
+   "id": "rand.randint_signed_numeric_strings",
+   "template": "{{ randint('+1', '+6') }}",
+   "note": "same as randint(1, 6)",
+   "expect": {
+    "output": "5",
+    "draws": 1
+   }
+  },
+  {
    "id": "rand.randint_single_value",
    "template": "{{ randint(-3, -3) }}",
    "expect": {
@@ -5786,20 +6391,35 @@
    }
   },
   {
-   "id": "rand.roll_bad_no_count",
+   "id": "rand.roll_omitted_count",
    "template": "[{{ roll('d6') }}]",
+   "note": "d6 = 1d6: 1 + floor(0.7416 * 6) = 5",
+   "reading": "'N may be omitted for 1' (§7.7) is taken as written, although the notation '^N d S ([+-] M)?$' shows N as required.",
    "expect": {
-    "output": "[]",
-    "diagnostics": [
+    "output": "[5]",
+    "draws": [
      {
-      "code": "logic.type",
-      "pos": {
-       "line": 1,
-       "col": 5
-      }
+      "index": 0,
+      "fn": "roll",
+      "result": 5
      }
-    ],
-    "draws": 0
+    ]
+   }
+  },
+  {
+   "id": "rand.roll_omitted_count_modifier",
+   "template": "{{ roll('d20+3') }}",
+   "note": "as 1d20+3: 1 + floor(0.7416 * 20) = 15, plus 3",
+   "reading": "'N may be omitted for 1' (§7.7) is taken as written, although the notation '^N d S ([+-] M)?$' shows N as required.",
+   "expect": {
+    "output": "18",
+    "draws": [
+     {
+      "index": 0,
+      "fn": "roll",
+      "result": 15
+     }
+    ]
    }
   },
   {
@@ -5907,6 +6527,40 @@
   {
    "id": "rand.roll_bad_word",
    "template": "[{{ roll('lots') }}]",
+   "expect": {
+    "output": "[]",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     }
+    ],
+    "draws": 0
+   }
+  },
+  {
+   "id": "rand.roll_bad_no_faces",
+   "template": "[{{ roll('2d') }}]",
+   "expect": {
+    "output": "[]",
+    "diagnostics": [
+     {
+      "code": "logic.type",
+      "pos": {
+       "line": 1,
+       "col": 5
+      }
+     }
+    ],
+    "draws": 0
+   }
+  },
+  {
+   "id": "rand.roll_bad_d_only",
+   "template": "[{{ roll('d') }}]",
    "expect": {
     "output": "[]",
     "diagnostics": [

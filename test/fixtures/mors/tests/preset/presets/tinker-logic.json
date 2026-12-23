@@ -3,7 +3,7 @@
   "version": "0.1",
   "id": "org.mors-rp.tests.tinker-logic",
   "name": "Tinker's cart (logic fixture)",
-  "description": "A conformance fixture: MORS Logic inside assembly. #each over a map, standalone lines next to ~ trimming in one block (a block #set line is not standalone), #raw, evaluation phases that move draw indices, and a block that hits the loop limit (its writes are rolled back, its draw stays consumed). Free to copy (CC0).",
+  "description": "A conformance fixture: MORS Logic inside assembly. #each over a map, standalone lines (block #set and /set lines included) next to ~ trimming in one block, #raw, evaluation phases that move draw indices, and a block that hits the loop limit (its writes are rolled back, its draw stays consumed). Free to copy (CC0).",
   "authors": ["MORS contributors"],
   "license": "CC0-1.0",
   "preset_version": "0.1.0",

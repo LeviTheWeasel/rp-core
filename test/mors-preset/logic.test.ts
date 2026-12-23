@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // MORS Logic (MORS Preset 0.1 spec §7; lead's note D-272): runs the vendored MORS Logic table
-// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS 7d8c3aa; see
+// test/fixtures/mors/tests/preset/logic-cases.json (format `mors.preset.logic-cases` 0.1, MORS 2cee7fb; see
 // test/fixtures/mors/VENDOR.md), plus a few focused tests where a table row is awkward (static facts, the store
 // contract, the SplitMix64 helpers, purity of reads).
 //
@@ -10,12 +10,10 @@
 // `expect.diagnostics` expects none. Inputs may hold {"$range": n} (the list 0..n-1) and {"$repeat": [s, n]}
 // (s repeated n times) so that limit rows stay small on disk.
 //
-// KNOWN_STALE lists the rows whose vendored expectation the 2026-12-23 revision (MORS 7d8c3aa) decided differently:
-// the ones MORS tests/README.md lists as stale ("Status: expectations partly stale") plus the ones the rev2 findings
-// add (G27 for every literal, N-7.5-1, N-7.7-1, N-7.5-2). Each entry names the decision and why the row is stale.
-// Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed; every other row must
-// pass. logic-rev2.test.ts pins the revised behaviour meanwhile. The list is emptied when the regenerated tests are
-// re-vendored from MORS (branch tests-rev2).
+// KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
+// why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
+// every other row must pass. The list is empty: the table was regenerated for the 2026-12-23 revision (MORS branch
+// tests-rev2) and every row passes. Row-level `note` and `reading` are annotations and are never compared.
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -52,6 +50,7 @@ type Row = {
   inputs?: Record<string, unknown>;
   check?: StaticContext;
   note?: string;
+  reading?: string;
   expect: Record<string, unknown>;
 };
 
@@ -63,20 +62,7 @@ const TABLE = JSON.parse(readFileSync(join(import.meta.dir, '..', 'fixtures', 'm
 type Known = { decision: string; why: string };
 
 /** Rows of the vendored table with a stale expectation (see the header). */
-const KNOWN_STALE: Record<string, Known> = {
-  'eq.plus_not_numeric': { decision: 'FB1', why: '§7.4: "+1" is a numeric string now, so "+1" == 1 is true' },
-  'ws.block_set_not_standalone': { decision: 'G1', why: '§7.1: block #set / /set lines are standalone, the blank line goes' },
-  'fn.keys_code_point_order': { decision: 'G17', why: '§7.5: keys() sorts by UTF-16 code units, like map output' },
-  'each.map_values_code_point_order': { decision: 'G17', why: '§7.1: #each over a map follows the keys() order (UTF-16)' },
-  'expr.member_on_number_literal': { decision: 'G27', why: '§7.2: postfix on a literal is logic.parse, not null + logic.type' },
-  'root.member_of_literal_null': { decision: 'G27', why: '§7.2: postfix on the literal null is logic.parse' },
-  'root.member_of_true': { decision: 'G27', why: '§7.2: postfix on the literal true is logic.parse' },
-  'root.index_string': { decision: 'G27', why: '§7.2: indexing a string literal is logic.parse' },
-  'fn.matches_lookahead': { decision: 'N-7.5-1', why: '§7.5: a literal matches() pattern with lookaround is logic.parse at load' },
-  'fn.matches_backreference': { decision: 'N-7.5-1', why: '§7.5: a literal matches() pattern with a backreference is logic.parse at load' },
-  'rand.roll_bad_no_count': { decision: 'N-7.7-1', why: '§7.7: N may be omitted for 1, so roll("d6") is one draw' },
-  'fn.get_list': { decision: 'N-7.5-2', why: '§7.5: get() takes a map; a list is a wrong type (null + logic.type, no default)' },
-};
+const KNOWN_STALE: Record<string, Known> = {};
 
 /** Expands {"$range": n} and {"$repeat": [s, n]} anywhere in an input value. */
 function expand(v: unknown): unknown {

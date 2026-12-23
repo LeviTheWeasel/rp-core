@@ -1,0 +1,318 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "kettle-null-ops-01",
+  "description": "Capture operations on chat variables declared without a default (§9.2: their value is null), expectations derived by hand from the spec text. §9.4: null counts as 0 for add (a signed numeric string, \"+2\"), {} for merge, [] for list operations (push, remove, pop, shift) and \"\" for append, so no operation fails. All four captures strip; the tidy removes trailing spaces on the lines that lost text; the stored transform then runs on the stripped text (§9.4 step 5). The template counter commits with the captures. The state of remove, pop and shift on null rests on a reading (top-level readings).",
+  "preset": {
+    "path": "../presets/kettle.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hesper",
+    "description": "Hesper keeps a cottage by the marsh.",
+    "personality": "Unhurried.",
+    "scenario": "A cold evening.",
+    "tags": [
+      "cottage"
+    ],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Ansel",
+    "description": "A walker caught by the dark.",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "before_character": [],
+      "after_character": []
+    },
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Steam curls from the kettle on the hearth."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Could I have a cup?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hesper",
+    "target": null
+  },
+  "seed": "5",
+  "clock": {
+    "instant": "2026-12-22T18:00:00Z",
+    "zone": "UTC"
+  },
+  "reply": {
+    "text": "The kettle sings!!! [CUPS +2] [GUEST: oriel]\n<pantry>{\"tea\":{\"black\":3}}</pantry>\nShe sets out cups. [CLEAR]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "brews": 0,
+        "cups": null,
+        "pantry": null,
+        "guests": null,
+        "log": null,
+        "spoons": null,
+        "plates": null,
+        "forks": null
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Kettle at Hesper's hearth. Brews 1, cups none."
+      },
+      {
+        "role": "assistant",
+        "content": "Steam curls from the kettle on the hearth."
+      },
+      {
+        "role": "user",
+        "content": "Could I have a cup?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "count",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [
+      {
+        "block": "count",
+        "target": "chat.brews",
+        "value": 1,
+        "staged": true
+      }
+    ],
+    "draws": [],
+    "staged": {
+      "chat": {
+        "brews": 1
+      },
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "cups",
+        "matches": [
+          "[CUPS +2]"
+        ],
+        "ranges": [
+          [
+            20,
+            29
+          ]
+        ],
+        "ops": [
+          {
+            "op": "add",
+            "var": "chat.cups",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "pantry",
+        "matches": [
+          "<pantry>{\"tea\":{\"black\":3}}</pantry>"
+        ],
+        "ranges": [
+          [
+            45,
+            81
+          ]
+        ],
+        "ops": [
+          {
+            "op": "merge",
+            "var": "chat.pantry",
+            "value": {
+              "tea": {
+                "black": 3
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "guest",
+        "matches": [
+          "[GUEST: oriel]"
+        ],
+        "ranges": [
+          [
+            30,
+            44
+          ]
+        ],
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.guests",
+            "value": "oriel"
+          },
+          {
+            "op": "append",
+            "var": "chat.log",
+            "value": "oriel;"
+          }
+        ]
+      },
+      {
+        "id": "clear",
+        "matches": [
+          "[CLEAR]"
+        ],
+        "ranges": [
+          [
+            101,
+            108
+          ]
+        ],
+        "ops": [
+          {
+            "op": "remove",
+            "var": "chat.spoons",
+            "value": "bent"
+          },
+          {
+            "op": "pop",
+            "var": "chat.plates"
+          },
+          {
+            "op": "shift",
+            "var": "chat.forks"
+          }
+        ]
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.brews",
+          "value": 1
+        }
+      ],
+      "picks": {},
+      "captures": [
+        {
+          "op": "add",
+          "var": "chat.cups",
+          "value": 2
+        },
+        {
+          "op": "merge",
+          "var": "chat.pantry",
+          "value": {
+            "tea": {
+              "black": 3
+            }
+          }
+        },
+        {
+          "op": "push",
+          "var": "chat.guests",
+          "value": "oriel"
+        },
+        {
+          "op": "append",
+          "var": "chat.log",
+          "value": "oriel;"
+        },
+        {
+          "op": "remove",
+          "var": "chat.spoons",
+          "value": "bent"
+        },
+        {
+          "op": "pop",
+          "var": "chat.plates"
+        },
+        {
+          "op": "shift",
+          "var": "chat.forks"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "brews": 1,
+        "cups": 2,
+        "pantry": {
+          "tea": {
+            "black": 3
+          }
+        },
+        "guests": [
+          "oriel"
+        ],
+        "log": "oriel;",
+        "spoons": [],
+        "plates": [],
+        "forks": []
+      },
+      "picks": {}
+    },
+    "stored": "The kettle sings!\n\nShe sets out cups.",
+    "display": "The kettle sings!\n\nShe sets out cups.",
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/state_after": "§9.4: null counts as [] for list operations. Reading: remove, pop and shift on null run on [] and write their result, [] ('pop and shift on an empty list do nothing' is read as 'take nothing from the list', not as 'leave the variable untouched'). The text does not say whether the variable stays null."
+  }
+}

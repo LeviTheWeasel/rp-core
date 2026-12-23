@@ -3,7 +3,7 @@
   "version": "0.1",
   "id": "org.mors-rp.tests.lighthouse-layout",
   "name": "Lighthouse (layout fixture)",
-  "description": "A conformance fixture: layout. Depth-0 ties between preset blocks (with order), the card depth prompt and lore entries at depth; depths larger than the history; a sequence block after the history; a wrapper over a whitespace-only source next to one over an empty source; an override whose block output is empty, with {{original}}; a placement switch without default whose value has no case; a lore anchor the preset does not place; an unknown channel; an EJS-looking literal. Free to copy (CC0).",
+  "description": "A conformance fixture: layout. Depth-0 ties between preset blocks (with order), the card depth prompt and lore entries at depth; depths larger than the history; a sequence block after the history; wrappers over a whitespace-only source and over an empty source (both skipped); an override whose block output is empty, with {{original}}; a placement switch without default whose value has no case; a lore anchor the preset does not place; an unknown channel; an EJS-looking literal. Free to copy (CC0).",
   "authors": ["MORS contributors"],
   "license": "CC0-1.0",
   "preset_version": "0.1.0",

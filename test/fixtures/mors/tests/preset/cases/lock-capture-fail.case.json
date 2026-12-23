@@ -1,0 +1,245 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "lock-capture-fail-01",
+  "description": "A failed capture set (§9.4 steps 3 and 5): 'level' adds the non-numeric text 'high' (an impossible add), so no capture operation of the reply is applied, including the valid push of 'boat', and no text is stripped or tidied: both tags stay in the stored text. The stored transform still runs on the unstripped text (step 5). The template write passes = 2 still commits. The display badge reads the state after the commit, whose capture part is null (level 3). Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/lock.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Tove",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The lock gates stand shut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "A skiff wants through."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The keeper waves the skiff in.",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.passes",
+            "value": 1
+          }
+        ],
+        "picks": {},
+        "captures": [
+          {
+            "op": "add",
+            "var": "chat.level",
+            "value": 3
+          },
+          {
+            "op": "push",
+            "var": "chat.boats",
+            "value": "skiff"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Now the barge."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "21",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "UTC"
+  },
+  "reply": {
+    "text": "The gates groan open!!! [BOAT barge] [LEVEL high]\nWater rushes in.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "level": 3,
+        "boats": [
+          "skiff"
+        ],
+        "passes": 1
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Lock gauge: 3. Boats: [skiff]. Pass 2. Mark changes with [LEVEL n] and [BOAT name]."
+      },
+      {
+        "role": "assistant",
+        "content": "The lock gates stand shut."
+      },
+      {
+        "role": "user",
+        "content": "A skiff wants through."
+      },
+      {
+        "role": "assistant",
+        "content": "The keeper waves the skiff in."
+      },
+      {
+        "role": "user",
+        "content": "Now the barge."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "counter",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "writes": [
+      {
+        "block": "counter",
+        "target": "chat.passes",
+        "value": 2,
+        "staged": true
+      }
+    ],
+    "draws": [],
+    "staged": {
+      "chat": {
+        "passes": 2
+      },
+      "picks": {}
+    },
+    "captures": [
+      {
+        "id": "level",
+        "matches": [
+          "[LEVEL high]"
+        ],
+        "ranges": [
+          [
+            37,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "boat",
+        "matches": [
+          "[BOAT barge]"
+        ],
+        "ranges": [
+          [
+            24,
+            36
+          ]
+        ]
+      }
+    ],
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.passes",
+          "value": 2
+        }
+      ],
+      "picks": {},
+      "captures": null,
+      "capture_error": {
+        "capture": "level",
+        "match": 0,
+        "op": 0
+      }
+    },
+    "state_after": {
+      "chat": {
+        "level": 3,
+        "boats": [
+          "skiff"
+        ],
+        "passes": 2
+      },
+      "picks": {}
+    },
+    "stored": "The gates groan open! [BOAT barge] [LEVEL high]\nWater rushes in.",
+    "display": "[3] The gates groan open! [BOAT barge] [LEVEL high]\nWater rushes in.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "level"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/commit": "Reading: capture_error is compared on capture, match and op only, with match and op as 0-based indexes (the first match of `level`, its first operation). §9.5 does not fix the base of these indexes and defines no vocabulary for reason, so reason and the prose message are not compared."
+  }
+}

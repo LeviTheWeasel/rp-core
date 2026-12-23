@@ -2,9 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // MORS Logic, the 2026-12-23 revision of MORS Preset 0.1 (MORS 7d8c3aa): focused tests for each Logic decision of
-// the revision, one describe per item id. The vendored Logic table still holds the old expectations for some of
-// these (logic.test.ts KNOWN_STALE); these tests pin the revised behaviour until the regenerated table is
-// re-vendored.
+// the revision, one describe per item id. The vendored Logic table (regenerated for the revision, MORS branch
+// tests-rev2) now covers these too; the focused tests stay as rp-core's own pins of each decision.
 //
 // - G1 (§7.1 Whitespace): block `{{#set x}}` and `{{/set}}` lines are standalone; `#raw` keeps a line.
 // - FB1 (§7.4 Numeric strings): `[+-]?[0-9]+(\.[0-9]+)?`, so `+5` is numeric.

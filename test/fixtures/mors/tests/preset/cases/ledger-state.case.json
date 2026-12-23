@@ -24,7 +24,7 @@
     "zone": "Asia/Nicosia"
   },
   "id": "ledger-state-01",
-  "description": "Chat state derived by replay (S2, no pinned state): a message with two swipes (the active one carries a pick and a merge), a commit with a JSON Patch, and a manual commit that leaves `bag` holding text. The reply feeds six captures: two overlap (`coins` and `trade` share \"-3]\"), so the strip removes their union; tidy trims trailing spaces only on lines that lost text (the first line keeps its two spaces) and collapses blank-line runs; `debt` never matches (no_match). `trade` pushes onto the text in `bag`, so the whole capture set fails (capture.error, captures null) while the template write `visits` and the new pick still commit and the text is still stripped. The stored pick `clerk` is read without a draw and not staged again. Expectations derived by hand from the spec text. Expectations that rest on a reading of the decisions note have an entry in the top-level \"readings\" map (keyed by JSON pointer into expect).",
+  "description": "Chat state derived by replay (S2, no pinned state): a message with two swipes (the active one carries a pick and a merge), a commit with a JSON Patch, and a manual commit that leaves `bag` holding text. The reply feeds six captures: two overlap (`coins` and `trade` share \"-3]\"); `debt` never matches (no_match). `trade` pushes onto the text in `bag`, so the whole capture set fails (§9.4 step 3: capture.error, captures null): no capture operation is applied and no text is stripped, so every tag, the trailing spaces and the run of line breaks stay in the stored text, while the template write `visits` and the new pick still commit. The stored pick `clerk` is read without a draw and not staged again. Expectations derived by hand from the spec text. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map (keyed by JSON pointer from the case root).",
   "preset": {
     "path": "../presets/ledger.json"
   },
@@ -204,11 +204,7 @@
     "reasoning": null
   },
   "readings": {
-    "/expect/snapshot": "D-274: snapshot = declared defaults, then each history message's commit in path order (the active swipe's, template ops, picks, then capture ops), then that message's manual commits in order (spec §9.6, §9.7).",
-    "/expect/messages/7": "D-274 merge: a list of objects merged by `key` keeps existing elements in place (merged deeply) and appends new ones in source order; the spec gives no order.",
-    "/expect/stored": "D-274 tidy: the strip runs even though the capture ops failed (§9.4 step 4 is unconditional); trailing spaces are removed only on lines that contained a removed range; the 3+ line-break collapse and the trim apply to the whole text.",
-    "/expect/commit": "D-274 commit shape {template, picks, captures, capture_error?}; captures is null when the capture set failed (§9.4 step 3) and capture_error names the failing capture, match and op (D-274; compared on the listed fields, its prose message left out); ops carry converted values. Adjudicated: the first derivation left capture_error out, but D-274 lists it in the commit shape (the spec is silent on the commit's form).",
-    "/expect/captures": "D-278: matches and UTF-16 [start, end) ranges are listed for every capture even when the set failed; no_match only for a capture that matched nothing."
+    "/expect/commit": "Reading: capture_error is compared on capture, match and op only, with match and op as 0-based indexes (the first match of `trade`, its first operation). §9.5 does not fix the base of these indexes and defines no vocabulary for reason, so reason and the prose message are not compared."
   },
   "expect": {
     "snapshot": {
@@ -348,8 +344,7 @@
       "capture_error": {
         "capture": "trade",
         "match": 0,
-        "op": 0,
-        "reason": "not_a_list"
+        "op": 0
       }
     },
     "state_after": {
@@ -452,11 +447,12 @@
         "no_match": true
       }
     ],
-    "stored": "Tamsin wraps the lamp in cloth.  \n\nShe takes the coins.\n\n\"Mind the wick,\"  she adds.\nShe counts twice.",
+    "stored": "Tamsin wraps the lamp in cloth.  \n\n\nShe takes the coins. [COINS -3] for a lamp\n<stock>{\"items\":[{\"id\":\"lamp\",\"n\":0}]}</stock>\n<quest>[{\"op\":\"replace\",\"path\":\"/stage\",\"value\":3}]</quest>\n\"Mind the wick,\" [MOOD: tense] she adds. \nShe counts twice.",
     "diagnostics": [
       {
         "code": "capture.error",
-        "level": "error"
+        "level": "error",
+        "id": "trade"
       }
     ]
   }

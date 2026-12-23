@@ -1,0 +1,115 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.lock",
+  "name": "Canal lock (commit fixture)",
+  "description": "A conformance fixture for the commit stage: a template counter, an add capture and a push capture, a stored transform and a display badge that reads the message's state. Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": {
+    "state": "S2",
+    "transforms": "portable"
+  },
+  "variables": [
+    {
+      "name": "level",
+      "scope": "chat",
+      "type": "number",
+      "default": 0
+    },
+    {
+      "name": "boats",
+      "scope": "chat",
+      "type": "list",
+      "default": []
+    },
+    {
+      "name": "passes",
+      "scope": "chat",
+      "type": "number",
+      "default": 0
+    }
+  ],
+  "blocks": [
+    {
+      "id": "counter",
+      "evaluate": "early",
+      "content": "{{#set chat.passes = chat.passes + 1}}"
+    },
+    {
+      "id": "main",
+      "content": "Lock gauge: {{ chat.level }}. Boats: [{{ chat.boats }}]. Pass {{ chat.passes }}. Mark changes with [LEVEL n] and [BOAT name]."
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    }
+  ],
+  "captures": [
+    {
+      "id": "level",
+      "pattern": "\\[LEVEL ([^\\]\\n]{1,10})\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.level",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "boat",
+      "pattern": "\\[BOAT ([a-z]{1,12})\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.boats",
+          "value": "$1"
+        }
+      ]
+    }
+  ],
+  "transforms": [
+    {
+      "id": "bangs",
+      "find": "!{2,9}",
+      "flags": "g",
+      "replace": "!",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "stored"
+      ],
+      "profile": "portable"
+    },
+    {
+      "id": "gauge",
+      "find": "^",
+      "flags": "",
+      "replace": "[{{ chat.level }}] ",
+      "inputs": [
+        "assistant"
+      ],
+      "effects": [
+        "display"
+      ],
+      "depth": {
+        "max": 0
+      },
+      "profile": "portable"
+    }
+  ]
+}

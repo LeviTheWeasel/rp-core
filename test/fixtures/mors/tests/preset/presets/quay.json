@@ -1,0 +1,63 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.quay",
+  "name": "Quay ledger (empty-source fixture)",
+  "description": "A conformance fixture: whitespace-only sources with and without keep_empty, for plain source blocks and wrappers; a keep_empty wrapper over an empty source does not evaluate its content (its random call takes no draw). Free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "intro",
+      "content": "You keep the quay ledger."
+    },
+    {
+      "id": "scenario_kept",
+      "source": {
+        "from": "card.scenario"
+      },
+      "keep_empty": true
+    },
+    {
+      "id": "memo_kept",
+      "source": {
+        "from": "memory"
+      },
+      "content": "Memo: {{ source }} ({{ random('ink', 'chalk') }})",
+      "keep_empty": true
+    },
+    {
+      "id": "note_wrap",
+      "source": {
+        "from": "author_note"
+      },
+      "content": "Note: {{ source }}"
+    },
+    {
+      "id": "persona_plain",
+      "source": {
+        "from": "persona.description"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "wind",
+      "content": "Wind: {{ random('north', 'south') }}."
+    }
+  ]
+}

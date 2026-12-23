@@ -5,8 +5,9 @@ them, such as a case's `"../../../examples/preset/lantern.json"`, resolve unchan
 the files are never edited in place; a change goes upstream and comes back by re-vendoring.
 
 - Upstream: https://github.com/mors-rp/mors
-- Commit: `7d8c3aa6eff56981022d27f87a2eb41f2e95d497` (Preset 0.1: revise after the first independent implementation)
-- Commit date: 2026-12-23T05:09:27+02:00
+- Commit: `2cee7fb8f960df41b621cabb146aeb8d5759c8d6` (Tests: regenerate Preset 0.1 fixtures for the 2026-12-23 revision)
+- Commit date: 2026-12-23T06:51:47+02:00
+- Note: MORS branch tests-rev2 2cee7fb, pull request pending; re-vendor from main once merged
 
 ## Licences
 
@@ -35,20 +36,29 @@ is not listed, and checks that src/mors/preset/schema-0.1.json is a byte copy of
 | `schemas/preset/0.1/schema.json` | CC0 1.0 | `bb2a0a13510101ee6bdf1233fce6003e2c9dc8ba1d0acb1c80df7b7dcadabe92` |
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `aa00a8c6da3753f708b824640a0766039c79013ec8b98a1d26b4e1b35914ae03` |
 | `tests/FORMAT.md` | CC0 1.0 | `d0f441402a2cc149f0cedfb27e1e658efb7022938bb1687c5bb5ab81c3a3ec38` |
-| `tests/README.md` | CC0 1.0 | `ccf0e592d600e12956177561deeddf3e2824096e48ce6a3d61fe4d4ebd897592` |
-| `tests/preset/cases/ferry-options.case.json` | CC0 1.0 | `230a4c5a15765f1b9214afb27aa139a00368d4ec052ba95e024edee1fa4f6358` |
-| `tests/preset/cases/lantern.case.json` | CC0 1.0 | `68f54735eab7b32e7185aac0e3359e55708dcf4a1f0a026ecadf368e5e6d2816` |
-| `tests/preset/cases/ledger-continue.case.json` | CC0 1.0 | `563252b67fb61c90f383674636dddb640ee73cc93781d0864ebcdac0adb21842` |
-| `tests/preset/cases/ledger-state.case.json` | CC0 1.0 | `2d60107de26dd206783e603b35d8b4a0104b86d35d4821b3043dab0ea07481f5` |
-| `tests/preset/cases/lighthouse-layout.case.json` | CC0 1.0 | `cd67808bed2327e0bf97f81b067fb58f651677203b2e9efb17cb12b9fcc7a61d` |
-| `tests/preset/cases/signpost-transforms.case.json` | CC0 1.0 | `0b41ba163907342d3133e0577101f161054f7ef4f722496a5f83d532075929f6` |
-| `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `407496ee43b7dd281802d070bcecfb3408f759b2a162d25adfc9bd6fcf71fcc6` |
-| `tests/preset/logic-cases.json` | CC0 1.0 | `27cd30645dbcfc8a5fca65d7260f87effdac35ef5d05551f8f6ff72b2468a3b6` |
+| `tests/README.md` | CC0 1.0 | `509dd09ee61dff8f2a446f8f315fc9e00113dc71eb7bfce5643374f5f9158b00` |
+| `tests/preset/cases/ferry-options.case.json` | CC0 1.0 | `90b75465dfe0c22ef27ab62fccdee0b1d8596c8350c688dad78f8230bc17340f` |
+| `tests/preset/cases/kettle-null-ops.case.json` | CC0 1.0 | `0a25b1ef48cc0cacffbad19297565196454c7555a22011777ad341ab59f6ece0` |
+| `tests/preset/cases/lantern.case.json` | CC0 1.0 | `69e74a43c155005e9650cd069e8ca9892e698a9dfcf68e62b0401b61828bb551` |
+| `tests/preset/cases/ledger-continue.case.json` | CC0 1.0 | `7942525df7ef4197c3016ca4fd83101b32aa7ee4aac880b1d688cd6d24e121aa` |
+| `tests/preset/cases/ledger-state.case.json` | CC0 1.0 | `8aa2bd130b504cc8546928fd241fb475dc554cc63f69298f1fa81393d37f6122` |
+| `tests/preset/cases/lighthouse-layout.case.json` | CC0 1.0 | `8037484a33c82eac533c19cb52bf0d0c47cb3c90b0324d9027dd024fb0268987` |
+| `tests/preset/cases/lock-capture-fail.case.json` | CC0 1.0 | `b956899ef03d734111eb7af6a0e7ea840620641929b908b4ae1046731d0dd197` |
+| `tests/preset/cases/lock-stopped.case.json` | CC0 1.0 | `971f7488cf53faf047a674f20a4a75e5c514dfd1ce2e41f1a8fc07c0664e91ec` |
+| `tests/preset/cases/quay-empty-sources.case.json` | CC0 1.0 | `ebfbc7f238da45b4a33f86c39a598659733657ec5e6b5e3d118a11faf62a01e6` |
+| `tests/preset/cases/signpost-transforms.case.json` | CC0 1.0 | `0ed53d681f1089e24dffed97f2189107bf82d8d41b2c277bd62ca7349186fc58` |
+| `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `9d33e5aa175deb28f71c0ac96ac4fead2ed287eec3cb47b05990a49bdd9726cd` |
+| `tests/preset/cases/toll-no-history.case.json` | CC0 1.0 | `82a30ee4c012c4f15e5c7502aad6994797a61e47bf6a824daa3c1ee7d611d2b6` |
+| `tests/preset/logic-cases.json` | CC0 1.0 | `4aea0a7809528ca4a1440c25c9d9d78dec222162a2ca9f6c6f4da101585ee1c2` |
 | `tests/preset/presets/ferry-options.json` | CC0 1.0 | `0334fdd3fe6e203505a46303455b2bd45b11923164cf4ccaba1fd228bac94170` |
-| `tests/preset/presets/ledger.json` | CC0 1.0 | `aacc202c412edfa2c380625fa4e18a8191e3c782806d29f807388126d6d5b3d6` |
-| `tests/preset/presets/lighthouse-layout.json` | CC0 1.0 | `869d7bd48985614943d4f3d2009787edf767a1fa558ceb3d6cbf73c90473f2b9` |
-| `tests/preset/presets/signpost.json` | CC0 1.0 | `336ee67a465474a63fda7d3bcbae8c835b612ee66bc169dfe2f48dd9922caf43` |
-| `tests/preset/presets/tinker-logic.json` | CC0 1.0 | `f5c9787d7d168b38927887a8033037be5dc5821c6cbab835b1fdea8ae3bfae50` |
+| `tests/preset/presets/kettle.json` | CC0 1.0 | `8bd0641d54f65c0dcca6a5693c1a0c129fbe55e5954ea465cf6d6d20603938df` |
+| `tests/preset/presets/ledger.json` | CC0 1.0 | `46b84c72a7b284c081e73160c36fa2c2bd5785b2b42e255ad9f4c72f671531bd` |
+| `tests/preset/presets/lighthouse-layout.json` | CC0 1.0 | `a01385cacd31a211c0e4ea529c045c174f5bc7dfc8e96f3955a2cb8a7c49cd7d` |
+| `tests/preset/presets/lock.json` | CC0 1.0 | `220d3253b2d41cd765ebf19c29fb97531579c47cd4be03c274b00d77ff02d45c` |
+| `tests/preset/presets/quay.json` | CC0 1.0 | `75a36a63e11781d8b6dd0f362659fe6e70a5940f74369ac7a34f823ce95e9314` |
+| `tests/preset/presets/signpost.json` | CC0 1.0 | `769656d3ffd00c273551f3a207d6f56c9ed993f8e3bcf2aa99dfbed9c7b0323d` |
+| `tests/preset/presets/tinker-logic.json` | CC0 1.0 | `157225d4282bebfb730e2d1c81d74bc0d97e8515f44fad4ecf316ce06a01453a` |
+| `tests/preset/presets/toll-bridge.json` | CC0 1.0 | `ed4c770279bb6ac07183773e32c1e8fb13f5753dcf79846b9c329618a1cd9aab` |
 
 ## Local changes
 
