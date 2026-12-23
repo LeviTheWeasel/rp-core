@@ -1,6 +1,6 @@
 # MORS Lore 0.1, revision 2, and Trace 0.2, revision 2: notes from rp-core
 
-> **Superseded in part:** Lore 0.1 revision 3 and Trace 0.2 revision 3 of 2026-12-23 (MORS c9710e5) answered this report; what rp-core did about it, and what is still open in the revised texts, is in [`lore-0.1-rev3-notes.md`](lore-0.1-rev3-notes.md). One line here was wrong when written: L2-28's "rp-core now" (the native producer put `regex_errors` on every decision past matching, not only on `regex_error`); the correction is item L3-2 there. This report is kept as it was written.
+> **Superseded in part:** Lore 0.1 revision 3 and Trace 0.2 revision 3 of 2026-12-23 (MORS c9710e5) answered this report; what rp-core did about it, and what is still open in the revised texts, is in [`lore-0.1-rev3-notes.md`](lore-0.1-rev3-notes.md). One line here was wrong when written: L2-28's "rp-core now" (the native producer put `regex_errors` on every decision that reached matching, `no_key_match` included, not only on `regex_error`); the correction is item L3-2 there. This report is kept as it was written.
 
 rp-core, 23.12.2026. These notes answer the editors' brief of 2026-12-23 for MORS Lore 0.1 revision 2 and Trace 0.2
 revision 2, which answer rp-core's notes on Lore 0.1 (`feedback/lore-0.1-notes.md`, which stays as the editors

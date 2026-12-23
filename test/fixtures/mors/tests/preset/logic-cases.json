@@ -8605,7 +8605,7 @@
   {
    "id": "parse.matches_literal_nested_product_through_optional",
    "template": "{{ matches('a', '(?:(?:a{100})?){11}') }}",
-   "note": "§7.5: an unbraced `?` between two braced quantifiers (bounded, so §10.4 rule 2 does not apply): 100 × 11 = 1,100 if it keeps the chain",
+   "note": "§7.5: an unbraced `?` between two braced quantifiers (bounded, so §10.4 rule 2 does not apply): the `?` neither counts nor breaks the chain, so 100 × 11 = 1,100",
    "expect": {
     "diagnostics": [
      {

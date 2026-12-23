@@ -9,7 +9,7 @@
       "version": "0.1",
       "id": "org.mors-rp.tests.tide-profiles-04",
       "name": "Tide profiles 4 (conformance fixture)",
-      "description": "an empty declared list; every preset uses Core (a reading). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "description": "an empty declared list; every preset uses Core (§13: `[]` leaves out Core). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
       "authors": [
         "MORS contributors"
       ],

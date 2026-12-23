@@ -23,16 +23,17 @@ presets (draft standard)"). Every "rp-core now" below was checked against rp-cor
 **Ids.** `P4-n` are the ids of the revision 4 notes, which the brief's table uses. `P5-n` is an item of these notes:
 an out-of-table sentence rp-core built (section B) or a problem in the revision 5 text or in FORMAT (section D).
 `R5-n` is a reading rp-core takes for these revisions (labelled `R5-n` in code and tests; the list is shared with the
-Lore notes, section C here lists all twelve and where each lives). Bracketed ids (`D5-n`, `F5-n`, `O-n`) are the
+Lore notes, section C here lists all thirteen and where each lives). Bracketed ids (`D5-n`, `F5-n`, `O-n`) are the
 working ids of the reader maps and adjudications.
 
 **Sections.** A. The brief's table, row by row. B. Out-of-table sentences: built. C. The readings, and what became of
 the revision 4 readings. D. Problems in the revision 5 text and in FORMAT. E. The fixtures.
 
 **Counts.** A: 5 rows, all done (3 with a code change, 2 confirmed with tests); the brief's "confirm" for P4-15 held
-only for joined slots. B: 3 items, all built. C: 12 readings (R5-8 and R5-11 in the Preset code), and all eight
-revision 4 readings of the Preset code are text now. D: 10 problems. E: 4 new cases, 17 cases and two Logic rows
-edited, no outcome changed, no FORMAT proposal.
+only for joined slots. B: 3 items, all built. C: 13 readings (R5-8 and R5-11 in the Preset code), and all eight
+revision 4 readings of the Preset code are text now. D: 10 problems. E: 4 new cases, 16 cases and two Logic rows
+edited, no outcome changed, no FORMAT proposal; after review, three cases' and one Logic row's annotations
+reworded (`c027827`).
 
 **Commits.** rp-core branch `mors-rev5` (from `main` `5f9e1a5`): `8eb1aae` (vendor `c9710e5`; FORMAT `pos`,
 `no_match` and roll checks), `21256c5` (the Preset rows), `f77e457` (the shared fallback step, with the Lore rows),
@@ -56,7 +57,7 @@ Every row is done. Files are under `src/mors/preset/` unless they say otherwise;
 The brief's other parts:
 - **§1 Vendor and re-read.** Done (`8eb1aae`): the spec, the (unchanged) schema and `tests/**` from `c9710e5` in one run
   of `tools/vendor-mors.ts`; the seven pins in `vendor.test.ts`; then the new and changed fixture files from MORS
-  `tests-rev5` with per-file `--at` (22 Preset files and `tests/README.md` from `004a020`; `b4e9904`).
+  `tests-rev5` with per-file `--at` (21 Preset files and `tests/README.md` from `004a020`; `b4e9904`).
 - **§3 Fixtures.** Done on MORS `tests-rev5` (section E).
 - **§4 Feedback.** This file and the Lore notes.
 
@@ -109,7 +110,7 @@ items named there); they are listed here so the whole set is in one place.
 | R5-1 | Lore group members: every entry whose group names list the group, valid or not; the effective `select` is the first valid member's; no valid member, no `group_select`. | `src/mors/lore/check.ts` | `test/mors-lore/check.test.ts` | coincides with the text in `lore-group-select-02` | Lore L3-10 |
 | R5-2 | Lore `zero_weights`: the zero total over members valid apart from this check. | `check.ts` | `check.test.ts` | sidestepped | Lore L3-11 |
 | R5-3 | Portable `passes` capped at the engine's count after a budget overflow. | `src/mors/lore/case.ts` | `test/mors-lore/cases.test.ts` | sidestepped | rp-core only |
-| R5-4 | "Has not been a candidate": a `delay`/`cooldown` stop counts as a candidate only when its route matched. | `case.ts`, `src/lore/engine.ts` | `test/explain/engine-fields.test.ts` | sidestepped | rp-core only |
+| R5-4 | "Has not been a candidate": a `delay`/`cooldown` stop counts as a candidate only when its route matched. | `case.ts`, `src/lore/engine.ts` (`candidate`) | `test/explain/engine-fields.test.ts` | sidestepped | rp-core only |
 | R5-5 | Eligibility precedence invalid > disabled > unsupported_condition > manual_not_requested, in one table. | `case.ts` | `cases.test.ts` | `lore-static-disabled-invalid-01` (text) | Lore L3-19 |
 | R5-6 | Lints on an id-less entry carry `ref` = the binding and `index`. | `check.ts` | `check.test.ts` | sidestepped | Lore L3-13 |
 | R5-7 | `empty_match` only for patterns that pass `regex_pattern`; flags plus `u`; once per entry; profile-agnostic. | `check.ts` | `check.test.ts` | `lore-static-empty-match-01` (text) | Lore L3-15, L3-16 |
@@ -117,7 +118,8 @@ items named there); they are listed here so the whole set is in one place.
 | R5-9 | Keyword: `lore.unsupported` only for entries whose decision is `unsupported_condition`. | `case.ts` | `cases.test.ts` | sidestepped | Lore L3-19 |
 | R5-10 | Keyword with `author_note: false`: Lore §4.2 wins (fallback, `lore.unbound_anchor`). | `case.ts` | `cases.test.ts` | sidestepped | Lore L3-18 |
 | R5-11 | §5.4: an `at_depth` entry left out as `""` is not a placed depth insertion; "placed" is decided at layout, before the §8.3 budget (a depth block the budget then empties still counts); a whitespace-only entry or card depth prompt counts. | `assemble.ts` | `preset-rev5.test.ts` | sidestepped (`pilings-empty-depth-01` has a running history block) | P5-4 |
-| R5-12 | A native `/re/flags` key in Trace `regex_errors`: the text between the delimiters as written, without flags, deduplicated. | `src/explain/map.ts`, `src/lore/keys.ts` | `test/explain/map.test.ts` | — | Lore L3-30 |
+| R5-12 | A native `/re/flags` key in Trace `regex_errors`: the text between the delimiters as written, without flags, deduplicated. | `src/explain/map.ts` | `test/explain/map.test.ts` | — | Lore L3-30 |
+| R5-13 | Lore `recursion_limit` under the `max_recursion: 0` mapping: the pass that would have run, even when the step 7 rule runs no such pass. | `case.ts` | `cases.test.ts` | sidestepped | Lore L3-34 |
 
 ### C.2 What became of the revision 4 readings (R4-n) in the Preset code
 
@@ -242,7 +244,7 @@ Trace's `dropped` is "placed, but its text did not survive request assembly". Th
 
 ## E. The fixtures
 
-On MORS branch `tests-rev5` (from `c9710e5`), not pushed. `004a020`: `tests/preset/**` (4 new cases, 17 edited cases,
+On MORS branch `tests-rev5` (from `c9710e5`), not pushed. `004a020`: `tests/preset/**` (4 new cases, 16 edited cases,
 `logic-cases.json`) and the rest of `tests/README.md`. No FORMAT proposal: no case needed one.
 
 **How.** The inputs were written first; two derivations from the revision 5 text were made by hand and independently,
@@ -266,7 +268,7 @@ the three `multi_select_equals`).
   nothing; a control transform's `replace` tag reports one `logic.type` at `/transforms/2/replace`, line 1 col 8.
 - `pilings-empty-depth-01` (P4-15): an `at_depth` entry empty as given and one emptied by a transform give no message.
 
-**Cases changed (17; no outcome change).** `tally-multi-01`: `pos` {1, 11}, {1, 11}, {1, 8} at the operator, reading
+**Cases changed (16; no outcome change).** `tally-multi-01`: `pos` {1, 11}, {1, 11}, {1, 8} at the operator, reading
 dropped; `crane-override-01`: reading dropped; `jetty-anchor-01`/`-02`: `path: "/blocks"` on the load item, and in
 `-02` `data: {slot: "after_character", fallback: null}` on the run item; `brine-dropped-01`: `data: {slot:
 "named:cellar", fallback: null}`; `wharf-lore-slots`, `wharf-note-off`, `lighthouse-layout`: normative `data` and
@@ -282,6 +284,13 @@ Lore commit.
 
 **In rp-core (`b4e9904`).** Re-vendored with per-file `--at <path>@004a020`; `conformance-cases.test.ts` runs 68
 cases and `logic.test.ts` 646 rows, both with empty known lists.
+
+**After review (`c027827`).** The fixture review found the `description` of the inline presets of `tide-profiles-04`,
+`-05` and `-08` still calling points "(a reading)" that §13 now settles ("`[]` leaves out Core"; "one whose only load
+errors are of the other kinds … counts like any other"; "Validators warn once"), and the note of
+`parse.matches_literal_nested_product_through_optional` still hedging ("if it keeps the chain") where §7.5 says the
+unbraced quantifiers "neither count nor break" the chain. Each annotation now cites its sentence; nothing compared
+changed. Re-vendored into rp-core with per-file `--at <path>@c027827`.
 
 **Not covered by a fixture.** R5-8 and R5-11 (sidestepped by design; rp-core unit tests in `preset-rev5.test.ts`),
 `pos.offset` (house style lists line and column only), `no_match` on a capture that did not run, `removed` (P5-12).

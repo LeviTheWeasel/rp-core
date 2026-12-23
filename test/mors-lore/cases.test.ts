@@ -13,8 +13,8 @@
 //   from KNOWN pointers, or is unsupported, and then it is listed in UNSUPPORTED with the feature the engine lacks.
 //   The portable KNOWN entries are the rp-core differences the two adjudications of the cases recorded (report only:
 //   the ST-mode engine is not changed, and no expectation was bent to fit it). Each says why: an ST-mode difference
-//   (with its Annex A row as Lore 0.1 revision 2 words it, or that there is none), or a portable feature rp-core does
-//   not implement.
+//   (with its Annex A row as Lore 0.1 words it, unchanged since revision 2, or that there is none), or a portable
+//   feature rp-core does not implement.
 //   Portable cases run the Lore static checks first (src/mors/lore/check.ts; Lore 0.1 revision 3), so the static
 //   cases run, the parent cases (broken parents as lore.lint, LS-46) included; Keyword cases get Lore §4.2
 //   suppression and slot fallback (C3-1), and unplaced slots fall back (L2-40).
@@ -59,11 +59,10 @@ const KNOWN: Known[] = [
   ...known('lore-boundary-latin-01', ['/expect/decisions/6/result', '/expect/decisions/6/stage', '/expect/decisions/6/reason'], 'ST-mode difference: a key containing a space matches as a substring even with whole words on (Annex A "Word boundaries": a key containing whitespace matches anywhere)'),
   ...known('lore-boundary-latin-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'follows from decisions 2 and 6 (sluice, salt-store)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
-  ...known('lore-names-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/cost', '/expect/decisions/1/result', '/expect/decisions/1/cost', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/cost', '/expect/budget_used'], 'ST-mode difference: the budget walk takes the highest `order` first and stops at the first entry that does not fit (Annex A "Budget order", "Budget overflow"): rope (13) is admitted, ferry (14) does not fit the 14 left (the engine admits only while the total stays below the budget), debt is never tried. The substituted costs (12, 14, 13) agree with the case'),
   ...known('lore-probability-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/0/reason', '/expect/decisions/0/roll', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u', '/expect/rolls/1/u'], 'not implemented: the probability roll is the next value of rp-core\'s `lore.prob` stream, not the §6.7 addressed roll, so the rolls and everything decided by them differ'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'rp-core difference: the engine stops after 3 recursion loops (deviation G-5, rp-core\'s own: Annex A "Recursion limit" maps "unlimited" to SillyTavern\'s 0 = no limit), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in reverse activation order (Annex A "Ties in insertion"), not by id'),
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, which for one book in one pass is reverse book order (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
-  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so south-pier comes before north-pier (Annex A "Ties in insertion"; portable §5: order, rank, id). The parent_cycle lints and both delivered piers match the case (Lore 0.1 revision 2, §3.1)'),
+  ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so south-pier comes before north-pier (Annex A "Ties in insertion"; portable §5: order, rank, id). The parent_cycle lints and both delivered piers match the case (Lore 0.1 §3.1)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4; Annex A "Timers"; Trace §1), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
   // passes 1 (MORS tests-rev5 d46ba50, §6 step 7 revision 3): rp-core reports 2, because under its message-unit timers
   // a different set of entries becomes a candidate in pass 0 (lead's ruling on L2-18: stays a KNOWN difference).
@@ -88,6 +87,9 @@ const UNSUPPORTED: Record<string, string[]> = {
   // the group_select lint itself is checked in check.test.ts against the case's book.
   'lore-group-select-01': ['group select "order"'],
   'lore-namespace-01': ['tag triggers', 'emits (tag chaining)'],
+  // Was a KNOWN difference: the engine stops at the first entry that does not fit (rope admitted, ferry cut, debt never
+  // tried), where portable skips it and continues (Trace §1), so the outcome itself differs.
+  'lore-names-01': ['the engine stops the budget walk after the first overflow'],
   'lore-prefix-01': ['prefix keys (Lore §6.1)'],
   'lore-recursion-0-tags-01': ['tag triggers', 'emits (tag chaining)'],
   'lore-recursion-2-01': ['max_recursion other than 0, 3 or "unlimited"'],
@@ -516,9 +518,10 @@ describe('lore case adapter', () => {
     expect(a.passes).toBe(1); // the rule alone would say 2 (`far` could be woken), the engine stopped at the overflow
   });
 
-  test('L2-33: portable claims the Trace §1 values; a manual entry is `manual_not_requested`, a disabled one stays `disabled`', () => {
+  test('L2-33, R5-5: portable claims the Trace §1 values; a manual entry is `manual_not_requested`, a disabled one stays `disabled`', () => {
     for (const c of ['reason.invalid', 'reason.window', 'reason.greeting', 'reason.manual_not_requested', 'reason.unsupported_condition']) expect(PORTABLE_REQUIRED).toContain(c);
     expect(PORTABLE_CAPABILITIES).toEqual([...PORTABLE_REQUIRED, 'via.regex']);
+    // R5-5: the precedence of eligibility stops, in one place.
     expect(ELIGIBILITY_PRECEDENCE).toEqual(['invalid', 'disabled', 'unsupported_condition', 'manual_not_requested']);
     const manual = (id: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id, content: `${id}.`, activation: { mode: 'manual', triggers: [{ type: 'keyword', keys: ['mill'] }] }, ...extra });
     const a = ran(caseOf([manual('cook'), manual('off', { enabled: false })]));
@@ -571,6 +574,57 @@ describe('lore case adapter', () => {
     expect(a.decisions.find((x) => x.entry === 'town/sec')).toMatchObject({ result: 'stopped', stage: 'match', reason: 'secondary_logic', pass: 0 });
   });
 
+  test('§6 step 7: a secondary failure keeps its first pass and the keys it matched then, whatever the engine said later', () => {
+    const sec = (more: Record<string, unknown> = {}): Record<string, unknown> =>
+      entry('sec', ['mill', 'lamp'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill', 'lamp'] }], secondary: { logic: 'and_any', keys: ['silver'] }, ...more } });
+    const gate = { id: 'gate', content: 'a lamp', activation: { mode: 'always' } };
+    const want = { entry: 'town/sec', result: 'stopped', stage: 'match', reason: 'secondary_logic', pass: 0, matched_keys: ['mill'] };
+    // The engine's second look (lore buffer "a lamp") matches "lamp" too; Trace §2 lists the keys that matched in pass 0.
+    expect(ran(caseOf([gate, sec()])).decisions.find((x) => x.entry === 'town/sec')).toEqual(want);
+    // Same when the engine relabels the second look exclude-recursion (not triggerable by lore).
+    expect(ran(caseOf([gate, sec({ recursion: { triggerable_by_lore: false } }), entry('far', ['nowhere'])])).decisions.find((x) => x.entry === 'town/sec')).toEqual(want);
+    // The recursion-limit probe after the engine's last loop finds the secondary key in pass 3's text: still pass 0.
+    const link = (id: string, key: string, content: string): Record<string, unknown> => entry(id, [key], { content });
+    const chain = [{ id: 'gate', content: 'kone', activation: { mode: 'always' } }, link('e1', 'kone', 'ktwo'), link('e2', 'ktwo', 'kthree'), link('e3', 'kthree', 'kfour silver')];
+    const late = entry('sec', ['mill', 'kfour'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill', 'kfour'] }], secondary: { logic: 'and_any', keys: ['silver'] } } });
+    expect(ran(caseOf([...chain, late])).decisions.find((x) => x.entry === 'town/sec')).toEqual(want);
+  });
+
+  test('§6 step 7: an entry the engine re-judges and lets pass later makes the case unsupported', () => {
+    // `sec` fails its secondary key in pass 0; the engine fires it in loop 1 when the gate's text supplies "silver".
+    const sec = entry('sec', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], secondary: { logic: 'and_any', keys: ['silver'] } } });
+    const r = runLoreCase(caseOf([{ id: 'gate', content: 'silver', activation: { mode: 'always' } }, sec]), import.meta.dir);
+    expect(r).toEqual({ status: 'unsupported', reasons: ['the engine judges again an entry already removed at steps 4–6, portable does not reconsider it (Lore §6 step 7): town/sec'] });
+  });
+
+  test('Trace §1: an engine budget walk that stops at the first overflow makes a portable case unsupported; native reports budget_overflowed', () => {
+    const doc = caseOf([entry('mill', ['mill'], { order: 3 }), entry('bell', ['bell'], { order: 2 }), entry('quay', ['quay'], { order: 1 })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 5, 'town/bell': 50, 'town/quay': 5 } },
+      budget: { tokens: 20 },
+    });
+    expect(runLoreCase(doc, import.meta.dir)).toEqual({
+      status: 'unsupported',
+      reasons: ['the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): town/quay'],
+    });
+    const n = ran({ ...doc, policy: NATIVE_POLICY });
+    expect(n.decisions.find((x) => x.entry === 'town/quay')).toMatchObject({ stage: 'admission', reason: 'budget_overflowed' });
+  });
+
+  test('Lore §5: an empty entry nothing takes stops at placement under portable; native snapshots keep fired_empty', () => {
+    const blank = (id: string, placement: Record<string, unknown>): Record<string, unknown> => ({ id, content: '', activation: { mode: 'always' }, placement });
+    const doc = caseOf([blank('dropped', { slot: 'after_character' }), blank('note', { slot: 'author_note_top' }), blank('cellar', { slot: 'named', name: 'cellar' })], {
+      placed: { slots: [], outlets: [] },
+      author_note: false,
+      cost: { kind: 'fixed', costs: { 'town/dropped': 0, 'town/note': 0, 'town/cellar': 0 } },
+    });
+    const d = Object.fromEntries(ran(doc).decisions.map((x) => [x.entry, x]));
+    expect(d['town/dropped']).toEqual({ entry: 'town/dropped', result: 'stopped', stage: 'placement', reason: 'unbound_slot', via: 'constant', pass: 0, matched_keys: [], cost: { units: 0 }, placement: { requested: { anchor: 'after_character' }, status: 'unbound' } });
+    expect(d['town/note']).toMatchObject({ stage: 'placement', reason: 'unbound_slot', placement: { requested: { anchor: 'author_note_top' }, status: 'unbound' } });
+    expect(d['town/cellar']).toMatchObject({ stage: 'placement', reason: 'unbound_outlet', placement: { requested: { anchor: 'named', outlet: 'cellar' }, status: 'unbound' } });
+    const n = ran({ ...doc, policy: NATIVE_POLICY });
+    expect(n.decisions.map((x) => x.result)).toEqual(['fired_empty', 'fired_empty', 'fired_empty']);
+  });
+
   test('L2-19 (approved mapping): a max_recursion 0 book still feeds the lore buffer; its entries stop at recursion_limit', () => {
     const zero = { format: 'mors.lore', version: '0.1', book: { name: 'Zero' }, scan: { max_recursion: 0 }, entries: [entry('mill', ['mill'], { content: 'The tar pot.' }), entry('tar', ['tar'], { content: 'The pot.' })] };
     const three = { format: 'mors.lore', version: '0.1', book: { name: 'Three' }, entries: [entry('pot', ['pot'])] };
@@ -583,6 +637,11 @@ describe('lore case adapter', () => {
     // The native snapshot keeps the engine's reading: a max_recursion 0 book takes no part in recursion.
     const n = Object.fromEntries(ran({ ...doc, policy: NATIVE_POLICY }).decisions.map((x) => [x.entry, x]));
     expect(n['three/pot']).toMatchObject({ result: 'stopped', reason: 'no_key_match' });
+    // R5-13: alone, the max_recursion 0 book runs one pass (nothing could be woken), and `tar` still stops at
+    // recursion_limit in the pass that would have run (Trace §2), so its pass equals `passes`.
+    const alone = ran(caseOf([], { books: [{ binding: 'zero', kind: 'global', rank: 3, book: { inline: zero } }] }));
+    expect(alone.passes).toBe(1);
+    expect(alone.decisions.find((x) => x.entry === 'zero/tar')).toMatchObject({ stage: 'match', reason: 'recursion_limit', pass: 1 });
   });
 
   test('L2-15: an at_depth entry is placed even when `placed.slots` leaves at_depth out', () => {

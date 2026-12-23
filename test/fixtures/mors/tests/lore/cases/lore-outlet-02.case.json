@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-outlet-02",
-  "description": "§5.1 and Trace §2 `placement`, with lore-outlet-01's book, chat and seed. The host places `before_character`, `after_character` and the outlet `scene`; `placed.slots` leaves `at_depth` out, and `at_depth` is placed all the same (FORMAT: `at_depth` is always placed), so `depth-note` (`at_depth` 1, default role) is delivered. `sample-line` asks for the unplaced ordinary slot `before_examples`: it falls back to `after_character`, is appended after `harbour-view`, and its `placement` has `requested` at its own slot and `status: \"remapped\"` (Trace §1: placed elsewhere than requested is not a stop). `harbour-view` and `stage-set` are placed where they ask (`bound`); `cellar-note` asks for the unplaced outlet `cellar` and is dropped, never moved (`unbound`). `placement` is left out of `depth-note` (whether `requested` writes the default role). Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "description": "§5.1 and Trace §2 `placement`, with lore-outlet-01's book, chat and seed. The host places `before_character`, `after_character` and the outlet `scene`; `placed.slots` leaves `at_depth` out, and `at_depth` is placed all the same (FORMAT: `at_depth` is always placed), so `depth-note` (`at_depth` 1, default role) is delivered. `sample-line` asks for the unplaced ordinary slot `before_examples`: it falls back to `after_character`, is appended after `harbour-view`, and its `placement` has `requested` at its own slot and `status: \"remapped\"` (Trace §1: placed elsewhere than requested is not a stop). `cellar-note` asks for the unplaced outlet `cellar` and is dropped, never moved (`unbound_outlet`). `placement` is listed only for `sample-line`: the text defines `status: \"remapped\"`, but no sentence says which `status` an entry placed where it asks, or one left unplaced, carries; for `depth-note` it also leaves open whether `requested` writes the default role. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -80,14 +80,7 @@
         "entry": "town/stage-set",
         "result": "delivered",
         "via": "constant",
-        "pass": 0,
-        "placement": {
-          "requested": {
-            "anchor": "named",
-            "outlet": "scene"
-          },
-          "status": "bound"
-        }
+        "pass": 0
       },
       {
         "entry": "town/cellar-note",
@@ -95,26 +88,13 @@
         "stage": "placement",
         "reason": "unbound_outlet",
         "via": "constant",
-        "pass": 0,
-        "placement": {
-          "requested": {
-            "anchor": "named",
-            "outlet": "cellar"
-          },
-          "status": "unbound"
-        }
+        "pass": 0
       },
       {
         "entry": "town/harbour-view",
         "result": "delivered",
         "via": "constant",
-        "pass": 0,
-        "placement": {
-          "requested": {
-            "anchor": "after_character"
-          },
-          "status": "bound"
-        }
+        "pass": 0
       },
       {
         "entry": "town/sample-line",

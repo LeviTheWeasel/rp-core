@@ -29,23 +29,28 @@ portable traces. Every "rp-core now" below was checked against rp-core on 23.12.
 **Ids.** `L2-n` and `C.3` are the ids of the revision 2 notes, which the brief's table uses. `L3-n` is an item of
 these notes: an out-of-table sentence that rp-core built or reported (section B), or a problem in the revision 3
 text (section D). `R5-n` is a reading rp-core takes for these revisions (labelled `R5-n` in code and tests; the list
-is shared with the Preset notes, and all twelve are in section C here). `D5-n`, `T3-n`, `F5-n`, `O-n` and `S-n` are
+is shared with the Preset notes, and all thirteen are in section C here). `D5-n`, `T3-n`, `F5-n`, `O-n` and `S-n` are
 the working ids of the reader maps and adjudications; they appear only in brackets, to tie an item to its source.
 
 **Sections.** A. The brief's table (the Lore and Trace rows). B. Out-of-table sentences: built or reported. C. The
-readings, and what became of the revision 2 readings. D. Problems in the texts. E. The fixtures.
+readings, and what became of the revision 2 readings. D. Problems in the texts. E. The fixtures. F. What three reviews
+of this work found, and what changed.
 
-**Counts.** A: 14 rows, all done (11 with a code change, 3 confirmed with tests); the brief's "already so" was wrong
-for L2-11 and held only in part for L2-3. B: 9 items (6 built, 3 reported). C: 12 readings (10 in the Lore and Trace
-code, R5-11 in the Preset code, R5-8 in both), and of the 11 revision 2 readings in this code, 8 are text now (R4-8
-with its membership narrowed by R5-1), 2 are superseded and 1 is kept. D: 24 problems (2 spec mistakes, 4 contradictions, 15 silences, 3 editorial). E: 11 new Lore cases
-and 10 new books, 20 cases edited, no outcome changed, no FORMAT proposal.
+**Counts.** A: 14 rows, all done (11 with a code change, 3 confirmed with tests); the brief asked to check L2-11, and
+rp-core did not comply (an entry-level `reserved_name` leaked from an unbound book); its "already so" held only in
+part for L2-3. B: 9 items (6 built, 3 reported). C: 13 readings (11 in the Lore and Trace code, R5-11 in the Preset
+code, R5-8 in both), and of the 11 revision 2 readings in this code, 8 are text now (R4-8 with its membership narrowed
+by R5-1), 2 are superseded and 1 is kept. D: 25 problems (4 contradictions, one of them also a silence; 16 silences;
+3 editorial; 2 example or fixture mistakes). E: 11 new Lore cases and 10 new books, 19 cases edited, no outcome
+changed, no FORMAT proposal. F: 8 code findings (7 changed rp-core, 1 a label), 1 fixture finding fixed, 13 notes
+findings fixed.
 
 **Commits.** rp-core branch `mors-rev5` (from `main` `5f9e1a5`): `8eb1aae` (vendor `c9710e5`; FORMAT `pos`,
 `no_match` and roll checks; Trace capabilities, `regex_errors`, `data.binding`), `21256c5` (the Preset rows),
 `7daf6be` (the Lore static rows), `f77e457` (the Lore run rows), `b4e9904` (re-vendor the fixtures) and the commit
-that adds these notes and the docs. MORS branch `tests-rev5` (from `c9710e5`): `d46ba50` (Lore fixtures), `004a020`
-(Preset fixtures). Neither branch is pushed; the pull request the brief asks for is not opened yet.
+that adds these notes and the docs (`fe1eccd`), then the review fixes (section F). MORS branch `tests-rev5` (from
+`c9710e5`): `d46ba50` (Lore fixtures), `004a020` (Preset fixtures), `c027827` (review fixes). Neither branch is
+pushed; the pull request the brief asks for is not opened yet.
 
 ## A. The brief's table (Lore and Trace rows)
 
@@ -60,14 +65,14 @@ fallback step, described in both.
 | L2-41 | done | Adapter: a merged `context_fraction` budget is `Math.floor(fraction × context.tokens)` with the product an IEEE-754 double (§6 step 8): 0.29 of 100 is 28. The decimal snap (`floorProduct`) is removed. The inline test shows 28 through `cost.left` of one entry that costs 29; fixture `lore-budget-fraction-02`. | — | `7daf6be` |
 | L2-3 | done, confirmed | One `group_select` per member whose `select` differs, with that member's ref, as before (R4-9, now text). **Only in part "already so"**: with L2-39 the lint now also reaches invalid members, which rp-core did not report before. Pinned in `check.test.ts`; `lore-group-select-01` now lists `ref: "town/bell-watch"`. | R5-1 | `7daf6be` |
 | L2-10 | done, confirmed | An entry both disabled and invalid is `invalid` (R4-10, now text): the validator decides validity before the adapter looks at `enabled`. `check.test.ts`, `cases.test.ts`; fixture `lore-static-disabled-invalid-01`. | — | `7daf6be` |
-| L2-18 | done | Portable `passes` follows the step 7 rule, computed in the adapter (`portablePasses`) from the engine's verdicts; native cases keep the engine's loop count. "Has not been a candidate" needs to know when an entry first got past matching, which the engine forgets when it re-judges group losers and secondary failures in later loops, so the engine has a second reporting-only field under D-290 (after `room`): `LoreVerdict.candidateLoop`, the loop in which the entry first became a candidate, labelled "explain-only detail (D-290 exception, rev5)"; it decides nothing, and `test/explain/engine-fields.test.ts` runs every scenario with and without explain and finds the same outcomes. The eleven cases of the brief give the brief's numbers (1 × 9, 2, 3) except `lore-timers-swipe-01` (rp-core 2: its message-unit timers give a different pass-0 candidate set; a KNOWN difference). Inline tests: an `always`-only book (1), a pass after `can_trigger: false` activations while an entry is still wakeable (2), a re-judged group loser (pass 0, passes 1), a native case (engine count). | R5-3, R5-4 | `f77e457` |
+| L2-18 | done | Portable `passes` follows the step 7 rule, computed in the adapter (`portablePasses`) from the engine's verdicts; native cases keep the engine's loop count. "Has not been a candidate" needs to know when an entry first got past matching, which the engine forgets when it re-judges group losers and secondary failures in later loops, so the engine has a second reporting-only field under D-290 (after `room`): `LoreVerdict.candidate`, the entry's first candidacy (its loop, its `why` and the keys it matched then), labelled "explain-only detail (D-290 exception, rev5)"; it decides nothing, and `test/explain/engine-fields.test.ts` runs every scenario with and without explain and finds the same outcomes. Of the eleven cases of the brief, six run and give the brief's numbers (`lore-group-weight-01`, `lore-outlet-01`, `lore-probability-01`, `lore-static-regex-01`, `lore-static-zero-weights-01`: 1; `lore-timers-swipe-02`: 2); `lore-timers-swipe-01` runs and differs (rp-core 2: its message-unit timers give a different pass-0 candidate set; a KNOWN difference); four are unsupported in rp-core and never run (`lore-group-multi-01`, `-order-01`, `-score-01` for their group select, `lore-namespace-01` for tags), so rp-core has not confirmed their 1, 1, 1 and 3. Inline tests: an `always`-only book (1), a pass after `can_trigger: false` activations while an entry is still wakeable (2), a re-judged group loser (pass 0, passes 1), a native case (engine count). | R5-3, R5-4 | `f77e457` |
 | L2-33 | done | `PORTABLE_REQUIRED` = `invalid`, `window`, `greeting`, `manual_not_requested`, `unsupported_condition` (Trace §1), always claimed under `portable`; `PORTABLE_CAPABILITIES` adds only what rp-core really produces there (`via.regex`). A valid, enabled `manual` entry the engine did not fire is reported `eligibility`/`manual_not_requested` (no `pass`, no `matched_keys`); a sticky manual entry the engine activated keeps its activation. One precedence table (`ELIGIBILITY_PRECEDENCE`): invalid > disabled > unsupported_condition > manual_not_requested. `lore-candidates-01` lost its KNOWN pointer and passes whole. rp-core is not a portable engine, so "every portable engine runs the steps that produce them" is met by claiming the values and leaving cases it cannot represent (a non-empty `greetings`) unsupported. One known difference stays: the engine judges `delay` before matching (L3-7). | R5-5 | `f77e457` |
 | L2-36 | done, confirmed | `cost` is on every decision that reached admission (explain's mapping puts it on every fired and admission decision); `left` only where Trace §2 says. One inline test in `cases.test.ts`. | — | `f77e457` |
-| L2-19 | done | Portable: an `exclude_recursion` in a pass that did not run (pass ≥ the portable `passes`) becomes `{match, no_key_match, pass 0, matched_keys []}` (§6.9 last paragraph); a secondary failure the engine relabels `exclude_recursion` (it looks again with the lore buffer) stays `secondary_logic` at its first pass (through `candidateLoop`). The approved portable-only mapping of `max_recursion: 0`: the book stays recursive (it feeds the lore buffer) and each entry whose effective `max_recursion` is 0 is excluded from the lore buffer, its stop relabelled `recursion_limit`; native snapshots keep a non-recursive book. `lore-recursion-0-01` lost its KNOWN pointers; fixtures `lore-recursion-exclude-01`/`-02` pass. | — | `f77e457` |
+| L2-19 | done | Portable: an `exclude_recursion` in a pass that did not run (pass ≥ the portable `passes`) becomes `{match, no_key_match, pass 0, matched_keys []}` (§6.9 last paragraph); a secondary failure the engine relabels `exclude_recursion` (it looks again with the lore buffer) stays `secondary_logic` at its first pass (through `candidate`), with the keys it matched in that pass; so does one the engine's recursion-limit probe finds later (section F, C-2 and C-3). The approved portable-only mapping of `max_recursion: 0`: the book stays recursive (it feeds the lore buffer) and each entry whose effective `max_recursion` is 0 is excluded from the lore buffer, its stop relabelled `recursion_limit`; native snapshots keep a non-recursive book. `lore-recursion-0-01` lost its KNOWN pointers; fixtures `lore-recursion-exclude-01`/`-02` pass. | — | `f77e457` |
 | L2-8 | done | An entry without a usable id gets no decision; its findings carry `ref` = the binding id and `index` (FORMAT diagnostic items); a trace would name it by `data.binding` and `data.index` (Trace §3). Lints on such an entry take the same shape. R4-7's `<binding>/#<index>` ref is superseded. Fixture `lore-static-no-id-01` (inline book). | R5-6 | `7daf6be` |
 | L2-13 | done | Validator: `empty_match` (`lore.lint`, warning) for each regex trigger whose pattern passes `regex_pattern` and whose flags are a subset of `imsu` with none repeated: the pattern runs with its flags plus `u` (ECMAScript) on `""`; a match gives one lint per entry, at the first such trigger's path (`/entries/<i>/activation/triggers/<k>`), after `group_select` in the lint order. The adapter reports it in runs like the other lints. Fixture `lore-static-empty-match-01`. | R5-7 | `7daf6be` |
 | L2-15 | done | Adapter: `at_depth` is always placed, whatever `placed.slots` lists (FORMAT `placed`, §5.1). Fixture `lore-outlet-02` leaves `at_depth` out of `placed`; `lore-outlet-01` keeps it listed. | — | `f77e457` |
-| L2-11 | done | **Not "already so"**: the validator walked the whole book for reserved names and kept an entry-level `reserved_name` finding even when the book then turned out unbound, and the adapter copied it into the case diagnostics. Now an unbound book's entries are not checked (§3.1): only the book-level findings are reported, its `invalid` set is empty, and it has no decisions (R4-4 is text). Test in `check.test.ts` (a book with a schema failure outside `entries` and a reserved name in one entry). | — | `7daf6be` |
+| L2-11 | done | **The brief asked to check; rp-core did not comply**: the validator walked the whole book for reserved names and kept an entry-level `reserved_name` finding even when the book then turned out unbound, and the adapter copied it into the case diagnostics. Now an unbound book's entries are not checked (§3.1): only the book-level findings are reported, its `invalid` set is empty, and it has no decisions (R4-4 is text). Test in `check.test.ts` (a book with a schema failure outside `entries` and a reserved name in one entry). | — | `7daf6be` |
 | L2-40 | done | One fallback step for the Lore adapter and the Preset assembly (`loreFallbackSlot` in `src/mors/preset/types.ts`): under `portable`, an unplaced ordinary slot's entries go to `after_character` if placed, else `before_character` if placed, else they are dropped (`unbound_slot`). Moved entries are appended after the target's own entries, slots in `LORE_SLOT_ORDER`, each with `placement {requested: own slot, status: "remapped"}`. One `lore.unbound_anchor` {`slot`, `fallback`} per unplaced slot or outlet with admitted entries, empty entries included (outlets: `slot: "named:<outlet>"`, `fallback: null`). `lore-outlet-01` lost its KNOWN pointers. Fixture `lore-outlet-02`. | R5-8 | `f77e457` (Preset side `21256c5`) |
 | C3-1 | done | Adapter, `profile: "keyword"`, portable only: Lore §4.2 suppression. The §4.2 features are computed per entry; a suppressed entry leaves the engine input and stops at `eligibility`/`unsupported_condition`, with one `lore.unsupported` {ref, feature} per entry and feature, only for entries whose decision is `unsupported_condition` (a disabled or invalid entry keeps that decision). `emits` are not followed. Every slot Keyword lacks, the Author's Note and append slots included, uses the L2-40 fallback (§4.2 first exception), also with `author_note: false`. `lore-unsupported-01` left UNSUPPORTED and passes whole; fixture `lore-unsupported-02`. This also retracts the revision 2 notes' L2-14 position that the Author's Note and append slots never fall back: they do, under a profile that lacks them. | R5-9, R5-10 | `f77e457` |
 
@@ -113,14 +118,14 @@ correction of the revision 2 notes.*
 - *Proposed.* No text change; the remaining silence is L3-30.
 - *rp-core now.* The native producer puts `regex_errors` only on `regex_error` stops; a native `/re/flags` key is
   listed as the text between its delimiters as written (before `\/` is unescaped), without flags, deduplicated after
-  the flags go (`src/explain/map.ts`, `regexKeyPatternAsWritten` in `src/lore/keys.ts`; R5-12). Portable cases list it
+  the flags go (`src/explain/map.ts`, `regexKeyPatternAsWritten`; R5-12). Portable cases list it
   only on `invalid` (the validator), as before.
 - **Correction of the record.** The revision 2 notes, L2-28, said "*rp-core now.* Only on `invalid` (portable) and
   `regex_error` (native)". That was wrong for the native producer: `src/explain/map.ts` wrapped every decision that
   reached matching (fires, `chance`, `group_lost`, budget stops, `no_key_match`, …) in `withErrors`, so an entry with
   a broken key carried `regex_errors` on any of them, and `test/explain/map.test.ts` asserted it for a `key` fire. The
-  portable side was right. The editors adopted the exclusive wording partly on that statement; it is true of rp-core
-  only since `8eb1aae`.
+  portable side was right. The revision 2 note may have suggested the exclusive wording; it is true of rp-core only
+  since `8eb1aae`.
 
 **L3-3. Trace §3: a finding about a whole book carries `data.binding`.** *Built (rp-core defect).*
 - *What.* Trace §3: "A finding about a whole book carries `data.binding` (a `ref` names an entry)." rp-core added
@@ -142,8 +147,9 @@ correction of the revision 2 notes.*
 - *Where.* Trace §2.
 - *Why it matters.* `pass` in portable cases.
 - *Proposed.* No text change.
-- *rp-core now.* The adapter reports `secondary_logic`, `selection` and `admission` stops at `candidateLoop` (the L2-18
-  engine field); native cases keep the last loop. Inline test in `cases.test.ts`.
+- *rp-core now.* The adapter reports `secondary_logic`, `selection` and `admission` stops at the loop of the engine's
+  `candidate` (the L2-18 engine field), with the keys matched then; native cases keep the last loop. Inline tests in
+  `cases.test.ts`.
 
 **L3-5. FORMAT roll cases: `choice` rows may list `h` and `x`.** *Built (answers L2-35).*
 - *What.* FORMAT `mors.lore.roll-cases`: a `choice` row "lists `u` and `winner` …, and may add `h` and `x`"; `h` and
@@ -162,16 +168,17 @@ correction of the revision 2 notes.*
   differently; keyword matching is order-insensitive.
 - *Proposed.* No text change.
 - *rp-core now.* Portable cases pass the chat texts untrimmed (no vendored outcome changed; native snapshots keep the
-  engine's trim). The newest-first join is the engine's own and stays: it is listed in the adapter's header among the
-  differences "represented with the engine's own behaviour"; no vendored case depends on it.
+  engine's trim). The newest-first join is the engine's own and stays: it is stated on the `chat` line of the
+  adapter's header as a documented adapter difference; no vendored case depends on it.
 
 ### B.2 Reported only
 
 **L3-7. The `window` stop under `portable`: rp-core reports it before matching.** *Reported (rp-core difference).*
 `window` is now compared in every portable case (L2-33). The engine judges `delay` (and `cooldown`) before matching,
-in SillyTavern's order, so an entry whose keys never match, or that fails `secondary` first, is reported at
-eligibility with `window`, where §6.9 reports an entry that never became a candidate at match (window is a step 4
-filter, after secondary). No vendored ran case hits it (the window cases are unsupported for `max_messages`), and the
+in SillyTavern's order, so an entry the window rule would remove is reported at eligibility with `window` also
+when the text reports it at match: an entry whose keys never match is match/`no_key_match` by the text (it never
+became a candidate), and an entry that fails `secondary` is match/`secondary_logic` (it became a candidate at step 3,
+and the window is a step 4 filter, after secondary). No vendored ran case hits it (the window cases are unsupported for `max_messages`), and the
 new fixtures were designed not to depend on it. Fixing it needs per-entry match knowledge in the adapter; until then
 it is a known difference, named in the adapter's header.
 
@@ -185,7 +192,7 @@ the case, 4 in rp-core: the engine's 3-loop cap, G-5).
 lint at all: on `lore-static-empty-match-01` it reports `regex_pattern` on the echo-bell entry as the case does, but
 not the `empty_match` warning on the foghorn entry, whose triggers `(?:foghorn)?` (flag `i`) and `(?:moan)*` both
 match `""`. It also loops `group_select` per group, so an entry in two groups that both disagree with it gets two
-findings, where step 6 and §6.8 say once per entry and check. On every other new or changed book the checker agrees
+findings, where §6.8 says lints are "reported the same way" as `lore.invalid`, "once per invalid entry and check". On every other new or changed book the checker agrees
 with the cases (group_select on an invalid member, unknown_parent on an invalid entry, window_range once on a disabled
 and invalid entry, the three schema errors of the id-less book).
 
@@ -199,18 +206,19 @@ text (R5-1 for `group_select` on an invalid member, which the text decides).
 
 | Reading | What rp-core does | Code | Tests | Fixtures | Item |
 |---|---|---|---|---|---|
-| R5-1 | A group's members are every entry of a bound book whose `activation.group.names` is a well-formed array that lists the group, valid or not. The effective `select` is that of the first valid member in (binding rank, binding id, entry id) order; a group with no valid member has no effective `select` and gives no `group_select`; `group_select` goes to every member whose `select` differs, valid or not, once per entry and check; id-less members sort last. | `check.ts` | `check.test.ts` | coincides with the text in `lore-group-select-02`; the open edges are sidestepped | L3-10 |
+| R5-1 | A group's members are every entry of a bound book whose `activation.group.names` is an array that lists the group among its string items, valid or not (an array that also holds non-string items fails `schema`, and its string items still count). The effective `select` is that of the first valid member in (binding rank, binding id, entry id) order; a group with no valid member has no effective `select` and gives no `group_select`; `group_select` goes to every member whose `select` differs, valid or not, once per entry and check; id-less members sort last. | `check.ts` | `check.test.ts` | coincides with the text in `lore-group-select-02`; the open edges are sidestepped | L3-10 |
 | R5-2 | `zero_weights`: the all-zero total is over the members that are valid apart from this check. | `check.ts` | `check.test.ts` | sidestepped (`lore-static-zero-weights-01` has valid members only) | L3-11 |
 | R5-3 | Portable `passes` is at most the engine's own loop count when the engine stopped recursion on a budget overflow (a stop the step 7 rule does not see). | `case.ts` (`portablePasses`) | `cases.test.ts` | sidestepped (no case overflows a budget and recurses) | rp-core only |
-| R5-4 | "Has not been a candidate": an entry the engine stopped at `delay`/`cooldown` counts as a candidate only when its route matched (the engine's explain-only probe); whether it would have become one through the lore buffer in a later pass, rp-core cannot see. | `case.ts`, `src/lore/engine.ts` (`candidateLoop`) | `test/explain/engine-fields.test.ts` (the probe) | sidestepped | rp-core only (the letter is clear) |
+| R5-4 | "Has not been a candidate": an entry the engine stopped at `delay`/`cooldown` counts as a candidate only when its route matched (the engine's explain-only probe); whether it would have become one through the lore buffer in a later pass, rp-core cannot see. | `case.ts`, `src/lore/engine.ts` (`candidate`) | `test/explain/engine-fields.test.ts` (the probe) | sidestepped | rp-core only (the letter is clear) |
 | R5-5 | Precedence of synthesized eligibility stops: invalid > disabled > unsupported_condition > manual_not_requested (§6.9 table order, step 3), in one table. | `case.ts` (`ELIGIBILITY_PRECEDENCE`) | `cases.test.ts` | `lore-static-disabled-invalid-01` (invalid over disabled is text) | L3-19 |
 | R5-6 | Lints on an entry without a usable id carry `ref` = the binding and `index`, like its `lore.invalid`. | `check.ts` | `check.test.ts` | sidestepped (`lore-static-no-id-01` has no lint on an id-less entry) | L3-13 |
-| R5-7 | `empty_match` only for a trigger whose pattern passes `regex_pattern` with flags ⊆ `imsu`, none repeated; run with its flags plus `u` on `""`; one lint per entry; profile-agnostic (a Keyword run that suppresses the entry still reports it). | `check.ts` | `check.test.ts` | `lore-static-empty-match-01` has no `empty_match` on its `regex_pattern` entry (a pattern that fails the check is never "allowed": text) | L3-15, L3-16 |
+| R5-7 | `empty_match` only for a trigger whose pattern passes `regex_pattern` with flags ⊆ `imsu`, none repeated; run with its flags plus `u` on `""`; one lint per entry; profile-agnostic (a Keyword run that suppresses the entry still reports it); schema-blind (a trigger with `pattern: ""` fails `schema` and also gets `empty_match`). | `check.ts` | `check.test.ts` | `lore-static-empty-match-01` has no `empty_match` on its `regex_pattern` entry (a pattern that fails the check is never "allowed": text) | L3-15, L3-16 |
 | R5-8 | "Has entries" for `lore.unbound_anchor` counts the input entries, empty ones included; an empty list counts as none. | `case.ts`, `src/mors/preset/assemble.ts` | `cases.test.ts`, `test/mors-preset/preset-rev5.test.ts` | sidestepped | L3-21 (Preset P5-5) |
 | R5-9 | Under Keyword, `lore.unsupported` only for entries whose decision is `unsupported_condition`, one per entry and feature (a disabled or invalid suppressed entry gets its own decision and no `lore.unsupported`). | `case.ts` | `cases.test.ts` | sidestepped (`lore-unsupported-01`'s suppressed entries are valid and enabled) | L3-19 |
 | R5-10 | Keyword with `author_note: false`: §4.2 wins; an Author's Note slot entry falls back, with `lore.unbound_anchor`. | `case.ts` | `cases.test.ts` | sidestepped (`lore-unsupported-02` keeps the note in) | L3-18 |
 | R5-11 | Preset §5.4: an `at_depth` entry left out as `""` does not count as a placed depth insertion; "placed" is decided before the §8.3 budget. | `src/mors/preset/assemble.ts` | `test/mors-preset/preset-rev5.test.ts` | sidestepped | Preset P5-4 |
-| R5-12 | A native `/re/flags` key in `regex_errors` is the text between its delimiters as written (before `\/` is unescaped), without flags, deduplicated. | `src/explain/map.ts`, `src/lore/keys.ts` | `test/explain/map.test.ts` | — (no case lists a native `regex_errors`) | L3-30 |
+| R5-12 | A native `/re/flags` key in `regex_errors` is the text between its delimiters as written (before `\/` is unescaped), without flags, deduplicated. | `src/explain/map.ts` | `test/explain/map.test.ts` | — (no case lists a native `regex_errors`) | L3-30 |
+| R5-13 | Under the approved `max_recursion: 0` mapping, an entry whose key is in the lore buffer of pass 1 stops at `recursion_limit` with `pass` 1, "the pass that would have run", even when the step 7 rule runs no pass 1 (so its `pass` equals `passes`). | `case.ts` (`portableDecision`) | `cases.test.ts` | sidestepped | L3-34 |
 
 ### C.2 What became of the revision 2 readings (R4-n) in the Lore and Trace code
 
@@ -232,8 +240,9 @@ The comments and test titles that carried these labels now cite the section ("wa
 
 ## D. Problems in the texts
 
-Each problem names its kind: a **spec mistake** (the text is wrong), a **contradiction** (two sentences disagree), a
-**silence** (the text does not decide), or **editorial** (the text decides, but a reader can trip). Duplicates across
+Each problem names its kind: a **spec mistake** (the text is wrong; none this round), a **contradiction** (two
+sentences disagree), a **silence** (the text does not decide), **editorial** (the text decides, but a reader can
+trip), or an **example or fixture mistake** (an example or a fixture disagrees with the text). Duplicates across
 the reader maps, the two fixture adjudications and the reconcile were merged; the bracketed ids say where each came
 from.
 
@@ -251,20 +260,25 @@ from.
   `zero_weights` total (L3-11).
 - *Proposed.* "A group's members are the entries of its scope that list it in a well-formed `activation.group`,
   valid or not. A group with no valid member has no `select` and gives no `group_select`."
-- *rp-core now.* As proposed (R5-1).
+- *rp-core now.* As proposed (R5-1), with one more edge: a `names` array that also holds non-string items fails
+  `schema`, and the entry is a member of the groups its string items name.
 
-**L3-11. `zero_weights`: which members count toward the zero total.** *Silence.* [D5-3, X-2, R5-2]
+**L3-11. `zero_weights`: which members count toward the zero total.** *A question of intent; the letter counts
+every member.* [D5-3, X-2, R5-2]
 - *What.* §3.1: "every member of a group whose `select` is `weight` has weight 0, a group of one member included; all
   its members are invalid. For this check the group's `select` is that of its first member, in (binding rank, id)
   order, that is valid apart from this check (step 6)." Validity is named for the `select`, not for "every member".
-  Members `a` (weight 0, valid) and `d` (weight 100, duplicated id): by the letter `d` is a member with weight 100,
-  so `a` is valid; counting only members that can run, `a` is `zero_weights`.
+  With R5-1's membership (invalid entries are members), the letter counts every member: members `a` (weight 0,
+  valid) and `d` (weight 100, duplicated id) do not all have weight 0, so `a` is valid. Counting only members that
+  can run, `a` would be `zero_weights`.
 - *Where.* Lore §3.1.
 - *Why it matters.* Whether a valid entry is invalid.
-- *Proposed.* "every member that is valid apart from this check has weight 0" (rp-core's reading); or, if every
-  member is meant, say so.
-- *rp-core now.* Only members valid apart from this check count (R5-2). The editors' checker counts all members. No
-  fixture rests on it.
+- *Proposed.* Confirm the letter ("every member, valid or not"), or, if only members that can run were meant, say
+  "every member that is valid apart from this check has weight 0".
+- *rp-core now.* Only members valid apart from this check count (R5-2, the lead's ruling for this revision, which
+  called the point silent). That departs from the letter as R5-1 reads membership, so rp-core keeps R5-2 only as a
+  question about intent and will follow the editors' answer. The editors' checker counts all members, as the letter
+  does. No fixture rests on it.
 
 **L3-12. The static `select` and the run-time `select` of a group with a member in two groups.** *Silence.* [D5-4]
 - *What.* §3.1 takes the `select` of the first member "valid apart from this check"; step 6 at run time takes "its
@@ -307,8 +321,9 @@ u-lore-static 3 and 4, R5-7]
   parenthesis names only "its flags". (b) The condition is per trigger, the lint per entry (§6.8 "reported the same
   way"); two triggers that match `""` are one lint or two? (c) A pattern with an allowed body but repeated flags (`ii`)
   fails `regex_pattern`, and ECMAScript cannot run it at all; flags outside `imsu` are a schema failure. (d) The
-  revision 2 SHOULD warned when a pattern "can match the empty string"; `""` only misses patterns that match empty in
-  any non-empty buffer (`\b`, `^` with `m` on a buffer with lines): `\b` does not match `""`.
+  revision 2 SHOULD warned when a pattern "can match the empty string"; `""` only misses patterns that match empty
+  inside a non-empty buffer but not in `""` itself: `\b`, or with flag `m` `(?<=\n)` and `^(?=\w)`, none of which
+  matches `""`.
 - *Where.* Lore §6.2, §6.8.
 - *Why it matters.* The diagnostics multiset of a static case.
 - *Proposed.* "A regex trigger whose allowed pattern (flags included) finds a match in `""` (run with its flags and `u`)
@@ -338,16 +353,19 @@ u-lore-static 3 and 4, R5-7]
   are dropped, with `lore.unbound_anchor` and without `lore.unsupported`; the entry is not suppressed."
 - *rp-core now.* So (C3-1).
 
-**L3-18. Keyword with `author_note: false`.** *Contradiction.* [D5-10 b, O-6, u-lore-static 6, R5-10]
+**L3-18. Keyword with `author_note: false`.** *Contradiction (narrow).* [D5-10 b, O-6, u-lore-static 6, R5-10]
 - *What.* §5: while the note is left out, Author's Note slot entries "are dropped with no diagnostic, and their
   decisions are `placement` stops, reason `unbound_slot`"; FORMAT `author_note`: with `false` they are dropped, "no
   fallback, no diagnostic". §4.2: a slot the engine does not support falls back with `lore.unbound_anchor`, "this
   covers the append and Author's Note slots too". Under Keyword (slots `before_character` and `after_character` only,
-  §4.1) with the note left out, both apply.
+  §4.1) with the note left out, both apply. §6.8 leans one way: "the append slots and the Author's Note slots are
+  never reported unbound because of the preset (5.1); an engine that doesn't support them at all handles them as 4.2
+  says", which supports §4.2 winning. What is left is that §5 and FORMAT `author_note` state no exception for a
+  profile that lacks the Author's Note slots.
 - *Where.* Lore §4.2, §5; FORMAT `author_note`.
 - *Why it matters.* Decisions and diagnostics of such entries.
 - *Proposed.* One sentence in §4.2: "This holds whether or not the host's Author's Note is in the prompt" (or the
-  reverse, "while the note is left out, §5 applies").
+  reverse, "while the note is left out, §5 applies"), and the same exception in §5 and FORMAT `author_note`.
 - *rp-core now.* §4.2 wins (R5-10). No fixture rests on it (`lore-unsupported-02` keeps the note in).
 
 **L3-19. `lore.unsupported` for an entry that is also invalid or disabled.** *Silence.* [u-lore-static 7, R5-9]
@@ -373,8 +391,9 @@ u-lore-static 3 and 4, R5-7]
 
 **L3-21. "Has entries" for `lore.unbound_anchor`.** *Silence.* [R5-8, u-lore-run, Preset 7]
 - *What.* §5.1: "Each unplaced slot or outlet that has entries is reported once with `lore.unbound_anchor`"; Preset
-  §6.3: "each unplaced ordinary anchor or outlet that has entries". Entries whose content is `""` (in the input, or
-  after the prompt transforms) "go through every step like any other" (§5) but are not joined and give no message.
+  §6.3: "each unplaced ordinary anchor or outlet that has entries". An entry whose content is empty "goes through
+  every step like any other" (§5), but such entries (in the input, or `""` after the prompt transforms) are not
+  joined and give no message.
 - *Where.* Lore §5, §5.1, §6.8; Preset §6.3, §14.
 - *Why it matters.* Whether a slot holding only empty entries is reported.
 - *Proposed.* "… that has admitted entries (empty ones included)", or "… that has entries that reach a message".
@@ -407,7 +426,8 @@ u-lore-static 3 and 4, R5-7]
   (Author's Note slots with the note left out: "Their `placement` has `requested` at their own slot and `status:
   "unbound"`"). The closed enum is `"bound"|"unbound"|"remapped"|"disallowed"|"dropped"|"empty"`; no sentence defines
   `bound`, the status of an `unbound_outlet` or `unbound_slot` (§5.1) entry, or when `empty` and `disallowed` apply.
-  `lore-outlet-02` lists `bound` and `unbound` (outlet) by elimination over the enum and the worked example.
+  `lore-outlet-02` first listed `bound` and `unbound` (outlet) by elimination over the enum and the worked example;
+  after the fixture review it lists `placement` only for its `remapped` entry (`c027827`).
 - *Where.* Trace §1, §2.
 - *Why it matters.* Every case that lists `placement`.
 - *Proposed.* After the `dropped` bullet: "An entry placed where it asked has `status: "bound"`; an entry stopped with
@@ -436,8 +456,8 @@ u-lore-static 3 and 4, R5-7]
 - *rp-core now.* The entry's slot with the role written. `lore-unsupported-02` and `lore-outlet-02` leave those
   placements out.
 
-**L3-27. `fired_empty` in `by_slot`, and `at_depth` texts with an empty entry.** *Silence and contradiction.* [O-1,
-S-5, u-lore-run]
+**L3-27. `fired_empty` in `by_slot`, and `at_depth` texts with an empty entry.** *Contradiction (counted here), and a
+silence.* [O-1, S-5, u-lore-run]
 - *What.* FORMAT: `by_slot` and `texts` "name where entries end after Lore §5.1"; "an admitted, placed entry with empty
   content is `fired_empty`". Whether `by_slot` lists a `fired_empty` entry is not said. For an `at_depth` key, `texts`
   is "the entries' contents in slot order, joined with the joiners of Lore §5 as if they shared one message", which
@@ -466,23 +486,40 @@ S-5, u-lore-run]
 - *Where.* Trace §2.
 - *Why it matters.* `left` from a native policy with per-book budgets.
 - *Proposed.* "… for `budget_overflowed`, the room of the budget that overflowed, when its turn came …".
-- *rp-core now.* Not affected: portable never produces `budget_overflowed`, and rp-core's native engine has one budget.
+- *rp-core now.* Not affected: rp-core's native engine has one budget, and a portable case in which that engine
+  would stop at an overflow is unsupported (the engine stops after the first overflow, where portable skips the entry
+  and continues, Trace §1; section F, C-1), so the adapter never writes `budget_overflowed` under `portable`.
 
 **L3-30. `regex_errors` "as written" for a native delimited key.** *Silence.* [u-trace 2, R5-12]
 - *What.* Trace §2: `regex_errors` "lists failing patterns as written (without flags)". For a native key written
   `/mi(ll/i`, is the pattern "as written" `mi(ll` or `/mi(ll/`? And for `/a\/b(/`, before or after `\/` is unescaped?
   Also unsaid: whether a broken key the policy never evaluated counts (rp-core's engine evaluates primary keys, then
-  the secondary keys it reaches).
+  the secondary keys it reaches), and whether `matched_keys` lists such a native key by the same delimited text.
 - *Where.* Trace §2.
 - *Why it matters.* Comparing native traces.
 - *Proposed.* "For a policy that writes regex keys as `/pattern/flags`, the pattern is the text between the
   delimiters as written."
 - *rp-core now.* The text between the delimiters, before unescaping, deduplicated (R5-12); only keys the engine
-  evaluated.
+  evaluated. `matched_keys` of a native decision lists the key as the book writes it (`/mi(ll/i` with its delimiters
+  and flags).
+
+**L3-34. `recursion_limit` in a pass the step 7 rule does not run.** *Silence.* [code review, R5-13]
+- *What.* Step 7: an entry may become a candidate in pass p ≥ 1 "only if p is at most its effective `max_recursion`
+  …; otherwise it stops at match with `recursion_limit`, `pass` p"; §6.9 and Trace §2: on `recursion_limit`, `pass`
+  is "the pass that would have run", the one exception to "Every `pass` is below `passes`". The same rule runs pass
+  p only if some entry "could be woken in it", and an entry whose `max_recursion` does not allow p does not count.
+  So when the only entry whose key is in the lore buffer of pass 1 has `max_recursion: 0`, pass 1 does not run: is
+  that entry `recursion_limit` at pass 1 (the pass that would have run, had anything been wakeable) or
+  `no_key_match` (as §6.9 says of an excluded entry "in a pass that did not run")?
+- *Where.* Lore §6 step 7, §6.9; Trace §2.
+- *Why it matters.* The decision and `pass` of such an entry, and whether `pass` may equal `passes`.
+- *Proposed.* "`recursion_limit` is reported for the pass whose lore buffer would wake the entry, whether or not
+  that pass runs", or the reverse, as for `exclude_recursion`.
+- *rp-core now.* `recursion_limit` at pass 1 (R5-13); `passes` stays 1.
 
 ### D.4 Examples, fixtures and the CHANGELOG
 
-**L3-31. The Trace worked example claims no capabilities.** *Spec mistake.* [D5-8]
+**L3-31. The Trace worked example claims no capabilities.** *Example mistake.* [D5-8]
 - *What.* `examples/trace/harbor-town.json` (under `native:sillybunny@3021edcae`) has an entry with `reason:
   "budget_overflowed"`, now policy-optional, but its `producer` has no `capabilities` member, while Trace §1 says
   "The producer lists the ones it does produce in `producer.capabilities`". Otherwise the example follows the new
@@ -493,7 +530,7 @@ S-5, u-lore-run]
   `producer`.
 - *rp-core now.* The vendored example passes the schema test as it is.
 
-**L3-32. The native `wi-budget` snapshot lacks its `requires`.** *Spec mistake (fixture).* [u-trace 1]
+**L3-32. The native `wi-budget` snapshot lacks its `requires`.** *Fixture mistake.* [u-trace 1]
 - *What.* `tests/lore/native/sillybunny/cases/wi-budget.case.json` has a decision `world/4` with `reason:
   "budget_overflowed"` and no `requires: ["reason.budget_overflowed"]`, although FORMAT says `requires` lists the
   policy-optional values a reason uses.
@@ -515,16 +552,17 @@ S-5, u-lore-run]
 
 ## E. The fixtures
 
-On MORS branch `tests-rev5` (from `c9710e5`), not pushed. `d46ba50`: `tests/lore/**` (10 new books, 11 new cases, 20
-edited cases, the outlet book's description, `tests/lore/README.md`) and the Lore paragraph of `tests/README.md`. No
-FORMAT proposal: no case needed one.
+On MORS branch `tests-rev5` (from `c9710e5`), not pushed. `d46ba50`: `tests/lore/**` (10 new books, 11 new cases, 19
+edited cases, the outlet book's description, `tests/lore/README.md`) and the Lore paragraph of `tests/README.md`;
+`c027827`: the review fixes (section F). No FORMAT proposal: no case needed one.
 
 **How.** The case inputs were written first; two derivations from the Lore revision 3 and Trace revision 3 texts were
 made by hand and independently, without running rp-core. Their `expect` objects were identical, member for member,
 in 10 of the 11 new cases; in the eleventh they differed only in whether `budget_used` is listed (the value agreed;
 left out by design, so that `budget_used` without a merged budget is shown in one case only). Both confirmed the
 eleven `passes` values of the brief. One adjudication point was soft (`bound`/`unbound` placements in
-`lore-outlet-02`, kept by elimination over the closed enum and the worked example; L3-24). Then rp-core ran them: all
+`lore-outlet-02`, kept by elimination over the closed enum and the worked example; L3-24); the fixture review found
+no sentence for it, so `c027827` lists `placement` in that case only for the `remapped` entry. Then rp-core ran them: all
 eleven new cases passed with no difference; the only new difference was `lore-timers-swipe-01` `passes` (L3-8), a
 KNOWN rp-core difference. No fixture was edited after the comparison. `python3 -I tools/validate.py` and the editors'
 checker test pass on the branch.
@@ -552,7 +590,7 @@ checker test pass on the branch.
 - `lore-static-no-id-01` (inline book): entries without a usable id: no decision, `ref` = the binding and `index`
   (L2-8).
 
-**Cases changed (20; no outcome change).** `passes` listed on the eleven cases of the brief (`lore-group-multi-01`,
+**Cases changed (19; no outcome change).** `passes` listed on the eleven cases of the brief (`lore-group-multi-01`,
 `-order-01`, `-score-01`, `-weight-01`, `lore-outlet-01`, `lore-probability-01`, `lore-static-regex-01`,
 `lore-static-zero-weights-01`, `lore-timers-swipe-01` → 1; `lore-timers-swipe-02` → 2; `lore-namespace-01` → 3) and
 their readings dropped; `lore-group-select-01` lists `ref: "town/bell-watch"`; `lore-static-regex-02` dropped its two
@@ -560,14 +598,74 @@ their readings dropped; `lore-group-select-01` lists `ref: "town/bell-watch"`; `
 five cases (the `via.*` ones kept); `lore-recursion-unlimited-01` keeps `passes` 7 without its reading (revision 3
 rules out 6); `lore-outlet-01` keeps `at_depth` listed. `roll-vectors.json` is unchanged.
 
-**In rp-core (`b4e9904`).** Re-vendored with per-file `--at` (43 Lore files from `d46ba50`). 54 portable cases: 23
-pass whole (the 8 of revision 2, `lore-candidates-01`, `lore-outlet-01`, `lore-recursion-0-01`,
-`lore-unsupported-01` and all 11 new cases); 11 run with known differences (73 pointers in 14 groups, each with its
-reason); 20 are unsupported (`lore-unsupported-01` left the list). The five native snapshots: four pass whole,
+**In rp-core (`b4e9904`).** Re-vendored with per-file `--at` (42 Lore files from `d46ba50`, and `tests/README.md`
+from `004a020`; the commit message of `b4e9904` says 43 and 22, which counts `tests/README.md` twice). 54 portable
+cases: 23 pass whole (the 8 of revision 2, `lore-candidates-01`, `lore-outlet-01`, `lore-recursion-0-01`,
+`lore-unsupported-01` and all 11 new cases); 10 run with known differences (62 pointers in 13 groups, each with its
+reason); 21 are unsupported (`lore-unsupported-01` left the list; `lore-names-01` joined it after the code review,
+section F, C-1). The five native snapshots: four pass whole,
 `sillybunny-wi-keys-01` differs only by G-4. `check.test.ts` pins the validator's findings on the four new books
 with findings.
 
-**Not covered by a fixture.** R5-2, R5-3, R5-4, R5-6, R5-8, R5-9, R5-10 (sidestepped by design; rp-core unit tests
-only); L3-7 (the window order); `woken_by` (a SHOULD, listed nowhere). Possible later cases: two fallen slots with an
+**Not covered by a fixture.** R5-2, R5-3, R5-4, R5-6, R5-8, R5-9, R5-10, R5-13 (sidestepped by design; rp-core unit
+tests only); L3-7 (the window order); `woken_by` (a SHOULD, listed nowhere). Possible later cases: two fallen slots with an
 append slot under Keyword (L3-20, once the order is said), Keyword with `author_note: false` (L3-18, once decided),
 the placement of an empty entry (L3-24, L3-27).
+
+## F. The three reviews
+
+Three read-only reviews checked this work after `fe1eccd` / `d46ba50` / `004a020`: one of the code, one of the
+fixtures, one of these notes and the docs. Each finding was checked before it was acted on; the fixes are in one
+rp-core commit on top of `fe1eccd` and in MORS `c027827`. Nothing here changes an expectation the text decides.
+
+**Code (C-n).**
+- **C-1. Portable cases produced `budget_overflowed`.** Held. The engine stops the budget walk at the first entry that
+  does not fit; Trace §1 says the portable policy "skips an entry that does not fit and continues", so a later entry
+  that would fit is admitted there and never in the engine. Relabelling would hide an outcome difference, so a
+  portable case in which the engine overflows is now unsupported (`portableUnsupported` in `case.ts`). `lore-names-01`
+  moved from KNOWN (11 pointers) to UNSUPPORTED; L3-29's "rp-core now" is corrected. Native snapshots still report
+  `budget_overflowed`.
+- **C-2. Wrong `matched_keys` when `pass` moved back to the candidate pass.** Held. The engine's later look included
+  the lore buffer, so a secondary failure listed keys found only there. The explain-only engine field is now
+  `LoreVerdict.candidate` = {loop, why, matched} (still the one labelled D-290 field, renamed from `candidateLoop`), and
+  every decision whose `pass` moves to the candidate pass takes the keys matched then (Trace §2: "On a match-stage
+  stop, `matched_keys` lists the keys that did match"; §6.9 the pass where it became a candidate).
+- **C-3. A secondary failure later hit by the recursion-limit probe was `recursion_limit`.** Held. §6 step 7: "an entry
+  removed at steps 4–6 is not reconsidered". Any match-stage verdict of an entry whose first candidacy was a secondary
+  failure is now `secondary_logic` at that pass, with that pass's keys.
+- **C-4. An empty entry nothing takes was `fired_empty`.** Held. FORMAT: "an admitted, placed entry with empty content
+  is `fired_empty`"; §5: an entry whose content is empty "goes through every step like any other". Under `portable`
+  an empty entry in a dropped slot, in the Author's Note slots while the note is left out, or in an unsent outlet now
+  stops at placement (`unbound_slot` / `unbound_outlet`, placement status `unbound`, `cost` kept). Native snapshots
+  keep the producer's `fired_empty` (assemble never lists an empty entry as unsent).
+- **C-5. The engine's re-judgement could change an outcome.** Held. An entry removed at steps 4–6 (a secondary failure,
+  a group loser) that the engine judges again and lets pass in a later loop (activated, or stopped at chance or the
+  budget) makes a portable case unsupported; the adapter header lists it, and also the remaining known difference (a
+  group loser drawn again before its group has an admitted winner, that loses again, keeps its first pass, but the
+  second draw happened). No vendored case was affected.
+- **C-6. A second change under `src/lore/**`.** Held. `regexKeyPatternAsWritten` moved from `src/lore/keys.ts` to
+  `src/explain/map.ts` (not exported); `src/lore/**` differs from `main` only by the labelled field and its probe.
+- **C-7. `empty_match` on a trigger the schema rejects.** Held as a wording point; no behaviour change. R5-7 now says
+  the check is schema-blind: a trigger with `pattern: ""` fails `schema` and, since lints apply to invalid entries
+  (§6.8), also gets `empty_match`. Pinned in `check.test.ts`.
+- **C-8. Two readings not stated.** Held. (1) The max_recursion 0 relabel in a pass the rule does not run is now
+  reading R5-13 (L3-34), pinned in `cases.test.ts`. (2) R5-1 now says a `names` array with non-string items fails
+  `schema` and its string items still make the entry a member; pinned in `check.test.ts`.
+
+**Fixtures.** LOW-1 (`lore-outlet-02` relied on `bound`/`unbound`, which no sentence defines) held: `c027827` lists
+`placement` only for `sample-line` (`remapped`, which Trace §1 defines) and says why in the description (L3-24).
+INFO-1 (README pins 8-hex prefixes) dismissed: that is the README's house style since revision 3, and the full hashes
+are pinned in rp-core's `vendor.test.ts`. INFO-2 (stale "(a reading)" annotations in `tide-profiles-04`, `-05`, `-08`
+and one Logic row note) fixed in `c027827`: each now cites the §13 or §7.5 sentence that settles it. INFO-3 (no
+`empty_match` in the editors' checker) is L3-9. INFO-4 (the `b4e9904` message counts) is corrected in section E; the
+commit message stays (commits are not rewritten). INFO-5 (trailer order) needs nothing.
+
+**These notes and the docs.** All thirteen findings held and are fixed in place: the L2-11 wording (the brief asked to
+check, it did not say "already so"; and P4-15 was "confirm"), the L2-18 row (six of the eleven cases run and agree,
+one differs, four are unsupported), the counts (19 Lore and 16 Preset cases edited, 21 Preset files plus
+`tests/README.md`), L3-11 (the letter, with R5-1's membership, counts every member; R5-2 is a question of intent),
+L3-18 (§6.8's sentence), L3-15(d) (`^` with `m` does match `""`; `(?<=\n)` and `^(?=\w)` do not), the R5-4 and R5-5
+labels in code and tests, L3-6, L3-7, L3-2, the D-311 commits (`7daf6be` for the untrimmed chat, `f77e457` for the
+candidate pass), the USER-GUIDE Preset counts, and the nits (L3-21's quote, L3-27's kind, the explain-v02 mark, the
+rev2 pointer, L3-30, L3-9, the stale revision label in `cases.test.ts`, L3-31/L3-32 as example and fixture mistakes,
+the MORS README sentence now scoped to portable cases).

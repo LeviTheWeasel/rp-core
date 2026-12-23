@@ -4,7 +4,7 @@
 // D-246: the engine's reporting-only fields for `rp-core explain` — LoreVerdict.via, the group-lost
 // detail.group {name, winner}, LoreRunResult.passes — and the overflowed cut's `left` after an
 // ignoreBudget acceptance; rev4 (D-290 exception): LoreVerdict.room, the unclamped limit − used that
-// Trace 0.2 rev 2 `cost.left` reports, and `used` without a budget; rev5 (second D-290 exception): LoreVerdict.candidateLoop. These fields describe decisions; none may change one, so every scenario
+// Trace 0.2 rev 2 `cost.left` reports, and `used` without a budget; rev5 (second D-290 exception): LoreVerdict.candidate. These fields describe decisions; none may change one, so every scenario
 // here is also run without explain and must give the same fired, cut and used.
 import { describe, expect, test } from 'bun:test';
 import type { LoreEntry } from '../../src/formats/native.ts';
@@ -406,10 +406,11 @@ describe('passes', () => {
   });
 });
 
-describe('candidateLoop (explain-only detail, D-290 exception, rev5)', () => {
-  // The loop in which an entry first became a candidate (MORS Lore 0.1 rev 3 §6 step 7, Trace 0.2 rev 3 §2
-  // portable `pass`). `explained` runs every scenario without explain too: the field and its probe decide nothing.
-  const cl = (res: LoreRunResult, id: string): number | undefined => verdict(res, id).candidateLoop;
+describe('candidate (explain-only detail, D-290 exception, rev5)', () => {
+  // The entry's first candidacy: loop, why and matched keys (MORS Lore 0.1 rev 3 §6 step 7, Trace 0.2 rev 3 §2
+  // portable `pass` and `matched_keys`). `explained` runs every scenario without explain too: the field and its probe
+  // decide nothing.
+  const cl = (res: LoreRunResult, id: string): number | undefined => verdict(res, id).candidate?.loop;
 
   test('fired and stopped-after-match verdicts carry their loop; entries that never matched carry none', () => {
     const res = explained(
@@ -436,21 +437,21 @@ describe('candidateLoop (explain-only detail, D-290 exception, rev5)', () => {
     );
     const loser = [verdict(res, 'w1'), verdict(res, 'w2')].find((v) => v.why === 'group-lost')!;
     expect(loser.loop).toBeGreaterThan(0); // the engine re-judged it
-    expect(loser.candidateLoop).toBe(0);
-    expect(verdict(res, 'sec')).toMatchObject({ why: 'secondary-logic', candidateLoop: 0 });
+    expect(loser.candidate).toEqual({ loop: 0, why: 'group-lost', matched: ['dragon'] });
+    expect(verdict(res, 'sec')).toMatchObject({ why: 'secondary-logic', candidate: { loop: 0, why: 'secondary-logic', matched: ['dragon'] } });
     expect(verdict(res, 'sec').loop).toBeGreaterThan(0);
   });
 
   test('a secondary failure the engine relabels exclude-recursion keeps its first loop', () => {
     const res = explained([c('gate', 'silver'), entry('sec', { keys: ['dragon'], secondary: ['silver'], logic: 'and_any', excludeRecursion: true })], ['Levi: a dragon']);
-    expect(verdict(res, 'sec')).toMatchObject({ why: 'exclude-recursion', loop: 1, candidateLoop: 0 });
+    expect(verdict(res, 'sec')).toMatchObject({ why: 'exclude-recursion', loop: 1, candidate: { loop: 0, why: 'secondary-logic', matched: ['dragon'] } });
     // Never a candidate: an exclude-recursion stop from a key only in the recursion text has none.
     const plain = explained([c('gate', 'dragon'), entry('ex', { keys: ['dragon'], excludeRecursion: true })]);
     expect(verdict(plain, 'ex')).toMatchObject({ why: 'exclude-recursion', loop: 1 });
     expect(cl(plain, 'ex')).toBeUndefined();
   });
 
-  test('delay and cooldown: a candidate only when its route matched (probe), the probe reports no regex error', () => {
+  test('delay and cooldown (R5-4): a candidate only when its route matched (probe), the probe reports no regex error', () => {
     const res = explained(
       [
         entry('dm', { keys: ['dragon'], delay: 5 }),
@@ -465,5 +466,14 @@ describe('candidateLoop (explain-only detail, D-290 exception, rev5)', () => {
     );
     expect([cl(res, 'dm'), cl(res, 'dn'), cl(res, 'dc'), cl(res, 'cm'), cl(res, 'cn'), cl(res, 'bad')]).toEqual([0, undefined, 0, 0, undefined, undefined]);
     expect(res.regexErrors).toEqual([]);
+    // The probe's keys are kept with the loop (a constant entry matched none).
+    expect([verdict(res, 'dm').candidate, verdict(res, 'dc').candidate]).toEqual([{ loop: 0, why: 'delay', matched: ['dragon'] }, { loop: 0, why: 'delay', matched: [] }]);
+  });
+
+  test('the first look keeps the keys it matched; a later look that saw the lore buffer does not replace them', () => {
+    // `sec` fails its secondary key in loop 0 on "dragon"; the gate's text adds "lamp" (another primary key) to the
+    // recursion text, so the engine's loop-1 look matches both, still without "silver".
+    const res = explained([c('gate', 'a lamp'), entry('sec', { keys: ['dragon', 'lamp'], secondary: ['silver'] })], ['Levi: a dragon']);
+    expect(verdict(res, 'sec')).toMatchObject({ why: 'secondary-logic', matched: ['dragon', 'lamp'], candidate: { loop: 0, why: 'secondary-logic', matched: ['dragon'] } });
   });
 });

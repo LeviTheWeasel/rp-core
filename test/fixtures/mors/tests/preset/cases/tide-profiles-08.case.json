@@ -9,7 +9,7 @@
       "version": "0.1",
       "id": "org.mors-rp.tests.tide-profiles-08",
       "name": "Tide profiles 8 (conformance fixture)",
-      "description": "declared transforms only; the preset uses Core, Logic (through State), State and Transforms, so three profiles are missing (one warning, a reading). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "description": "declared transforms only; the preset uses Core, Logic (through State), State and Transforms, so three profiles are missing (§13: validators warn once). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
       "authors": [
         "MORS contributors"
       ],

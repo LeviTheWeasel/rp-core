@@ -42,7 +42,8 @@
 //   a parent naming a duplicated id is not unknown. `parent_cycle` is reported for each entry ON a cycle (a
 //   self-parent counts); an entry whose chain only leads into a cycle gets none.
 // - R5-1: a group's members are every entry of a bound book whose `activation.group.names` is an array that lists the
-//   group (string items), valid or not; id-less members sort last (they are never valid). A group with no member
+//   group among its string items, valid or not (an array that also holds non-string items fails `schema`, and its
+//   string items still count); id-less members sort last (they are never valid). A group with no member
 //   valid apart from `zero_weights` has no effective select and gives no `group_select` (report). `group_select` goes
 //   to every member, valid or not, whose select differs.
 // - R5-2: `zero_weights` applies only to a group of a book without a namespace whose effective `select` is `weight`,
@@ -51,7 +52,9 @@
 // - R5-7: `empty_match` (§6.2) is checked for each regex trigger whose pattern passes `regex_pattern` and whose flags
 //   are a subset of `imsu` with none repeated: the pattern runs with its flags plus `u` (ECMAScript semantics) on "";
 //   a match gives one lint per entry. A trigger that fails `regex_pattern` gets none. The check is profile-agnostic,
-//   so a Keyword run that suppresses the entry (§4.2) still reports the lint.
+//   so a Keyword run that suppresses the entry (§4.2) still reports the lint. It does not look at the schema: a
+//   trigger with `pattern: ""` fails `schema` (the entry is invalid) and, since lints apply to invalid entries too
+//   (§6.8, L2-39), also gets `empty_match`.
 // Groups and lints are computed over the members the checker can see: the books passed in one call.
 
 import loreSchemaJson from './schema-0.1.json' with { type: 'json' };

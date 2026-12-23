@@ -320,6 +320,15 @@ describe('empty_match (§6.2; R5-7)', () => {
     expect(r.diagnostics[0]!.path).toBe('/entries/0/activation/triggers/1');
     // `x` is outside imsu: a schema failure, and no lint (R5-7).
     expect(diags(checkLoreBook(book([rx('ex', 'a*', 'x')]), 'town'))).toEqual(['lore.invalid error schema town/ex']);
+    // An empty pattern fails the schema but not regex_pattern: the entry is invalid and gets the lint as well (R5-7).
+    expect(diags(checkLoreBook(book([rx('blank', '')]), 'town'))).toEqual(['lore.invalid error schema town/blank', 'lore.lint warning empty_match town/blank']);
+  });
+});
+
+describe('group membership with non-string names (R5-1)', () => {
+  test('a names array that also holds a non-string item fails schema, and its string items still make a member', () => {
+    const r = checkLoreBook(book([grouped('a', { names: ['g'], select: 'weight' }), grouped('b', { names: ['g', 7], select: 'order' })]), 'town');
+    expect(diags(r)).toEqual(['lore.invalid error schema town/b', 'lore.lint warning group_select town/b']);
   });
 });
 

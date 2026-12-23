@@ -116,9 +116,9 @@ First written by the first independent implementation from the Lore 0.1 text, an
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
 convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
 readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
-step 7 pass rule and the other points the remaining readings named, so those readings are gone and no Lore case
-carries one. Eleven cases were added for revision 3, made the same way. One case (`lore-static-no-id-01`) carries its
-book inline. Details: [lore/README.md](lore/README.md).
+step 7 pass rule and the other points the remaining readings named, so those readings are gone and no portable
+Lore case carries one (the native snapshots keep theirs). Eleven cases were added for revision 3, made the same way.
+One case (`lore-static-no-id-01`) carries its book inline. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 

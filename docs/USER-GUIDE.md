@@ -1533,7 +1533,7 @@ generation needs, so that anyone can run it and get the same prompt: the preset 
 the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
 history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
 and what the run must produce (`expect`). The cases rp-core tests itself with are the MORS conformance cases,
-vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and eleven more.
+vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and sixty-seven more.
 
 | Field | What it holds |
 |---|---|
@@ -1703,19 +1703,13 @@ case cannot be read, is not a valid case or cannot run, 64 for a flag mistake.
 
 ```
 $ rp-core preset test test/fixtures/mors/tests/preset/cases
-PASS test/fixtures/mors/tests/preset/cases/ferry-options.case.json ferry-options-01
-PASS test/fixtures/mors/tests/preset/cases/kettle-null-ops.case.json kettle-null-ops-01
+PASS test/fixtures/mors/tests/preset/cases/beacon-bool-01.case.json beacon-bool-01
+PASS test/fixtures/mors/tests/preset/cases/beacon-bool-fail-01.case.json beacon-bool-fail-01
+PASS test/fixtures/mors/tests/preset/cases/beacon-bool-fail-02.case.json beacon-bool-fail-02
+…
 PASS test/fixtures/mors/tests/preset/cases/lantern.case.json lantern-normal-01
-PASS test/fixtures/mors/tests/preset/cases/ledger-continue.case.json ledger-continue-01
-PASS test/fixtures/mors/tests/preset/cases/ledger-state.case.json ledger-state-01
-PASS test/fixtures/mors/tests/preset/cases/lighthouse-layout.case.json lighthouse-layout-01
-PASS test/fixtures/mors/tests/preset/cases/lock-capture-fail.case.json lock-capture-fail-01
-PASS test/fixtures/mors/tests/preset/cases/lock-stopped.case.json lock-stopped-01
-PASS test/fixtures/mors/tests/preset/cases/quay-empty-sources.case.json quay-empty-sources-01
-PASS test/fixtures/mors/tests/preset/cases/signpost-transforms.case.json signpost-transforms-01
-PASS test/fixtures/mors/tests/preset/cases/tinker-logic.case.json tinker-logic-01
-PASS test/fixtures/mors/tests/preset/cases/toll-no-history.case.json toll-no-history-01
-12 passed, 0 failed, 0 skipped
+…
+68 passed, 0 failed, 0 skipped
 ```
 
 `preset test` takes case files and folders (searched for `*.case.json`, in name order) and compares each run with
@@ -4065,7 +4059,7 @@ is unsupported (a feature the engine lacks, with the entries named) or skipped (
 follow), plus the differences when the case has expectations. `--out` writes one file per case instead. rp-core's
 lore engine follows SillyTavern's World Info, not Lore's portable rules. Portable cases first go through rp-core's
 Lore validator (`src/mors/lore/check.ts`: the schema, the static checks, the reserved names and the lints), so the
-static cases pass; of the 54 portable cases 23 pass whole, 11 differ in known ways and 20 are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
+static cases pass; of the 54 portable cases 23 pass whole, 10 differ in known ways and 21 are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
 not read `mors.lore` books. Exit 1 when any case has errors or differences.
 
 **Temporary files.** The test run makes one temporary folder under `$TMPDIR` (else `/tmp`) and points

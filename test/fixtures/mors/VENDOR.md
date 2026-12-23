@@ -7,12 +7,13 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `c9710e535182d6c3c82a4b0a9c81ea4eb8b984f0` (the default source commit)
-- Note: spec, schemas and tests from main c9710e5 (Lore 0.1 revision 3, Preset 0.1 revision 5, Trace 0.2 revision 3; spec commit d883254), with the revision 3 Lore fixtures and revision 5 Preset fixtures of MORS tests-rev5 d46ba50 and 004a020
+- Note: spec, schemas and tests from main c9710e5 (Lore 0.1 revision 3, Preset 0.1 revision 5, Trace 0.2 revision 3; spec commit d883254), with the revision 3 Lore fixtures and revision 5 Preset fixtures of MORS tests-rev5 d46ba50 and 004a020, and their review fixes c027827
 
 Source commits:
 
 - `c9710e5` = `c9710e535182d6c3c82a4b0a9c81ea4eb8b984f0` (Checker: follow the round-2 revisions), committed 2026-12-23T20:23:37+02:00; every file not listed with another commit
 - `d46ba50` = `d46ba507d38d68af02feb6e87811023d2f839897` (Tests: Lore 0.1 revision 3 fixtures), committed 2026-12-23T21:46:35+02:00
+- `c027827` = `c0278271d94ca27f589bf00c6f6a117b9d4dca4c` (Tests: review fixes for the round-2 fixtures), committed 2026-12-23T22:36:37+02:00
 - `004a020` = `004a020850714e98e9c3299f30133fe44f5fc134` (Tests: Preset 0.1 revision 5 fixtures), committed 2026-12-23T21:46:43+02:00
 
 ## Licences
@@ -49,7 +50,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `c9710e5` | `bdb63f64a6141875809c07ccdfd86f7eda1b9921610a36a0dcd9cd99e0ccbd65` |
 | `spec/trace/0.2/spec.md` | CC BY 4.0 | `c9710e5` | `79618a669f083460db229609601db9483112804c824b04456ad12858d66bf6af` |
 | `tests/FORMAT.md` | CC0 1.0 | `c9710e5` | `f9bc52dafe89614a05075e6c2d0dd7aceb1fa6333754254c6aca0e0913989e6c` |
-| `tests/README.md` | CC0 1.0 | `004a020` | `acc89846578ac065c151ad039e5ee80e45258bc6a107ad755378d4140e610660` |
+| `tests/README.md` | CC0 1.0 | `c027827` | `18739814293bec6ac317187e0f57e54c8543bb32f8ba8f712912cfa29ba26231` |
 | `tests/lore/README.md` | CC0 1.0 | `d46ba50` | `91f1e375cc8e28d69ecbfd538090103859293651f8dc1a9a2aa47b15cf371fe3` |
 | `tests/lore/books/bell-tower.json` | CC0 1.0 | `c9710e5` | `0c75d390ca5ec644ff63a585d447110e2eb94533b888507251e9b7e385d3fd6a` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `c9710e5` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
@@ -133,7 +134,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-names-01.case.json` | CC0 1.0 | `c9710e5` | `4e1c99edcaa43469a3a90927ccedf971e3fcf8a1d91a3223865c3e90f0a33059` |
 | `tests/lore/cases/lore-namespace-01.case.json` | CC0 1.0 | `d46ba50` | `d499b198b679238a24f9faa88a0eb300986b9eda670d48c8fc88ef9c7db9beb5` |
 | `tests/lore/cases/lore-outlet-01.case.json` | CC0 1.0 | `d46ba50` | `ceff489c2dd8818186ac8dc7881883d98d2d4917f7efcbaf649a22e458093600` |
-| `tests/lore/cases/lore-outlet-02.case.json` | CC0 1.0 | `d46ba50` | `2370904398e306ffffac28332aa2e554a91e1a1cc2e5e234b08e3c04d02c7f98` |
+| `tests/lore/cases/lore-outlet-02.case.json` | CC0 1.0 | `c027827` | `3ca6df56894978dfeba64007c4d922e1f185779c631449b98a01e0330e0a9d23` |
 | `tests/lore/cases/lore-prefix-01.case.json` | CC0 1.0 | `c9710e5` | `29f996edd4768df04fe44b165b55a291fb076640db510fbf2328b28cfc29740b` |
 | `tests/lore/cases/lore-probability-01.case.json` | CC0 1.0 | `d46ba50` | `21131207ec87c6900c50cd2f03929e03602c31aae427faa007aeda3f72525f40` |
 | `tests/lore/cases/lore-recursion-0-01.case.json` | CC0 1.0 | `c9710e5` | `d23c6e1d086d9415645fab862efec7b34378987f2ccc7246a6845d10e6e652f9` |
@@ -233,18 +234,18 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/tide-profiles-01.case.json` | CC0 1.0 | `c9710e5` | `eecc346d0467aebdf8f89832cbe63fa9a4df44124e60b6d8002338a8abfc19b6` |
 | `tests/preset/cases/tide-profiles-02.case.json` | CC0 1.0 | `c9710e5` | `33cd5959d946011cbd83fdab2cd743afd8102a4d681ff0dd4bac70b167169c9e` |
 | `tests/preset/cases/tide-profiles-03.case.json` | CC0 1.0 | `c9710e5` | `d918608df23adb400742b64197197e5f13e850b747c2a486dc411f71541db958` |
-| `tests/preset/cases/tide-profiles-04.case.json` | CC0 1.0 | `c9710e5` | `d69dfcac142d13b7c9c9f557821c760f5ad6c352b643c23e1eabf9b52c4c1422` |
-| `tests/preset/cases/tide-profiles-05.case.json` | CC0 1.0 | `c9710e5` | `23a5dedd9f68e6d2f0b13a4a46a49c7361905a791fc64998e83263d929287cfa` |
+| `tests/preset/cases/tide-profiles-04.case.json` | CC0 1.0 | `c027827` | `fe9c2b67f4925ed0c0bc15dde3829aa4971ff0861693969ead9ec58ac91a90f8` |
+| `tests/preset/cases/tide-profiles-05.case.json` | CC0 1.0 | `c027827` | `b004308750ed2a52023364cf7fea7bf825b904bbdec1d853948fb03f3d6b89a7` |
 | `tests/preset/cases/tide-profiles-06.case.json` | CC0 1.0 | `c9710e5` | `e01d81139281b44e79d1e81fd4bb462c65895830da0117594c04733fb0d9b8dc` |
 | `tests/preset/cases/tide-profiles-07.case.json` | CC0 1.0 | `c9710e5` | `02236f33712bf4c7e3d678879e2418a7b8494297aebfdc9d86b4ebf123d3442d` |
-| `tests/preset/cases/tide-profiles-08.case.json` | CC0 1.0 | `c9710e5` | `e58a0b1e8bf5cd97b3ca29de0c0b8f20f58a2e9faa9b8df4d188313ef53c71ec` |
+| `tests/preset/cases/tide-profiles-08.case.json` | CC0 1.0 | `c027827` | `628f589f28f999a22ddb6d8be6cfb6c0437c9a88ef4b6cec26f7cb433dd11053` |
 | `tests/preset/cases/tide-profiles-09.case.json` | CC0 1.0 | `004a020` | `9725acd30de2c3ab980ba1c0c2f24c865a01610acbc6ace94ea733a1e4d2423e` |
 | `tests/preset/cases/tinker-logic.case.json` | CC0 1.0 | `c9710e5` | `7ad77e5472f0213ae639bb8c2982d40354d9dd22c11502f470b247e66d9cc9de` |
 | `tests/preset/cases/toll-depth-blocks.case.json` | CC0 1.0 | `c9710e5` | `32230365416c52dead8490db4cf3d52f9c868a9d5ae556c200818c13cdacee13` |
 | `tests/preset/cases/toll-no-history.case.json` | CC0 1.0 | `c9710e5` | `82a30ee4c012c4f15e5c7502aad6994797a61e47bf6a824daa3c1ee7d611d2b6` |
 | `tests/preset/cases/wharf-lore-slots.case.json` | CC0 1.0 | `004a020` | `6826ceef1ec8c42e242114e5ceb1ab048981592d6608e83c45b0f972ecb3dd76` |
 | `tests/preset/cases/wharf-note-off.case.json` | CC0 1.0 | `004a020` | `ba15342a69e6eff8e80930fc12cdf2ce2540284fc69a3d99320761f42a8f7662` |
-| `tests/preset/logic-cases.json` | CC0 1.0 | `004a020` | `cadb5afe8dfb3f1dba487b493853c7166cc5930a5d92c597035f8f49bf9ee84e` |
+| `tests/preset/logic-cases.json` | CC0 1.0 | `c027827` | `2cc717c5eddd3aca4c063de60937b5f125ea2cb6e0d136845e01d402306c48c0` |
 | `tests/preset/presets/beacon.json` | CC0 1.0 | `c9710e5` | `dced4a0524f5ac524b406a0cdfab1a47e93ec34f3a9e8f379632cff8aa60db1f` |
 | `tests/preset/presets/buoy.json` | CC0 1.0 | `c9710e5` | `df966201bab549e2557d3c401cdd32c36567eff780491a4f25b565345c04e606` |
 | `tests/preset/presets/ferry-options.json` | CC0 1.0 | `c9710e5` | `0334fdd3fe6e203505a46303455b2bd45b11923164cf4ccaba1fd228bac94170` |
@@ -296,7 +297,7 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c9710e53518
   --at tests/lore/cases/lore-group-weight-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-namespace-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-outlet-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
-  --at tests/lore/cases/lore-outlet-02.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
+  --at tests/lore/cases/lore-outlet-02.case.json@c0278271d94ca27f589bf00c6f6a117b9d4dca4c \
   --at tests/lore/cases/lore-probability-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-recursion-exclude-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-recursion-exclude-02.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
@@ -313,7 +314,7 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c9710e53518
   --at tests/lore/cases/lore-timers-swipe-02.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-unsupported-02.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
   --at tests/lore/cases/lore-window-01.case.json@d46ba507d38d68af02feb6e87811023d2f839897 \
-  --at tests/README.md@004a020850714e98e9c3299f30133fe44f5fc134 \
+  --at tests/README.md@c0278271d94ca27f589bf00c6f6a117b9d4dca4c \
   --at tests/preset/cases/brine-dropped-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/crane-override-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/jetty-anchor-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
@@ -331,10 +332,13 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c9710e53518
   --at tests/preset/cases/pilings-quiet-find-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/pilings-switch-default-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/tally-multi-01.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
+  --at tests/preset/cases/tide-profiles-04.case.json@c0278271d94ca27f589bf00c6f6a117b9d4dca4c \
+  --at tests/preset/cases/tide-profiles-05.case.json@c0278271d94ca27f589bf00c6f6a117b9d4dca4c \
+  --at tests/preset/cases/tide-profiles-08.case.json@c0278271d94ca27f589bf00c6f6a117b9d4dca4c \
   --at tests/preset/cases/tide-profiles-09.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/wharf-lore-slots.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
   --at tests/preset/cases/wharf-note-off.case.json@004a020850714e98e9c3299f30133fe44f5fc134 \
-  --at tests/preset/logic-cases.json@004a020850714e98e9c3299f30133fe44f5fc134
+  --at tests/preset/logic-cases.json@c0278271d94ca27f589bf00c6f6a117b9d4dca4c
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 cp test/fixtures/mors/schemas/lore/0.1/schema.json src/mors/lore/schema-0.1.json
 ```

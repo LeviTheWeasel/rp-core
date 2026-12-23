@@ -9,7 +9,7 @@
 
 import type { ChatRole, LorePosition } from '../formats/native.ts';
 import type { LoreFireReason, LoreSkipReason, LoreVerdict } from '../lore/engine.ts';
-import { parseRegexKey, regexKeyPatternAsWritten } from '../lore/keys.ts';
+import { parseRegexKey } from '../lore/keys.ts';
 import { normDepth } from '../prompt/depth.ts';
 import { ownPlaceAnchor } from './anchor.ts';
 import type { TraceAnchor, TraceDecision, TraceRef, TraceRoll, TraceVia } from './types.ts';
@@ -302,6 +302,16 @@ function timer(
   remaining: number | undefined,
 ): { timers?: { sticky_left?: number; cooldown_left?: number; delay_left?: number } } {
   return remaining === undefined ? {} : { timers: { [key]: Math.max(0, Math.trunc(remaining)) } };
+}
+
+/**
+ * The pattern of a '/pattern/flags' key as written: the text between the delimiters, before an escaped `\/` is
+ * unescaped, without the flags; null when the key is not a delimited regex (parseRegexKey's rule). Reporting only
+ * (reading R5-12); kept here, not in src/lore, so the engine boundary of D-290 holds.
+ */
+function regexKeyPatternAsWritten(key: string): string | null {
+  const m = /^\/([\w\W]+?)\/([gimsuy]*)$/.exec(key);
+  return m && parseRegexKey(key) !== null ? (m[1] as string) : null;
 }
 
 /**

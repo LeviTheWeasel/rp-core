@@ -63,16 +63,23 @@
 //   {slot, fallback} per such slot with admitted entries, empty ones included (R5-8). Decisions come from explain's
 //   mapVerdict (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written
 //   (§6.9). Portable decisions are then read as Lore 0.1 rev 3 says (portableDecision: `window`, manual entries as
-//   `manual_not_requested` (L2-33), exclude_recursion / recursion_limit / secondary_logic relabels (L2-19), the pass
-//   in which the entry became a candidate (T3-7)); portable `passes` follows the step 7 rule (portablePasses,
-//   L2-18). Both use the engine's explain-only candidateLoop (D-290 exception, rev5). Native cases keep the engine's
+//   `manual_not_requested` (L2-33), exclude_recursion / recursion_limit / secondary_logic relabels (L2-19, §6 step 7,
+//   R5-13), the pass in which the entry became a candidate and the keys it matched then (T3-7)); portable `passes`
+//   follows the step 7 rule (portablePasses, L2-18). Both use the engine's explain-only `candidate` (D-290
+//   exception, rev5). Native cases keep the engine's
 //   count and passes. Diagnostics: portable, check.ts's plus the adapter's; native, regex keys that did not compile
 //   (lore.invalid / regex_pattern, level error); every diagnostic carries `level` (D4-2). `cost` is on every
 //   decision that reached admission (explain's mapping; Trace 0.2 rev 3 §2, L2-36).
 // Represented with the engine's own behaviour (the difference then shows in the comparison): a book `joiner` is
 // ignored (the engine joins with "\n"); the engine judges window (`delay`) and cooldown before matching, so an entry
 // whose keys never match, or that fails `secondary`, is reported at eligibility where §6.9 reports it at match (a
-// known difference, report).
+// known difference, report); a group loser that the engine draws again in a later loop (its group had no admitted
+// winner yet) and that loses again keeps its first pass (T3-7), but the second draw happened (known difference).
+// Not representable because the engine's outcome differs, not only its report (→ unsupported, portable only;
+// portableUnsupported): a budget walk the engine stops at the first overflow (`budget_overflowed`; portable skips
+// and continues, Trace §1), and an entry removed at steps 4–6 that the engine judges again and lets pass in a later
+// loop (a secondary failure or group loser activated, or stopped at chance or the budget; §6 step 7: not
+// reconsidered).
 // Not representable (→ unsupported): tag triggers and emits, prefix keys, mixed key flags in one entry, a group
 // whose effective select is order/score, window.max_messages, non-empty greetings, retrieval and evidence, priority
 // with a budget, scan sources other than chat (and lore), mixed include_names, max_recursion other than
@@ -484,7 +491,7 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
  * `recursion.triggerable_by_lore` is true, and whose effective `max_recursion` allows the pass." Computed from the
  * engine's verdicts (invalid and suppressed entries are not in the engine input; tag triggers make a case
  * unsupported). "Activated" = passed steps 3–6: fired or cut at the budget in that pass. "Has not been a candidate
- * before pass q": no candidateLoop below q (the engine's explain-only field, D-290 exception rev5). Reading R5-4: an
+ * before pass q": no candidate loop below q (the engine's explain-only `candidate`, D-290 exception rev5). Reading R5-4: an
  * entry the engine stopped at delay/cooldown counts as a candidate only when its route matched in pass 0 (the
  * engine's probe); whether it would have become one through the lore buffer in a later pass, rp-core cannot see.
  * Guard: every activated entry's pass stays below `passes` (the engine re-judges group losers and secondary
@@ -500,7 +507,7 @@ function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<st
     const q = p + 1;
     const wakeable = verdicts.some((v) => {
       const f = factOf.get(entryKey(v.book, v.id));
-      return f !== undefined && f.wakeable && v.why !== 'disabled' && q <= f.maxRec && !(v.candidateLoop !== undefined && v.candidateLoop < q);
+      return f !== undefined && f.wakeable && v.why !== 'disabled' && q <= f.maxRec && !(v.candidate !== undefined && v.candidate.loop < q);
     });
     if (!wakeable) break;
     p = q;
@@ -510,21 +517,26 @@ function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<st
 }
 
 /**
- * The portable reading of one engine decision (case shape), after explain's mapping:
+ * The portable reading of one engine decision (case shape), after explain's mapping. `firstKeys` turns the keys the
+ * entry matched at its first candidacy into `matched_keys` (primary keys as written, each once; Trace §2).
  * - `delay` → `window` without `delay_left` (Trace §1, Lore §6.9: both bounds of `window` are `window`);
  * - L2-33: a valid, enabled `manual` entry the engine did not activate → eligibility / `manual_not_requested` (no
  *   pass, no matched_keys; precedence R5-5: `disabled` stays; a sticky manual entry the engine activated keeps its
  *   activation, §6 step 3);
- * - L2-19 / T3-7 with candidateLoop: a secondary failure the engine relabelled `exclude_recursion` (it looked again
- *   with the lore buffer) stays `secondary_logic` at its first pass (§6 step 7: not reconsidered; matched_keys are
- *   the primary keys of the engine's second look, the first is not kept: reading); an `exclude_recursion` of an
- *   entry whose effective max_recursion is 0 and that is triggerable by lore is `recursion_limit` at the pass that
- *   would have run (the approved max_recursion 0 mapping); an `exclude_recursion` in a pass that did not run
- *   (pass ≥ the portable `passes`) is `no_key_match`, pass 0, matched_keys [] (§6.9 last paragraph);
- * - T3-7: a stop after the entry became a candidate (secondary_logic, selection, admission) reports the pass in
- *   which it became one (Trace §2, portable), not the engine's last re-judgement.
+ * - §6 step 7 ("an entry removed at steps 4–6 is not reconsidered") with the engine's `candidate`: an entry whose
+ *   first candidacy was a secondary failure stays `secondary_logic` at that pass with the keys it matched then,
+ *   whatever the engine said about it later at match: a second look with the lore buffer (`exclude_recursion`, L2-19,
+ *   or `secondary_logic` again with more keys) or the recursion-limit probe after its last loop (`recursion_limit`).
+ *   A later verdict past matching (fired, chance, budget) makes the case unsupported first (runLoreCase);
+ * - L2-19: an `exclude_recursion` of an entry whose effective max_recursion is 0 and that is triggerable by lore is
+ *   `recursion_limit` at the pass that would have run (the approved max_recursion 0 mapping), even when the portable
+ *   rule runs no such pass (reading R5-13: Trace §2 "the pass that would have run" is the pass whose lore buffer held
+ *   the key, so `pass` may equal `passes`); an `exclude_recursion` in a pass that did not run (pass ≥ the portable
+ *   `passes`) is `no_key_match`, pass 0, matched_keys [] (§6.9 last paragraph);
+ * - T3-7: a stop after the entry became a candidate (selection, admission) reports the pass in which it became one and
+ *   the keys it matched then (Trace §2, portable), not the engine's last re-judgement.
  */
-function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, passes: number): Obj {
+function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, passes: number, firstKeys: (matched: readonly string[]) => string[]): Obj {
   if (out.reason === 'delay') {
     out.reason = 'window';
     const { delay_left: _, ...rest } = (out.timers ?? {}) as Obj;
@@ -535,14 +547,44 @@ function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, p
   if (f?.manual && !v.fired && !['disabled', 'group-lost', 'chance', 'budget-cut'].includes(v.why)) {
     return { ...head, stage: 'eligibility', reason: eligibilityStop({ manual_not_requested: true }) };
   }
+  const c = v.candidate;
+  if (c !== undefined && c.why === 'secondary-logic' && out.stage === 'match') {
+    return { ...head, stage: 'match', reason: 'secondary_logic', pass: c.loop, matched_keys: firstKeys(c.matched) };
+  }
   if (v.why === 'exclude-recursion') {
-    if (v.candidateLoop !== undefined) return { ...out, reason: 'secondary_logic', pass: v.candidateLoop };
     if (f !== undefined && !f.lockedOut && f.maxRec === 0) return { ...out, reason: 'recursion_limit' };
     if (v.loop >= passes) return { ...head, stage: 'match', reason: 'no_key_match', pass: 0, matched_keys: [] };
     return out;
   }
-  if (v.candidateLoop !== undefined && (out.reason === 'secondary_logic' || out.stage === 'selection' || out.stage === 'admission')) out.pass = v.candidateLoop;
+  if (c !== undefined && (out.stage === 'selection' || out.stage === 'admission')) {
+    out.pass = c.loop;
+    if (out.matched_keys !== undefined) out.matched_keys = firstKeys(c.matched);
+  }
   return out;
+}
+
+/**
+ * Engine behaviour that changes a portable outcome, not only its report (→ the case is unsupported, never relabelled):
+ * - the engine stops the budget walk at the first overflow (`budget_overflowed`), where the portable policy "skips an
+ *   entry that does not fit and continues" (Trace 0.2 rev 3 §1), so a later entry that would fit is not admitted;
+ * - the engine judges again an entry that was already removed at steps 4–6 (a secondary failure, a group loser) and
+ *   lets it pass in a later loop (activated, or stopped at chance or the budget), where §6 step 7 says such an entry
+ *   "is not reconsidered" (a group loser losing again keeps its first pass, T3-7).
+ */
+function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerdict) => string): string[] {
+  const overflowed = verdicts.filter((v) => v.detail?.overflowed).map(ref);
+  const again = verdicts
+    .filter((v) => {
+      const c = v.candidate;
+      if (c === undefined || v.loop <= c.loop || (c.why !== 'secondary-logic' && c.why !== 'group-lost')) return false;
+      if (['secondary-logic', 'no-key-match', 'exclude-recursion'].includes(v.why)) return false;
+      return !(c.why === 'group-lost' && v.why === 'group-lost');
+    })
+    .map(ref);
+  return [
+    ...(overflowed.length ? [`the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): ${overflowed.join(', ')}`] : []),
+    ...(again.length ? [`the engine judges again an entry already removed at steps 4–6, portable does not reconsider it (Lore §6 step 7): ${again.join(', ')}`] : []),
+  ];
 }
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -684,6 +726,16 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     explain: true,
   });
 
+  if (checked) {
+    const reasons = portableUnsupported(r.verdicts ?? [], (v) => `${label(v.book)}/${v.id}`);
+    if (reasons.length) return { status: 'unsupported', reasons };
+  }
+  /** Trace §2 `matched_keys` from keys the engine matched: primary keys only, each once, a regex trigger as written. */
+  const firstKeys = (k: string) => (matched: readonly string[]): string[] => {
+    const primary = new Set(m.entryOf.get(k)?.keys ?? []);
+    return [...new Set(matched.filter((x) => primary.has(x)))].map((x) => m.patternOf.get(x) ?? x);
+  };
+
   // Placement: what is sent, per slot key.
   const morsSlot = (p: LorePosition): string =>
     typeof p === 'string' ? (Object.keys(SLOTS).find((k) => SLOTS[k] === p) ?? p) : 'depth' in p ? 'at_depth' : 'named';
@@ -754,18 +806,19 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     const slot = h ? slotOfHit(k, h.entry.position) : '';
     const outlet = h ? realOutlet(h.entry.position) : undefined;
     const falls = h !== undefined && fallsBack(slot);
-    // Not taken anywhere (non-empty text only: assemble never lists an empty entry as unsent): an unsent outlet
-    // (unbound_outlet); a fallen slot with no fallback; a slot the case does not place (native snapshots: no
-    // fallback) or an Author's Note slot while the note is left out (Lore §5; FORMAT `author_note`: unbound_slot,
-    // placement status unbound, requested at its own slot, no diagnostic).
+    // Not taken anywhere: an unsent outlet (unbound_outlet); a fallen slot with no fallback; a slot the case does not
+    // place (native snapshots: no fallback) or an Author's Note slot while the note is left out (Lore §5; FORMAT
+    // `author_note`: unbound_slot, placement status unbound, requested at its own slot, no diagnostic). Portable: an
+    // empty entry too (Lore §5: it "goes through every step like any other"; FORMAT: `fired_empty` is for an admitted,
+    // placed entry). Native snapshots keep the producer's view (assemble never lists an empty entry as unsent).
     let unsent: string | undefined;
-    if (h && h.text !== '') {
+    if (h && (checked !== undefined || h.text !== '')) {
       if (outlet !== undefined) unsent = outletSent(outlet) ? undefined : `{{outlet::${outlet}}}`;
       else if (falls) unsent = fallbackTo === null ? `{{lore::${slot}}}` : undefined;
       else if (slot !== 'at_depth' && (isNoteSlot(slot) ? doc.author_note === false : !slotSent(slot))) unsent = `{{lore::${slot}}}`;
     }
     const d: TraceDecision = mapVerdict(v, {
-      ...(h?.text === '' ? { emptyText: true } : {}),
+      ...(h?.text === '' && unsent === undefined ? { emptyText: true } : {}),
       ...(unsent !== undefined ? { unsent } : {}),
       ...(h ? { requested: requestedOf(h.entry.position, slot) } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
@@ -782,7 +835,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     if (d.matched_keys) out.matched_keys = d.matched_keys.map((x) => m.patternOf.get(x) ?? x);
     if (d.woken_by) out.woken_by = d.woken_by.map(refStr);
     if (d.group) out.group = { name: d.group.name.split(GROUP_SEP).pop(), ...(d.group.winner ? { winner: refStr(d.group.winner) } : {}) };
-    if (checked) out = portableDecision(out, v, m.factOf.get(k), passes);
+    if (checked) out = portableDecision(out, v, m.factOf.get(k), passes, firstKeys(k));
     actual.decisions.push(out);
     if (v.detail?.rolled !== undefined) actual.rolls.push({ address: ['prob', label(v.book), v.id, String(v.loop)], u: truncRoll(v.detail.rolled) });
   }

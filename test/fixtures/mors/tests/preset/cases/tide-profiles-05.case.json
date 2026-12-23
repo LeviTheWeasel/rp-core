@@ -9,7 +9,7 @@
       "version": "0.1",
       "id": "org.mors-rp.tests.tide-profiles-05",
       "name": "Tide profiles 5 (conformance fixture)",
-      "description": "declared core; the only transform is invalid (its `when` reads turn), and still counts as used (a reading). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "description": "declared core; the only transform is invalid (its `when` reads turn), and still counts as used (§13: one whose only load errors are of the other kinds counts like any other). Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
       "authors": [
         "MORS contributors"
       ],
