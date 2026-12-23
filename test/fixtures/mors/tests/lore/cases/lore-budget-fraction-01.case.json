@@ -1,0 +1,109 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-budget-fraction-01",
+  "description": "Step 8 with a per-book budget given as `context_fraction` 0.25 and the proposed `context` input (400 tokens): the book's room is 100. Fixed costs, walked by order: `harbour-dues` 60 is admitted, `pilot` 50 does not fit the 40 left and is skipped, `moorings` 30 fits and is admitted. No merged budget. No cost equals the room left (LS-61 sidestepped), and 0.25 x 400 is exact, so no rounding rule is needed. Open points touched: LS-59 (what `context_fraction` is a fraction of). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/budget-fraction.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Tied up at last."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What do I owe, and to whom?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Ask about dues, the pilot and the moorings."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Fine: the dues, the pilot, the moorings. Start anywhere."
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "town/harbour-dues": 60,
+      "town/pilot": 50,
+      "town/moorings": 30
+    }
+  },
+  "context": {
+    "tokens": 400
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/harbour-dues",
+        "town/moorings"
+      ]
+    },
+    "texts": {
+      "after_character": "Harbour dues are paid at the tollhouse before a boat is unloaded.\nMoorings on the east wall are free for the first night."
+    },
+    "decisions": [
+      {
+        "entry": "town/harbour-dues",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "dues"
+        ],
+        "cost": {
+          "units": 60
+        }
+      },
+      {
+        "entry": "town/pilot",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 50,
+          "left": 40
+        }
+      },
+      {
+        "entry": "town/moorings",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "moorings"
+        ],
+        "cost": {
+          "units": 30
+        }
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)",
+    "/expect": "LS-59: `context_fraction` is read as a fraction of the host's context size (`context.tokens`, in the cost function's units): 0.25 x 400 = 100. No merged budget, so budget_used is not listed"
+  }
+}

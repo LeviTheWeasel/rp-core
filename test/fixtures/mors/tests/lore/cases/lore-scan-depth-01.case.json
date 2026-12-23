@@ -1,0 +1,95 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-scan-depth-01",
+  "description": "§6 step 1 scan depth. Four messages; the book keeps the default depth 2 (m2, m3). `nets` occurs only in m1: `nets-all` (depth `\"all\"`: the whole chat) matches it, `nets-near` (default 2) does not. `loft` occurs only in m3, the last message: `loft-one` (depth 1) matches it, `loft-none` (depth 0: no chat messages) does not. Names are included and match no key; no content contains a key. Open points touched: none known. Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/scan-depth.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Welcome back to the quay."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Where are the nets mended these days?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Up past the chandlery, by the old ropewalk."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is that the building with the sail loft?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/loft-one",
+        "town/nets-all"
+      ],
+      "before_character": []
+    },
+    "texts": {
+      "after_character": "The sailmakers' room smells of tar and beeswax all year.\nMending is done above the chandlery, never on the quay.",
+      "before_character": ""
+    },
+    "decisions": [
+      {
+        "entry": "town/nets-all",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "nets"
+        ]
+      },
+      {
+        "entry": "town/nets-near",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/loft-none",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match"
+      },
+      {
+        "entry": "town/loft-one",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "loft"
+        ]
+      }
+    ],
+    "passes": 1,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)",
+    "/expect/by_slot/after_character": "§5: equal (default) order and one book, so by id: `loft-one` before `nets-all`"
+  }
+}

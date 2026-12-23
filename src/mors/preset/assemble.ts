@@ -89,6 +89,7 @@ import { choiceBounds, choiceInfo, resolvePresetOptions } from './options.ts';
 import { applyPromptTransforms, type TransformRecord } from './transforms.ts';
 import { AUTHOR_NOTE_SLOTS, LORE_APPEND_SLOTS, LORE_SLOT_ORDER, PLACEMENT_ORDER_DEFAULT } from './types.ts';
 import type {
+  AuthorNoteSlot,
   Block,
   EvaluatePhase,
   GenerationType,
@@ -667,9 +668,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // a diagnostic (P63-6).
   const anchorTexts = new Map<string, string[]>();
   const appendTexts: Record<LoreAppendSlot, string[]> = { personality_append: [], scenario_append: [] };
-  const noteSlotTexts: Record<(typeof AUTHOR_NOTE_SLOTS)[number], string[]> = { author_note_top: [], author_note_bottom: [] };
+  const noteSlotTexts: Record<AuthorNoteSlot, string[]> = { author_note_top: [], author_note_bottom: [] };
   const isAppendSlot = (a: string): a is LoreAppendSlot => (LORE_APPEND_SLOTS as readonly string[]).includes(a);
-  const isNoteSlot = (a: string): a is (typeof AUTHOR_NOTE_SLOTS)[number] => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(a);
+  const isNoteSlot = (a: string): a is AuthorNoteSlot => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(a);
   const isPlaced = (s: LoreSlot): boolean => (s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor));
   for (const s of slots) {
     const key = slotKey(s.anchor, s.outlet);
@@ -715,10 +716,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   }
   // Card fields with the append slots (§6.3): the field after its name substitution, then "\n\n" and the slot's text
   // (its entries already substituted and transformed, joined by the joiner) when the field is not empty after trimming
-  // (P63-7, P63-8); otherwise the slot's text alone. Nothing is substituted twice (P63-10). The `card` root is
+  // (P63-7, P63-8); otherwise the slot's text alone. A slot text that is empty after trimming appends nothing, as
+  // empty Author's Note parts are left out (P63-2). Nothing is substituted twice (P63-10). The `card` root is
   // rebuilt here, before any `when` or content reads it (steps 4 and 5).
-  const withAppend = (field: string, texts: string[]): string =>
-    texts.length === 0 ? field : field.trim() === '' ? texts.join(joiner) : `${field}\n\n${texts.join(joiner)}`;
+  const withAppend = (field: string, texts: string[]): string => {
+    const text = texts.join(joiner);
+    return text.trim() === '' ? field : field.trim() === '' ? text : `${field}\n\n${text}`;
+  };
   const personalityText = withAppend(names(card.personality ?? ''), appendTexts.personality_append);
   const scenarioText = withAppend(names(card.scenario ?? ''), appendTexts.scenario_append);
   roots.card = cardRoot(personalityText, scenarioText);

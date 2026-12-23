@@ -9,18 +9,16 @@
 //
 // --out writes <dir>/<case-id>.json instead of printing.
 
-import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runLoreCaseFile } from '../src/mors/lore/case.ts';
+import { findLoreCaseFiles, runLoreCaseFile } from '../src/mors/lore/case.ts';
 
 const args = process.argv.slice(2);
 let out: string | undefined;
 const files: string[] = [];
-const walk = (p: string): string[] =>
-  statSync(p).isDirectory() ? readdirSync(p).sort().flatMap((n) => walk(join(p, n))) : p.endsWith('.case.json') ? [p] : [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--out') out = args[++i];
-  else files.push(...walk(args[i]!));
+  else files.push(...findLoreCaseFiles(args[i]!));
 }
 if (files.length === 0) {
   console.error('usage: bun tools/lore-case-run.ts [--out <dir>] <case.json | directory>...');

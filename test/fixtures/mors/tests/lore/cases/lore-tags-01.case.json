@@ -68,6 +68,9 @@
         "pass": 1,
         "woken_by": [
           "town/tide-chart"
+        ],
+        "requires": [
+          "via.tag"
         ]
       },
       {
@@ -77,6 +80,9 @@
         "pass": 2,
         "woken_by": [
           "town/spring-tide"
+        ],
+        "requires": [
+          "via.tag"
         ]
       },
       {

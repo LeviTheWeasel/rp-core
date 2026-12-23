@@ -39,7 +39,13 @@
             ]
           }
         ],
-        "probability": 0.5,
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "horn"
+          ]
+        },
+        "probability": 0.3,
         "timing": {
           "sticky": 1
         }

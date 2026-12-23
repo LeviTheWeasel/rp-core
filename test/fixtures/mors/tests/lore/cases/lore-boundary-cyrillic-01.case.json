@@ -113,7 +113,7 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect/decisions": "LS-36 only nominally: simple and full case folding agree for these letters",
+    "/expect/decisions": "LS-36 only nominally: simple and full case folding agree for these letters; matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form), as in lore-prefix-01: `маяк` (matched by `Маяк`) and the precomposed `берёза` (matched by the decomposed chat form after NFC)",
     "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

@@ -101,7 +101,7 @@
     "diagnostics": []
   },
   "readings": {
-    "/expect/decisions": "LS-37 only nominally: every neighbour used has the same Script and Script_Extensions",
+    "/expect/decisions": "LS-37 only nominally: every neighbour used has the same Script and Script_Extensions; matched_keys lists keys as written in the book (Trace 0.2 does not say written or folded form), as in lore-prefix-01; here every key occurs in the buffer exactly as written, so the choice changes nothing",
     "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)"
   }
 }

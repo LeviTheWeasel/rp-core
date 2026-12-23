@@ -40,7 +40,7 @@ members of a diagnostic's `data` use the table's own names, since the text names
 
 ## Lore
 
-- `lore/cases/*.case.json`: 37 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 40 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks (§3.1).
 - `lore/books/`: the books they load.

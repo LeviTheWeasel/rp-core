@@ -694,6 +694,9 @@ describe('§6.3 named outlets, append slots, Author\'s Note slots', () => {
     }
     const j = await run(l, { card: { name: 'Mara', personality: 'Kind.' }, lore: { joiner: ' | ', anchors: appends } });
     expect(lines(j)[0]).toBe('system:Kind.\n\nP1 | P2');
+    // A slot whose text is empty after trimming appends nothing (no blank line), as empty Author's Note parts (P63-2).
+    const blank = await run(l, { card: { name: 'Mara', personality: 'Kind.' }, lore: { anchors: { personality_append: [{ content: '' }, { content: ' ' }] } } });
+    expect(blank.messages.map((m) => m.content)).toEqual(['Kind.', '[Kind.]']);
   });
 
   test('scenario_append over an empty field: the card.scenario block is not source_empty and a when on card.scenario runs', async () => {

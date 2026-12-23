@@ -74,13 +74,19 @@
       {
         "entry": "archive/wreck-of-the-heron",
         "result": "delivered",
-        "via": "semantic"
+        "via": "semantic",
+        "requires": [
+          "via.semantic"
+        ]
       },
       {
         "entry": "archive/old-charter",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window"
+        "reason": "window",
+        "requires": [
+          "reason.window"
+        ]
       },
       {
         "entry": "archive/toll-rates",

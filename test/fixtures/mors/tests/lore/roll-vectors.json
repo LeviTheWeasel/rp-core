@@ -42,6 +42,44 @@
       }
     },
     {
+      "id": "prob.timers.bell.pass0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "harbour",
+        "bell",
+        "0"
+      ],
+      "seed": "3",
+      "reading": "LS-1: the direct scan is pass 0",
+      "used_by": "lore-timers-swipe-01",
+      "note": "bell's would-be roll in lore-timers-swipe-01 (p 0.3); never drawn there, because a sticky entry skips step 5; not below 0.3, so an engine that rolls sticky entries drops bell",
+      "expect": {
+        "h": "0x239cb407a4bdc83a",
+        "x": "0x5804dc3467aa89cb",
+        "u": 0.34382416037957786
+      }
+    },
+    {
+      "id": "prob.timers.bell.pass1",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "harbour",
+        "bell",
+        "1"
+      ],
+      "seed": "3",
+      "reading": "LS-1: the direct scan is pass 1",
+      "used_by": "lore-timers-swipe-01",
+      "note": "the same roll if the direct scan is pass 1; also not below 0.3",
+      "expect": {
+        "h": "0x239cb507a4bdc9ed",
+        "x": "0x61e45620f789eecd",
+        "u": 0.3823903875814164
+      }
+    },
+    {
       "id": "prob.night-watch.lamplighter.pass0",
       "kind": "roll",
       "address": [
@@ -75,6 +113,44 @@
         "h": "0xcca98461ad5bfc4e",
         "x": "0x271192da665c418f",
         "u": 0.15261190254237622
+      }
+    },
+    {
+      "id": "prob.night-watch.harbourmaster.pass0",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "town",
+        "harbourmaster",
+        "0"
+      ],
+      "seed": "215",
+      "reading": "LS-1: the direct scan is pass 0",
+      "used_by": "lore-probability-01",
+      "note": "harbourmaster's roll in lore-probability-01 if it were drawn (its secondary filter fails first); with pass1 it shows that the LS-1 reading can flip an outcome at p 0.5",
+      "expect": {
+        "h": "0x5c8831bfd424a243",
+        "x": "0x9d5cd37aa3aea19c",
+        "u": 0.6146976637280042
+      }
+    },
+    {
+      "id": "prob.night-watch.harbourmaster.pass1",
+      "kind": "roll",
+      "address": [
+        "prob",
+        "town",
+        "harbourmaster",
+        "1"
+      ],
+      "seed": "215",
+      "reading": "LS-1: the direct scan is pass 1",
+      "used_by": "lore-probability-01",
+      "note": "the same roll if the direct scan is pass 1: below 0.5 here, not below it at pass 0",
+      "expect": {
+        "h": "0x5c8830bfd424a090",
+        "x": "0x76ab47df373aac34",
+        "u": 0.4635510368309307
       }
     },
     {

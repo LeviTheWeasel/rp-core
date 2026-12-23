@@ -72,7 +72,10 @@
         "entry": "town/ferry-times",
         "result": "delivered",
         "via": "regex",
-        "pass": 0
+        "pass": 0,
+        "requires": [
+          "via.regex"
+        ]
       }
     ],
     "diagnostics": [

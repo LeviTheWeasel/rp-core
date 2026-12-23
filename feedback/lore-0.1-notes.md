@@ -30,11 +30,12 @@ cite. The end of section A maps the working ids of the reader files to these.
 
 **Sections.** A. Problems in the Lore text. B. rp-core step by step against the portable rules; Annex A; portable
 mode. C. The case format: gaps and the proposal commit. D. The cases, the roll vectors and the native snapshots.
-E. The Preset §6.3 follow-up. F. Where things are.
+E. The Preset §6.3 follow-up. F. Where things are. G. After review.
 
 **Counts.** A: 96 items (78 of the first reading, 18 new). B: 81 comparison rows, 10 Annex A rows audited and 13
-missing rows proposed. C: 13 format items (7 of the first reading, 6 new) and the 14 members of the proposal commit.
-D: 37 portable cases (2 held), 12 roll rows, 5 native snapshots, 2 Preset cases. E: 13 `P63` items.
+missing rows proposed. C: 14 format items (7 of the first reading, 7 new) and the 16 proposed members (14 in the
+proposal commit, 2 after review). D: 40 portable cases (2 held), 16 roll rows, 5 native snapshots, 2 Preset cases.
+E: 13 `P63` items. Counts are as after review (section G).
 
 ## Summary
 
@@ -46,15 +47,15 @@ D: 37 portable cases (2 held), 12 roll rows, 5 native snapshots, 2 Preset cases.
   cases are held on LS-56 and LS-16; the others sidestep or carry a reading.
 - **Lore has no diagnostics table** (LS-42): levels, data fields and how many findings a check produces are not
   stated. Validators disagree with the cases on counts (one finding per cycle against one per entry, LS-44).
-- **Annex A is partly wrong for the engine build it describes.** "Ties in insertion: book order" and "Budget order"
-  contradict the captures; two rows state no difference; at least 13 known differences have no row (section B.3).
-- **rp-core differs from the portable rules almost everywhere it can be compared.** Of 37 portable cases, 16 run
-  through rp-core's engine and all 16 differ (99 field-level pointers, each with a reason); 21 need features the
+- **Annex A is partly wrong for the captured build (sillybunny-3021edcae).** "Ties in insertion: book order" and
+  "Budget order" contradict the captures; two rows state no difference; at least 13 known differences have no row (section B.3).
+- **rp-core differs from the portable rules almost everywhere it can be compared.** Of 40 portable cases, 18 run
+  through rp-core's engine and 17 differ (102 field-level pointers, each with a reason); 22 need features the
   engine lacks. The four native snapshots that rp-core follows pass, and the fifth differs only where rp-core
   deliberately departs from the captured engine.
 - **Portable mode: report only.** A portable evaluator would be a second engine of 1,200 to 2,100 lines. rp-core built
   only the case adapter (section B.4). This is a decision the editors and rp-core's lead may revisit.
-- **The case format needed 14 new members** to express the first cases. They are proposed in their own commit in
+- **The case format needed 16 new members** (14 first, 2 after review) to express the first cases. They are proposed in their own commit in
   `tests/FORMAT.md`, each marked so it can be dropped (section C).
 - **Preset §6.3 is built** with six readings; two new Preset cases pin it (section E). P63-1 (Author's Note slot
   entries delivered twice by the letter of the text) needs a text fix in Preset and Lore.
@@ -168,7 +169,7 @@ Ordered by section. Tags: **[B]** the point decides a case outcome; **[M]** mate
 - *Why it matters.* No case can pin `budget_units`; validators differ on the code.
 - *Proposed.* Remove `budget_units` from §3.1, or: "The following rules are static checks; a validator reports each
   as `lore.invalid` with the check named, whether or not its schema validator already rejects the document."
-- *Cases.* None possible; `tests/lore/README.md` and the cases' inputs note say so.
+- *Cases.* None possible; `tests/lore/README.md` says so (since MORS `105655c`).
 
 **LS-90 [m]. Disallowed and repeated regex flags.**
 - *What.* A flag outside `imsu` fails the schema before §3.1 sees it; a repeated flag (`ii`) passes the schema and is
@@ -499,7 +500,9 @@ Ordered by section. Tags: **[B]** the point decides a case outcome; **[M]** mate
 
 **LS-1 [B]. The pass number in roll addresses.**
 - *What.* Neither the base (is the direct scan pass 0 or 1?) nor the text form (decimal, padding) is given. Trace
-  implies 0-based. The same entry flips its result with the base (0.946 against 0.077 for one row).
+  implies 0-based. The same entry flips its result with the base: `prob␀town␀harbourmaster`, seed 215, gives u 0.6147
+  at pass 0 and 0.4636 at pass 1, which decides p 0.5 both ways (roll-vectors rows
+  `prob.night-watch.harbourmaster.pass0` / `pass1`).
 - *Where.* §6.7, §6 step 7.
 - *Why it matters.* Every roll value of every case rests on it.
 - *Proposed.* "Passes are numbered from 0: the direct scan is pass 0. In an address, `pass` is written in decimal
@@ -548,7 +551,8 @@ Ordered by section. Tags: **[B]** the point decides a case outcome; **[M]** mate
   makes the difference observable.
 - *Where.* §6 step 5, T§2.
 - *Proposed.* "No roll is made when `probability` is 0 (the candidate stops with `chance`) or 1 (it is kept)."
-- *Cases.* `lore-probability-01` lists no roll for p 0 and p 1.
+- *Cases.* `lore-probability-01` follows T§2: `roll: null` and `u: null` rows for p 0 and p 1 (after review; before,
+  it listed nothing for them).
 
 **LS-102 [m]. Precision of the weighted choice.**
 - *What.* The precision of `u × total` and of the running sum is not stated, nor which member wins at an exact tie.
@@ -716,7 +720,8 @@ Ordered by section. Tags: **[B]** the point decides a case outcome; **[M]** mate
 - *Where.* §6 step 8, §8.
 - *Proposed.* "`context_fraction` is a fraction of the host's context limit in the cost function's units, rounded
   down." In the case format, a `context` input.
-- *Cases.* None (not proposed for 0.1, section C).
+- *Cases.* `lore-budget-fraction-01` (after review), with the proposed `context` input and a reading: the fraction
+  of `context.tokens` in the cost function's units; 0.25 × 400 is exact, so rounding is not reached.
 
 **LS-60 [B]. The cost of an entry is undefined.**
 - *What.* Which text (content after substitution?), with or without joiners; `codepoints/4` has no rounding; the cost
@@ -961,24 +966,26 @@ cannot represent the field.
 | §6.6 | namespaces | none | not implemented |
 
 **Summary.** Of the 81 rows: 30 portable (several only under a reading, or for default values only), 2
-native:sillytavern, 34 neither, 15 not implemented. The two places where the mappers disagreed were about which code path to look at (§5.1 on the ST
-prompt path against the MORS preset path: both rows are listed) and how to name a behaviour the text leaves open
-(exempt cost, `max_recursion: 0` through the mapping).
+native:sillytavern, 34 neither, 15 not implemented. The two places where the mappers disagreed were about which code
+path to look at (§5.1 on the ST prompt path against the MORS preset path: both rows are listed) and how to name a
+behaviour the text leaves open (exempt cost, `max_recursion: 0` through the mapping).
 
 ### B.2 What the cases showed
 
 The cases confirm the table. Where a portable case runs through rp-core, every difference falls on a *neither* or
 *not implemented* row: tie order (5 cases), the book joiner, Pc and the missing no-space scripts, keys with spaces,
 `manual`, the roll and group streams, the missing §5.1 fallback on the engine path, the reporting of recursion stops,
-the 3-loop cap, the missing static checks, the regex stop stage, and timers in messages. One extra difference no
-mapper listed: rp-core always runs its recursion scan after the direct scan, so it reports `passes: 2` for Keyword
-cases, where the case says 1 (Keyword has no step 7).
+the 3-loop cap, the missing static checks, the regex stop stage, and timers in messages. The first runs also showed
+`passes: 2` on every Keyword case; that came from the adapter, which ignored the case's `profile`, not from the
+engine. After review the adapter maps `keyword` to a run without recursion (the engine already supports it), and
+those differences are gone (section G).
 
 ### B.3 Annex A (LS-86)
 
-LS-86 [m] is the whole of this subsection: two rows state no difference, two contradict the captures, one omits
-the order it is about, and known differences have no row. Evidence: the native snapshots (section D.3; captures of one fork build, 2026-10-26), a source reading of that build
-by one mapper, and the MORS converter. Rows by their topic, in Annex A order:
+LS-86 [m] is the whole of this subsection: two rows state no difference, two contradict the captures, one omits the
+order it is about, and known differences have no row. Evidence: the native snapshots (section D.3; captures of one
+fork build, 2026-10-26), a source reading of that build by one mapper, and the MORS converter. Rows by their topic,
+in Annex A order:
 
 | Row | Finding | Proposed (informative; describes the engine) |
 |---|---|---|
@@ -1017,9 +1024,10 @@ generations, full case folding, and the §3.1 and §4.2 handling. The two mapper
 | C. B for the Keyword profile only | about 650 lines, plus the folding table and about 250 test lines | still a new engine |
 | D. A case adapter only (case → engine inputs, verdicts → Trace decisions) | 250–350 lines | none; needed anyway for the native cases |
 
-rp-core built **D**, as test tooling: `src/mors/lore/case.ts` (428 lines), `test/mors-lore/cases.test.ts` and
+rp-core built **D**, as test tooling: `src/mors/lore/case.ts` (482 lines), `test/mors-lore/cases.test.ts` and
 `tools/lore-case-run.ts`. Pieces reusable if B is wanted later: SplitMix64 and the seed parser
-(`src/mors/preset/logic/rng.ts`; the Lore roll is `splitmix64(seed ⊕ h, 0)`, checked against the roll vectors),
+(`src/mors/preset/logic/rng.ts`; the Lore roll is `splitmix64(seed ⊕ h, 0)`, checked against every row of the roll
+vectors by `test/mors-lore/roll-vectors.test.ts`),
 about 15 lines of FNV-1a 64, the portability check (`src/mors/preset/regex/portable.ts`), the pattern translation
 (`src/mors/preset/logic/functions.ts`), the case comparator (`src/mors/preset/case.ts`) and the Trace mapping
 (`src/explain/map.ts`).
@@ -1052,10 +1060,13 @@ comparison rules are those of `mors.preset.case`.
 | `passes` (Trace `passes`) | Recursion limits are only observable through it. | LS-85, LS-96 |
 | `budget_used` (Trace `budget.used`) | The merged budget's use is the observable of step 8. | LS-85, LS-100 |
 | diagnostic items (`code`, `level`, `ref`, and per code `check`, `feature`, `slot` + `fallback`) | Lore defines no diagnostic shape. | LS-42, LS-85 |
+| `context` (`{tokens}`; absent = the case must not use `context_fraction`), after review | A `context_fraction` budget has nothing to be a fraction of without it. | LS-59, LS-80 |
+| `requires` on an expected decision (Trace capability names; an unclaimed one leaves `via` or `reason` out of the comparison), after review | T§1 makes some vias and reasons policy-optional and tests them only when claimed. | LS-111 |
 
 Not proposed (no case of the first set needs them; a case needing one is out of scope for 0.1): explicit requests
-for `manual` entries, a context size for `context_fraction`, the generation type and target, a list of features for
-partial engines beyond `profile`.
+for `manual` entries, the generation type and target, a list of features for partial engines beyond `profile`. After
+review the commit `105655c` also adds the `mors.lore.roll-cases` section (LS-109) and says that a duplicate ref
+compares every entry with that ref.
 
 ### C.2 Format items
 
@@ -1097,7 +1108,7 @@ observable" is to leave the key out, with a reading. *Proposed (FORMAT).* A sent
 key out for that reason, and that `readings` say where a slot text was split out of merged text.
 
 **LS-109 [m]. The roll table format is not described.** `tests/lore/roll-vectors.json` uses `mors.lore.roll-cases`,
-modelled on the Logic table; FORMAT does not describe it. *Proposed:* a short FORMAT section (rows `roll` with address
+modelled on the Logic table; FORMAT did not describe it (it does since `105655c`, marked proposed). *Proposed:* a short FORMAT section (rows `roll` with address
 and seed, expected `h`, `x`, `u`; rows `choice` with members in (rank, id) order and `winner`).
 
 **LS-110 [m]. The validator does not see lore fixtures.** MORS `tools/validate.py` (as on `main`) validates books only
@@ -1105,16 +1116,22 @@ under `tests/*/presets/` and resolves only `preset.path` in cases: it neither va
 resolves `books[].book.path`. The fixtures were checked with a separate jsonschema run (section D). *Proposed:* extend
 the validator to lore books and lore case paths.
 
-**Editorial.** `tests/FORMAT.md` on `tests-lore` still says "no fixtures yet" under `mors.lore.case`; that is stale
-after `d92c901`. It also carries the Preset 0.1 revision 3 wording from `main`, which rp-core does not implement yet.
+**LS-111 [m]. Policy-optional values in cases.** *What.* T§1 lets a producer never produce some reasons (`window`,
+`greeting`, `manual_not_requested`, `unsupported_condition`, …) and vias (`tag`, `regex`, `semantic`, `manual`), and
+says a suite tests only what the producer claims; nothing in a case said which expected values those were.
+*Proposed (FORMAT, done in `105655c`):* `requires` on an expected decision, compared against `producer.capabilities`.
+
+**Editorial.** `tests/FORMAT.md` on `tests-lore` said "no fixtures yet" under `mors.lore.case`, stale after
+`d92c901`; fixed in `105655c`. It also carries the Preset 0.1 revision 3 wording from `main`, which rp-core does not implement yet.
 
 ## D. The cases
 
 All fixtures are original material (a small harbour town and its mill, lighthouse and inn), CC0, in MORS
 `tests/lore/`. Inputs were designed first; expectations were then derived by hand from the text, twice and
-independently, and adjudicated item by item; rp-core was run only afterwards and changed no expectation. All 48
-books are valid against the Lore schema (jsonschema, Draft 2020-12); all 42 case files parse, every book path
-resolves and no book is unused.
+independently, and adjudicated item by item; rp-core was run only afterwards and changed no expectation. All 51
+books are valid against the Lore schema (jsonschema, Draft 2020-12); all 45 case files parse, every book path
+resolves and no book is unused. (The three cases added after review were designed and derived by hand in the same
+way, but by one deriver only; section G.)
 
 Two choices hold for the whole suite (`tests/lore/README.md`): `passes` counts the scan passes that ran, the last
 pass that woke nothing included (LS-96), and `budget_used` is listed only where the case has a merged budget
@@ -1124,20 +1141,22 @@ pass that woke nothing included (LS-96), and `budget_used` is listed only where 
 
 **rp-core result.** *known*: the case runs through rp-core's engine and differs; the differing pointers are listed in
 `KNOWN` with the reason (`test/mors-lore/cases.test.ts`), and each must still differ. *unsupported*: the engine lacks
-a feature the case needs; listed in `UNSUPPORTED`. No portable case passes as a whole.
+a feature the case needs; listed in `UNSUPPORTED`. *pass*: no difference; only `lore-scan-depth-01`, added after
+review.
 
 | Case | Profile | What it covers | Readings | rp-core |
 |---|---|---|---|---|
-| `lore-candidates-01` | keyword | step 3 routes: `always`; key hit and miss; disabled with the key present; no `activation`; `manual` not requested | LS-29, LS-35, LS-51 | known (3): no `manual` mode; `passes` 2 |
+| `lore-candidates-01` | keyword | step 3 routes: `always`; key hit and miss; disabled with the key present; no `activation`; `manual` not requested | LS-29, LS-35, LS-51 | known (1): no `manual` mode (the stage; the reason is gated by `requires`) |
+| `lore-scan-depth-01` | keyword | step 1: depth `"all"`, 0 and 1 against the default 2 (after review) | none | pass |
 | `lore-scan-01` | keyword | step 1: book depth, per-entry depth, the speaker name through the prefix, `include_names: false`, an extra `character` source | LS-22, LS-23, LS-24, LS-25, LS-51 | unsupported: extra sources, `include_names` per entry |
-| `lore-secondary-01` | keyword | the four logics, a pass and a fail each; an `always` entry exempt | LS-27, LS-28 | known (3): reverse tie order; `passes` 2 |
+| `lore-secondary-01` | keyword | the four logics, a pass and a fail each; an `always` entry exempt | LS-27, LS-28 | known (2): reverse tie order |
 | `lore-window-01` | keyword | `window` bounds inclusive at the message count | LS-22, LS-33, LS-34 | unsupported: `max_messages` |
 | `lore-greetings-01` | keyword | `greetings` with greeting 1 selected | LS-32, LS-33 | unsupported: `greetings` |
 | `lore-filter-order-01` | extended | step 4 order: an entry failing several filters is reported at the first | LS-15, LS-22, LS-33, LS-34, LS-64 | unsupported: `greetings`, `max_messages` |
 | `lore-prefix-01` | keyword | `prefix`, per-key `whole_words` and `case_sensitive` | LS-99 (item reading) | unsupported: prefix keys |
-| `lore-boundary-latin-01` | keyword | neighbours: letter, `_`, U+FF3F (Pc), `-`, digit, U+0332 (Mn), a two-word key followed by `s` | none (LS-87) | known (9): U+FF3F does not block; a key with a space matches as a substring; `passes` 2 |
+| `lore-boundary-latin-01` | keyword | neighbours: letter, `_`, U+FF3F (Pc), `-`, digit, U+0332 (Mn), a two-word key followed by `s` | none (LS-87) | known (8): U+FF3F does not block; a key with a space matches as a substring |
 | `lore-boundary-cyrillic-01` | keyword | `мост`/`мостовой`, comma, folding, `case_sensitive`, `мир`/`мирный`, NFC of `е` + U+0308, a prefix key | LS-36 | unsupported: prefix keys |
-| `lore-boundary-cjk-01` | keyword | Han keys between Hiragana and after a space; a Latin key between Han; a Latin key before Lao | LS-37 | known (6): Lao blocks (an rp-core gap); `passes` 2 |
+| `lore-boundary-cjk-01` | keyword | Han keys between Hiragana and after a space; a Latin key between Han; a Latin key before Lao | LS-37 | known (5): Lao blocks (an rp-core gap) |
 | `lore-probability-01` | extended | roll before groups with addressed rolls; p 0, p 1, p 0.5; an entry removed at step 4 never rolls (seed 215) | LS-1, LS-5, LS-7, LS-15 | known (11): rp-core's own roll stream |
 | `lore-group-weight-01` | extended | weighted choice across two books sharing a namespace, (rank, id) order; a same-named local group kept apart (seed 221) | LS-1, LS-2, LS-5, LS-15, LS-68, LS-101 | known (9): group stream; tie order by rank |
 | `lore-group-order-01` | extended | `select: order` | LS-1, LS-2, LS-10, LS-15 | unsupported: `select: order` |
@@ -1150,42 +1169,47 @@ a feature the case needs; listed in `UNSUPPORTED`. No portable case passes as a 
 | `lore-recursion-unlimited-01` | extended | a five-pass chain; `can_trigger: false` feeds nothing; `triggerable_by_lore: false` not woken | LS-1, LS-33, LS-96 | known (10): 3-loop cap (G-5); tie order |
 | `lore-budget-book-01` | keyword | per-book tokens and `max_entries`, skip and continue; id tie-break | LS-61, LS-68 | unsupported: per-book budgets |
 | `lore-budget-merged-01` | keyword | per-book then merged budget; sort always, priority, order | LS-57, LS-61, LS-68 | unsupported: per-book budgets, priority, `max_entries` |
+| `lore-budget-fraction-01` | keyword | a per-book `context_fraction` budget with the proposed `context` input (after review) | LS-59, LS-61 | unsupported: per-book budgets |
+| `lore-names-01` | keyword | name substitution before `codepoints/4` costs and in the slot text, near a merged budget line (after review) | LS-61 | known (11): budget order and overflow (Annex A); the substituted costs agree |
 | `lore-budget-exempt-01` | keyword | an exempt entry admitted and not counted in `max_entries` | LS-56, LS-61 | unsupported: priority, `max_entries` |
 | `lore-budget-exempt-02` | keyword | **held on LS-56**: an exempt cost decides whether another entry fits | LS-56 | unsupported: priority |
-| `lore-timers-swipe-01` | extended | sticky, cooldown and an expired cooldown from the history of the kept swipe | LS-1, LS-33, LS-96 | known (9): timers in messages; rp-core's own roll |
+| `lore-timers-swipe-01` | extended | sticky, cooldown and an expired cooldown from the history of the kept swipe; the sticky entry is delivered only if steps 4 and 5 are skipped | LS-1, LS-33, LS-96 | known (9): timers in messages; rp-core's own roll |
 | `lore-timers-swipe-02` | extended | the same chat, the other swipe on the path: the entry rolls (seed 3) | LS-1, LS-33, LS-96 | known (5): rp-core's own roll |
-| `lore-bindings-01` | keyword | equal ids in two books; rank tie-break; the joiner of the later entry's book | LS-68 | known (2): the book joiner ignored; `passes` 2 |
+| `lore-bindings-01` | keyword | equal ids in two books; rank tie-break; the joiner of the later entry's book | LS-68 | known (1): the book joiner ignored |
 | `lore-namespace-01` | extended | a tag crossing books in a shared namespace; the same tag name outside it not woken | LS-1, LS-33, LS-68, LS-96 | unsupported: tags |
 | `lore-outlet-01` | extended | `placed`: an unplaced outlet dropped; an unplaced `before_examples` falls back (appended); a placed outlet; a depth entry | LS-1, LS-71, LS-96, LS-97 | known (5): no §5.1 fallback, no diagnostics on the engine path |
 | `lore-retrieval-01` | keyword | evidence: a retrieval entry becomes a candidate; another removed by `window`; a non-retrieval entry in the evidence stays out | LS-33, LS-34, LS-76, LS-103 | unsupported: retrieval |
 | `lore-unsupported-01` | keyword | §4.2: `probability`, `group` and a tag trigger suppressed; `emits` not followed; `prompt_top` falls back | LS-1, LS-42, LS-52, LS-54, LS-97 | unsupported: tags |
 | `lore-static-duplicate-01` | keyword | `duplicate_id` | LS-42, LS-43, LS-44, LS-47, LS-83 | unsupported: duplicate ids |
-| `lore-static-unknown-parent-01` | keyword | `unknown_parent` | LS-35, LS-42, LS-43, LS-47 | known (6): no check; `passes` 2 |
-| `lore-static-parent-cycle-01` | keyword | `parent_cycle` (a 2-cycle) | LS-35, LS-42, LS-43, LS-44, LS-47 | known (9): no check; `passes` 2 |
+| `lore-static-unknown-parent-01` | keyword | `unknown_parent` | LS-35, LS-42, LS-43, LS-47 | known (5): no check |
+| `lore-static-parent-cycle-01` | keyword | `parent_cycle` (a 2-cycle) | LS-35, LS-42, LS-43, LS-44, LS-47 | known (8): no check |
 | `lore-static-regex-01` | extended | `regex_pattern`: lookbehind, an unbalanced group, a backreference; an allowed pattern | LS-1, LS-31, LS-42, LS-43, LS-47, LS-96 | known (3): stops at match/`regex_error`, not eligibility |
 | `lore-static-zero-weights-01` | extended | `zero_weights` | LS-1, LS-42, LS-43, LS-45, LS-47, LS-96 | known (7): no check; the group resolves anyway |
 | `lore-static-window-01` | keyword | `window_range` | LS-42, LS-43, LS-47 | unsupported: `max_messages` |
 
 Every bullet of the brief's case list has at least one case. Not covered (not in the brief's list): `manual`
-requests, `context_fraction`, Author's Note slots, append slots, name substitution and `budget_units` (no valid book
-can carry it, LS-89).
+requests, Author's Note slots (the outcome rests on LS-70 and LS-92), append slots and `budget_units` (no valid book
+can carry it, LS-89). `context_fraction`, name substitution and scan depths `"all"` / 0 got cases after review.
 
-**Totals.** 16 cases run with 99 field-level KNOWN pointers (41 from the first adjudication group, 58 from the
-second) in 25 groups; 21 cases are unsupported. Each KNOWN group gives its reason: an ST-mode difference with its
-Annex A row or the note that there is none, or a portable feature rp-core lacks. (One reason string, on
-`lore-bindings-01`, says "Annex A `joiner` row"; the row is in the §7 mapping table, not in Annex A.)
+**Totals.** 18 cases run: 17 with 102 field-level KNOWN pointers in 19 groups, and `lore-scan-depth-01` with no
+difference; 22 cases are unsupported. (At `0241b7e`: 16 cases, 99 pointers in 25 groups, 21 unsupported; section G
+says what changed.) Each KNOWN group gives its reason: an ST-mode difference with its Annex A row or the note that
+there is none, or a portable feature rp-core lacks.
 
 ### D.2 Roll vectors
 
-`tests/lore/roll-vectors.json` (`mors.lore.roll-cases`): 12 rows, 10 raw rolls (`h`, `x`, `u`) and 2 weighted choices
+`tests/lore/roll-vectors.json` (`mors.lore.roll-cases`): 16 rows, 14 raw rolls (`h`, `x`, `u`) and 2 weighted choices
 (`u`, `winner`). Two derivers' scripts gave identical values; a third, independent script reproduced every value and
-self-checked FNV-1a 64 against the standard vectors and SplitMix64 against the six rng rows of the Logic table. `u`
+self-checked FNV-1a 64 against the standard vectors and SplitMix64 against the six rng rows of the Logic table. The
+four rows added after review were computed by a fresh script and checked by the reviewer's script, and
+`test/mors-lore/roll-vectors.test.ts` now recomputes every row in TypeScript. `u`
 is written at full double precision; the case files use the 10-decimal Trace truncation.
 
 - Free of readings (4): `prob.seed0`, `prob.seed-max.cyrillic` (a multi-byte id, seed 2^64 − 1), `prob.han.pass12`
   (a two-digit pass), `choice.integer-weights` (winner `hold/deckhand`).
-- LS-1 rows (6): the ferry at pass 0 and 1 (seed 3, the timers cases), the lamplighter and the ferryman at pass 0
-  (seed 215, the probability case), the `brindle`/`lookout` roll and choice (seed 221, winner `light/keeper`; the
+- LS-1 rows (10): the ferry and the bell at pass 0 and 1 (seed 3, the timers cases; the bell's roll is never drawn,
+  the rows show that it would fail p 0.3), the lamplighter and the ferryman at pass 0 and the harbourmaster at pass 0
+  and 1 (seed 215, the probability case; the harbourmaster pair is the LS-1 flip), the `brindle`/`lookout` roll and choice (seed 221, winner `light/keeper`; the
   choice also carries LS-68).
 - LS-2 rows (2): the inn's local group `lookout` with the namespace part `""` (literal) and `"b:inn"` (proposed).
 
@@ -1350,6 +1374,7 @@ Preset 0.1 revision 3). Nothing is pushed and the pull request is not opened yet
 | `560d61b` | Tests: Preset §6.3 cases for the 01fa16b lore slots (the wharf files and the preset lines of `tests/README.md`) |
 | `d92c901` | Tests: first Lore 0.1 cases, books and roll vectors (37 cases, 43 books, `roll-vectors.json`, `tests/lore/README.md`, the Lore section of `tests/README.md`) |
 | `3ebdf89` | Tests: native SillyTavern lore snapshots from rp-core's captures (`tests/lore/native/**`, 11 files) |
+| `105655c` | Tests: review fixes for the Lore 0.1 cases (section G) |
 
 The link from `tests/lore/README.md` to the native README resolves only once `3ebdf89` is applied with `d92c901`.
 
@@ -1360,10 +1385,11 @@ The link from `tests/lore/README.md` to the native README resolves only once `3e
 | `1565a72` | the Preset §6.3 follow-up; vendoring by `path@commit`; the Lore spec and schema vendored from `01fa16b` |
 | `c76721a` | the case adapter (`src/mors/lore/case.ts`), `test/mors-lore/cases.test.ts`, `tools/lore-case-run.ts` |
 | `0241b7e` | vendor MORS `tests-lore` (Lore cases, native snapshots, §6.3 cases); the KNOWN and UNSUPPORTED lists |
-| this commit | these notes and the docs |
+| `e56966e` | these notes and the docs |
+| this commit | review fixes (section G) |
 
 **Vendoring.** `test/fixtures/mors/` mirrors MORS paths; `VENDOR.md` records each file's source commit and sha256.
-132 files: 98 from `3ebdf89` (`tests/lore/**`, `tests/FORMAT.md`, `tests/README.md` and the three wharf files), 31
+138 files: 104 from `105655c` (`tests/lore/**`, `tests/FORMAT.md`, `tests/README.md` and the three wharf files), 31
 from `ac777de` (the other `tests/preset` files, the Preset schema, Lantern, the licences) and 3 from `01fa16b` (the
 Preset spec, the Lore spec, the Lore schema). `tools/vendor-mors.ts` lists `tests/lore/` and takes `--at
 <path>@<sha>` for a listed path or any file or directory under one, the most specific winning.
@@ -1371,4 +1397,54 @@ Preset spec, the Lore spec, the Lore schema). `tools/vendor-mors.ts` lists `test
 
 **Running the cases.** `bun tools/lore-case-run.ts <case.json | directory>...` prints rp-core's result per case in the
 expectation shape, or why it is unsupported or skipped, with the differences. `TMPDIR=$HOME/.cache bun test
-test/mors-lore test/mors-preset` runs them all with the preset suite (1424 tests at `0241b7e`).
+test/mors-lore test/mors-preset` runs them all with the preset suite (1424 tests at `0241b7e`, 1451 after review).
+
+## G. After review
+
+Three reviews read the work after `e56966e`: one re-derived every portable expectation and roll by hand and by
+script, one read the rp-core code, one checked these notes, the counts and the privacy rules. None found a high
+severity problem or an expectation that the Lore text contradicts. What changed:
+
+**MORS `105655c`** ("Tests: review fixes for the Lore 0.1 cases", re-vendored here):
+
+- `requires` (proposed, LS-111) on every expected decision whose `via` or `reason` is policy-optional in T§1
+  (`lore-tags-01`, `-namespace-01`, `-static-regex-01`, `-retrieval-01`, `-window-01`, `-greetings-01`,
+  `-candidates-01`, `-filter-order-01`, `-unsupported-01`).
+- `lore-probability-01`: the p 1 and p 0 entries now say `roll: null`, with `u: null` rows, as T§2 decides (LS-7).
+- `lore-timers-swipe-01/02`: `bell` gets p 0.3 and a secondary key that is not in the current buffer, so its delivery
+  in -01 checks that a sticky entry skips both step 4 and step 5 (before, a roll for it would have passed anyway).
+  -02 is unchanged: `bell` is not a candidate there. A secondary key was used rather than `window.max_messages` so
+  that -02's stop stays decided by step 3 alone and both cases keep running through rp-core.
+- Three new cases: `lore-names-01` (the proposed `names`), `lore-scan-depth-01`, `lore-budget-fraction-01` (with
+  the proposed `context`, LS-59). No portable case sets `author_note: false`: its outcome rests on LS-70 and LS-92;
+  the adapter's handling has an inline test.
+- `tests/FORMAT.md`: `requires`, `context`, the duplicate-ref rule (every entry with the ref is compared, as
+  `lore-static-duplicate-01` needs), the `mors.lore.roll-cases` section (LS-109), and "fixtures in `lore/`".
+- `matched_keys` readings in both boundary cases; four roll rows (the bell's would-be roll, the harbourmaster pair
+  cited under LS-1); `tests/lore/README.md` now says why no case covers `budget_units` (LS-89); the native README's
+  budget line names `st-wi-budget-01`'s 250.
+
+**rp-core** (this commit):
+
+- `src/mors/lore/case.ts`: regex patterns escape every unescaped `/` (a `//` was missed and the key silently became
+  literal text); profile `keyword` runs without recursion, which removes the seven `passes` KNOWN entries; only
+  `author_note` decides the Author's Note slots; a text the adapter cannot split into entry texts is an error, not a
+  guess; two entries with the same text and different costs make the case unsupported; probabilities map without
+  float noise; a book needs `path` or `inline`; the comparator skips `requires`-gated fields that rp-core's producer
+  does not claim (`TRACE_CAPABILITIES`) and compares every entry with a duplicate ref; `findLoreCaseFiles` replaces
+  two copies of a walk helper.
+- `src/mors/preset/assemble.ts`: an append slot whose text is blank after trimming appends nothing (it used to add
+  `"\n\n"`), as empty Author's Note parts are left out (P63-2); the exported `AuthorNoteSlot` type is used.
+- `test/mors-lore/cases.test.ts`: `UNSUPPORTED` lists feature names that must appear in the adapter's reasons;
+  `NATIVE_ST_POLICY` is imported; the `lore-bindings-01` reason names the §7 mapping row; inline tests for each
+  adapter fix. `test/mors-lore/roll-vectors.test.ts` recomputes every roll row.
+- These notes: the counts, the LS-1 example (now a pair a reader can check), the Annex A wording, LS-7, LS-59, LS-89,
+  LS-109, LS-111, B.2, B.4, C, D and F.
+
+**Not changed, with the reason:**
+
+- The order of the MORS commits. `d92c901` alone links the native README that only `3ebdf89` adds, and `1bd11bf`
+  has no Co-Authored-By line. Fixing either rewrites commits that rp-core's vendoring and these notes cite; the
+  branch tip is consistent, and the lead may squash when opening the pull request.
+- The personal name in the header of `docs/ARCHITECTURE.md` predates this branch, which only changed the revision
+  number on that line.

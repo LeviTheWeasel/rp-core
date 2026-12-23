@@ -1,0 +1,108 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-names-01",
+  "description": "Name substitution (Lore D2) before `codepoints/4` costs and in the slot text, with `names` {char: Maren, user: Tobin}. Three entries match in the buffer (m2, m3); `debt` names {{user}} and `ferry` names {{char}}, `rope` names nobody. Merged budget 27, walked by order: after substitution `debt` costs 12 and `ferry` 14, leaving 1, so `rope` (13) is cut. Costed as written (`{{user}}` and `{{char}}` are 8 code points against 5), `debt` costs 13 and `ferry` 15, which no longer fits, and `rope` would be admitted instead. No cost equals the room left (LS-61 sidestepped). Open points touched: none known. Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "town",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/names.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The chandlery opens at six."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I need rope, and a way across the water."
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Two coins buys you rope, nothing more."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And how do I cross without the ferry?"
+    }
+  ],
+  "greeting": 0,
+  "cost": {
+    "kind": "codepoints/4"
+  },
+  "budget": {
+    "tokens": 27
+  },
+  "names": {
+    "char": "Maren",
+    "user": "Tobin"
+  },
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "town/debt",
+        "town/ferry"
+      ]
+    },
+    "texts": {
+      "after_character": "Tobin still owes the chandler two silver coins.\nWhen the ferryman is ill, Maren rows the ferry across."
+    },
+    "decisions": [
+      {
+        "entry": "town/debt",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "coins"
+        ],
+        "cost": {
+          "units": 12
+        }
+      },
+      {
+        "entry": "town/ferry",
+        "result": "delivered",
+        "via": "key",
+        "matched_keys": [
+          "ferry"
+        ],
+        "cost": {
+          "units": 14
+        }
+      },
+      {
+        "entry": "town/rope",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "key",
+        "cost": {
+          "units": 13,
+          "left": 1
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 26,
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/passes": "Keyword runs §6 'without the Extended steps', so step 7 never runs and only the direct scan counts (Trace `passes` 1 = direct scan only)",
+    "/expect/decisions": "FORMAT `codepoints/4`: an entry costs the code points of its content after name substitution, divided by 4 and rounded up: debt 47 code points, ferry 54, rope 51"
+  }
+}

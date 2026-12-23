@@ -36,7 +36,8 @@ not pre-compensate for the engine: whole words stay on where the file has them o
 ## Cases
 
 All cases: one `global` binding `world` (rank 3), the four-message chat (greeting at index 0), profile `extended`,
-budget 949 tokens (25 % of 4095 − 300), `codepoints/4` costs where no budget line is near. Refs are `world/<uid>`.
+budget 949 tokens (25 % of 4095 − 300; `st-wi-budget-01`: 250), `codepoints/4` costs where no budget line is near.
+Refs are `world/<uid>`.
 
 | Case | Golden | What it pins | Annex A rows pinned |
 |---|---|---|---|

@@ -16,14 +16,22 @@
 //   unsupported, so drift is noticed.
 
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compareLoreCase, runLoreCase, runLoreCaseFile, type LoreActual, type LoreCaseDocument } from '../../src/mors/lore/case.ts';
+import {
+  NATIVE_ST_POLICY,
+  compareLoreCase,
+  findLoreCaseFiles,
+  readLoreCase,
+  runLoreCase,
+  runLoreCaseFile,
+  type LoreActual,
+  type LoreCaseDocument,
+} from '../../src/mors/lore/case.ts';
 
 const DIR = join(import.meta.dir, '..', 'fixtures', 'mors', 'tests', 'lore');
-const walk = (p: string): string[] =>
-  statSync(p).isDirectory() ? readdirSync(p).sort().flatMap((n) => walk(join(p, n))) : p.endsWith('.case.json') ? [p] : [];
-const FILES = walk(DIR);
+const FILES = findLoreCaseFiles(DIR);
 
 type Known = { id: string; pointer: string; why: string };
 
@@ -35,56 +43,51 @@ const KNOWN: Known[] = [
   ...known('st-wi-keys-01', ['/expect/by_slot/before_character', '/expect/texts/before_character', '/expect/decisions/4'],
     'G-4 (D-46): the captured engine fires `мир` inside `мирный` (ASCII word boundary, Annex A); rp-core treats Cyrillic letters as word characters, so world/5 stops at match'),
   // portable cases
-  ...known('lore-bindings-01', ['/expect/texts/after_character'], 'ST-mode difference: every slot is joined with "\\n" and the book `joiner` is ignored (Lore §5: the joiner of the later entry\'s book; Annex A `joiner` row)'),
-  ...known('lore-bindings-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
+  ...known('lore-bindings-01', ['/expect/texts/after_character'], 'ST-mode difference: every slot is joined with "\\n" and the book `joiner` is ignored (Lore §5: the joiner of the later entry\'s book; §7 mapping row `joiner`; no Annex A row)'),
   ...known('lore-boundary-cjk-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/4/result', '/expect/decisions/4/via', '/expect/decisions/4/matched_keys'], 'rp-core gap (neither portable nor ST): its no-space scripts are Han, Hiragana, Katakana and Thai, not Lao, Khmer or Myanmar (§6.1), so the Lao letter blocks the ferry key'),
-  ...known('lore-boundary-cjk-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
   ...known('lore-boundary-latin-01', ['/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason'], 'ST-mode difference: the word boundary is ASCII-like, so U+FF3F (Pc) does not block the sluice key (Annex A "Word boundaries")'),
   ...known('lore-boundary-latin-01', ['/expect/decisions/6/result', '/expect/decisions/6/stage', '/expect/decisions/6/reason'], 'ST-mode difference: a key containing a space matches as a substring even with whole words on (no Annex A row)'),
   ...known('lore-boundary-latin-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'follows from decisions 2 and 6 (sluice, salt-store)'),
-  ...known('lore-boundary-latin-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
-  ...known('lore-candidates-01', ['/expect/decisions/5/stage', '/expect/decisions/5/reason'], 'no `manual` mode: the adapter keeps the cook entry out and it is reported as match/no_key_match (case: manual_not_requested, LS-29/LS-33)'),
-  ...known('lore-candidates-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
+  ...known('lore-candidates-01', ['/expect/decisions/5/stage'], 'no `manual` mode: the adapter keeps the cook entry out and it is reported at match (case: eligibility; its reason manual_not_requested is policy-optional and rp-core does not claim it, so `requires` leaves the reason out; LS-29/LS-33)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
+  ...known('lore-names-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/cost', '/expect/decisions/1/result', '/expect/decisions/1/cost', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/cost', '/expect/budget_used'], 'ST-mode difference: the budget walk takes the highest `order` first and stops at the first entry that does not fit (Annex A "Budget order", "Budget overflow"): rope (13) is admitted, ferry (14) does not fit the 13 left, debt is never tried. The substituted costs (12, 14, 13) agree with the case'),
   ...known('lore-outlet-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/3/result', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §5.1 fallback (an unplaced ordinary slot stops its entries at placement, unbound_slot) and no lore.unbound_anchor diagnostics; Annex A has no row'),
   ...known('lore-probability-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/0/reason', '/expect/decisions/0/roll', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u', '/expect/rolls/1/u'], 'not implemented: the probability roll is the next value of rp-core\'s `lore.prob` stream, not the §6.7 addressed roll, so the rolls and everything decided by them differ'),
   ...known('lore-recursion-0-01', ['/expect/decisions/1/reason', '/expect/decisions/1/pass'], 'ST-mode reporting: with recursion off the lore buffer is never scanned, so the entry stops at match/no_key_match at pass 0 (case: recursion_limit at the pass that would have run, LS-33)'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'ST-mode difference: the engine stops after 3 recursion loops (deviation G-5; Annex A covers only max_recursion 0), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in activation order, not by id'),
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries of one book come out in reverse book order (§5: order, rank, id); Annex A "Ties in insertion" says book order'),
-  ...known('lore-secondary-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
   ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/result', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §3.1 parent_cycle check, so the invalid entries activate and no lore.invalid is reported'),
-  ...known('lore-static-parent-cycle-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
   ...known('lore-static-regex-01', ['/expect/decisions/0/stage', '/expect/decisions/1/stage', '/expect/decisions/2/stage'], 'ST-mode reporting: an entry whose regex key does not compile stops at match/regex_error instead of being skipped at eligibility as invalid (§3.1, LS-47); the diagnostics agree'),
   ...known('lore-static-unknown-parent-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/diagnostics/0'], 'not implemented: no §3.1 unknown_parent check, so the entry activates and no lore.invalid is reported'),
-  ...known('lore-static-unknown-parent-01', ['/expect/passes'], 'no Keyword profile: the engine always runs its recursion scan after the direct scan and reports 2 passes (case: Keyword has no step 7, passes 1)'),
   ...known('lore-static-zero-weights-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/1/stage', '/expect/diagnostics/0', '/expect/diagnostics/1'], 'not implemented: no §3.1 zero_weights check; the engine resolves the group anyway (bosun wins, deckhand loses)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/1/pass', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4, LS-65; no Annex A row), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
   ...known('lore-timers-swipe-02', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u'], 'not implemented: §6.7 addressed rolls; the engine\'s own RNG gives ferry u 0.5009681005, which drops it'),
 ];
 
-/** Portable cases rp-core's engine cannot represent, with the feature it lacks (the adapter's reasons say which entries). */
-const UNSUPPORTED: Record<string, string> = {
-  'lore-boundary-cyrillic-01': 'prefix keys (§6.1)',
-  'lore-budget-book-01': 'per-book budgets (§6 step 8)',
-  'lore-budget-exempt-01': 'priority, max_entries',
-  'lore-budget-exempt-02': 'priority',
-  'lore-budget-merged-01': 'per-book budgets, priority, max_entries',
-  'lore-filter-order-01': 'greetings, window.max_messages',
-  'lore-greetings-01': 'greetings',
-  'lore-group-multi-01': 'group select order',
-  'lore-group-order-01': 'group select order',
-  'lore-group-score-01': 'group select score',
-  'lore-namespace-01': 'tag triggers, emits',
-  'lore-prefix-01': 'prefix keys (§6.1)',
-  'lore-recursion-0-tags-01': 'tag triggers, emits',
-  'lore-recursion-2-01': 'max_recursion 2 (the engine has 0 or 3 loops)',
-  'lore-retrieval-01': 'retrieval evidence (§6.3)',
-  'lore-scan-01': 'extra scan sources, include_names per entry',
-  'lore-static-duplicate-01': 'duplicate ids (one key per entry in the engine)',
-  'lore-static-window-01': 'window.max_messages',
-  'lore-tags-01': 'tag triggers, emits, max_recursion 2',
-  'lore-unsupported-01': 'tag triggers, emits',
-  'lore-window-01': 'window.max_messages',
+/** Portable cases rp-core's engine cannot represent: the features it lacks, each a part of the adapter's reasons. */
+const UNSUPPORTED: Record<string, string[]> = {
+  'lore-boundary-cyrillic-01': ['prefix keys (Lore §6.1)'],
+  'lore-budget-book-01': ['per-book budget (Lore §6 step 8)'],
+  'lore-budget-exempt-01': ['priority with a budget', 'budget.max_entries'],
+  'lore-budget-exempt-02': ['priority with a budget'],
+  'lore-budget-fraction-01': ['per-book budget (Lore §6 step 8)'],
+  'lore-budget-merged-01': ['per-book budget (Lore §6 step 8)', 'priority with a budget', 'budget.max_entries'],
+  'lore-filter-order-01': ['greetings', 'window.max_messages'],
+  'lore-greetings-01': ['greetings'],
+  'lore-group-multi-01': ['group select "order"'],
+  'lore-group-order-01': ['group select "order"'],
+  'lore-group-score-01': ['group select "score"'],
+  'lore-namespace-01': ['tag triggers', 'emits (tag chaining)'],
+  'lore-prefix-01': ['prefix keys (Lore §6.1)'],
+  'lore-recursion-0-tags-01': ['tag triggers', 'emits (tag chaining)'],
+  'lore-recursion-2-01': ['max_recursion other than 0, 3 or "unlimited"'],
+  'lore-retrieval-01': ['retrieval evidence (Lore §6.3)'],
+  'lore-scan-01': ['scan sources other than chat and lore', 'include_names differs between entries'],
+  'lore-static-duplicate-01': ['duplicate entry ids (Lore §3.1)'],
+  'lore-static-window-01': ['window.max_messages'],
+  'lore-tags-01': ['tag triggers', 'emits (tag chaining)', 'max_recursion other than 0, 3 or "unlimited"'],
+  'lore-unsupported-01': ['tag triggers', 'emits (tag chaining)'],
+  'lore-window-01': ['window.max_messages'],
 };
 
 const covers = (k: Known, path: string): boolean => path === k.pointer || path.startsWith(`${k.pointer}/`);
@@ -100,10 +103,12 @@ describe('MORS lore cases', () => {
     ids.add(id);
     test(`${id}`, () => {
       expect(r.errors).toEqual([]);
-      const native = (r.doc!.policy ?? 'portable').startsWith('native:sillytavern@');
+      const native = NATIVE_ST_POLICY.test(r.doc!.policy ?? 'portable');
       if (r.run!.status === 'unsupported') {
         expect(native ? 'native case unsupported' : UNSUPPORTED[id] ? 'listed' : `unlisted: ${r.run!.reasons.join('; ')}`).toBe('listed');
-        expect(r.run!.reasons.length).toBeGreaterThan(0);
+        // Each feature the list names must still be among the adapter's reasons, so the stated cause cannot drift.
+        const reasons = r.run!.reasons.join('; ');
+        expect(UNSUPPORTED[id]!.filter((f) => !reasons.includes(f))).toEqual([]);
         return;
       }
       expect(r.run!.status).toBe('ran');
@@ -201,5 +206,72 @@ describe('lore case adapter', () => {
     expect(ok).toEqual([]);
     const bad = compareLoreCase({ decisions: [{ entry: 'town/mill', result: 'stopped' }, { entry: 'town/none' }], by_slot: { 'named:x': ['town/mill'] } }, a);
     expect(bad.map((d) => d.path)).toEqual(['/expect/by_slot/named:x', '/expect/decisions/0/result', '/expect/decisions/1']);
+  });
+
+  test('regex patterns keep their slashes: `://` and a literal backslash before a slash', () => {
+    const regex = (id: string, pattern: string): Record<string, unknown> => ({
+      id,
+      content: `${id} text.`,
+      activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern }] },
+    });
+    const doc = caseOf([regex('link', 'https?://x'), regex('path', 'a\\\\/b')], {
+      chat: [
+        { id: 'm0', name: 'Mara', role: 'assistant', text: 'See http://x for the tides.' },
+        { id: 'm1', name: 'Pell', role: 'user', text: 'The sign says a\\/b.' },
+      ],
+    });
+    const a = ran(doc);
+    expect(a.diagnostics).toEqual([]);
+    const d = Object.fromEntries(a.decisions.map((x) => [x.entry, x]));
+    expect(d['town/link']).toMatchObject({ result: 'delivered', via: 'regex' });
+    expect(d['town/path']).toMatchObject({ result: 'delivered', via: 'regex' });
+  });
+
+  test('profile keyword runs no recursion pass, whatever the book says', () => {
+    const doc = caseOf([entry('mill', ['mill'], { content: 'The bell rings.' }), entry('tower', ['rings'])], { profile: 'keyword' });
+    const a = ran(doc);
+    expect(a.passes).toBe(1);
+    expect(a.decisions.find((x) => x.entry === 'town/tower')).toMatchObject({ result: 'stopped', stage: 'match', reason: 'no_key_match' });
+    expect(ran({ ...doc, profile: 'extended' }).decisions.find((x) => x.entry === 'town/tower')).toMatchObject({ result: 'delivered', via: 'recursion' });
+  });
+
+  test('author_note alone decides the Author\'s Note slots; placed.slots names ordinary slots', () => {
+    const note = entry('bell', ['bell'], { placement: { slot: 'author_note_top' } });
+    const placed = { placed: { slots: ['after_character'] } };
+    const on = ran(caseOf([entry('mill', ['mill']), note], placed));
+    expect(on.by_slot).toEqual({ after_character: ['town/mill'], author_note_top: ['town/bell'] });
+    const off = ran(caseOf([entry('mill', ['mill']), note], { ...placed, author_note: false }));
+    expect(off.by_slot).toEqual({ after_character: ['town/mill'] });
+    expect(off.decisions.find((x) => x.entry === 'town/bell')).toMatchObject({ result: 'stopped', stage: 'placement', reason: 'dropped' });
+  });
+
+  test('probability maps to the engine\'s 0-100 without float noise', () => {
+    const a = ran(caseOf([entry('mill', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], probability: 0.29 } })], { seed: '7' }));
+    expect((a.decisions[0]!.roll as { needed: number }).needed).toBe(0.29);
+  });
+
+  test('two entries with the same text and different fixed costs make the case unsupported', () => {
+    const doc = caseOf([entry('mill', ['mill'], { content: 'Same.' }), entry('bell', ['bell'], { content: 'Same.' })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 5, 'town/bell': 9 } },
+      budget: { tokens: 100 },
+    });
+    expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['two entries with the same text and different costs: town/bell'] });
+  });
+
+  test('requires: a decision field gated by an unclaimed capability is not compared; duplicate refs compare every entry', () => {
+    const a = ran(caseOf([entry('mill', ['mill'])]));
+    const gated = { decisions: [{ entry: 'town/mill', result: 'delivered', via: 'tag', requires: ['via.tag'] }] };
+    expect(compareLoreCase(gated, a)).toEqual([]);
+    expect(compareLoreCase(gated, a, ['via.tag']).map((d) => d.path)).toEqual(['/expect/decisions/0/via']);
+    const twice: LoreActual = { ...a, decisions: [{ entry: 'town/x', result: 'delivered' }, { entry: 'town/x', result: 'stopped' }] };
+    expect(compareLoreCase({ decisions: [{ entry: 'town/x', result: 'delivered' }] }, twice).map((d) => d.path)).toEqual(['/expect/decisions/0/result']);
+  });
+
+  test('a book needs a path or an inline book', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lore-case-'));
+    const file = join(dir, 'x.case.json');
+    writeFileSync(file, JSON.stringify({ ...caseOf([]), books: [{ binding: 'town', kind: 'global', rank: 3, book: {} }] }));
+    expect(readLoreCase(file).errors).toEqual(['/books/0/book needs a "path" (string) or an "inline" book']);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

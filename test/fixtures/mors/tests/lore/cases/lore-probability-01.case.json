@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-probability-01",
-  "description": "Step 5 before step 6 with addressed rolls (§6.7). All five entries are candidates in the direct scan except `harbourmaster`, whose secondary filter fails (its roll must never be drawn). `lamplighter` (p 0.5, weight 100) and `bellringer` (p 1, weight 1) share the group `night-watch` of a namespaced book: the roll comes before the group, so a member that fails its roll cannot win. `ferryman` has p 0.5 and no group; `drowned-choir` has p 0. Seed 215 was chosen so that the outcome of every roll that matters is the same whether the direct scan is pass 0 or pass 1; the `u` values themselves differ, so expected `rolls` and `roll.value` need a reading. Open points touched: LS-1 (pass base and text form, affects roll values only), LS-5 (whether a group with one survivor draws a roll; no effect on the winner), LS-7 (whether p 0 / p 1 draw a roll; no effect on the outcome). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
+  "description": "Step 5 before step 6 with addressed rolls (§6.7). All five entries are candidates in the direct scan except `harbourmaster`, whose secondary filter fails (its roll must never be drawn). `lamplighter` (p 0.5, weight 100) and `bellringer` (p 1, weight 1) share the group `night-watch` of a namespaced book: the roll comes before the group, so a member that fails its roll cannot win. `ferryman` has p 0.5 and no group; `drowned-choir` has p 0. Seed 215 was chosen so that the outcome of every roll that matters is the same whether the direct scan is pass 0 or pass 1; the `u` values themselves differ, so expected `rolls` and `roll.value` need a reading. Open points touched: LS-1 (pass base and text form, affects roll values only), LS-5 (whether a group with one survivor draws a roll; no effect on the winner), LS-7 (whether p 0 / p 1 draw a roll: open in the Lore text; the expectations follow Trace 0.2 §2 field rules: probability 0 and 1 draw nothing; no effect on the outcome). Expectations derived by hand from the Lore 0.1 text. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -75,7 +75,8 @@
         "matched_keys": [
           "bellringer"
         ],
-        "reading": "probability 1 (default) keeps it at step 5; whether a value is drawn is LS-7, so `roll` is not listed. It is the only night-watch member left after step 5 and wins; whether that one-member weighted choice draws a roll is LS-5 (not listed)"
+        "roll": null,
+        "reading": "probability 1 (default) keeps it at step 5; Trace 0.2 §2 field rules: probability 0 and 1 draw nothing, so `roll` is null (LS-7 is open in the Lore text). It is the only night-watch member left after step 5 and wins; whether that one-member weighted choice draws a roll is LS-5 (not listed)"
       },
       {
         "entry": "town/ferryman",
@@ -104,7 +105,8 @@
         "stage": "selection",
         "reason": "chance",
         "via": "key",
-        "reading": "probability 0: removed at step 5 (`chance`) whatever u is; whether a value is drawn is LS-7, so `roll` is not listed"
+        "roll": null,
+        "reading": "probability 0: removed at step 5 (`chance`) whatever u is; Trace 0.2 §2 field rules: probability 0 and 1 draw nothing, so `roll` is null (LS-7 is open in the Lore text)"
       }
     ],
     "rolls": [
@@ -134,6 +136,24 @@
           "0"
         ],
         "u": null
+      },
+      {
+        "address": [
+          "prob",
+          "town",
+          "bellringer",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "prob",
+          "town",
+          "drowned-choir",
+          "0"
+        ],
+        "u": null
       }
     ],
     "diagnostics": []
@@ -141,6 +161,6 @@
   "readings": {
     "/expect": "`passes` is not listed: whether a recursion pass runs (and counts) after a pass that activated entries but can wake nothing new is open (new spec problem, see LS-15)",
     "/expect/decisions": "`pass` is not listed (LS-1); Trace 0.2 §2: `via` is absent on eligibility and match stops and present otherwise, so a selection stop of a keyword candidate carries `key`",
-    "/expect/rolls": "LS-1: the direct scan is pass 0 (Trace 0.2 §2 'every pass is below passes', 1 = direct scan only); Lore does not number passes. Not listed: p 0 / p 1 rolls (LS-7) and the one-survivor night-watch group roll (LS-5); none changes an outcome"
+    "/expect/rolls": "LS-1: the direct scan is pass 0 (Trace 0.2 §2 'every pass is below passes', 1 = direct scan only); Lore does not number passes. The p 1 and p 0 rows are `u: null` (Trace 0.2 §2 field rules: probability 0 and 1 draw nothing; LS-7 is open in the Lore text). Not listed: the one-survivor night-watch group roll (LS-5), which changes no outcome"
   }
 }

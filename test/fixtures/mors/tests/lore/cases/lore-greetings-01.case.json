@@ -65,7 +65,10 @@
         "entry": "town/calm-arrival",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "greeting"
+        "reason": "greeting",
+        "requires": [
+          "reason.greeting"
+        ]
       },
       {
         "entry": "town/any-rough-arrival",
@@ -77,6 +80,9 @@
         "result": "stopped",
         "stage": "eligibility",
         "reason": "greeting",
+        "requires": [
+          "reason.greeting"
+        ],
         "reading": "LS-33: 'gulls' matches (m2), so it is a candidate and is removed by the greetings filter; reported with the Trace reason `greeting` (eligibility)"
       }
     ],

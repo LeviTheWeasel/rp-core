@@ -74,6 +74,9 @@
         "result": "stopped",
         "stage": "eligibility",
         "reason": "window",
+        "requires": [
+          "reason.window"
+        ],
         "reading": "LS-34: the portable policy reports a failed min_messages as `window`, not the native `delay`"
       },
       {
@@ -85,7 +88,10 @@
         "entry": "town/max-below-count",
         "result": "stopped",
         "stage": "eligibility",
-        "reason": "window"
+        "reason": "window",
+        "requires": [
+          "reason.window"
+        ]
       },
       {
         "entry": "town/both-bounds",

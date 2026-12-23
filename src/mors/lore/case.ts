@@ -13,16 +13,19 @@
 //   group (select weight) → groups + groupWeight, the name scoped to the book or its namespace (Lore §6.6);
 //   recursion → preventRecursion / excludeRecursion; window.min_messages → delay; timing → sticky / cooldown;
 //   budget_exempt → ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 0 → not recursive,
-//   3 or "unlimited" → recursive (the engine stops after 3 loops, deviation G-5).
+//   3 or "unlimited" → recursive (the engine stops after 3 loops, deviation G-5). Profile `keyword` → not recursive
+//   (Keyword runs §6 without the Extended steps, so there is no step 7).
 // - chat: newest first, "{name}: {text}" when include_names; `activated` on message i → past fires at chat length i
 //   (all fresh), and message i counts as a scan; chat length = message_count, else the chat's length.
 // - costs: the engine counts the joined accepted text; `count` splits it back into the entries' texts and adds their
-//   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free. The engine's strict
-//   `total < budget` check stays.
+//   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free; a text it cannot split is an
+//   error, never a guess. The engine's strict `total < budget` check stays.
 // - seed: the decimal u64 string's low 32 bits (the engine's seed is 32-bit, so roll values never match Lore §6.7).
 // - placement: placeLoreRefs/placeLore; `placed.outlets` (absent = all) decides which `named` outlets are sent, an
 //   unsent one stops its entries at placement (unbound_outlet, as the engine's trace says); `author_note: false`
-//   drops the Author's Note slots. Decisions come from explain's mapVerdict (Trace 0.2), refs as "binding/entry".
+//   drops the Author's Note slots (their entries stop at placement, `dropped`), and only `author_note` decides them
+//   (`placed.slots` names ordinary slots). Decisions come from explain's mapVerdict (Trace 0.2), refs as
+//   "binding/entry".
 //   Diagnostics: only regex keys that did not compile (lore.invalid / regex_pattern); the engine has no others.
 // Represented with the engine's own behaviour (the difference then shows in the comparison): manual mode → an entry
 // with no keys (0.1 cases make no explicit requests); a book `joiner` is ignored (the engine joins with "\n");
@@ -32,16 +35,20 @@
 // order/score, window.max_messages, greetings, retrieval and evidence, priority with a budget, scan sources other
 // than chat (and lore), mixed include_names, max_recursion other than 0/3/"unlimited", per-book budgets,
 // budget.max_entries, slots the engine lacks, duplicate entry ids, two persona or character books, timers with a
-// message_count other than the chat length.
+// message_count other than the chat length, two entries with the same text and different costs (the engine's count
+// sees texts, not entries).
 //
 // Comparison (compareLoreCase) follows the preset comparator: only listed members compare; by_slot / texts per key
-// (absent = [] / ""); decisions and rolls by `entry` / `address`; diagnostics as a multiset with no extra allowed;
-// `null` in an expected item = must not be produced; `reading` and the top-level `readings` are never compared.
+// (absent = [] / ""); decisions and rolls by `entry` / `address` (a ref naming several entries compares each of
+// them); diagnostics as a multiset with no extra allowed; `null` in an expected item = must not be produced;
+// `reading`, `requires` and the top-level `readings` are never compared, and a decision field gated by a `requires`
+// capability rp-core's producer does not claim (TRACE_CAPABILITIES) is left out.
 // Difference paths are JSON pointers into the case (/expect/...).
 
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { mapVerdict, truncRoll } from '../../explain/map.ts';
+import { TRACE_CAPABILITIES } from '../../explain/producer.ts';
 import type { TraceDecision, TraceRef } from '../../explain/types.ts';
 import type { ChatRole, LoreBook, LoreEntry, LorePosition } from '../../formats/native.ts';
 import { CARD_BOOK_KEY, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource } from '../../lore/engine.ts';
@@ -118,13 +125,22 @@ export function readLoreCase(file: string): { doc?: LoreCaseDocument; errors: st
   else {
     if (typeof doc.id !== 'string') errors.push('/id must be a string');
     if (!Array.isArray(doc.books) || !doc.books.every((b) => isObj(b) && typeof b.binding === 'string' && isObj(b.book))) errors.push('/books must be a list of bindings');
+    else
+      doc.books.forEach((b, i) => {
+        const book = (b as Obj).book as Obj;
+        if (typeof book.path !== 'string' && !isObj(book.inline)) errors.push(`/books/${i}/book needs a "path" (string) or an "inline" book`);
+      });
     if (!Array.isArray(doc.chat) || !doc.chat.every((m) => isObj(m) && typeof m.text === 'string')) errors.push('/chat must be a list of messages');
   }
   return errors.length ? { errors } : { doc: doc as LoreCaseDocument, errors };
 }
 
+/** Every `*.case.json` under the given files and directories, sorted per directory. */
+export const findLoreCaseFiles = (p: string): string[] =>
+  statSync(p).isDirectory() ? readdirSync(p).sort().flatMap((n) => findLoreCaseFiles(join(p, n))) : p.endsWith('.case.json') ? [p] : [];
+
 function loadBook(b: LoreCaseBook, baseDir: string): Obj {
-  const raw = b.book.inline ?? JSON.parse(readFileSync(resolve(baseDir, b.book.path ?? ''), 'utf8'));
+  const raw = b.book.inline ?? JSON.parse(readFileSync(resolve(baseDir, b.book.path!), 'utf8'));
   if (!isObj(raw) || raw.format !== 'mors.lore' || !Array.isArray(raw.entries)) throw new Error(`binding ${b.binding}: not a mors.lore book`);
   return raw;
 }
@@ -167,7 +183,9 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       if (v !== 0) no('max_recursion other than 0, 3 or "unlimited"', ref);
       return false;
     };
-    const recursive = recursion(scan.max_recursion, b.binding);
+    // Keyword has no step 7 (§4.1: section 6 without the Extended steps), whatever the book's max_recursion says.
+    const keyword = doc.profile === 'keyword';
+    const recursive = keyword ? false : recursion(scan.max_recursion, b.binding);
     const scope = typeof meta.namespace === 'string' ? `ns:${meta.namespace}` : `b:${b.binding}`;
     const seen = new Set<string>();
     const entries = (book.entries as Obj[]).map((e): LoreEntry => {
@@ -191,7 +209,9 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       };
       for (const t of Array.isArray(a.triggers) ? (a.triggers as Obj[]) : []) {
         if (t.type === 'keyword') out.keys.push(...(t.keys as unknown[]).map(key));
-        else if (t.type === 'regex') out.keys.push(`/${String(t.pattern).replace(/(^|[^\\])\//g, '$1\\/')}/${String(t.flags ?? '')}`);
+        // Escape every unescaped '/' for the '/pattern/flags' form; an escape pair (`\\x`) is copied as it is, so
+        // `://` and a literal backslash before a slash both survive.
+        else if (t.type === 'regex') out.keys.push(`/${String(t.pattern).replace(/\\.|\//g, (m) => (m === '/' ? '\\/' : m))}/${String(t.flags ?? '')}`);
         else no('tag triggers', ref);
       }
       if (isObj(a.secondary)) {
@@ -209,8 +229,8 @@ function mapBooks(doc: LoreCaseDocument, books: Obj[]): Mapped {
       names.add((es.include_names ?? scan.include_names ?? true) !== false);
       const srcs = (es.sources ?? scan.sources ?? ['chat']) as string[];
       if (!srcs.includes('chat') || srcs.some((s) => s !== 'chat' && s !== 'lore')) no('scan sources other than chat and lore', ref);
-      if (es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
-      if (typeof a.probability === 'number') out.probability = a.probability * 100;
+      if (!keyword && es.max_recursion !== undefined && recursion(es.max_recursion, ref) !== recursive) no('per-entry max_recursion', ref);
+      if (typeof a.probability === 'number') out.probability = Math.round(a.probability * 1e6) / 1e4; // 0.29 → 29, not 28.999…
       if (isObj(a.group)) {
         if ((a.group.select ?? 'weight') !== 'weight') no(`group select "${String(a.group.select)}"`, ref);
         out.groups = (a.group.names as string[]).map((n) => `${scope}${GROUP_SEP}${n}`);
@@ -268,25 +288,34 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   // Costs per text: the engine counts single texts and the joined accepted text (each entry + '\n').
   const fixed = doc.cost?.kind === 'fixed' ? doc.cost.costs : undefined;
   const costOf = (book: string, e: LoreEntry, text: string): number => fixed?.[`${label(book)}/${e.id}`] ?? cp4(text);
+  // The engine's count sees texts, not entries: two entries whose texts match but whose costs differ can't be told
+  // apart, so such a case is unsupported rather than costed wrongly.
   const textCost = new Map<string, number>();
+  const clash = new Set<string>();
+  const setCost = (text: string, cost: number, ref: string): void => {
+    const had = textCost.get(text);
+    if (had !== undefined && had !== cost) clash.add(ref);
+    textCost.set(text, cost);
+  };
   const expanded: string[] = [];
-  const byKey = new Map<string, { book: string; e: LoreEntry }>();
   for (const s of m.sources) for (const e of s.book.entries) {
-    byKey.set(entryKey(s.key, e.id), { book: s.key, e });
-    textCost.set(e.content, costOf(s.key, e, subst(e.content)));
+    const cost = costOf(s.key, e, subst(e.content));
+    setCost(e.content, cost, `${label(s.key)}/${e.id}`);
+    setCost(subst(e.content), cost, `${label(s.key)}/${e.id}`);
   }
+  if (clash.size) return { status: 'unsupported', reasons: [`two entries with the same text and different costs: ${[...clash].join(', ')}`] };
   const count = (s: string): number => {
     const own = textCost.get(s);
     if (own !== undefined) return own;
     let pos = 0;
     let sum = 0;
     for (const t of expanded) if (s.startsWith(`${t}\n`, pos)) [pos, sum] = [pos + t.length + 1, sum + (textCost.get(t) ?? 0)];
-    return pos === s.length ? sum : cp4(s);
+    // The engine joins accepted texts in expansion order (src/lore/engine.ts); anything else is an adapter error.
+    if (pos !== s.length) throw new Error(`cannot split the text the engine counted into entry texts: ${JSON.stringify(s.slice(0, 80))}`);
+    return sum;
   };
-  const expand = (key: string, content: string): string => {
+  const expand = (_key: string, content: string): string => {
     const text = subst(content);
-    const it = byKey.get(key);
-    if (it) textCost.set(text, costOf(it.book, it.e, text));
     expanded.push(text);
     return text;
   };
@@ -323,6 +352,8 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   // Placement: what is sent, per slot key.
   const outletSent = (name: string): boolean => !doc.placed?.outlets || doc.placed.outlets.includes(name);
   const slotSent = (slot: string): boolean => !doc.placed?.slots || doc.placed.slots.includes(slot);
+  // Author's Note slots are decided by `author_note` alone (FORMAT: `placed` lists the ordinary slots).
+  const isNote = (p: LorePosition): boolean => p === 'note_before' || p === 'note_after';
   const morsSlot = (p: LorePosition): string =>
     typeof p === 'string' ? (Object.keys(SLOTS).find((k) => SLOTS[k] === p) ?? p) : 'depth' in p ? 'at_depth' : 'named';
   const refs = placeLoreRefs(r.fired);
@@ -337,7 +368,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   };
   for (const [mors, pos] of Object.entries(SLOTS)) {
     if (typeof pos !== 'string') continue;
-    if (!slotSent(mors) || (doc.author_note === false && (pos === 'note_before' || pos === 'note_after'))) continue;
+    if (isNote(pos) ? doc.author_note === false : !slotSent(mors)) continue;
     const pick = <T>(p: { slots: Record<string, T[]>; noteBefore: T[]; noteAfter: T[]; top: T[]; bottom: T[] }): T[] =>
       pos === 'note_before' ? p.noteBefore : pos === 'note_after' ? p.noteAfter : pos === 'top' ? p.top : pos === 'bottom' ? p.bottom : (p.slots[pos] ?? []);
     put(mors, pick(refs), pick(texts));
@@ -357,7 +388,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     const d: TraceDecision = mapVerdict(v, {
       ...(h?.text === '' ? { emptyText: true } : {}),
       ...(outlet !== undefined && !outletSent(outlet) ? { unsent: `{{outlet::${outlet}}}` } : {}),
-      ...(h && outlet === undefined && h.text !== '' && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
+      ...(h && outlet === undefined && h.text !== '' && !isNote(h.entry.position) && !slotSent(morsSlot(h.entry.position)) ? { unsent: `{{lore::${morsSlot(h.entry.position)}}}` } : {}),
       ...(delivered.has(k) ? { deliveries: [0] } : {}),
     });
     const out: Obj = { entry: refStr(d.ref), result: d.result };
@@ -382,19 +413,42 @@ const canon = (v: unknown): string => {
 };
 const same = (a: unknown, b: unknown): boolean => canon(a) === canon(b);
 const esc = (k: string): string => k.replace(/~/g, '~0').replace(/\//g, '~1');
-const fieldDiffs = (e: Obj, a: Obj | undefined): string[] => Object.keys(e).filter((k) => k !== 'reading' && !same(e[k], a?.[k]));
+const ANNOTATIONS = new Set(['reading', 'requires']);
+/** The fields of an expected item that are compared: annotations never; a `requires`-gated field only when claimed. */
+const comparedFields = (e: Obj, claimed: ReadonlySet<string>): string[] => {
+  const requires = Array.isArray(e.requires) ? (e.requires as unknown[]).map(String) : [];
+  const off = new Set(requires.filter((c) => !claimed.has(c)).map((c) => c.split('.')[0]!));
+  return Object.keys(e).filter((k) => !ANNOTATIONS.has(k) && !off.has(k));
+};
+const fieldDiffs = (e: Obj, a: Obj | undefined, claimed: ReadonlySet<string> = new Set()): string[] =>
+  comparedFields(e, claimed).filter((k) => !same(e[k], a?.[k]));
 
-export function compareLoreCase(expect: LoreCaseExpect, actual: LoreActual): LoreCaseDifference[] {
+/**
+ * Compares rp-core's result with a case's expectations. `capabilities` are the Trace 0.2 policy-optional values the
+ * producer claims (default: rp-core's own); a decision field gated by an unclaimed `requires` entry is not compared.
+ */
+export function compareLoreCase(expect: LoreCaseExpect, actual: LoreActual, capabilities: readonly string[] = TRACE_CAPABILITIES): LoreCaseDifference[] {
+  const claimed = new Set(capabilities);
   const diffs: LoreCaseDifference[] = [];
   const add = (path: string, message: string, expected: unknown, got: unknown): number => diffs.push({ path: `/expect${path}`, message, expected, actual: got });
   for (const [k, v] of Object.entries(expect.by_slot ?? {})) if (!same(v, actual.by_slot[k] ?? [])) add(`/by_slot/${esc(k)}`, `slot ${k} differs.`, v, actual.by_slot[k] ?? []);
   for (const [k, v] of Object.entries(expect.texts ?? {})) if (!same(v, actual.texts[k] ?? '')) add(`/texts/${esc(k)}`, `text of ${k} differs.`, v, actual.texts[k] ?? '');
+  // Every actual item with the expected key is compared (a duplicate ref names several entries); a field is reported
+  // once even when several of them differ on it.
   const byField = (name: 'decisions' | 'rolls', key: string, got: Obj[]): void =>
     (expect[name] ?? []).forEach((e, i) => {
-      const a = got.find((g) => same(g[key], e[key]));
-      if (!a) {
+      const as = got.filter((g) => same(g[key], e[key]));
+      if (!as.length) {
         if (!(name === 'rolls' && e.u === null)) add(`/${name}/${i}`, `no ${name.slice(0, -1)} for ${canon(e[key])}.`, e, undefined);
-      } else for (const f of fieldDiffs(e, a)) add(`/${name}/${i}/${f}`, `${name}[${i}].${f} differs.`, e[f], a[f]);
+        return;
+      }
+      const seen = new Set<string>();
+      for (const a of as)
+        for (const f of fieldDiffs(e, a, claimed)) {
+          if (seen.has(f)) continue;
+          seen.add(f);
+          add(`/${name}/${i}/${f}`, `${name}[${i}].${f} differs.`, e[f], a[f]);
+        }
     });
   byField('decisions', 'entry', actual.decisions);
   byField('rolls', 'address', actual.rolls);
@@ -402,7 +456,7 @@ export function compareLoreCase(expect: LoreCaseExpect, actual: LoreActual): Lor
   if (expect.diagnostics) {
     const left = [...actual.diagnostics];
     expect.diagnostics.forEach((e, i) => {
-      const j = left.findIndex((d) => fieldDiffs(e, d).length === 0);
+      const j = left.findIndex((d) => fieldDiffs(e, d, claimed).length === 0);
       if (j < 0) add(`/diagnostics/${i}`, `no diagnostic matches ${canon(e)}.`, e, undefined);
       else left.splice(j, 1);
     });

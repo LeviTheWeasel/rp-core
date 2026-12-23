@@ -1,0 +1,65 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbour rules",
+    "description": "A per-book context_fraction budget for lore-budget-fraction-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "budget": {
+      "context_fraction": 0.25
+    }
+  },
+  "entries": [
+    {
+      "id": "harbour-dues",
+      "content": "Harbour dues are paid at the tollhouse before a boat is unloaded.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "dues"
+            ]
+          }
+        ]
+      },
+      "order": 1
+    },
+    {
+      "id": "pilot",
+      "content": "A pilot must be taken aboard for any ship drawing more than two fathoms.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pilot"
+            ]
+          }
+        ]
+      },
+      "order": 2
+    },
+    {
+      "id": "moorings",
+      "content": "Moorings on the east wall are free for the first night.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "moorings"
+            ]
+          }
+        ]
+      },
+      "order": 3
+    }
+  ]
+}

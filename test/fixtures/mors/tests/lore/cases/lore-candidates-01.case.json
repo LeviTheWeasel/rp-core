@@ -93,6 +93,9 @@
         "result": "stopped",
         "stage": "eligibility",
         "reason": "manual_not_requested",
+        "requires": [
+          "reason.manual_not_requested"
+        ],
         "reading": "§6 step 3: manual entries become candidates only by explicit request; the case has no request (Trace reason manual_not_requested, policy-optional); LS-29/LS-51: manual is not a §4.2 condition, so no lore.unsupported"
       }
     ],

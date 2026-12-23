@@ -5,12 +5,14 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Case format: `mors.lo
 
 ## What is here
 
-- `cases/*.case.json`: 37 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
-  the steps of Lore §6 (scan buffer, candidates, the step-4 filters and their order, probability, groups with
-  `weight` / `order` / `score` selection, recursion by text and by tags, budgets per book, merged and exempt),
+- `cases/*.case.json`: 40 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
+  the steps of Lore §6 (scan buffer and scan depth, candidates, the step-4 filters and their order, probability,
+  groups with `weight` / `order` / `score` selection, recursion by text and by tags, budgets per book (in tokens and
+  as a `context_fraction`), merged and exempt, name substitution before costs),
   whole-word matching in Latin, Cyrillic and scripts without spaces, prefix keys, bindings and namespaces, timers
   across a swipe, retrieval evidence, unplaced slots and outlets (§5.1), unsupported features under the Keyword
-  profile (§4.2) and the static checks of §3.1.
+  profile (§4.2) and the static checks of §3.1. No case covers `budget_units`: a book with both `tokens` and
+  `context_fraction` already fails the schema, so no valid book reaches that check.
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
   wrong only in ways the schema cannot see.

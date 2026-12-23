@@ -1,0 +1,60 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Chandlery",
+    "description": "Name substitution before costs for lore-names-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "debt",
+      "content": "{{user}} still owes the chandler two silver coins.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "coins"
+            ]
+          }
+        ]
+      },
+      "order": 1
+    },
+    {
+      "id": "ferry",
+      "content": "When the ferryman is ill, {{char}} rows the ferry across.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferry"
+            ]
+          }
+        ]
+      },
+      "order": 2
+    },
+    {
+      "id": "rope",
+      "content": "Tarred rope is sold by the fathom at the chandlery.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ]
+      },
+      "order": 3
+    }
+  ]
+}

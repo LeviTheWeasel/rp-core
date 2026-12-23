@@ -1,0 +1,81 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Waterfront lofts",
+    "description": "Scan depth `\"all\"`, 0 and 1 for lore-scan-depth-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "nets-all",
+      "content": "Mending is done above the chandlery, never on the quay.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "nets"
+            ]
+          }
+        ],
+        "scan": {
+          "depth": "all"
+        }
+      }
+    },
+    {
+      "id": "nets-near",
+      "content": "The menders charge by the hole, not by the hour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "nets"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "loft-none",
+      "content": "That room is the only warm one on the waterfront in winter.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ],
+        "scan": {
+          "depth": 0
+        }
+      }
+    },
+    {
+      "id": "loft-one",
+      "content": "The sailmakers' room smells of tar and beeswax all year.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ],
+        "scan": {
+          "depth": 1
+        }
+      }
+    }
+  ]
+}

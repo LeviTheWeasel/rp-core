@@ -71,6 +71,9 @@
         "result": "stopped",
         "stage": "eligibility",
         "reason": "window",
+        "requires": [
+          "reason.window"
+        ],
         "reading": "LS-33: reported at the first step-4 filter that removed it, with the Trace 0.2 stage that carries that reason"
       },
       {
@@ -78,6 +81,9 @@
         "result": "stopped",
         "stage": "eligibility",
         "reason": "window",
+        "requires": [
+          "reason.window"
+        ],
         "reading": "LS-33: reported at the first step-4 filter that removed it, with the Trace 0.2 stage that carries that reason"
       },
       {

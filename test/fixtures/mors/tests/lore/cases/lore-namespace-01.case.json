@@ -91,6 +91,9 @@
         "pass": 1,
         "woken_by": [
           "river/tide-gauge"
+        ],
+        "requires": [
+          "via.tag"
         ]
       },
       {
@@ -100,6 +103,9 @@
         "pass": 1,
         "woken_by": [
           "inn/lantern-boy"
+        ],
+        "requires": [
+          "via.tag"
         ]
       },
       {
