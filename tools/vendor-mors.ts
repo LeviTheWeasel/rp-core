@@ -3,12 +3,15 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Vendors MORS material into test/fixtures/mors/, mirroring the upstream paths, and rewrites
-// test/fixtures/mors/VENDOR.md (commit, date, licence map, every file with its sha256). Files are read with
-// `git show <commit>:<path>` from a MORS checkout, never from its working tree, so the result depends only on the
-// commit. Files under the target that the list no longer names are removed. The "Local changes" section of an
-// existing VENDOR.md is kept as it is.
+// test/fixtures/mors/VENDOR.md (commits, dates, licence map, every file with its source commit and sha256). Files are
+// read with `git show <commit>:<path>` from a MORS checkout, never from its working tree, so the result depends only
+// on the commits. Every listed path comes from `--commit` unless an `--at <path>@<sha>` names another commit for it
+// (the path exactly as PATHS lists it; repeatable), so normative texts can come from one commit while the fixtures
+// still come from a branch that has not caught up. Files under the target that the list no longer names are removed.
+// The "Local changes" section of an existing VENDOR.md is kept as it is.
 //
-//   bun tools/vendor-mors.ts --mors <path to a MORS checkout> --commit <sha> [--note <one line for VENDOR.md>]
+//   bun tools/vendor-mors.ts --mors <path to a MORS checkout> --commit <sha> [--at <path>@<sha> ...]
+//                            [--note <one line for VENDOR.md>]
 //
 // test/mors-preset/vendor.test.ts re-hashes every file VENDOR.md lists.
 
@@ -28,6 +31,8 @@ const PATHS = [
   'LICENSES/',
   'spec/preset/0.1/spec.md',
   'schemas/preset/0.1/schema.json',
+  'spec/lore/0.1/spec.md',
+  'schemas/lore/0.1/schema.json',
   'examples/preset/lantern.json',
   'tests/FORMAT.md',
   'tests/README.md',
@@ -47,6 +52,15 @@ const LICENCES: [prefix: string, licence: string][] = [
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+/** Every value of a repeatable `--name value` flag. */
+function args(name: string): string[] {
+  const out: string[] = [];
+  process.argv.forEach((a, i) => {
+    if (a === `--${name}` && process.argv[i + 1] !== undefined) out.push(process.argv[i + 1]!);
+  });
+  return out;
 }
 
 function git(repo: string, args: string[]): Buffer {
@@ -74,49 +88,83 @@ function keptLocalChanges(): string {
   return m ? `${m[1]!.trimEnd()}\n` : 'None.\n';
 }
 
+type CommitInfo = { sha: string; date: string; subject: string };
+
 function main(): void {
   const mors = arg('mors');
   const commitArg = arg('commit');
   if (!mors || !commitArg) {
-    console.error('usage: bun tools/vendor-mors.ts --mors <MORS checkout> --commit <sha> [--note <text>]');
+    console.error('usage: bun tools/vendor-mors.ts --mors <MORS checkout> --commit <sha> [--at <path>@<sha> ...] [--note <text>]');
     process.exit(2);
   }
-  const commit = git(mors, ['rev-parse', '--verify', `${commitArg}^{commit}`]).toString().trim();
-  const date = git(mors, ['show', '-s', '--format=%cI', commit]).toString().trim();
-  const subject = git(mors, ['show', '-s', '--format=%s', commit]).toString().trim();
-
-  const files: string[] = [];
-  for (const p of PATHS) {
-    const listed = git(mors, ['ls-tree', '-r', '--name-only', commit, '--', p]).toString().split('\n').filter(Boolean);
-    if (listed.length === 0) throw new Error(`${p} does not exist at ${commit}`);
-    files.push(...listed);
+  const commits = new Map<string, CommitInfo>();
+  const resolve = (ref: string): string => {
+    const sha = git(mors, ['rev-parse', '--verify', `${ref}^{commit}`]).toString().trim();
+    if (!commits.has(sha)) {
+      const date = git(mors, ['show', '-s', '--format=%cI', sha]).toString().trim();
+      const subject = git(mors, ['show', '-s', '--format=%s', sha]).toString().trim();
+      commits.set(sha, { sha, date, subject });
+    }
+    return sha;
+  };
+  const commit = resolve(commitArg);
+  const override = new Map<string, string>();
+  const atArgs: string[] = [];
+  for (const a of args('at')) {
+    const k = a.lastIndexOf('@');
+    const path = k > 0 ? a.slice(0, k) : '';
+    if (!PATHS.includes(path)) throw new Error(`--at ${a}: the path must be one PATHS lists (${PATHS.join(', ')})`);
+    const sha = resolve(a.slice(k + 1));
+    override.set(path, sha);
+    atArgs.push(`--at ${path}@${sha}`);
   }
-  files.sort();
+
+  const files: Array<{ path: string; commit: string }> = [];
+  for (const p of PATHS) {
+    const from = override.get(p) ?? commit;
+    const listed = git(mors, ['ls-tree', '-r', '--name-only', from, '--', p]).toString().split('\n').filter(Boolean);
+    if (listed.length === 0) throw new Error(`${p} does not exist at ${from}`);
+    for (const f of listed) files.push({ path: f, commit: from });
+  }
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const dup = files.find((f, i) => i > 0 && files[i - 1]!.path === f.path);
+  if (dup) throw new Error(`${dup.path} is listed twice`);
 
   const rows: string[] = [];
   for (const f of files) {
-    const bytes = git(mors, ['show', `${commit}:${f}`]);
-    const dest = join(OUT, f);
+    const bytes = git(mors, ['show', `${f.commit}:${f.path}`]);
+    const dest = join(OUT, f.path);
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, bytes);
-    rows.push(`| \`${f}\` | ${licenceOf(f)} | \`${createHash('sha256').update(bytes).digest('hex')}\` |`);
+    rows.push(`| \`${f.path}\` | ${licenceOf(f.path)} | \`${f.commit.slice(0, 7)}\` | \`${createHash('sha256').update(bytes).digest('hex')}\` |`);
   }
-  const wanted = new Set(files);
+  const wanted = new Set(files.map((f) => f.path));
   for (const p of walk(OUT)) {
     const rel = relative(OUT, p).split('\\').join('/');
     if (rel !== 'VENDOR.md' && !wanted.has(rel)) rmSync(p);
   }
+  const used = [commit, ...[...new Set(override.values())].filter((c) => c !== commit)];
+  const commitLines = used
+    .map((c) => {
+      const info = commits.get(c)!;
+      return `- \`${c.slice(0, 7)}\` = \`${c}\` (${info.subject}), committed ${info.date}${c === commit ? '; every file not listed with another commit' : ''}`;
+    })
+    .join('\n');
 
   const note = arg('note');
   const md = `# Vendored MORS material
 
-This directory mirrors files of the MORS repository at one commit, at their upstream paths (so relative paths inside
-them, such as a case's \`"../../../examples/preset/lantern.json"\`, resolve unchanged). rp-core follows MORS here:
-the files are never edited in place; a change goes upstream and comes back by re-vendoring.
+This directory mirrors files of the MORS repository, at their upstream paths (so relative paths inside them, such as
+a case's \`"../../../examples/preset/lantern.json"\`, resolve unchanged). rp-core follows MORS here: the files are
+never edited in place; a change goes upstream and comes back by re-vendoring. Each file comes from the commit its row
+names.
 
 - Upstream: ${UPSTREAM}
-- Commit: \`${commit}\` (${subject})
-- Commit date: ${date}${note ? `\n- Note: ${note}` : ''}
+- Commit: \`${commit}\` (the default source commit)${note ? `\n- Note: ${note}` : ''}
+
+Source commits:
+
+${commitLines}
 
 ## Licences
 
@@ -132,11 +180,12 @@ The name "MORS" is not covered by these licences (upstream \`TRADEMARK.md\`, not
 
 ## Files
 
-Every vendored file with its sha256. test/mors-preset/vendor.test.ts re-hashes each one, fails on a file here that
-is not listed, and checks that src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
+Every vendored file with its source commit and sha256. test/mors-preset/vendor.test.ts re-hashes each one, fails on
+a file here that is not listed or a commit the list above does not name, and checks that
+src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 
-| File | Licence | sha256 |
-|---|---|---|
+| File | Licence | Commit | sha256 |
+|---|---|---|---|
 ${rows.join('\n')}
 
 ## Local changes
@@ -144,15 +193,15 @@ ${rows.join('\n')}
 ${keptLocalChanges()}
 ## Re-vendoring
 
-From the rp-core root, with a MORS checkout that has the commit:
+From the rp-core root, with a MORS checkout that has the commits. This set was made with:
 
 \`\`\`sh
-bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit <sha>
+bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit ${commit}${atArgs.map((a) => ` \\\n  ${a}`).join('')}
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 \`\`\`
 
 The tool copies the listed paths with \`git show <commit>:<path>\` (never the checkout's working tree), removes
-vendored files the commit no longer has, and rewrites this file, keeping the "Local changes" section. Then run
+vendored files the commits no longer have, and rewrites this file, keeping the "Local changes" section. Then run
 \`TMPDIR=$HOME/.cache bun test test/mors-preset\` and update the known-stale lists in
 test/mors-preset/conformance-cases.test.ts and test/mors-preset/logic.test.ts.
 `;

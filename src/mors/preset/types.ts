@@ -209,6 +209,26 @@ export const LORE_ANCHORS: readonly LoreAnchor[] = [
   'named',
 ];
 
+/**
+ * Lore slots that no block places: their text is appended to the card's personality or scenario field before the
+ * `card.*` sources and roots read it (§6.3, MORS 01fa16b). They are MORS Lore / Trace slots, not `LoreAnchor`s.
+ */
+export type LoreAppendSlot = 'personality_append' | 'scenario_append';
+export const LORE_APPEND_SLOTS: readonly LoreAppendSlot[] = ['personality_append', 'scenario_append'];
+
+/** The Author's Note slots: delivered with the `author_note` source, dropped when the host leaves the note out (§6.3). */
+export const AUTHOR_NOTE_SLOTS = ['author_note_top', 'author_note_bottom'] as const;
+export type AuthorNoteSlot = (typeof AUTHOR_NOTE_SLOTS)[number];
+
+/**
+ * The order of the slots in a host's `anchors` map, for the prompt-transform batch and for fallbacks: the `LoreAnchor`
+ * list without `named`, then the append slots. Named outlets follow by code point, then at-depth entries.
+ */
+export const LORE_SLOT_ORDER: readonly (Exclude<LoreAnchor, 'named'> | LoreAppendSlot)[] = [
+  ...LORE_ANCHORS.filter((a): a is Exclude<LoreAnchor, 'named'> => a !== 'named'),
+  ...LORE_APPEND_SLOTS,
+];
+
 export type PlainSourceName = 'card.description' | 'card.personality' | 'card.scenario' | 'persona.description' | 'author_note' | 'memory';
 
 export type PlainSource = { from: PlainSourceName };

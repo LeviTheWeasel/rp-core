@@ -6,7 +6,8 @@
 // blocks and keep_empty (§5.2), source_empty for every source kind and whitespace-only sources (§6.1; AS1, AS2,
 // N-6.1-1), card overrides with {{original}} and override_blocked (§5.3; N-5.3-1), placement switches, invalid
 // switches and depth ordering (§5.4, §7.8; N-7.8-5), depth without history before a trailing prefill (§5.4; AS5),
-// names prefixes and examples (§6.2), name substitution scope (§6.4), lore anchors and channels (§6.3), generation
+// names prefixes and examples (§6.2), name substitution scope (§6.4), lore anchors and channels (§6.3), named outlets,
+// append slots and Author's Note slots (§6.3 as revised in MORS 01fa16b), generation
 // types (§8.2), budget and the trimmed history block (§8.3; N-8.3-2), state levels (§9.6), limits (§7.8).
 
 import { describe, expect, test } from 'bun:test';
@@ -627,11 +628,11 @@ describe('§6.3 lore anchors and channels', () => {
     expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { anchor: 'prompt_top', fallback: 'after_character', entries: 1 } })]);
   });
 
-  test('then to before_character, then the entries are dropped; named outlets the same', async () => {
+  test('then to before_character, then the entries are dropped', async () => {
     const onlyBefore = clean([{ id: 'before', source: { from: 'lore', anchor: 'before_character' } }]);
-    const r = await run(onlyBefore, { lore: { named: { side: [{ content: 'S' }] }, joiner: ' + ', anchors: { before_character: [{ content: 'B' }] } } });
-    expect(lines(r)).toEqual(['system:B + S']);
-    expect(r.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { anchor: 'named', outlet: 'side', fallback: 'before_character' } });
+    const r = await run(onlyBefore, { lore: { joiner: ' + ', anchors: { before_character: [{ content: 'B' }], prompt_top: [{ content: 'T' }] } } });
+    expect(lines(r)).toEqual(['system:B + T']);
+    expect(r.diagnostics[0]).toMatchObject({ code: 'lore.unbound_anchor', data: { anchor: 'prompt_top', fallback: 'before_character' } });
     const none = clean([{ id: 'x', content: 'X' }]);
     const r2 = await run(none, { lore: { anchors: { before_scenario: [{ content: 'gone' }] } } });
     expect(lines(r2)).toEqual(['system:X']);
@@ -651,6 +652,131 @@ describe('§6.3 lore anchors and channels', () => {
     expect(r.messages).toEqual([]);
     expect(block(r, 'w').reason).toBe('source_empty');
     expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'source.unknown_channel', level: 'info', id: 'w', path: '/blocks/0/source/name' })]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------- §6.3 rev 01fa16b
+
+// MORS Preset 0.1 §6.3 as revised in MORS 01fa16b. Readings where the text is silent (feedback/lore-0.1-notes.md §E):
+// P63-2 (Author's Note parts joined by "\n", empty parts left out), P63-4 A (an explicit lore block naming an Author's
+// Note slot takes it), P63-5 (author_note null / absent = left out), P63-6 (no diagnostic for dropped Author's Note
+// slot entries), P63-7 ("\n\n" before the append text), P63-8 (a whitespace-only field counts as empty).
+describe('§6.3 named outlets, append slots, Author\'s Note slots', () => {
+  const unbound = (r: AssemblyResult) => r.diagnostics.filter((d) => d.code === 'lore.unbound_anchor').map((d) => d.data);
+
+  test('a named outlet that is not placed is dropped, never moved, whether or not a character anchor is placed', async () => {
+    const after = clean([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }]);
+    const r = await run(after, { lore: { anchors: { after_character: [{ content: 'A' }] }, named: { side: [{ content: 'S' }], empty: [] } } });
+    expect(lines(r)).toEqual(['system:A']);
+    expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'lore.unbound_anchor', level: 'warning', data: { anchor: 'named', outlet: 'side', fallback: null, entries: 1 } })]);
+    const none = clean([{ id: 'x', content: 'X' }]);
+    const r2 = await run(none, { lore: { named: { side: [{ content: 'S1' }, { content: 'S2' }] } } });
+    expect(lines(r2)).toEqual(['system:X']);
+    expect(unbound(r2)).toEqual([{ anchor: 'named', outlet: 'side', fallback: null, entries: 2 }]);
+    expect(r2.diagnostics[0]!.message).toContain('never moved');
+  });
+
+  test('personality_append: field, "\\n\\n", the slot text joined by the joiner; an empty or blank field is replaced', async () => {
+    const l = clean([
+      { id: 'p', source: { from: 'card.personality' } },
+      { id: 'r', content: '[{{ card.personality }}]' },
+    ]);
+    const appends = { personality_append: [{ content: 'P1' }, { content: 'P2' }] };
+    const cases: Array<[string, string]> = [
+      ['Kind.', 'Kind.\n\nP1\nP2'],
+      ['', 'P1\nP2'],
+      ['  ', 'P1\nP2'], // P63-8
+      ['Kind.\n', 'Kind.\n\n\nP1\nP2'], // P63-7: literal "\n\n", the field not trimmed
+    ];
+    for (const [field, want] of cases) {
+      const r = await run(l, { card: { name: 'Mara', personality: field }, lore: { anchors: appends } });
+      expect(r.messages.map((m) => m.content)).toEqual([want.trim(), `[${want}]`]);
+    }
+    const j = await run(l, { card: { name: 'Mara', personality: 'Kind.' }, lore: { joiner: ' | ', anchors: appends } });
+    expect(lines(j)[0]).toBe('system:Kind.\n\nP1 | P2');
+  });
+
+  test('scenario_append over an empty field: the card.scenario block is not source_empty and a when on card.scenario runs', async () => {
+    const l = clean([
+      { id: 's', source: { from: 'card.scenario' }, content: 'Scene: {{ source }}' },
+      { id: 'w', when: "card.scenario != ''", content: 'has scene' },
+    ]);
+    const bare = await run(l, { card: { name: 'Mara', scenario: '' } });
+    expect(lines(bare)).toEqual([]);
+    expect(block(bare, 's').reason).toBe('source_empty');
+    expect(block(bare, 'w').reason).toBe('when_false');
+    const r = await run(l, { card: { name: 'Mara', scenario: '' }, lore: { anchors: { scenario_append: [{ content: 'A storm.' }] } } });
+    expect(lines(r)).toEqual(['system:Scene: A storm.', 'system:has scene']);
+  });
+
+  test('append entries get name substitution and prompt transforms once; the field gets its own substitution', async () => {
+    const l = clean([{ id: 'p', source: { from: 'card.personality' } }]);
+    const r = await run(l, {
+      card: { name: 'Mara', personality: '{{char}} is calm.' },
+      lore: { anchors: { personality_append: [{ id: 'e1', content: '{{user}} owes {{char}}.' }, { id: 'e2', content: 'swap' }] } },
+      hooks: {
+        applyPromptTransforms: (targets) => targets.map((t) => (t.kind === 'lore' && t.text === 'swap' ? '<BOT> stays literal.' : t.text)),
+      },
+    });
+    expect(lines(r)).toEqual(['system:Mara is calm.\n\nIlya owes Mara.\n<BOT> stays literal.']);
+  });
+
+  test('append and Author\'s Note slots never fall back and are never reported as unbound', async () => {
+    const l = clean([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }]);
+    const r = await run(l, {
+      author_note: 'N',
+      lore: {
+        anchors: {
+          after_character: [{ content: 'A' }],
+          personality_append: [{ content: 'P' }],
+          scenario_append: [{ content: 'S' }],
+          author_note_top: [{ content: 'T' }],
+          author_note_bottom: [{ content: 'B' }],
+        },
+      },
+    });
+    expect(lines(r)).toEqual(['system:A']);
+    expect(r.diagnostics).toEqual([]);
+  });
+
+  test('Author\'s Note slots ride the author_note source: top, note, bottom joined by "\\n" (P63-2); the note is not substituted', async () => {
+    const l = clean([{ id: 'an', source: { from: 'author_note' }, content: 'Note: {{ source }}' }]);
+    const r = await run(l, {
+      author_note: 'Say {{char}}.',
+      lore: { anchors: { author_note_top: [{ content: 'Top {{user}}' }, { content: 'Top 2' }], author_note_bottom: [{ content: 'Bottom {{char}}' }] } },
+    });
+    expect(lines(r)).toEqual(['system:Note: Top Ilya\nTop 2\nSay {{char}}.\nBottom Mara']);
+    expect(r.diagnostics).toEqual([]);
+  });
+
+  test('note left out (null or absent): entries dropped, source_empty, no diagnostic; "" keeps the entries (P63-5, P63-6)', async () => {
+    const l = clean([{ id: 'an', source: { from: 'author_note' } }]);
+    const anchors = { author_note_top: [{ content: 'T' }], author_note_bottom: [{ content: 'B' }] };
+    for (const input of [{ author_note: null }, {}]) {
+      const r = await run(l, { ...input, lore: { anchors } });
+      expect(lines(r)).toEqual([]);
+      expect(block(r, 'an').reason).toBe('source_empty');
+      expect(r.diagnostics).toEqual([]);
+    }
+    const empty = await run(l, { author_note: '', lore: { anchors } });
+    expect(lines(empty)).toEqual(['system:T\nB']);
+    const blank = await run(l, { author_note: ' \n ', lore: { anchors } });
+    expect(lines(blank)).toEqual(['system:T\nB']);
+  });
+
+  test('an explicit lore block naming an Author\'s Note slot takes its entries (P63-4 A), only while the note is in', async () => {
+    const l = clean([
+      { id: 'top', source: { from: 'lore', anchor: 'author_note_top' }, content: 'Top: {{ source }}' },
+      { id: 'an', source: { from: 'author_note' } },
+    ]);
+    const anchors = { author_note_top: [{ content: 'T' }], author_note_bottom: [{ content: 'B' }] };
+    const r = await run(l, { author_note: 'N', lore: { anchors } });
+    expect(lines(r)).toEqual(['system:Top: T', 'system:N\nB']);
+    expect(r.diagnostics).toEqual([]);
+    const off = await run(l, { author_note: null, lore: { anchors } });
+    expect(lines(off)).toEqual([]);
+    expect([block(off, 'top').reason, block(off, 'an').reason]).toEqual(['source_empty', 'source_empty']);
+    expect(off.diagnostics).toEqual([]);
   });
 });
 

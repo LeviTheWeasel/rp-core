@@ -212,6 +212,13 @@ Assembly (§5, §6, §8):
 - *rev2:* a placement switch whose `by` is not a single choice uses its `default`, else `sequence` (§7.8).
 - Lore anchors (§6.3): an anchor with no lore source in the preset falls back to `after_character`, then to
   `before_character`, then the entries are dropped; `lore.unbound_anchor` each time.
+  *Rev3 (MORS 01fa16b, Lore 0.1 follow-up):* only ordinary anchors fall back. A `named` outlet that is not placed is
+  dropped, never moved (`lore.unbound_anchor` with `fallback: null`; supersedes "named outlets the same").
+  `personality_append` / `scenario_append` (case `lore.anchors` keys) are appended to the card field, after its name
+  substitution, with `"\n\n"` between when the field is not blank (P63-7, P63-8), before `card.*` sources and roots
+  read it. Author's Note slots never fall back and are never reported: an explicit lore block naming one takes it
+  (P63-4 A), otherwise they ride the `author_note` source (top, note, bottom joined by `"\n"`, blank parts left out;
+  P63-2); dropped silently when the host leaves the note out (`author_note` null/absent; P63-5, P63-6).
 - Unknown channel → empty text + `source.unknown_channel` (info).
 - Prefill: a trailing assistant message. The canonical list is never changed for `model.prefill = false`;
   `assembly.prefill_unsupported` is the adapter's, so the case runner reports it only when the case says the model

@@ -334,11 +334,18 @@ A `lore` source emits the entries the lore engine assigned to that anchor (MORS 
 says. Anchors are the ones MORS Trace uses. Lore entry text gets name substitution, then prompt transforms with input
 `lore`, then the entries of an anchor are joined.
 
-An anchor counts as **placed** when a valid block names it, whether or not that block runs. Entries of an anchor
-that is not placed are appended to `after_character`, else to `before_character`, else dropped; when several
-anchors fall back, they are appended in the order of the `LoreAnchor` list, then named outlets by code point. The
-engine reports `lore.unbound_anchor` once per assembly for each unplaced anchor that has entries. Validators SHOULD
-warn (with the same code) when a preset places neither `before_character` nor `after_character`.
+An anchor counts as **placed** when a valid block names it, whether or not that block runs. Entries of an ordinary
+anchor that is not placed are appended to `after_character`, else to `before_character`, else dropped; when several
+anchors fall back, they are appended in the order of the `LoreAnchor` list. Entries of a **`named` outlet that is
+not placed are dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet means it to appear
+only there. The engine reports `lore.unbound_anchor` once per assembly for each unplaced anchor or outlet that has
+entries. Validators SHOULD warn (with the same code) when a preset places neither `before_character` nor
+`after_character`.
+
+Lore entries for `personality_append` and `scenario_append` are appended to the card's personality or scenario text,
+separated by a blank line when the field is not empty, before the `card.*` sources and roots read it. Entries for
+the Author's Note slots are delivered with the `author_note` source and dropped when the host leaves the Author's
+Note out.
 
 `channel` sources are named host features that produce text for the prompt: summaries, long-term memory recalls,
 tracker panels, world events. Names are free-form in 0.1 (`"summary"`, `"world_events"`); a registry may follow. An

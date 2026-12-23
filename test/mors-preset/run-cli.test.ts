@@ -97,6 +97,20 @@ describe('mors.preset.case', () => {
     ]);
   });
 
+  test('validateCase: append slots under lore.anchors and author_note null are accepted (§6.3, MORS 01fa16b; P63-5)', () => {
+    const ok = caseDoc({
+      author_note: null,
+      lore: { anchors: { personality_append: [{ content: 'P' }], scenario_append: [], author_note_top: [{ content: 'T' }] } },
+    });
+    expect(validateCase(ok)).toEqual([]);
+    expect(validateCase(caseDoc({ author_note: 3, memory: null, lore: { anchors: { at_depth: [], named: [] } } })).map((e) => e.path)).toEqual([
+      '/author_note',
+      '/memory',
+      '/lore/anchors/at_depth',
+      '/lore/anchors/named',
+    ]);
+  });
+
   test('runCase: swipes give the active text; a history with commits needs replay, also under a pinned state (IN1; malformed commits are case errors)', async () => {
     const doc = caseDoc({ history: [{ id: 'm0', role: 'assistant', swipes: [{ content: 'one' }, { content: 'two' }], active: 0 }] }) as unknown as CaseDocument;
     const r = await runCase(doc);

@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Assembly of one generation from a loaded MORS preset (MORS Preset 0.1 §5, §6, §8, as revised in MORS 7d8c3aa;
-// lead's note .notes/preset-v0-decisions.md D-273, D-278; rev2 items AS1, AS2, AS5, N-5.3-1, N-6.1-1, N-7.8-5,
-// N-8.3-2, N-15-2). The steps of §8.1, in order:
+// Assembly of one generation from a loaded MORS preset (MORS Preset 0.1 §5, §6, §8, as revised in MORS 7d8c3aa, §6.3
+// as revised in MORS 01fa16b; lead's note .notes/preset-v0-decisions.md D-273, D-278; rev2 items AS1, AS2, AS5,
+// N-5.3-1, N-6.1-1, N-7.8-5, N-8.3-2, N-15-2; Lore 0.1 follow-up items P63-1 – P63-13). The steps of §8.1, in order:
 //
 // 1. Options (§4): stored selection → effective default → validation → `when` (options.ts, MORS Logic).
 // 2. State snapshot: the chat state for the assembly's history, given by the caller (`snapshot`: the replayed
 //    state, or the baseline of the message being replaced for regenerate / swipe / continue); declared defaults
 //    under it. Turn variables start at their declared default or null.
-// 3. Lore: pre-decided by the caller (anchor entries, named outlets, at-depth entries). Anchors the preset does not
-//    place fall back to after_character, then before_character, then are dropped (`lore.unbound_anchor` each).
+// 3. Lore: pre-decided by the caller (anchor entries, append slots, named outlets, at-depth entries). Ordinary anchors
+//    the preset does not place fall back to after_character, then before_character, then are dropped
+//    (`lore.unbound_anchor` each). A named outlet the preset does not place is dropped, never moved
+//    (`lore.unbound_anchor` with `fallback: null`). `personality_append` / `scenario_append` text is appended to the
+//    card field (after its name substitution, "\n\n" between when the field is not empty after trimming; P63-7,
+//    P63-8, P63-10) before the `card.*` sources and roots read it. The Author's Note slots never fall back and are
+//    never reported (P63-1, P63-3): an explicit `lore` block naming one takes its entries (P63-4, reading A),
+//    otherwise they ride the `author_note` source (top, note, bottom joined by "\n", empty parts left out; P63-2);
+//    either way they are dropped, without a diagnostic, when the host leaves the note out (`author_note` null or
+//    absent; P63-5, P63-6).
 // 4. Run decisions (§5.1), before anything is evaluated: `on` (`generation_type`), the block toggle (`toggle_off`),
 //    `when` (`when_false`), read against the snapshot only. Invalid blocks (§7.8) never run (`invalid`).
 // 5. Evaluation in three passes (early, normal, late), document order inside a pass, one draw stream. Sources are
@@ -79,13 +87,14 @@ import {
 import { compareCodePoints } from './logic/values.ts';
 import { choiceBounds, choiceInfo, resolvePresetOptions } from './options.ts';
 import { applyPromptTransforms, type TransformRecord } from './transforms.ts';
-import { LORE_ANCHORS, PLACEMENT_ORDER_DEFAULT } from './types.ts';
+import { AUTHOR_NOTE_SLOTS, LORE_APPEND_SLOTS, LORE_SLOT_ORDER, PLACEMENT_ORDER_DEFAULT } from './types.ts';
 import type {
   Block,
   EvaluatePhase,
   GenerationType,
   JsonValue,
   LoreAnchor,
+  LoreAppendSlot,
   Names,
   OptionValue,
   OptionValues,
@@ -134,7 +143,8 @@ export type LoreDepthEntry = LoreEntry & { depth: number; role?: Role };
 export type AnchorName = Exclude<LoreAnchor, 'named'>;
 
 export type AssemblyLore = {
-  anchors?: Partial<Record<AnchorName, LoreEntry[]>>;
+  /** Entries per anchor, and per append slot (`personality_append`, `scenario_append`; §6.3). */
+  anchors?: Partial<Record<AnchorName | LoreAppendSlot, LoreEntry[]>>;
   named?: Record<string, LoreEntry[]>;
   at_depth?: LoreDepthEntry[];
   /** Joins the entries of one anchor; default "\n". */
@@ -202,7 +212,11 @@ export type AssemblyInput = {
   group?: { members: string[]; active: string[] } | null;
   lore?: AssemblyLore;
   channels?: Record<string, string>;
-  author_note?: string;
+  /**
+   * The Author's Note text when the host puts the note in the prompt (`""` included); null or absent when the host
+   * leaves it out, which also drops the Author's Note slot entries (§6.3; rp-core reading P63-5).
+   */
+  author_note?: string | null;
   memory?: string;
   /** The visible branch, oldest first, including the message a regenerate / swipe / continue targets. */
   history: HistoryMessage[];
@@ -540,18 +554,14 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // Read-only roots (§7.3).
   const card = input.card;
   const persona = input.persona;
+  const cardRoot = (personality: string, scenario: string): Value =>
+    map({ name: charName, description: names(card.description ?? ''), personality, scenario, tags: fromJson(card.tags ?? []) });
   const roots: Partial<Record<RootName, Value>> = {
     opt: fromJson(options),
     global: fromJson(input.global ?? {}),
     char: charName,
     user: userName,
-    card: map({
-      name: charName,
-      description: names(card.description ?? ''),
-      personality: names(card.personality ?? ''),
-      scenario: names(card.scenario ?? ''),
-      tags: fromJson(card.tags ?? []),
-    }),
+    card: cardRoot(names(card.personality ?? ''), names(card.scenario ?? '')),
     persona: map({ name: userName, description: names(persona.description ?? ''), pronouns: fromJson(persona.pronouns ?? null) }),
     gen: map({ type: input.gen.type, group: groupChat, speaker: input.gen.speaker ?? charName }),
     model: map({
@@ -577,9 +587,11 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     return d !== undefined && d.option.type === 'choice' && choiceBounds(d.option).max === 1;
   };
 
-  // 3. Lore: anchors, fallbacks, prompt transforms.
+  // 3. Lore: anchors, append slots, Author's Note slots, fallbacks, prompt transforms.
   const lore = input.lore ?? {};
   const joiner = lore.joiner ?? '\n';
+  // The host's Author's Note is in the prompt when it gives a text ("" included); null / absent = left out (P63-5).
+  const noteText = input.author_note ?? null;
   const validBlocks = preset.blocks.map((_, i) => !loaded.invalid.blocks.has(i));
   const placedAnchors = new Set<string>();
   const placedOutlets = new Set<string>();
@@ -589,15 +601,16 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       if (b.source.outlet !== undefined) placedOutlets.add(b.source.outlet);
     } else placedAnchors.add(b.source.anchor);
   });
-  type LoreSlot = { anchor: AnchorName | 'named'; outlet?: string; entries: LoreEntry[] };
+  type SlotName = AnchorName | LoreAppendSlot;
+  type LoreSlot = { anchor: SlotName | 'named'; outlet?: string; entries: LoreEntry[] };
   const slots: LoreSlot[] = [];
-  // Slots in a fixed order (anchors as §6.3 lists them, then named outlets by code point), never the order of the
-  // host's map keys, so equal lore decisions give equal prompts.
+  // Slots in a fixed order (anchors as §6.3 lists them, then the append slots, then named outlets by code point),
+  // never the order of the host's map keys, so equal lore decisions give equal prompts.
   const anchorRank = (a: string): number => {
-    const r = LORE_ANCHORS.indexOf(a as LoreAnchor);
-    return r < 0 ? LORE_ANCHORS.length : r;
+    const r = LORE_SLOT_ORDER.indexOf(a as SlotName);
+    return r < 0 ? LORE_SLOT_ORDER.length : r;
   };
-  const anchorNames = (Object.keys(lore.anchors ?? {}) as AnchorName[]).sort((x, y) => anchorRank(x) - anchorRank(y) || compareCodePoints(x, y));
+  const anchorNames = (Object.keys(lore.anchors ?? {}) as SlotName[]).sort((x, y) => anchorRank(x) - anchorRank(y) || compareCodePoints(x, y));
   for (const a of anchorNames) slots.push({ anchor: a, entries: lore.anchors![a] ?? [] });
   for (const o of Object.keys(lore.named ?? {}).sort(compareCodePoints)) slots.push({ anchor: 'named', outlet: o, entries: lore.named![o] ?? [] });
   // Every entry text (anchors, outlets, at depth) gets name substitution, then the prompt transforms.
@@ -646,31 +659,75 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     slotText.set(slotKey(s.anchor, s.outlet), texts);
   }
   const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
-  // Unbound anchors fall back to after_character, then before_character, then are dropped (§6.3; D-273). Own
-  // entries come first; fallen-back entries are appended after them, in slot order.
+  // §6.3 (MORS 01fa16b). Ordinary anchors that are not placed fall back to after_character, then before_character,
+  // then are dropped (D-273); own entries come first, fallen-back entries are appended after them, in slot order. A
+  // named outlet that is not placed is dropped, never moved. Append slots go into the card fields below. Author's
+  // Note slots never fall back and are never reported (P63-1, P63-3): an explicit lore block naming one takes them
+  // (P63-4, reading A), otherwise they ride the author_note source; with the note left out they are dropped, without
+  // a diagnostic (P63-6).
   const anchorTexts = new Map<string, string[]>();
+  const appendTexts: Record<LoreAppendSlot, string[]> = { personality_append: [], scenario_append: [] };
+  const noteSlotTexts: Record<(typeof AUTHOR_NOTE_SLOTS)[number], string[]> = { author_note_top: [], author_note_bottom: [] };
+  const isAppendSlot = (a: string): a is LoreAppendSlot => (LORE_APPEND_SLOTS as readonly string[]).includes(a);
+  const isNoteSlot = (a: string): a is (typeof AUTHOR_NOTE_SLOTS)[number] => (AUTHOR_NOTE_SLOTS as readonly string[]).includes(a);
   const isPlaced = (s: LoreSlot): boolean => (s.anchor === 'named' ? placedOutlets.has(s.outlet!) : placedAnchors.has(s.anchor));
   for (const s of slots) {
-    if (!isPlaced(s)) continue;
     const key = slotKey(s.anchor, s.outlet);
-    anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...slotText.get(key)!]);
+    const texts = slotText.get(key)!;
+    if (isAppendSlot(s.anchor)) {
+      appendTexts[s.anchor].push(...texts);
+      continue;
+    }
+    if (isNoteSlot(s.anchor)) {
+      if (noteText === null) continue;
+      if (!isPlaced(s)) {
+        noteSlotTexts[s.anchor].push(...texts);
+        continue;
+      }
+    }
+    if (!isPlaced(s)) continue;
+    anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...texts]);
   }
   for (const s of slots) {
-    if (isPlaced(s)) continue;
+    if (isPlaced(s) || isAppendSlot(s.anchor) || isNoteSlot(s.anchor)) continue;
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
     if (texts.length === 0) continue;
+    const count = `${texts.length} ${texts.length === 1 ? 'entry is' : 'entries are'}`;
+    if (s.anchor === 'named') {
+      diags.add({
+        code: 'lore.unbound_anchor',
+        message: `The preset places no outlet "${s.outlet}"; its ${count} dropped (named outlets are never moved).`,
+        data: { anchor: 'named', outlet: s.outlet!, fallback: null, entries: texts.length },
+      });
+      continue;
+    }
     const to = placedAnchors.has('after_character') ? 'after_character' : placedAnchors.has('before_character') ? 'before_character' : null;
     diags.add({
       code: 'lore.unbound_anchor',
       message:
         to === null
-          ? `The preset places no lore at ${key} and no character anchor; its ${texts.length} ${texts.length === 1 ? 'entry is' : 'entries are'} dropped.`
+          ? `The preset places no lore at ${key} and no character anchor; its ${count} dropped.`
           : `The preset places no lore at ${key}; its ${texts.length === 1 ? 'entry goes' : 'entries go'} to ${to}.`,
-      data: { anchor: s.anchor, ...(s.outlet !== undefined ? { outlet: s.outlet } : {}), fallback: to, entries: texts.length },
+      data: { anchor: s.anchor, fallback: to, entries: texts.length },
     });
     if (to !== null) anchorTexts.set(to, [...(anchorTexts.get(to) ?? []), ...texts]);
   }
+  // Card fields with the append slots (§6.3): the field after its name substitution, then "\n\n" and the slot's text
+  // (its entries already substituted and transformed, joined by the joiner) when the field is not empty after trimming
+  // (P63-7, P63-8); otherwise the slot's text alone. Nothing is substituted twice (P63-10). The `card` root is
+  // rebuilt here, before any `when` or content reads it (steps 4 and 5).
+  const withAppend = (field: string, texts: string[]): string =>
+    texts.length === 0 ? field : field.trim() === '' ? texts.join(joiner) : `${field}\n\n${texts.join(joiner)}`;
+  const personalityText = withAppend(names(card.personality ?? ''), appendTexts.personality_append);
+  const scenarioText = withAppend(names(card.scenario ?? ''), appendTexts.scenario_append);
+  roots.card = cardRoot(personalityText, scenarioText);
+  // The author_note source: the top slot's text, the note, the bottom slot's text, joined by "\n", leaving out parts
+  // that are empty after trimming (P63-2). The note gets no name substitution (§6.4); the entries had theirs.
+  const authorNoteText =
+    noteText === null
+      ? ''
+      : [noteSlotTexts.author_note_top.join(joiner), noteText, noteSlotTexts.author_note_bottom.join(joiner)].filter((t) => t.trim() !== '').join('\n');
 
   // History messages (after prompt transforms).
   const historyBlock = loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? loaded.historyBlock : undefined;
@@ -765,13 +822,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       case 'card.description':
         return names(card.description ?? '');
       case 'card.personality':
-        return names(card.personality ?? '');
+        return personalityText;
       case 'card.scenario':
-        return names(card.scenario ?? '');
+        return scenarioText;
       case 'persona.description':
         return names(persona.description ?? '');
       case 'author_note':
-        return input.author_note ?? '';
+        return authorNoteText;
       case 'memory':
         return input.memory ?? '';
       case 'lore':

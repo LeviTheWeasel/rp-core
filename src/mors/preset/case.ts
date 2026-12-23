@@ -9,8 +9,9 @@
 //
 // Shape (see CaseDocument): format, version, id, description?, preset {path} (relative to the case file) or
 // {inline}, engine {state_level, allow_overrides, transform_timeout_ms}, options (stored selections), global, state?
-// (the state before the first history message, {chat, picks}), card, persona, group, lore {anchors, named, at_depth,
-// joiner}, channels, author_note, memory, history [{id, role, kind?, name?, content | swipes + active, commit?,
+// (the state before the first history message, {chat, picks}), card, persona, group, lore {anchors (the Preset lore
+// anchors and the append slots personality_append / scenario_append, §6.3), named, at_depth, joiner}, channels,
+// author_note (a string, or null / absent when the host leaves the note out: rp-core reading P63-5), memory, history [{id, role, kind?, name?, content | swipes + active, commit?,
 // manual?, raw?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
 // budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
 //
@@ -76,7 +77,7 @@ import { parseSeed } from './logic/index.ts';
 import { isObject, pointerToken } from './schema.ts';
 import { activeSwipeIndex, caseStartState, commitCaseReply, continueSnapshot, initialSnapshot, replayCaseHistory, StateInputError, type CaseReplay, type ContinueTarget, type StateHooks } from './state.ts';
 import { createPromptTransforms, type PromptTransformOptions, type TransformRecord } from './transforms.ts';
-import { GENERATION_TYPES, LORE_ANCHORS, ROLES, type GenerationType, type JsonValue, type LoreAnchor, type Role, type StateLevel } from './types.ts';
+import { GENERATION_TYPES, LORE_ANCHORS, LORE_APPEND_SLOTS, ROLES, type GenerationType, type JsonValue, type LoreAnchor, type LoreAppendSlot, type Role, type StateLevel } from './types.ts';
 
 /** The largest per-step regex budget a case may ask for (one minute). */
 const MAX_TIMEOUT_MS = 60_000;
@@ -133,7 +134,8 @@ export type CaseDocument = {
   group?: { members: string[]; active: string[] } | null;
   lore?: AssemblyLore;
   channels?: Record<string, string>;
-  author_note?: string;
+  /** The note's text; null or absent: the host leaves the Author's Note out (§6.3; rp-core reading P63-5). */
+  author_note?: string | null;
   memory?: string;
   history?: CaseHistoryMessage[];
   model?: ModelInfo;
@@ -237,7 +239,8 @@ export function validateCase(doc: unknown): CaseError[] {
   }
   for (const k of ['options', 'global', 'channels'] as const) if (doc[k] !== undefined && !isObj(doc[k])) err(`/${k}`, `${k} must be an object.`);
   if (isObj(doc.channels)) for (const [k, v] of Object.entries(doc.channels)) if (!isStr(v)) err(`/channels/${pointerToken(k)}`, 'a channel text must be a string.');
-  for (const k of ['author_note', 'memory'] as const) if (doc[k] !== undefined && !isStr(doc[k])) err(`/${k}`, `${k} must be a string.`);
+  if (doc.author_note !== undefined && doc.author_note !== null && !isStr(doc.author_note)) err('/author_note', 'author_note must be a string, or null when the host leaves the note out.');
+  if (doc.memory !== undefined && !isStr(doc.memory)) err('/memory', 'memory must be a string.');
   if (doc.state !== undefined) {
     if (!isObj(doc.state)) err('/state', 'state must be {"chat": {…}, "picks": {…}}.');
     else for (const k of ['chat', 'picks']) if (doc.state[k] !== undefined && !isObj(doc.state[k])) err(`/state/${k}`, `state.${k} must be an object.`);
@@ -284,8 +287,8 @@ export function validateCase(doc: unknown): CaseError[] {
         else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${pointerToken(name)}`, err, false);
         if (k === 'anchors' && isObj(v)) {
           for (const name of Object.keys(v)) {
-            if (name === 'named' || !LORE_ANCHORS.includes(name as LoreAnchor)) {
-              err(`/lore/anchors/${pointerToken(name)}`, `"${name}" is not a lore anchor (named outlets go under lore.named).`);
+            if (name === 'named' || !(LORE_ANCHORS.includes(name as LoreAnchor) || LORE_APPEND_SLOTS.includes(name as LoreAppendSlot))) {
+              err(`/lore/anchors/${pointerToken(name)}`, `"${name}" is not a lore anchor or append slot (named outlets go under lore.named; at-depth entries under lore.at_depth).`);
             }
           }
         }
@@ -522,7 +525,8 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       group: doc.group ?? null,
       lore: doc.lore ?? {},
       channels: doc.channels ?? {},
-      author_note: doc.author_note ?? '',
+      // Absent = the host leaves the Author's Note out (rp-core reading P63-5; was "" before §6.3 rev 01fa16b).
+      author_note: doc.author_note ?? null,
       memory: doc.memory ?? '',
       history,
       model: doc.model ?? {},
