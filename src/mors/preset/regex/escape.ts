@@ -2,7 +2,10 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Literal insertion into regex patterns and the scanners for `{{ … }}` tags in transform `find` and `replace`
-// (spec §10.3, §10.4; lead's note D-275, D-276). A value produced by an output tag in `find` is inserted escaped with
+// (MORS Preset 0.1 §7.1, §10.3, §10.4; lead's note D-275, D-276). A tag ends at the first `}}` that is not inside a
+// string literal; a comment tag (`{{// … }}`) ends at the first `}}` even inside quotes (§7.1, N-10.3-1). For the
+// portable checks each tag stands for one literal character (`tagsAsCharacters`, §10.4, R2). A value produced by an
+// output tag in `find` is inserted escaped with
 // exactly `^ $ \ . * + ? ( ) [ ] { } | /`, which is valid both with and without the `u` flag, inside a
 // non-capturing group `(?:…)` (rp-core reading, so that a value can never change the pattern's structure: escaping
 // alone lets a leading digit extend a backreference before it, and lets a quantifier after the tag bind to the
@@ -43,11 +46,21 @@ export type TagScanError = {
   offset: number;
 };
 
+/** A comment tag's opening: `{{`, an optional `~`, whitespace, `//` (§7.1; the same test as the template scanner). */
+const COMMENT_OPEN = /\{\{~?\s*\/\//y;
+
 /**
  * Finds the end of a tag that starts at `start` (pointing at `{{`): the first `}}` not inside a string literal
- * (`'…'` or `"…"`, backslash escapes). Returns the offset just past `}}`, or -1 when unterminated.
+ * (`'…'` or `"…"`, backslash escapes); for a comment tag, the first `}}` whatever stands before it (§7.1,
+ * N-10.3-1). Returns the offset just past `}}`, or -1 when unterminated.
  */
 export function findTagEnd(src: string, start: number): number {
+  COMMENT_OPEN.lastIndex = start;
+  const comment = COMMENT_OPEN.exec(src);
+  if (comment) {
+    const close = src.indexOf('}}', start + comment[0].length);
+    return close < 0 ? -1 : close + 2;
+  }
   let i = start + 2;
   let quote: string | null = null;
   while (i < src.length) {
@@ -157,13 +170,23 @@ export function scanFindTags(find: string): FindTemplate {
   return { parts, tags, errors };
 }
 
-/** The pattern with every tag removed, and a map from each offset of the result back to the original string. */
-export function removeTags(find: string): { text: string; origin: number[] } {
-  const scan = scanFindTags(find);
+/** The character a tag stands for in the portable checks (§10.4: "a single literal character"). */
+export const TAG_PLACEHOLDER = 'x';
+
+/**
+ * The pattern the portable rules read (§10.4, R2): each tag, comments included, replaced by one literal character,
+ * and a map from each offset of the result back to the original string (a tag's character maps to its `{{`; the
+ * extra last entry is the original length).
+ */
+export function tagsAsCharacters(find: string, scan: FindTemplate = scanFindTags(find)): { text: string; origin: number[] } {
   let text = '';
   const origin: number[] = [];
   for (const p of scan.parts) {
-    if (p.t !== 'text') continue;
+    if (p.t === 'tag') {
+      origin.push(p.tag.start);
+      text += TAG_PLACEHOLDER;
+      continue;
+    }
     for (let k = 0; k < p.s.length; k++) origin.push(p.offset + k);
     text += p.s;
   }

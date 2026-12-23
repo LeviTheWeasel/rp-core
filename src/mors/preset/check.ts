@@ -28,12 +28,16 @@
 // where §7.8 names only blocks). A `#set` with key segments into a variable declared as neither `map` nor `any`
 // is a `logic.type` lint (`data.check: "set_var_type"`), as the capture `var` lint in load.ts.
 //
-// Patterns (`checkPatterns`):
+// Patterns (`checkPatterns`, §9.4, §10.4; the profile itself is regex/portable.ts):
 // - a capture pattern that does not compile is `preset.invalid` (`capture_pattern`); one that compiles but is
-//   outside the portable profile is `preset.invalid` (`capture_not_portable`, D-275). Both disable the capture;
+//   outside the portable profile (rules 1–4, or not valid under `u` / newer than ES2018: `rules` holds `syntax`,
+//   R15) is `preset.invalid` (`capture_not_portable`, D-275). Both disable the capture;
 // - a transform `find` that does not compile (output tags replaced by one literal character) is `preset.invalid`
-//   (`transform_pattern`) and disables the transform; a transform outside the profile, or declared
-//   `profile: "native"`, gets `transform.not_portable` (warning) and still runs (D-275).
+//   (`transform_pattern`) and disables the transform; a transform outside the profile gets `transform.not_portable`
+//   (warning) whatever its `profile` says, and still runs (D-275); a passing transform declared
+//   `profile: "native"` gets `transform.not_portable` at level info (N-10.4-1);
+// - `requires.transforms: "portable"` while some transform is not portable (invalid ones included) is
+//   `transform.not_portable` (warning) at `/requires/transforms`, `data.transforms` listing them (I5/W9).
 
 import type { Diagnostics, MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
@@ -307,7 +311,7 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     if (!r.portable) {
       diags.add({
         code: 'preset.invalid',
-        message: `The pattern of capture "${c.id}" is outside the portable profile (${r.reasons.map((x) => `rule ${x.rule}: ${x.message}`).join('; ')}); captures must be portable.`,
+        message: `The pattern of capture "${c.id}" is outside the portable profile (${r.reasons.map((x) => `${x.rule === 'syntax' ? 'syntax' : `rule ${x.rule}`}: ${x.message}`).join('; ')}); captures must be portable.`,
         id: c.id,
         path,
         ...(r.reasons[0]?.offset !== undefined ? { pos: logicPosAt(lineStarts(c.pattern), r.reasons[0].offset) } : {}),
@@ -317,9 +321,11 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     }
   });
 
+  const notPortable: string[] = [];
   (preset.transforms ?? []).forEach((t, i) => {
     const r = checkPortable(t.find, { kind: 'transform', flags: t.flags ?? 'g' });
     if (compiled?.transforms[i]) compiled.transforms[i]!.report = r;
+    if (!r.portable) notPortable.push(t.id);
     const path = `/transforms/${i}/find`;
     // Tag errors are reported by checkTemplates (logic.parse); only a pattern that doesn't compile is left here.
     if (r.syntaxError !== undefined || r.flagErrors.length > 0) {
@@ -336,10 +342,12 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
     if (!r.valid) return;
     if (!r.portable || t.profile === 'native') {
       const message = !r.portable
-        ? `Transform "${t.id}" is outside the portable profile (${r.reasons.map((x) => `rule ${x.rule}: ${x.message}`).join('; ')}); engines may refuse it.`
-        : `Transform "${t.id}" is declared native; engines may refuse it.`;
+        ? `Transform "${t.id}" is outside the portable profile (${r.reasons.map((x) => `${x.rule === 'syntax' ? 'syntax' : `rule ${x.rule}`}: ${x.message}`).join('; ')}); engines may refuse it.`
+        : `Transform "${t.id}" is declared native but passes the portable checks.`;
       diags.add({
         code: 'transform.not_portable',
+        // §10.4: `profile: "native"` on a passing transform is allowed (info).
+        ...(r.portable ? { level: 'info' as const } : {}),
         message,
         id: t.id,
         path: !r.portable ? path : `/transforms/${i}/profile`,
@@ -348,4 +356,15 @@ export function checkPatterns(loaded: LoadedPreset, diags: Diagnostics): void {
       });
     }
   });
+
+  // I5/W9: the preset says its transforms are portable while some are not (every transform counts, invalid ones too).
+  if (preset.requires?.transforms === 'portable' && notPortable.length > 0) {
+    const one = notPortable.length === 1;
+    diags.add({
+      code: 'transform.not_portable',
+      message: `requires.transforms is "portable", but ${one ? 'transform' : 'transforms'} ${notPortable.map((id) => `"${id}"`).join(', ')} ${one ? 'is' : 'are'} not portable.`,
+      path: '/requires/transforms',
+      data: { requires: 'portable', transforms: notPortable },
+    });
+  }
 }

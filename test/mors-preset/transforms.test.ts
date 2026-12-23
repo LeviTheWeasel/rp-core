@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Transforms of MORS Preset v0 (spec §10, §10.1–§10.4; lead's note D-275, D-276), one small preset per rule, all
-// written for this test: document order inside an effect, independent effects, inputs (system history messages
-// match none), depth for prompt / display (stored ignores it), find tags inserted as escaped literals (with and
-// without `u`), replacement tokens against ECMAScript `String.prototype.replace`, `trim`, `when` and tags read the
-// state of each message, `enabled` / `on_edit`, the per-message time budget, `transform.not_portable` surfaced from
-// load, the lore input, and the default prompt hook of assemble.ts.
+// Transforms of MORS Preset 0.1 (spec §10, §10.1–§10.4, §14, §15; lead's note D-275, D-276), one small preset per
+// rule, all written for this test: document order inside an effect, independent effects, inputs (system history
+// messages match none), depth for prompt / display (stored ignores it), find tags inserted as escaped literals
+// (with and without `u`), replacement tokens against ECMAScript `String.prototype.replace`, `trim`, `when` and tags
+// read the state of each message, `enabled` / `on_edit`, the per-message time budget, `transform.error` for a
+// transform that can't run on a message (TR6), `transform.not_portable` from load (info for a declared-native
+// transform that passes, N-10.4-1; against `requires.transforms: "portable"`, I5/W9), the lore input, the default
+// prompt hook of assemble.ts and its prompt-effect records (N-15-2).
 
 import { describe, expect, test } from 'bun:test';
 import { assemble, type AssemblyInput, type AssemblyResult, type PromptTransformTarget } from '../../src/mors/preset/assemble.ts';
@@ -362,9 +364,10 @@ describe('§10.4 budget and portability', () => {
   test('transform.not_portable comes from load; listTransforms surfaces it and the transform still runs', async () => {
     const l = load([T('nested', '(a+)+', 'X'), T('declared', 'b', 'B', { profile: 'native' }), T('fine', 'c', 'C', { profile: 'portable' })]);
     const warn = l.diagnostics.filter((d) => d.code === 'transform.not_portable');
-    expect(warn.map((d) => [d.id, d.level])).toEqual([
-      ['nested', 'warning'],
-      ['declared', 'warning'],
+    // N-10.4-1: `profile: "native"` on a passing transform is allowed (info).
+    expect(warn.map((d) => [d.id, d.level, d.path])).toEqual([
+      ['nested', 'warning', '/transforms/0/find'],
+      ['declared', 'info', '/transforms/1/profile'],
     ]);
     const info = listTransforms(l);
     expect(info.map((t) => [t.id, t.portable, t.not_portable?.code ?? null, t.valid])).toEqual([
@@ -373,6 +376,75 @@ describe('§10.4 budget and portability', () => {
       ['fine', true, null, true],
     ]);
     expect((await displayText('aab c', ctx(l))).text).toBe('XB C');
+  });
+
+  test('requires.transforms "portable" with a transform that is not: transform.not_portable at /requires/transforms (I5/W9)', () => {
+    const ts = [T('nested', '(a+)+', 'X'), T('fine', 'c', 'C'), T('annexb', 'a\\-b', 'X', { profile: 'native' })];
+    const l = load(ts, { requires: { transforms: 'portable' } });
+    const np = l.diagnostics.filter((d) => d.code === 'transform.not_portable');
+    expect(np.map((d) => [d.id ?? null, d.level, d.path])).toEqual([
+      ['nested', 'warning', '/transforms/0/find'],
+      ['annexb', 'warning', '/transforms/2/find'],
+      [null, 'warning', '/requires/transforms'],
+    ]);
+    expect(np[2]!.data).toEqual({ requires: 'portable', transforms: ['nested', 'annexb'] });
+    expect(np[1]!.data).toMatchObject({ portable: false, rules: ['syntax'], declared: 'native' });
+    // Declared native, or every transform portable: nothing at /requires.
+    expect(load(ts, { requires: { transforms: 'native' } }).diagnostics.filter((d) => d.path === '/requires/transforms')).toEqual([]);
+    expect(load([T('fine', 'c', 'C')], { requires: { transforms: 'portable' } }).diagnostics.filter((d) => d.code === 'transform.not_portable')).toEqual([]);
+  });
+
+  test('a find that does not compile with its tag values in is skipped for that message with transform.error (TR6)', async () => {
+    // Load compiles `(?<x>a)` (the tag as one character); at run time the value is a group, `(?<(?:mood)>a)`.
+    const l = clean([T('named', '(?<{{ chat.word }}>a)', 'X'), T('next', 'a', 'B')], { variables: VARS });
+    const diags = new Diagnostics();
+    const r = await applyEffect('display', [{ input: 'assistant', text: 'aa', id: 'm1' }], ctx(l, { state: { chat: { word: 'mood' } }, diagnostics: diags }));
+    expect(r.texts).toEqual(['BB']);
+    expect(r.diagnostics.map((d) => [d.code, d.level, d.id, d.path])).toEqual([['transform.error', 'warning', 'named', '/transforms/0/find']]);
+    expect(r.diagnostics[0]!.data).toMatchObject({ check: 'find_pattern', effect: 'display', message: 'm1', pattern: '(?<(?:mood)>a)' });
+    expect(r.transforms).toEqual([
+      { id: 'named', messages: [], replaced: 0, failed: ['m1'] },
+      { id: 'next', messages: ['m1'], replaced: 2 },
+    ]);
+    expect(diags.list).toEqual(r.diagnostics);
+  });
+
+  test('runner statuses: error is transform.error, too_large stays transform.timeout (TR6, §10.4)', async () => {
+    const l = clean([T('one', 'a', 'A'), T('two', 'b', 'B'), T('three', 'c', 'C')]);
+    const fake = {
+      run: async (job: { text: string; steps: Array<{ id?: string; kind: 'replace' }> }) => ({
+        text: job.text.replace('c', 'C'),
+        steps: [
+          { index: 0, id: 'one', kind: 'replace', status: 'error', failure: 'exited', ms: 3, error: 'the regex child process exited while running this step' },
+          { index: 1, id: 'two', kind: 'replace', status: 'too_large', ms: 2 },
+          { index: 2, id: 'three', kind: 'replace', status: 'ok', ms: 1, text: job.text.replace('c', 'C'), replaced: 1 },
+        ],
+        ms: 6,
+        timedOut: false,
+        kills: 1,
+      }),
+    } as unknown as TransformContext['runner'];
+    const r = await applyEffect('display', [{ input: 'assistant', text: 'abc', id: 'm2' }], ctx(l, { runner: fake! }));
+    expect(r.texts).toEqual(['abC']);
+    expect(r.diagnostics.map((d) => [d.code, d.level, d.id, d.path, (d.data as { status?: string }).status ?? null])).toEqual([
+      ['transform.error', 'warning', 'one', '/transforms/0', 'error'],
+      ['transform.timeout', 'warning', 'two', '/transforms/1', 'too_large'],
+    ]);
+    expect(r.diagnostics[0]!.data).toMatchObject({ check: 'runner', failure: 'exited', effect: 'display', message: 'm2' });
+    expect(r.transforms).toEqual([
+      { id: 'one', messages: [], replaced: 0, failed: ['m2'] },
+      { id: 'two', messages: [], replaced: 0, timed_out: ['m2'] },
+      { id: 'three', messages: ['m2'], replaced: 1 },
+    ]);
+    // A runner that cannot start: every planned transform is transform.error (failure unavailable).
+    const dead = { run: () => Promise.reject(new Error('no child')) } as unknown as TransformContext['runner'];
+    const d = await applyEffect('display', [{ input: 'assistant', text: 'abc' }], ctx(l, { runner: dead! }));
+    expect(d.texts).toEqual(['abc']);
+    expect(d.diagnostics.map((x) => [x.code, (x.data as { failure?: string }).failure])).toEqual([
+      ['transform.error', 'unavailable'],
+      ['transform.error', 'unavailable'],
+      ['transform.error', 'unavailable'],
+    ]);
   });
 
   test('a message with nothing to run never starts a regex job', async () => {
@@ -411,6 +483,41 @@ describe('the prompt hook in assembly', () => {
       ],
     });
     expect(r.messages.map((m) => `${m.role}:${m.content}`)).toEqual(['user:Ilya: y', 'system:x', 'assistant:Mara: x']);
+  });
+
+  test('the prompt hook hands its transform records to onRecords: history ids and lore:<id> (§15, N-15-2)', async () => {
+    const l = clean(
+      [
+        T('short', 'Mara', 'M.', { inputs: ['lore', 'assistant'], effects: ['prompt'] }),
+        T('never', 'zzz', 'Z', { inputs: ['user'], effects: ['prompt'] }),
+        T('disp', 'x', 'y', { inputs: ['assistant'], effects: ['display'] }),
+      ],
+      { blocks: [{ id: 'lore', source: { from: 'lore', anchor: 'before_character' } }, { id: 'history', source: { from: 'history' } }] },
+    );
+    const seen: unknown[] = [];
+    const hook = createPromptTransforms({ onRecords: (records) => seen.push(records) });
+    const r = await run(l, {
+      hooks: { applyPromptTransforms: hook },
+      lore: { anchors: { before_character: [{ id: 'inn', content: 'Mara owns the inn.' }, { content: 'Rain.' }] } },
+      history: [
+        { role: 'user', content: 'Hi Mara', id: 'u1' },
+        { role: 'assistant', content: 'Mara nods.', id: 'a1' },
+        { role: 'assistant', content: 'Mara waits.' },
+      ],
+    });
+    expect(r.messages.map((m) => m.content)).toEqual(['M. owns the inn.\nRain.', 'Hi Mara', 'M. nods.', 'M. waits.']);
+    // One call per assembly. A record lists every message the transform ran on, matches or not; a lore entry without
+    // an id is named by its place in the lore list, a history message without one by its history index.
+    expect(seen).toEqual([
+      [
+        { id: 'short', messages: ['a1', '#2', 'lore:inn', 'lore:1'], replaced: 3 },
+        { id: 'never', messages: ['u1'], replaced: 0 },
+      ],
+    ]);
+    // A preset without prompt transforms reports an empty list.
+    const none: unknown[] = [];
+    await run(clean([T('disp', 'x', 'y')]), { hooks: { applyPromptTransforms: createPromptTransforms({ onRecords: (rs) => none.push(rs) }) }, history: [{ role: 'assistant', content: 'x' }] });
+    expect(none).toEqual([[]]);
   });
 
   test('Lantern: the default hook takes the old sign off the greeting, as the case expects', async () => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Transforms of a MORS preset (MORS Preset v0 spec §10, §10.1–§10.4, §11.4; lead's note D-275, D-276): find-and-
-// replace rules over message text, in three independent effects.
+// Transforms of a MORS preset (MORS Preset 0.1 §10, §10.1–§10.4, §11, §14, §15; lead's note D-275, D-276): find-
+// and-replace rules over message text, in three independent effects.
 //
 // - Effects (§10.1, §10.2): `stored`, `prompt` and `display` are separate pipelines. Each one starts from the text
 //   the caller passes (the stored text of the message); inside one effect the transforms run in document order,
@@ -20,13 +20,20 @@
 //   same values.
 // - `find` tags: each output tag's text is inserted escaped inside `(?:…)` (regex/escape.ts), so a value never
 //   changes the pattern's structure; a pattern that does not compile once the values are in skips the transform
-//   for that message with `logic.type` (`data.check: "find_pattern"`).
+//   for that message with `transform.error` (§10.3, TR6; `data.check: "find_pattern"`).
 // - `replace` (§10.3): `$0` / `$&` / `{{match}}` (after `trim`), `$1`…`$99`, `$<name>`, `$$` follow the runner's
 //   ECMAScript rules (regex/runner.ts `expandTemplate`); name tokens (§6.4) and output tags become literal text.
 // - Time budget (§10.4, D-275): one message's pipeline for one effect is one job of the shared regex runner (a child
 //   process); each transform on each message is one step with its own budget (`timeoutMs`, default 100 ms). A step
-//   over budget is skipped for that message with `transform.timeout`, and the pipeline goes on with the text as it
-//   was before that step. A message with no transform to run never reaches the child process.
+//   over budget, or whose output passes the runner's size cap, is skipped for that message with
+//   `transform.timeout` (§10.4); a step that could not run (its pattern no longer compiles, the child process died,
+//   the runner could not start) is skipped with `transform.error` (§14, TR6; `data.check: "runner"`, `data.failure`).
+//   Either way the pipeline goes on with the text as it was before that step. A message with no transform to run
+//   never reaches the child process.
+// - Records (§15): per effect, every transform that applied to some target, with the messages it ran on (history
+//   id, else `#index`; lore entries `lore:<id or index>`), its match count, and the messages it was skipped on
+//   (`timed_out` for `transform.timeout`, `failed` for `transform.error`). The prompt hook hands its records to
+//   `PromptTransformOptions.onRecords` (N-15-2), so a case runner can put them in its result.
 // - `transform.not_portable` is a load diagnostic (check.ts); `listTransforms` surfaces it per transform with the
 //   other flags (`on_edit`, `enabled`, validity). Non-portable and `native` transforms run (D-275).
 //
@@ -58,6 +65,8 @@ export type TransformTarget = {
   distance?: number | null;
   /** The message or lore entry id, for the trace and diagnostics. */
   id?: string;
+  /** The name used in records and diagnostics; default the id, else `#<index in the call>` (lore: `lore:<…>`). */
+  ref?: string;
   /** The state for the history that ends at this message, its commit included (§10.3); default `ctx.state`. */
   state?: Partial<Snapshot>;
 };
@@ -82,16 +91,16 @@ export type TransformContext = {
   edit?: boolean;
 };
 
-/** What one transform did in one effect (D-278 `transforms: {effect: [...]}`). */
+/** What one transform did in one effect (§15; D-278 `transforms: {effect: [...]}`). */
 export type TransformRecord = {
   id: string;
   /** Messages (id, else `#index`; lore entries `lore:<id or index>`) it ran on and finished in time. */
   messages: string[];
   /** How many matches it replaced, over all messages. */
   replaced: number;
-  /** Messages where it was skipped for the time budget. */
+  /** Messages where it was skipped with `transform.timeout` (time budget or output size). */
   timed_out?: string[];
-  /** Messages where it was skipped because its pattern did not compile with the tag values in. */
+  /** Messages where it was skipped with `transform.error` (pattern did not compile with the tag values in, runner failure). */
   failed?: string[];
 };
 
@@ -171,6 +180,7 @@ function logicEnv(env: Env & { choices: Readonly<Record<string, ChoiceInfo>> }):
 // ---------------------------------------------------------------------------------------------------- core
 
 function messageRef(t: TransformTarget, index: number): string {
+  if (t.ref !== undefined) return t.ref;
   if (t.input === 'lore') return `lore:${t.id ?? index}`;
   return t.id ?? `#${index}`;
 }
@@ -285,7 +295,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         (rec.failed ??= []).push(ref);
         local.push(
           diags.add({
-            code: 'logic.type',
+            code: 'transform.error',
             message: `The find pattern of transform "${t.id}" does not compile with its tag values in (${(e as Error).message}); the transform is skipped for this message.`,
             id: t.id,
             path: `/transforms/${i}/find`,
@@ -330,17 +340,31 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         rec.replaced += o.replaced ?? 0;
         continue;
       }
+      const ms = Math.round(o.ms * 10) / 10;
+      if (o.status === 'error') {
+        (rec.failed ??= []).push(ref);
+        local.push(
+          diags.add({
+            code: 'transform.error',
+            message: `Transform "${p.transform.id}" could not run on ${ref} (${effect}): ${o.error ?? 'the regex process failed'}; it is skipped for that message.`,
+            id: p.transform.id,
+            path: `/transforms/${p.index}`,
+            data: { check: 'runner', effect, message: ref, status: 'error', failure: o.failure ?? 'exception', ms },
+          }),
+        );
+        continue;
+      }
       (rec.timed_out ??= []).push(ref);
       local.push(
         diags.add({
           code: 'transform.timeout',
           message:
-            o.status === 'timed_out'
-              ? `Transform "${p.transform.id}" ran longer than ${budget} ms on ${ref} (${effect}); it is skipped for that message.`
-              : `Transform "${p.transform.id}" could not run on ${ref} (${effect}): ${o.error ?? 'the regex process failed'}; it is skipped for that message.`,
+            o.status === 'too_large'
+              ? `Transform "${p.transform.id}" would make ${ref} too long (${effect}): ${o.error ?? 'over the output size limit'}; it is skipped for that message.`
+              : `Transform "${p.transform.id}" ran longer than ${budget} ms on ${ref} (${effect}); it is skipped for that message.`,
           id: p.transform.id,
           path: `/transforms/${p.index}`,
-          data: { effect, message: ref, budget_ms: budget, ms: Math.round(o.ms * 10) / 10, ...(o.status === 'error' ? { status: 'error' } : {}) },
+          data: { effect, message: ref, budget_ms: budget, ms, ...(o.status === 'too_large' ? { status: 'too_large' } : {}) },
         }),
       );
     }
@@ -425,16 +449,27 @@ export type PromptTransformOptions = {
   stateFor?: (target: PromptTransformTarget, ctx: PromptTransformContext) => Partial<Snapshot> | undefined | Promise<Partial<Snapshot> | undefined>;
   timeoutMs?: number;
   runner?: RegexRunner;
+  /**
+   * Receives the prompt-effect transform records of each call (§15, N-15-2): one call per assembly, in document
+   * order, history messages by id (else `#<history index>`), lore entries as `lore:<id>` (else `lore:<lore index>`).
+   * An empty list when no transform applied.
+   */
+  onRecords?: (records: TransformRecord[], ctx: PromptTransformContext) => void;
 };
 
 /** Builds the `applyPromptTransforms` hook of assemble.ts. */
 export function createPromptTransforms(opts: PromptTransformOptions = {}): (targets: readonly PromptTransformTarget[], ctx: PromptTransformContext) => Promise<string[]> {
   return async (targets, ctx) => {
-    if (!(ctx.loaded.preset.transforms ?? []).some((t) => t.effects.includes('prompt'))) return targets.map((t) => t.text);
+    if (!(ctx.loaded.preset.transforms ?? []).some((t) => t.effects.includes('prompt'))) {
+      opts.onRecords?.([], ctx);
+      return targets.map((t) => t.text);
+    }
     const list: TransformTarget[] = [];
     for (const t of targets) {
       const x: TransformTarget = { input: t.input, text: t.text, distance: t.distance };
       if (t.id !== undefined) x.id = t.id;
+      // Records name a target by its own list: `#<history index>`, `lore:<lore index>` when it has no id.
+      if (t.id === undefined) x.ref = t.kind === 'lore' ? `lore:${t.index}` : `#${t.index}`;
       if (t.kind === 'history' && opts.stateFor) {
         const s = await opts.stateFor(t, ctx);
         if (s !== undefined) x.state = s;
@@ -453,6 +488,7 @@ export function createPromptTransforms(opts: PromptTransformOptions = {}): (targ
     if (opts.timeoutMs !== undefined) tctx.timeoutMs = opts.timeoutMs;
     if (opts.runner !== undefined) tctx.runner = opts.runner;
     const r = await applyEffect('prompt', list, tctx);
+    opts.onRecords?.(r.transforms, ctx);
     return r.texts;
   };
 }

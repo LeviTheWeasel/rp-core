@@ -6,7 +6,9 @@
 // templates (where MORS and ECMAScript agree), then the MORS-specific tokens ($0, trim, literal parts, $` and $'),
 // capture templates, matches with indices and groups (named, lookbehind, zero-length with and without `u`), and the
 // child process: the same results through IPC, timeouts and recovery, a step that is only late, concurrent jobs, a
-// child that dies, and a parent process that exits without closing the runner.
+// child that dies, and a parent process that exits without closing the runner. Step statuses are split (TR6, §10.3,
+// §10.4, §14): `timed_out` and `too_large` (the output cap) are skipped with `transform.timeout`; `error` carries a
+// `failure` (compile, exception, exited, unavailable) and is skipped with `transform.error`.
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,8 +17,11 @@ import {
   DEFAULT_STEP_BUDGET_MS,
   executeStep,
   expandTemplate,
+  MAX_STEP_OUTPUT,
+  OutputTooLarge,
   RegexRunner,
   regexRunner,
+  runJobSafely,
   type RegexJob,
   type RegexStep,
   type ReplacePart,
@@ -241,15 +246,15 @@ describe('child process', () => {
         if (o.text !== undefined) text = o.text;
         return { status: 'ok' as const, ...o };
       } catch (e) {
-        return { status: 'error' as const, error: (e as Error).message };
+        return { status: 'error' as const, error: (e as Error).message, failure: 'compile' as const };
       }
     });
     expect(res.text).toBe(text);
     expect(res.text).toBe('[ab] [cd>');
-    expect(res.steps.map((s) => ({ status: s.status, text: s.text, replaced: s.replaced, matches: s.matches, error: s.error }))).toEqual(
-      expected.map((e) => ({ status: e.status, text: 'text' in e ? e.text : undefined, replaced: 'replaced' in e ? e.replaced : undefined, matches: 'matches' in e ? e.matches : undefined, error: 'error' in e ? e.error : undefined })),
+    expect(res.steps.map((s) => ({ status: s.status, text: s.text, replaced: s.replaced, matches: s.matches, error: s.error, failure: s.failure }))).toEqual(
+      expected.map((e) => ({ status: e.status, text: 'text' in e ? e.text : undefined, replaced: 'replaced' in e ? e.replaced : undefined, matches: 'matches' in e ? e.matches : undefined, error: 'error' in e ? e.error : undefined, failure: 'failure' in e ? e.failure : undefined })),
     );
-    expect(res.steps[3]).toMatchObject({ status: 'error', index: 3 });
+    expect(res.steps[3]).toMatchObject({ status: 'error', index: 3, failure: 'compile' });
     expect(res.timedOut).toBe(false);
   });
 
@@ -401,6 +406,44 @@ describe('child process', () => {
     expect(r.pid).toBeUndefined();
     await expect(r.run({ text: 'a', steps: [] })).rejects.toThrow('closed');
     expect(regexRunner()).toBe(regexRunner());
+  });
+});
+
+describe('step statuses (TR6)', () => {
+  test('the output cap is its own status, too_large, not error', async () => {
+    const r = newRunner();
+    const grow = rep('(?:)', 'g', [{ t: 'lit', s: 'abcdefghij' }], { id: 'grow' });
+    expect(() => executeStep(grow, 'x'.repeat(200_000))).toThrow(OutputTooLarge);
+    const res = await r.run({ text: 'x'.repeat(200_000), steps: [grow, rep('x', '', tpl('y'), { id: 'next' })] });
+    expect(res.steps.map((s) => [s.id, s.status])).toEqual([
+      ['grow', 'too_large'],
+      ['next', 'ok'],
+    ]);
+    expect(res.steps[0]!.failure).toBeUndefined();
+    expect(res.text.length).toBe(200_000);
+    expect(res.timedOut).toBe(false);
+    expect(MAX_STEP_OUTPUT).toBe(1 << 20);
+  });
+
+  test('a pattern that does not compile in the child is error with failure compile', async () => {
+    const r = newRunner();
+    const res = await r.run({ text: 'ab', steps: [rep('a(', 'g', tpl('')), rep('a', 'y', tpl('')), rep('b', 'g', tpl('B'))] });
+    expect(res.steps.map((s) => [s.status, s.failure ?? null])).toEqual([
+      ['error', 'compile'],
+      ['error', 'compile'],
+      ['ok', null],
+    ]);
+    expect(res.text).toBe('aB');
+  });
+
+  test('a runner that cannot run gives error with failure unavailable for every step', async () => {
+    const job: RegexJob = { text: 't', steps: [rep('t', 'g', tpl('T'), { id: 'a' }), { kind: 'match', id: 'b', pattern: 't', flags: '' }] };
+    const res = await runJobSafely(() => Promise.reject(new Error('no child')), job);
+    expect(res.steps.map((s) => [s.id, s.status, s.failure, s.error])).toEqual([
+      ['a', 'error', 'unavailable', 'no child'],
+      ['b', 'error', 'unavailable', 'no child'],
+    ]);
+    expect(res.text).toBe('t');
   });
 });
 

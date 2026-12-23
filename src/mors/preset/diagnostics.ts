@@ -44,6 +44,7 @@ export const CODE_LEVELS: Readonly<Record<string, MorsLevel>> = {
   'capture.error': 'error',
   'transform.timeout': 'warning',
   'transform.not_portable': 'warning',
+  'transform.error': 'warning',
   foreign_template: 'warning',
   'import.connection_dropped': 'info',
 };

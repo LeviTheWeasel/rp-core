@@ -1,45 +1,46 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The portable profile checker (spec §10.4; flags §9.4, §10; lead's note D-275). A small tokenizer over ECMAScript
-// 2018 pattern syntax (groups including named groups and lookaround, character classes, escapes, quantifiers
-// including lazy ones and `{m,n}`) builds a tree, and the four rules of §10.4 are applied literally to the pattern
-// after REMOVING its `{{ … }}` tags:
+// The portable profile checker (MORS Preset 0.1 §10.4; flags §9.4, §10; lead's note D-275). A pattern is portable
+// when it is valid under the syntax rules of the `u` flag (no Annex B forms) and uses no syntax newer than ES2018
+// (R15: reason `syntax`), and passes the four rules of §10.4. A small tokenizer over ECMAScript 2018 pattern syntax
+// (groups including named groups and lookaround, character classes, escapes, quantifiers including lazy ones and
+// `{m,n}`) builds a tree, and the rules are applied literally to the pattern after REPLACING each `{{ … }}` tag,
+// comments included, by one literal character (R2; regex/escape.ts `tagsAsCharacters`):
 //   1. at most 1000 UTF-16 code units;
-//   2. no group that contains an unbounded quantifier (`*`, `+`, `{n,}`) is itself repeated by `*`, `+` or `{m,n}`
-//      (counted as written: `{n}` and `?` do not count; `{n,}` is read as a form of `{m,n}`);
+//   2. no group that contains an unbounded quantifier (`*`, `+`, `{n,}`) is itself repeated by a quantifier whose
+//      maximum is greater than 1 (`*`, `+`, `{n}`, `{n,}`, `{m,n}` with n > 1; R1): `?`, `{1}`, `{0,1}` pass;
 //   3. at most two broad wildcards (an unbounded quantifier on `.`, `\s`, `\S`, `\w`, `\W`, `\d`, `\D`, `[\s\S]` and
 //      the other complementary two-class sets, `[^]`), no two adjacent on the token sequence; group delimiters and a
 //      group's own quantifier are transparent for adjacency, alternation bars and assertions are not;
-//   4. every `{m,n}` has `n <= 1000000`.
-// The checker also reports, without failing the pattern, the holes it sees in those rules (`(a+){8}`, ambiguous
-// repeated alternation, …): the rules are a lint, never a speed guarantee; the runner's time budget is the guard.
-// Captures accept flags from `imsu` (matching is always global); transforms from `gimsu`; `y`, `d`, `v` are refused.
+//   4. every number in a braced quantifier is at most 1,000,000 (`{n}`, `{n,}` and `{m,n}`; R6).
+// The syntax checks compile the pattern as it runs (an output tag as one character, a comment as nothing): once
+// with its own flags (a failure makes the pattern invalid) and once with `u` added (a failure is the reason
+// `syntax`; the pattern stays valid and runs with its own flags). Newer syntax that the host engine accepts
+// (modifier groups, duplicate group names) is found by the tokenizer and is also the reason `syntax`. A `\p{…}`
+// without `u` is read as the escapes it is without `u` (rp-core reading; see the feedback on §10.4).
+// The checker also reports, without failing the pattern, the holes it sees in those rules (ambiguous repeated
+// alternation, nested bounded repetition, …): the rules are a lint, never a speed guarantee; the runner's time
+// budget is the guard. Captures accept flags from `imsu` (matching is always global); transforms from `gimsu`; `y`,
+// `d`, `v` are refused.
 
-import { removeTags, scanFindTags } from './escape.ts';
+import { scanFindTags, tagsAsCharacters, TAG_PLACEHOLDER } from './escape.ts';
 
 export const MAX_PORTABLE_LENGTH = 1000;
 export const MAX_PORTABLE_BOUND = 1_000_000;
 
-export type PortableReason = { rule: 1 | 2 | 3 | 4; message: string; offset?: number };
+/** A failed check: rules 1–4 of §10.4, or `syntax` (not valid under `u`, or newer than ES2018; R15). */
+export type PortableReason = { rule: 1 | 2 | 3 | 4 | 'syntax'; message: string; offset?: number };
 
 /** A pattern feature that the four rules let through but that can still be slow (reported, never failing). */
 export type PortableHole = {
-  kind:
-    | 'exact_repeat_of_unbounded'
-    | 'nested_bounded_repetition'
-    | 'adjacent_same_unbounded'
-    | 'near_broad_adjacent'
-    | 'broad_separated_by_zero_width'
-    | 'group_wrapped_wildcard'
-    | 'huge_exact_or_min_bound'
-    | 'ambiguous_repeated_alternation';
+  kind: 'nested_bounded_repetition' | 'adjacent_same_unbounded' | 'near_broad_adjacent' | 'broad_separated_by_zero_width' | 'group_wrapped_wildcard' | 'ambiguous_repeated_alternation';
   message: string;
   offset?: number;
 };
 
 export type PortableReport = {
-  /** True when the pattern is valid (flags, tags, syntax) and passes rules 1–4. */
+  /** True when the pattern is valid (flags, tags, syntax), valid under `u`, ES2018 only, and passes rules 1–4. */
   portable: boolean;
   /** False when the flags, the tags or the syntax are wrong; `portable` is then false too. */
   valid: boolean;
@@ -47,21 +48,20 @@ export type PortableReport = {
   holes: PortableHole[];
   flagErrors: string[];
   tagErrors: string[];
-  /** Compile error of the pattern (tags replaced by one literal character), if any. */
+  /** Compile error of the pattern with its own flags (an output tag as one character, a comment as nothing), if any. */
   syntaxError?: string;
-  /** The pattern the rules were applied to (tags removed). */
-  stripped: string;
-  /** `stripped.length` (UTF-16 code units). */
+  /** Compile error of the same pattern with `u` added, when it compiles without (R15: not portable, still valid). */
+  uSyntaxError?: string;
+  /** The pattern the rules were applied to (each tag replaced by one literal character, R2). */
+  ruleSource: string;
+  /** `ruleSource.length` (UTF-16 code units). */
   length: number;
   broadWildcards: number;
   /** Capturing groups (numbered and named). */
   groupCount: number;
   /** Named groups in order (a name repeated in alternatives appears twice). */
   namedGroups: string[];
-  /**
-   * Syntax newer than ECMAScript 2018 that the host engine accepted (modifier groups, duplicate group names).
-   * Reported, not failing: §10.4 names ES2018 but does not say what an engine does with later syntax.
-   */
+  /** Syntax newer than ECMAScript 2018 that the host engine accepted (modifier groups, duplicate group names); each one is also a `syntax` reason (R15). */
   newerSyntax: string[];
 };
 
@@ -369,8 +369,8 @@ const COMPLEMENT: Readonly<Record<string, string>> = { d: 'D', D: 'd', s: 'S', S
 
 const isUnbounded = (q: Quant | undefined): boolean => q !== undefined && q.max === Infinity;
 
-/** Rule 2's outer repetition, as written: `*`, `+`, `{m,n}` (and `{n,}`, read as `{m,n}` without its upper bound). */
-const isRule2Outer = (q: Quant | undefined): boolean => q !== undefined && (q.form === 'star' || q.form === 'plus' || q.form === 'range' || q.form === 'min');
+/** Rule 2's outer repetition (R1): any quantifier whose maximum is greater than 1. */
+const isRule2Outer = (q: Quant | undefined): boolean => q !== undefined && q.max > 1;
 
 function isBroadAtom(a: Atom): boolean {
   if (a.k === 'dot') return true;
@@ -456,7 +456,7 @@ function firstChar(alt: Term[]): string | undefined {
 
 
 /** Rule 3 adjacency and the adjacency holes over one token sequence. */
-function checkAdjacency(flat: Flat[], stripped: string, at: (off: number) => number, reasons: PortableReason[], holes: PortableHole[]): void {
+function checkAdjacency(flat: Flat[], src: string, at: (off: number) => number, reasons: PortableReason[], holes: PortableHole[]): void {
   for (let k = 0; k + 1 < flat.length; k++) {
     const a = flat[k]!;
     const b = flat[k + 1]!;
@@ -468,8 +468,8 @@ function checkAdjacency(flat: Flat[], stripped: string, at: (off: number) => num
       continue;
     }
     if (isUnbounded(ta.quant) && isUnbounded(tb.quant)) {
-      const rawA = stripped.slice(ta.start, ta.end - ta.quant!.raw.length);
-      const rawB = stripped.slice(tb.start, tb.end - tb.quant!.raw.length);
+      const rawA = src.slice(ta.start, ta.end - ta.quant!.raw.length);
+      const rawB = src.slice(tb.start, tb.end - tb.quant!.raw.length);
       if (rawA === rawB) {
         holes.push({ kind: 'adjacent_same_unbounded', message: `two adjacent unbounded repetitions of the same atom ${rawA}`, offset: at(tb.start) });
       } else if ((isBroadAtom(ta.atom) || isNearBroadAtom(ta.atom)) && (isBroadAtom(tb.atom) || isNearBroadAtom(tb.atom))) {
@@ -502,68 +502,77 @@ function checkAdjacency(flat: Flat[], stripped: string, at: (off: number) => num
   }
 }
 
-const PLACEHOLDER = 'x';
+/** The allowed compile flags of a flags string, each once (a flag error must not hide a syntax error). */
+function compileFlags(flags: string): string {
+  return [...new Set(flags)].filter((f) => 'imsu'.includes(f)).join('');
+}
 
 /**
- * Checks a pattern against the portable profile (§10.4). `kind` selects the flag set; transform patterns have their
- * `{{ … }}` tags removed first (captures have no tags: their pattern is regex source as written).
+ * Checks a pattern against the portable profile (§10.4). `kind` selects the flag set; in a transform pattern each
+ * `{{ … }}` tag stands for one literal character in the rules (R2) and compiles as one character (output tag) or
+ * nothing (comment). Captures have no tags: their pattern is regex source as written.
  */
 export function checkPortable(pattern: string, opts: { flags?: string; kind?: PatternKind } = {}): PortableReport {
   const kind = opts.kind ?? 'transform';
   const flags = opts.flags ?? (kind === 'transform' ? 'g' : '');
   const flagErrors = checkFlags(flags, kind);
   const tagErrors: string[] = [];
-  let stripped = pattern;
+  let ruleSource = pattern;
   let origin: number[] | undefined;
   let compileSrc = pattern;
   if (kind === 'transform') {
     const scan = scanFindTags(pattern);
     for (const e of scan.errors) tagErrors.push(`${e.message} (offset ${e.offset})`);
-    const rem = removeTags(pattern);
-    stripped = rem.text;
-    origin = rem.origin;
-    compileSrc = scan.parts.map((p) => (p.t === 'text' ? p.s : p.tag.kind === 'output' ? PLACEHOLDER : '')).join('');
+    const lit = tagsAsCharacters(pattern, scan);
+    ruleSource = lit.text;
+    origin = lit.origin;
+    compileSrc = scan.parts.map((p) => (p.t === 'text' ? p.s : p.tag.kind === 'output' ? TAG_PLACEHOLDER : '')).join('');
   }
   const unicode = flags.includes('u');
+  const own = compileFlags(flags);
   let syntaxError: string | undefined;
+  let uSyntaxError: string | undefined;
   try {
-    // Only the allowed flags are passed, so a flag error does not hide a syntax error.
-    new RegExp(compileSrc, [...new Set(flags)].filter((f) => 'imsu'.includes(f)).join(''));
+    new RegExp(compileSrc, own);
   } catch (e) {
     syntaxError = (e as Error).message;
   }
+  if (syntaxError === undefined && !unicode) {
+    try {
+      new RegExp(compileSrc, own + 'u');
+    } catch (e) {
+      uSyntaxError = (e as Error).message;
+    }
+  }
   const at = (off: number): number => (origin ? (origin[off] ?? pattern.length) : off);
 
-  const parser = new Parser(stripped, unicode);
+  const parser = new Parser(ruleSource, unicode);
   const tree = parser.parse();
   const reasons: PortableReason[] = [];
   const holes: PortableHole[] = [];
 
+  // R15: valid under `u`, nothing newer than ES2018 (only for a pattern that compiles and whose tags are right).
+  if (syntaxError === undefined && tagErrors.length === 0) {
+    if (uSyntaxError !== undefined) reasons.push({ rule: 'syntax', message: `the pattern is not valid under the u flag (${uSyntaxError})` });
+    for (const n of parser.newer) reasons.push({ rule: 'syntax', message: `${n} is newer than ECMAScript 2018` });
+  }
+
   // Rule 1.
-  if (stripped.length > MAX_PORTABLE_LENGTH) {
-    reasons.push({ rule: 1, message: `the pattern is ${stripped.length} UTF-16 code units long (at most ${MAX_PORTABLE_LENGTH})` });
+  if (ruleSource.length > MAX_PORTABLE_LENGTH) {
+    reasons.push({ rule: 1, message: `the pattern is ${ruleSource.length} UTF-16 code units long, each tag counted as one (at most ${MAX_PORTABLE_LENGTH})` });
   }
 
   // Rules 2 and 4, and the repetition holes.
   eachTerm(tree, (t) => {
     const q = t.quant;
-    if (q && q.form === 'range' && q.max > MAX_PORTABLE_BOUND) {
-      reasons.push({ rule: 4, message: `the bound ${q.raw} is over ${MAX_PORTABLE_BOUND}`, offset: at(t.start) });
-    }
-    if (q && (q.form === 'exact' || q.form === 'min') && q.min > MAX_PORTABLE_BOUND) {
-      holes.push({ kind: 'huge_exact_or_min_bound', message: `${q.raw} is over ${MAX_PORTABLE_BOUND} but rule 4 names only {m,n}`, offset: at(t.start) });
+    if (q && (q.min > MAX_PORTABLE_BOUND || (q.max !== Infinity && q.max > MAX_PORTABLE_BOUND))) {
+      reasons.push({ rule: 4, message: `a number in ${q.raw} is over ${MAX_PORTABLE_BOUND}`, offset: at(t.start) });
     }
     if (t.atom.k !== 'group' || !q) return;
     const g = t.atom.group;
-    if (containsQuant(g, (iq) => iq.max === Infinity)) {
-      if (isRule2Outer(q)) {
-        reasons.push({ rule: 2, message: `a group with an unbounded quantifier inside is repeated by ${q.raw}`, offset: at(t.start) });
-        return;
-      }
-      if (q.form === 'exact' && q.min >= 2) {
-        holes.push({ kind: 'exact_repeat_of_unbounded', message: `a group with an unbounded quantifier inside is repeated by ${q.raw}, which rule 2 does not name`, offset: at(t.start) });
-        return;
-      }
+    if (isRule2Outer(q) && containsQuant(g, (iq) => iq.max === Infinity)) {
+      reasons.push({ rule: 2, message: `a group with an unbounded quantifier inside is repeated by ${q.raw}`, offset: at(t.start) });
+      return;
     }
     if (q.max > 1 && containsQuant(g, (iq) => iq.max > 1 && iq.max !== Infinity) && !containsQuant(g, (iq) => iq.max === Infinity)) {
       holes.push({ kind: 'nested_bounded_repetition', message: `a group with a bounded repetition inside is repeated by ${q.raw}`, offset: at(t.start) });
@@ -594,7 +603,7 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
   const main: Flat[] = [];
   const seqs: Flat[][] = [main];
   flatten(tree, main, seqs);
-  for (const flat of seqs) checkAdjacency(flat, stripped, at, reasons, holes);
+  for (const flat of seqs) checkAdjacency(flat, ruleSource, at, reasons, holes);
 
   const valid = flagErrors.length === 0 && tagErrors.length === 0 && syntaxError === undefined;
   const report: PortableReport = {
@@ -604,13 +613,14 @@ export function checkPortable(pattern: string, opts: { flags?: string; kind?: Pa
     holes,
     flagErrors,
     tagErrors,
-    stripped,
-    length: stripped.length,
+    ruleSource,
+    length: ruleSource.length,
     broadWildcards: broad,
     groupCount: parser.groupCount,
     namedGroups: parser.named,
     newerSyntax: parser.newer,
   };
   if (syntaxError !== undefined) report.syntaxError = syntaxError;
+  if (uSyntaxError !== undefined) report.uSyntaxError = uSyntaxError;
   return report;
 }

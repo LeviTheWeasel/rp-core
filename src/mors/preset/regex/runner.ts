@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// ECMAScript regex under a time budget (spec §10.4 "Engines MUST run every transform and capture under a time
-// budget", §9.4 captures, §10.2–10.3 transform order and replacement; lead's note D-275). A running JavaScriptCore
+// ECMAScript regex under a time budget (MORS Preset 0.1 §10.4 "Engines MUST run every transform and capture under a
+// time budget", §9.4 captures, §10.2–10.3 transform order and replacement, §14; lead's note D-275). A running JavaScriptCore
 // regex cannot be interrupted in-process, and a worker's terminate() does not stop it either, so jobs run in one
 // long-lived child process (child.ts, `Bun.spawn` of `process.execPath` with IPC): started lazily, one per process,
 // unref'd while idle so it never keeps a CLI alive, killed with SIGKILL on a deadline and started again on the next
@@ -20,6 +20,12 @@
 // never used once its deadline passed (JavaScriptCore's hidden backtracking limit makes a runaway regex return a
 // wrong "no match" after ~0.6 s, so a late answer is not trustworthy). A child that dies mid-job is handled the
 // same way; a step that kills it twice is reported as `error`.
+//
+// Step statuses (TR6): `ok`; `timed_out` (over the budget); `too_large` (the output cap, `MAX_STEP_OUTPUT`: the size
+// limit §10.4 lets an engine skip with `transform.timeout`); `error` with a `failure`: `compile` (the pattern or its
+// flags don't compile), `exception` (the regex engine threw while matching), `exited` (the child died twice on this
+// step) or `unavailable` (the runner could not run the job at all). Callers map `error` to `transform.error`
+// (transforms) or `capture.error` (captures).
 //
 // No code crosses the process boundary: a replacement is data, a list of parts — author template text
 // (interpreted here with the `$` rules), literal text (output tags and name tokens the caller evaluated per message)
@@ -69,7 +75,10 @@ export type RegexMatch = {
   groups: Record<string, string | null> | null;
 };
 
-export type StepStatus = 'ok' | 'timed_out' | 'error';
+export type StepStatus = 'ok' | 'timed_out' | 'too_large' | 'error';
+
+/** Why a step is `error` (TR6). */
+export type StepFailure = 'compile' | 'exception' | 'exited' | 'unavailable';
 
 export type StepOutcome = {
   index: number;
@@ -84,8 +93,10 @@ export type StepOutcome = {
   replaced?: number;
   /** match, ok: the matches. */
   matches?: RegexMatch[];
-  /** error: why (compile error, child died twice). */
+  /** error, too_large: why, in words. */
   error?: string;
+  /** error: what kind of failure it was. */
+  failure?: StepFailure;
   /** The outcome comes from the step-by-step re-run after a kill. */
   rerun?: boolean;
 };
@@ -219,9 +230,27 @@ export function compileStep(step: RegexStep, cache?: Map<string, RegExp>): RegEx
  */
 export const MAX_STEP_OUTPUT = 1 << 20;
 
-/** Runs one step on `text` in this process. Throws on a compile error or when the output would pass the cap. */
+/** Thrown by `executeStep` when a replace step's output would pass `MAX_STEP_OUTPUT` (status `too_large`). */
+export class OutputTooLarge extends Error {
+  override readonly name = 'OutputTooLarge';
+}
+
+/** Thrown by `executeStep` when the step's pattern or flags don't compile (status `error`, failure `compile`). */
+export class StepCompileError extends Error {
+  override readonly name = 'StepCompileError';
+}
+
+/**
+ * Runs one step on `text` in this process. Throws `StepCompileError` on a compile error, `OutputTooLarge` when the
+ * output would pass the cap, and whatever the regex engine throws while matching.
+ */
 export function executeStep(step: RegexStep, text: string, cache?: Map<string, RegExp>): { text?: string; replaced?: number; matches?: RegexMatch[] } {
-  const re = compileStep(step, cache);
+  let re: RegExp;
+  try {
+    re = compileStep(step, cache);
+  } catch (e) {
+    throw new StepCompileError((e as Error).message);
+  }
   if (step.kind === 'match') {
     const matches: RegexMatch[] = [];
     for (const m of text.matchAll(re)) {
@@ -249,7 +278,7 @@ export function executeStep(step: RegexStep, text: string, cache?: Map<string, R
     let s = '';
     for (const p of parts) s += p.t === 'lit' ? p.s : p.t === 'match' ? match : expandTemplate(p.s, view, 'transform');
     size += s.length - (args[0] as string).length;
-    if (size > limit) throw new Error(`the output would be longer than ${limit} characters`);
+    if (size > limit) throw new OutputTooLarge(`the output would be longer than ${limit} characters`);
     return s;
   });
   return { text: out, replaced };
@@ -530,7 +559,7 @@ export class RegexRunner {
             record(i, { status: 'timed_out', ms: a.runningMs }, true);
           } else {
             if (!a.finished) kills++;
-            record(i, { status: 'error', ms: a.runningMs, error: 'the regex child process exited while running this step' }, true);
+            record(i, { status: 'error', failure: 'exited', ms: a.runningMs, error: 'the regex child process exited while running this step' }, true);
           }
         }
       }
@@ -541,14 +570,15 @@ export class RegexRunner {
 
 /**
  * Runs a job and never rejects: when the runner itself fails (the child process cannot start, the runner is
- * closed), every step comes back `error` with the reason, the text unchanged, so callers report per-step outcomes.
+ * closed), every step comes back `error` (failure `unavailable`) with the reason, the text unchanged, so callers
+ * report per-step outcomes.
  */
 export async function runJobSafely(run: (job: RegexJob) => Promise<JobResult>, job: RegexJob): Promise<JobResult> {
   try {
     return await run(job);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    const steps: StepOutcome[] = job.steps.map((st, index) => ({ index, kind: st.kind, status: 'error', ms: 0, error, ...(st.id !== undefined ? { id: st.id } : {}) }));
+    const steps: StepOutcome[] = job.steps.map((st, index) => ({ index, kind: st.kind, status: 'error', failure: 'unavailable', ms: 0, error, ...(st.id !== undefined ? { id: st.id } : {}) }));
     return { text: job.text, steps, ms: 0, timedOut: false, kills: 0 };
   }
 }
