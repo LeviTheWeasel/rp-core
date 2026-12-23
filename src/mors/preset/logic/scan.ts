@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The tag scanner of MORS Logic (MORS Preset v0 spec §7.1; lead's note D-272): template text → tags →
-// whitespace rules → a node tree with source offsets.
+// The tag scanner of MORS Logic (MORS Preset 0.1 spec §7.1, revision MORS 7d8c3aa; lead's note D-272): template
+// text → tags → whitespace rules → a node tree with source offsets.
 //
 // - A comment `{{// … }}` ends at the first `}}`; `{{#raw}}` ends at the first `{{/raw}}`; any other tag ends at
 //   the first `}}` that is not inside a string literal. Every tag head has the form
 //   "{{" "~"? ws* head ws* "~"? "}}" (comments and raw tags included; rp-core reading).
 // - The standalone-line rule is applied first: a line holding only whitespace and the tags §7.1 lists (`#if`,
-//   `#elif`, `#else`, `/if`, `#each`, `/each`, inline `#set`, comments) is removed with its line break. The list
-//   is taken literally: block `#set`, `/set` and `#raw` tags make a line non-standalone. Line breaks are
-//   `\r\n`, `\n` and `\r`.
+//   `#elif`, `#else`, `/if`, `#each`, `/each`, `#set` in both forms, `/set`, comments) is removed with its line
+//   break (item G1). `#raw` tags make a line non-standalone. Line breaks are `\r\n`, `\n` and `\r`.
 // - Then `~` trimming: a `~` touching the braces removes whitespace (line breaks included) on that side up to
 //   the next non-whitespace character; a neighbouring tag or raw section stops it. Raw content is never touched
 //   by either rule.
@@ -37,7 +36,7 @@ export type TNode =
   /** A block tag nested deeper than 64: reaching it is a `logic.limit`. */
   | { k: 'too_deep'; pos: number };
 
-const STANDALONE: ReadonlySet<TagKind> = new Set(['if', 'elif', 'else', 'endif', 'each', 'endeach', 'set', 'comment']);
+const STANDALONE: ReadonlySet<TagKind> = new Set(['if', 'elif', 'else', 'endif', 'each', 'endeach', 'set', 'setblock', 'endset', 'comment']);
 const RAW_OPEN = /\{\{(~?)\s*#raw\s*(~?)\}\}/y;
 const RAW_CLOSE = /\{\{(~?)\s*\/raw\s*(~?)\}\}/g;
 const COMMENT_OPEN = /\{\{(~?)\s*\/\//y;

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Public entry points of MORS Logic (MORS Preset v0 spec §7; lead's note D-272).
+// Public entry points of MORS Logic (MORS Preset 0.1 spec §7, revision MORS 7d8c3aa; lead's note D-272).
 //
 // - compileTemplate(src, opts): tag scan, whitespace rules, node tree, load errors (`logic.parse`) and the
 //   template's static facts.
 // - compileExpr(src, opts): the same for a `when` condition (one expression, no tags).
 // - checkStatic(facts, ctx): the load-time checks that need the preset around the template (§7.8): random
 //   functions and `turn` reads in conditions and transform tags, the roots each kind of condition may read,
-//   writes to undeclared chat variables, `choice_label` / `choice_text` ids that name no choice option, `source`
-//   outside wrappers, literal `matches()` patterns that are not portable.
+//   computed `opt` members (`opt[x]`) in an option `when` (§4.3, item I3; a bare `opt` stays legal, an rp-core
+//   reading), writes to undeclared chat variables, `choice_label` / `choice_text` ids that name no choice option,
+//   `source` outside wrappers, literal `matches()` patterns that are not portable (§10.4). A literal pattern with
+//   lookaround or backreferences is already a parse error (§7.5, item N-7.5-1).
 // - evalTemplate(template, env) / evalExpr(expr, env): evaluation with the shared draw stream and limits.
 // Name substitution in data (§6.4) is not done here: it is applied to data before it becomes a root value.
 
@@ -31,7 +33,7 @@ export {
   fromJson,
   isMap,
   isNumericString,
-  keysByCodePoint,
+  keysByUtf16,
   outputText,
   truthy,
   type Value,
@@ -41,8 +43,11 @@ export {
 
 /** What a compiled unit reads, writes and calls, found statically (positions are in the unit's source). */
 export type StaticFacts = {
-  /** Root reads; `name` is the first member (`chat.mood` → mood) when it is a plain `.name`. */
-  reads: Array<{ root: string; name?: string; pos: MorsPos }>;
+  /**
+   * Root reads; `name` is the first member (`chat.mood` → mood) when it is a plain `.name`; `computed` is the
+   * position of the first segment when it is an index (`opt[x]`).
+   */
+  reads: Array<{ root: string; name?: string; computed?: MorsPos; pos: MorsPos }>;
   /** `#set` targets. */
   writes: Array<{ scope: 'turn' | 'chat'; name: string; keys: string[]; pos: MorsPos }>;
   /** Calls to random functions (`random`, `weighted`, `randint`, `roll`, `pick`). */
@@ -91,7 +96,7 @@ export type CompileOptions = {
  * What kind of unit is checked and what the preset declares.
  * - `template`: block content (may draw, read `turn`, write `turn` / declared `chat`).
  * - `condition`: a block `when` (no random functions, no `turn`).
- * - `option_when`: an option `when` (reads `opt` only).
+ * - `option_when`: an option `when` (reads `opt` only, and only as `opt.<id>`: no computed members).
  * - `capture_when`, `transform_when`: read `opt` and `chat` only.
  * - `transform`: an output tag in a transform's `find` / `replace` (reads `opt`, `chat`, `global`, `char`, `user`).
  */
@@ -134,6 +139,7 @@ function collectExpr(e: Expr, facts: StaticFacts, at: (o: number) => MorsPos): v
         const first = e.segs[0];
         const r: StaticFacts['reads'][number] = { root: e.root, pos: at(e.pos) };
         if (first && first.kind === 'member') r.name = first.name;
+        else if (first && first.kind === 'index') r.computed = at(first.pos);
         facts.reads.push(r);
       }
       segs(e.segs);
@@ -246,6 +252,11 @@ export function checkStatic(facts: StaticFacts, ctx: StaticContext, where: { id?
   if (allowed) {
     for (const r of facts.reads) {
       if (!allowed.has(r.root) && r.root !== 'turn') err(r.pos, `${r.root} is not readable here; only ${[...allowed].join(', ')}.`, 'root_not_allowed');
+    }
+  }
+  if (ctx.kind === 'option_when') {
+    for (const r of facts.reads) {
+      if (r.root === 'opt' && r.computed) err(r.computed, 'an option when reads other options only as opt.<id>; computed members (opt[x]) are not allowed.', 'computed_option_member');
     }
   }
   if (ctx.wrapper === false) for (const r of facts.reads) if (r.root === 'source') err(r.pos, 'source is only bound in wrapper blocks (a block with both source and content).', 'source_outside_wrapper');

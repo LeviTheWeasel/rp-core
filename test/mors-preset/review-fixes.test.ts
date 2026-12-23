@@ -2,12 +2,13 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Regression tests for the review of branch mors-preset-v0 (MORS Preset v0 spec §6.3, §7.2, §7.5, §7.7–§7.8, §9.4,
-// §9.6, §10.3–§10.4, §11.4; lead's note D-272 – D-279): the display floor against markup a browser re-parses
-// (svg/math raw text, noembed, animation values) and case-folding offsets; S0 chat writes and picks inside one
-// block; lore fallback order independent of the host's key order; clock instants without an offset; `\u{…}` with
-// leading zeros; maps built by `#set` under the size limit; the deterministic work limit; bounded trace values;
-// the case runner's prefill default; the regex runner's per-step deadline, output cap, watchdog against orphaned
-// children and a checkout path with a space; linear capture tidying and tag compilation; CLI text-view escaping.
+// §9.6, §10.3–§10.4, §11.4; lead's note D-272 – D-279): the display floor against markup a browser re-parses (svg/math
+// raw text, noembed, animation values) and case-folding offsets; S0 chat writes and picks inside one block; lore
+// fallback order independent of the host's key order; clock instants without an offset; `\u{…}` with leading zeros
+// (MORS Preset 0.1 §7.2, rev 7d8c3aa, N-7.2-1: at most six hex digits); maps built by `#set` under the size limit; the
+// deterministic work limit; bounded trace values; the case runner's prefill default; the regex runner's per-step
+// deadline, output cap, watchdog against orphaned children and a checkout path with a space; linear capture tidying and
+// tag compilation; CLI text-view escaping.
 // Every preset here is written for this test.
 
 import { describe, expect, test } from 'bun:test';
@@ -165,10 +166,12 @@ describe('§7.3 time: an instant needs an explicit offset', () => {
 // ---------------------------------------------------------------------------------------------------- Logic
 
 describe('MORS Logic: escapes, sizes, work, trace', () => {
-  test('\\u{…} with leading zeros past eight digits is in range', () => {
-    expect(evalT('{{ "\\u{000000041}" }}').output).toBe('A');
-    const bad = compileTemplate('{{ "\\u{000110000}" }}');
-    expect(bad.diagnostics.map((d) => d.code)).toEqual(['logic.parse']);
+  // MORS Preset 0.1 §7.2 (rev 7d8c3aa, N-7.2-1): `\u{…}` takes 1–6 hex digits; leading zeros count as digits.
+  test('\\u{…} takes up to six hex digits, leading zeros included', () => {
+    expect(evalT('{{ "\\u{000041}" }}').output).toBe('A');
+    for (const src of ['{{ "\\u{000000041}" }}', '{{ "\\u{0000041}" }}', '{{ "\\u{110000}" }}']) {
+      expect(compileTemplate(src).diagnostics.map((d) => d.code)).toEqual(['logic.parse']);
+    }
   });
 
   test('a message that starts with a function name keeps it lower-case', () => {

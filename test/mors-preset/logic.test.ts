@@ -10,13 +10,12 @@
 // `expect.diagnostics` expects none. Inputs may hold {"$range": n} (the list 0..n-1) and {"$repeat": [s, n]}
 // (s repeated n times) so that limit rows stay small on disk.
 //
-// KNOWN_STALE lists rows whose vendored expectation the 2026-12-23 revision made stale (MORS tests/README.md
-// "Status: expectations partly stale", plus the rows the rev2 findings add). Each entry names the decision and a
-// state:
-// - 'stale': the row must FAIL (the test asserts it), so a row that starts passing is noticed;
-// - 'pending-behaviour': rp-core's behaviour change for that decision has not landed yet, so the old expectation may
-//   still pass; either result is accepted until the entry is re-checked and set to 'stale'.
-// The list is emptied when the regenerated tests are re-vendored from MORS (branch tests-rev2).
+// KNOWN_STALE lists the rows whose vendored expectation the 2026-12-23 revision (MORS 7d8c3aa) decided differently:
+// the ones MORS tests/README.md lists as stale ("Status: expectations partly stale") plus the ones the rev2 findings
+// add (G27 for every literal, N-7.5-1, N-7.7-1, N-7.5-2). Each entry names the decision and why the row is stale.
+// Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed; every other row must
+// pass. logic-rev2.test.ts pins the revised behaviour meanwhile. The list is emptied when the regenerated tests are
+// re-vendored from MORS (branch tests-rev2).
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -61,22 +60,22 @@ const TABLE = JSON.parse(readFileSync(join(import.meta.dir, '..', 'fixtures', 'm
   rows: Row[];
 };
 
-type Known = { decision: string; state: 'stale' | 'pending-behaviour' };
+type Known = { decision: string; why: string };
 
 /** Rows of the vendored table with a stale expectation (see the header). */
 const KNOWN_STALE: Record<string, Known> = {
-  'eq.plus_not_numeric': { decision: 'FB1', state: 'pending-behaviour' },
-  'ws.block_set_not_standalone': { decision: 'G1', state: 'pending-behaviour' },
-  'fn.keys_code_point_order': { decision: 'G17', state: 'pending-behaviour' },
-  'each.map_values_code_point_order': { decision: 'G17', state: 'pending-behaviour' },
-  'expr.member_on_number_literal': { decision: 'G27', state: 'pending-behaviour' },
-  'root.member_of_literal_null': { decision: 'G27', state: 'pending-behaviour' },
-  'root.member_of_true': { decision: 'G27', state: 'pending-behaviour' },
-  'root.index_string': { decision: 'G27', state: 'pending-behaviour' },
-  'fn.matches_lookahead': { decision: 'N-7.5-1', state: 'pending-behaviour' },
-  'fn.matches_backreference': { decision: 'N-7.5-1', state: 'pending-behaviour' },
-  'rand.roll_bad_no_count': { decision: 'N-7.7-1', state: 'pending-behaviour' },
-  'fn.get_list': { decision: 'N-7.5-2', state: 'pending-behaviour' },
+  'eq.plus_not_numeric': { decision: 'FB1', why: '§7.4: "+1" is a numeric string now, so "+1" == 1 is true' },
+  'ws.block_set_not_standalone': { decision: 'G1', why: '§7.1: block #set / /set lines are standalone, the blank line goes' },
+  'fn.keys_code_point_order': { decision: 'G17', why: '§7.5: keys() sorts by UTF-16 code units, like map output' },
+  'each.map_values_code_point_order': { decision: 'G17', why: '§7.1: #each over a map follows the keys() order (UTF-16)' },
+  'expr.member_on_number_literal': { decision: 'G27', why: '§7.2: postfix on a literal is logic.parse, not null + logic.type' },
+  'root.member_of_literal_null': { decision: 'G27', why: '§7.2: postfix on the literal null is logic.parse' },
+  'root.member_of_true': { decision: 'G27', why: '§7.2: postfix on the literal true is logic.parse' },
+  'root.index_string': { decision: 'G27', why: '§7.2: indexing a string literal is logic.parse' },
+  'fn.matches_lookahead': { decision: 'N-7.5-1', why: '§7.5: a literal matches() pattern with lookaround is logic.parse at load' },
+  'fn.matches_backreference': { decision: 'N-7.5-1', why: '§7.5: a literal matches() pattern with a backreference is logic.parse at load' },
+  'rand.roll_bad_no_count': { decision: 'N-7.7-1', why: '§7.7: N may be omitted for 1, so roll("d6") is one draw' },
+  'fn.get_list': { decision: 'N-7.5-2', why: '§7.5: get() takes a map; a list is a wrong type (null + logic.type, no default)' },
 };
 
 /** Expands {"$range": n} and {"$repeat": [s, n]} anywhere in an input value. */
@@ -203,15 +202,7 @@ describe('MORS Logic table', () => {
   for (const row of TABLE.rows) {
     const known = KNOWN_STALE[row.id];
     if (!known) test(row.id, () => runRow(row));
-    else if (known.state === 'stale') test(`${row.id} (stale: ${known.decision}, must fail)`, () => expect(() => runRow(row)).toThrow());
-    else
-      test(`${row.id} (stale: ${known.decision}, pending behaviour)`, () => {
-        try {
-          runRow(row);
-        } catch {
-          // Either result is accepted until the entry is re-checked.
-        }
-      });
+    else test(`${row.id} (stale: ${known.decision}, must fail)`, () => expect(() => runRow(row)).toThrow());
   }
 });
 

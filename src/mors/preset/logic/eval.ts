@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The evaluator of MORS Logic (MORS Preset v0 spec §7.1–§7.8, §9.2–§9.3; lead's note D-272). It runs a compiled
-// template (or a condition) against an environment of read-only roots, the turn/chat/pick stores, the shared
-// draw stream and the shared limit counters of one assembly, and logs every read, write and draw.
+// The evaluator of MORS Logic (MORS Preset 0.1 spec §7.1–§7.8, §9.2–§9.3, MORS 7d8c3aa; lead's note D-272; rev2 item
+// G17: `#each` over a map in UTF-16 key order). It runs a compiled template (or a condition) against an environment of
+// read-only roots, the turn/chat/pick stores, the shared draw stream and the shared limit counters of one assembly, and
+// logs every read, write and draw.
 //
 // - Only evaluated code runs: an untaken branch, a short-circuited operand or an unchosen ternary side reads
 //   nothing and draws nothing.
@@ -33,7 +34,7 @@ import {
   fitsType,
   isList,
   isMap,
-  keysByCodePoint,
+  keysByUtf16,
   mapGet,
   mapWith,
   newMap,
@@ -414,7 +415,7 @@ class Evaluator implements FnContext {
     const v = this.expr(n.list);
     let items: Value[];
     if (isList(v)) items = v;
-    else if (isMap(v)) items = keysByCodePoint(v).map((k) => v[k] as Value);
+    else if (isMap(v)) items = keysByUtf16(v).map((k) => v[k] as Value);
     else {
       this.warn(n.pos, `#each needs a list or a map, got ${typeName(v)}`);
       return;

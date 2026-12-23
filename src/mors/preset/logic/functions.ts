@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The functions of MORS Logic (MORS Preset v0 spec §7.5 and §7.7; lead's note D-272). Every function is pure
-// except the random ones, which take draws from the shared stream through the context. A wrong number of
-// arguments is a load error (parse.ts checks FUNCTION_ARITY); a wrong argument type at run time returns null
-// and reports `logic.type`.
+// The functions of MORS Logic (MORS Preset 0.1 spec §7.5 and §7.7, revision MORS 7d8c3aa; lead's note D-272).
+// Every function is pure except the random ones, which take draws from the shared stream through the context. A
+// wrong number of arguments is a load error (parse.ts checks FUNCTION_ARITY); a wrong argument type at run time
+// returns null and reports `logic.type`.
 //
+// Revision items: `keys` is sorted by UTF-16 code units (G17); `get(map, key, d?)` takes a map only, so a list is
+// a wrong-type argument (null + `logic.type`, not `d`; N-7.5-2); dice notation is `^N?dS([+-]M)?$`, an omitted
+// N meaning 1 (`d6` = `1d6`; N-7.7-1).
 // Edge rules where §7.5 is silent (rp-core readings, each a feedback item): `round` is half away from zero and
 // `digits` may be negative; `split(s, '')` splits into code points; `slice` adds the length to negative
 // indices and then clamps; `lower`/`upper` are locale-independent; `trim` trims ECMAScript whitespace;
-// `replace(s, '', b)` returns `s`; `get(map, key, d)` returns `d` only when the key is absent and
-// `get(list, i, d)` indexes; `min`/`max` take numbers or one list and give null when empty; `choice_text`
-// skips choices without `text`; `len` of a number or bool is null. Degenerate random calls (`random()`,
-// `random([])`, `pick([], k)`, `weighted` with mismatched lengths, a negative weight or a zero total,
-// `randint` with lo > hi or non-integers, `roll` with bad notation, N > 100 or S > 1000) consume no draw and
-// return null with `logic.type`. A die maps u to 1 + floor(u·S).
+// `replace(s, '', b)` returns `s`; `get(map, key, d)` returns `d` only when the key is absent; `min`/`max` take
+// numbers or one list and give null when empty; `choice_text` skips choices without `text`; `len` of a number or
+// bool is null. Degenerate random calls (`random()`, `random([])`, `pick([], k)`, `weighted` with mismatched
+// lengths, a negative weight or a zero total, `randint` with lo > hi or non-integers, `roll` with bad notation,
+// N > 100 or S > 1000) consume no draw and return null with `logic.type`. A die maps u to 1 + floor(u·S).
 //
 // `matches(s, pattern)` is an ECMAScript test with the `u` flag. It must answer synchronously and never hang,
 // so it runs on re2js (linear time): the pattern is first checked with the ECMAScript parser, then translated
 // to RE2 syntax with ECMAScript's meaning (`.`, `\s`, `\u{…}`, `[^]`, named groups); for a yes/no test the
-// two engines agree on every pattern that translates. A pattern that needs backtracking (lookaround,
-// backreferences) returns false with `logic.type` and `data.reason: "needs_backtracking"` (a recorded
-// deviation; the time-budgeted runner of the transforms is asynchronous).
+// two engines agree on every pattern that translates. §7.5 allows no lookaround and no backreferences: a literal
+// pattern that uses them is a load error (parse.ts, N-7.5-1); a computed one returns false with `logic.type` and
+// `data.reason: "needs_backtracking"`.
 
 import { RE2JS } from 're2js';
 import { CHOICE_SEPARATOR_DEFAULT } from '../types.ts';
@@ -30,7 +32,7 @@ import {
   equals,
   isList,
   isMap,
-  keysByCodePoint,
+  keysByUtf16,
   mapGet,
   OUTPUT_LIMIT_BYTES,
   outputText,
@@ -248,22 +250,14 @@ const IMPL: Record<string, Fn> = {
     return list.slice(sliceIndex(s, list.length), sliceIndex(e, list.length));
   },
   keys([m], ctx, pos) {
-    return isMap(m) ? keysByCodePoint(m) : bad(ctx, pos, 'keys', `expected a map, got ${typeName(m)}`);
+    return isMap(m) ? keysByUtf16(m) : bad(ctx, pos, 'keys', `expected a map, got ${typeName(m)}`);
   },
   get([c, key, d], ctx, pos) {
-    const dflt = d === undefined ? null : d;
-    if (isMap(c)) {
-      if (!str(key)) return bad(ctx, pos, 'get', 'a map key must be a string');
-      const v = mapGet(c, key);
-      return v === undefined ? dflt : v;
-    }
-    if (isList(c)) {
-      const i = asInt(key as Value);
-      if (i === undefined) return bad(ctx, pos, 'get', 'a list index must be an integer');
-      const j = i < 0 ? i + c.length : i;
-      return j >= 0 && j < c.length ? (c[j] as Value) : dflt;
-    }
-    return bad(ctx, pos, 'get', `expected a map or a list, got ${typeName(c)}`);
+    // §7.5 `get(map, key, d?)`: a list (or anything else) is a wrong-type argument; use `list[i]` (N-7.5-2).
+    if (!isMap(c)) return bad(ctx, pos, 'get', `expected a map, got ${typeName(c)}`);
+    if (!str(key)) return bad(ctx, pos, 'get', 'a map key must be a string');
+    const v = mapGet(c, key);
+    return v === undefined ? (d === undefined ? null : d) : v;
   },
   choice_label([id, value], ctx, pos) {
     const opt = str(id) ? ctx.choice(id) : undefined;
@@ -324,9 +318,10 @@ const IMPL: Record<string, Fn> = {
     return r;
   },
   roll([dice], ctx, pos) {
-    const m = str(dice) ? /^([0-9]+)d([0-9]+)(?:([+-])([0-9]+))?$/.exec(dice) : null;
+    // §7.7: `N` may be omitted for 1 (N-7.7-1).
+    const m = str(dice) ? /^([0-9]*)d([0-9]+)(?:([+-])([0-9]+))?$/.exec(dice) : null;
     if (!m) return bad(ctx, pos, 'roll', `bad dice notation ${JSON.stringify(dice)} (no draw taken)`);
-    const n = Number(m[1]);
+    const n = m[1] === '' ? 1 : Number(m[1]);
     const s = Number(m[2]);
     const mod = m[3] === undefined ? 0 : (m[3] === '-' ? -1 : 1) * Number(m[4]);
     if (n < 1 || n > 100 || s < 1 || s > 1000 || !Number.isSafeInteger(mod)) {

@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The expression parser of MORS Logic (MORS Preset v0 spec §7.2, §7.3, §7.5, §7.8; lead's note D-272). It turns
-// the text of one tag (or a `when` condition) into an AST with source offsets and reports load-time errors:
-// syntax, chained comparisons, bad string escapes (`\u{…}` outside 0..10FFFF, surrogates, empty braces),
-// unknown roots, unknown functions, wrong arity, and `choice_label` / `choice_text` whose option id is not a
-// string literal. The precedence ladder is §7.2's: ternary < or < and < not < comparison < `~` < `+ -` <
-// `* / %` < unary minus < postfix < primary.
+// The expression parser of MORS Logic (MORS Preset 0.1 spec §7.2, §7.3, §7.5, §7.8, revision MORS 7d8c3aa; lead's
+// note D-272). It turns the text of one tag (or a `when` condition) into an AST with source offsets and reports
+// load-time errors: syntax, chained comparisons, bad string escapes (`\u{…}` with other than 1–6 hex digits,
+// outside 0..10FFFF, surrogates; item N-7.2-1), unknown roots, unknown functions, wrong arity, and `choice_label`
+// / `choice_text` whose option id is not a string literal. The precedence ladder is §7.2's: ternary < or < and <
+// not < comparison < `~` < `+ -` < `* / %` < unary minus < postfix < primary. Postfix (`.name`, `[expr]`)
+// applies to names, calls, lists and parenthesised expressions, not to literals: `1.x` and `'abc'[0]` are parse
+// errors at the `.` or `[` (§7.2, item G27; the position is an rp-core reading).
 //
 // Readings (feedback items): after `.` a member name may be a reserved word (`opt.in`); sums, products,
 // concatenations and `and`/`or` are n-ary chains, so a long chain is not deep; the nesting depth of §7.8 counts
 // nested groups (parentheses, list and index brackets, call arguments, ternary branches, prefix operators);
 // an expression nested deeper than 64 parses to a `too_deep` node that fails with `logic.limit` when it is
 // evaluated, as §7.8 makes limits runtime errors. `matches()` patterns given as a literal must compile as an
-// ECMAScript pattern with the `u` flag (the flag rp-core uses for `matches`).
+// ECMAScript pattern with the `u` flag (the flag `matches` runs with) and must use no lookaround and no
+// backreferences (§7.5, item N-7.5-1); the §10.4 portable check of a literal pattern is checkStatic's.
 
-import { compileError, FUNCTION_ARITY } from './functions.ts';
+import { compileError, FUNCTION_ARITY, translatePattern } from './functions.ts';
 import type { Value } from './values.ts';
 
 /** The roots of §7.3. */
@@ -179,9 +182,9 @@ function readString(src: string, start: number, base: number): { value: string; 
       if (!m) throw new Fail(at, 'a \\u escape must be written \\u{hex}');
       const hex = m[1] as string;
       if (hex === '') throw new Fail(at, 'empty \\u{} escape');
-      // Leading zeros do not count against the range (`\u{000000041}` is "A").
-      const digits = hex.replace(/^0+(?=.)/, '');
-      const cp = digits.length > 8 ? Infinity : parseInt(digits, 16);
+      // §7.2: 1–6 hex digits, leading zeros included (`\u{000041}` is "A", `\u{0000041}` is an error).
+      if (hex.length > 6) throw new Fail(at, `\\u{${hex}} has ${hex.length} hex digits; \\u{…} takes 1–6 hex digits`);
+      const cp = parseInt(hex, 16);
       if (cp > 0x10ffff) throw new Fail(at, `\\u{${hex}} is outside 0..10FFFF`);
       if (cp >= 0xd800 && cp <= 0xdfff) throw new Fail(at, `\\u{${hex}} is a surrogate`);
       out += String.fromCodePoint(cp);
@@ -369,7 +372,21 @@ class Parser {
   }
 
   private postfix(): Expr {
+    const parenthesised = this.isOp('(');
     const base = this.primary();
+    if (base.k === 'lit' && !parenthesised) {
+      // §7.2: postfix applies to names, calls, lists and parenthesised expressions, not to literals.
+      // A '.' with no member name after it (`1.`) keeps the general error at the token after the '.'.
+      const t = this.peek();
+      if (t.t === 'op' && t.v === '.') {
+        const n = this.peek(1);
+        if (n.t !== 'name' && n.t !== 'kw') throw new Fail(n.pos, `expected a member name after '.' but found ${describe(n)}`);
+      }
+      if (t.t === 'op' && (t.v === '.' || t.v === '[')) {
+        throw new Fail(t.pos, `'${t.v}' cannot follow a literal; postfix applies to names, calls, lists and parentheses, as in (1)${t.v === '.' ? '.x' : '[0]'}`);
+      }
+      return base;
+    }
     const segs: Seg[] = [];
     for (;;) {
       if (this.isOp('.')) {
@@ -478,6 +495,13 @@ class Parser {
       if (p.k === 'lit' && typeof p.value === 'string') {
         const err = compileError(p.value);
         if (err) this.errors.push({ offset: p.pos, message: `matches() pattern does not compile: ${err}` });
+        else {
+          // §7.5: no lookaround and no backreferences, so the test runs in linear time.
+          const t = translatePattern(p.value);
+          if (!t.ok && t.reason === 'needs_backtracking') {
+            this.errors.push({ offset: p.pos, message: `matches() pattern uses ${t.detail}, which matches() does not allow (it must run in linear time)` });
+          }
+        }
       }
     }
     return { k: 'call', fn, args, pos };

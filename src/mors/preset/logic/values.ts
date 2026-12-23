@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Values of MORS Logic (MORS Preset v0 spec §7.4 and §7.6; lead's note D-272): null, booleans, numbers
-// (IEEE-754 doubles), strings, lists and maps with string keys. Truthiness, equality with numeric strings,
-// ordering, membership, arithmetic and the output form live here, so every caller (templates, conditions,
-// functions, captures) agrees on them.
+// Values of MORS Logic (MORS Preset 0.1 spec §7.4, §7.5 and §7.6, revision MORS 7d8c3aa; lead's note D-272):
+// null, booleans, numbers (IEEE-754 doubles), strings, lists and maps with string keys. Truthiness, equality with
+// numeric strings, ordering, membership, arithmetic and the output form live here, so every caller (templates,
+// conditions, functions, captures) agrees on them.
 //
-// Readings where §7.4/§7.6 are silent (each is a feedback item): numeric strings are ASCII
-// `^-?[0-9]+(\.[0-9]+)?$` with leading zeros allowed; `%` is ECMAScript remainder; a non-finite arithmetic
-// result is null; numbers are output with ECMAScript Number::toString; lists and maps compare element by
-// element with this module's equality; map output is RFC 8785 (members sorted by UTF-16 code units).
+// Numeric strings are ASCII `^[+-]?[0-9]+(\.[0-9]+)?$` with leading zeros allowed (§7.4, item FB1). `keys()` and
+// `#each` over a map use UTF-16 code unit order, the order of map output (§7.5, §7.1, item G17).
+// Readings where §7.4/§7.6 are silent (each is a feedback item): a string of that form whose number is not finite
+// (about 310 digits or more) is not numeric, so it compares as text and never turns into "Infinity" (item
+// N-7.4-1); `%` is ECMAScript remainder; a non-finite arithmetic result is null; numbers are output with
+// ECMAScript Number::toString; lists and maps compare element by element with this module's equality; map output
+// is RFC 8785 (members sorted by UTF-16 code units).
 // Maps are plain objects whose members are always read with Object.hasOwn, so keys such as `__proto__` or
 // `constructor` are ordinary data.
 
@@ -51,12 +54,15 @@ export function define(m: ValueMap, key: string, value: Value): void {
   Object.defineProperty(m, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
-/** Map keys sorted by Unicode code point (§7.5 `keys`). */
-export function keysByCodePoint(m: ValueMap): string[] {
-  return Object.keys(m).sort(compareCodePoints);
+/** Map keys sorted by UTF-16 code units, as RFC 8785 sorts members (§7.5 `keys`, §7.1 `#each` over a map). */
+export function keysByUtf16(m: ValueMap): string[] {
+  return Object.keys(m).sort();
 }
 
-/** Compares two strings by code point (not by UTF-16 unit, which differs for astral characters). */
+/**
+ * Compares two strings by code point (not by UTF-16 unit, which differs for astral characters). Logic no longer
+ * uses it (G17); it orders lore slots.
+ */
 export function compareCodePoints(a: string, b: string): number {
   const ia = a[Symbol.iterator]();
   const ib = b[Symbol.iterator]();
@@ -84,17 +90,23 @@ export function fromJson(v: unknown): Value {
   return null;
 }
 
-const NUMERIC = /^-?[0-9]+(\.[0-9]+)?$/;
+const NUMERIC = /^[+-]?[0-9]+(\.[0-9]+)?$/;
 
-/** A numeric string per §7.4: `-?digits[.digits]`, ASCII digits, leading zeros allowed. */
+/**
+ * A numeric string per §7.4: `[+-]?digits[.digits]`, ASCII digits, leading zeros allowed (FB1); its number must be
+ * finite (N-7.4-1, rp-core reading).
+ */
 export function isNumericString(v: unknown): v is string {
-  return typeof v === 'string' && NUMERIC.test(v);
+  return typeof v === 'string' && NUMERIC.test(v) && Number.isFinite(Number(v));
 }
 
 /** The number a number or numeric string stands for; undefined for anything else. */
 export function asNumber(v: Value | undefined): number | undefined {
   if (typeof v === 'number') return v;
-  if (typeof v === 'string' && NUMERIC.test(v)) return Number(v);
+  if (typeof v === 'string' && NUMERIC.test(v)) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  }
   return undefined;
 }
 
