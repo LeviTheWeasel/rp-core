@@ -103,6 +103,11 @@ group references) are reported as `preset.invalid` with `data.check` naming the 
 
 ## D-272. MORS Logic: rp-core's readings
 
+*rev2:* the revision of 2026-12-23 decided several points below differently: block `#set` / `/set` lines are
+standalone (G1), `keys` sorts by UTF-16 (G17), numeric strings may be signed (FB1), postfix after a literal is a parse
+error (G27), a literal `matches()` pattern with lookaround or a backreference is a load error, `roll('d6')` is `1d6`,
+`\u{…}` takes 1–6 digits, `get` on a list is a wrong type. See the rev2 section (D-288).
+
 Explicit text, implemented as written (each is also a feedback item when it looks wrong):
 - Standalone lines: the list in §7.1 is taken literally: `#if`, `#elif`, `#else`, `/if`, `#each`, `/each`, **inline**
   `#set`, comments. A line holding a block `{{#set x}}` or `{{/set}}` (or `#raw` tags) is **not** standalone.
@@ -165,7 +170,9 @@ Options (§4):
 - A valid multi-select value is normalised to declaration order; duplicates, a single choice stored as a list,
   unknown values, counts outside min/max, wrong types, numbers outside minimum/maximum/integer, text over
   `max_length` are invalid → the **effective** default (implicit "first `min` choices" included) +
-  `option.invalid_selection` (not reported for an inactive option).
+  `option.invalid_selection` (not reported for an inactive option). *rev2:* reasons use the §4.2 names (`count`,
+  `duplicate`, `unknown`, `range`, `type`; a non-integer for an integer option is `range`); a choice's `max`
+  defaults to `max(1, min)`.
 - Defaults: toggle `false`, text `""`, number `minimum` if declared else `0` (rp-core reading).
 - Block toggles are options with the block's id (§4.4).
 
@@ -173,15 +180,18 @@ Assembly (§5, §6, §8):
 - Run decision before any evaluation (§5.1); reasons `generation_type`, `toggle_off`, `when_false`.
 - Passes early → normal → late, document order inside a pass; layout in document order.
 - Empty: output trimmed, empty → no message (`empty`), unless `keep_empty`.
-- Wrappers (block with source **and** content): source text `""` → skipped without evaluating content
-  (`source_empty`). Taken literally: only the empty string is empty; whitespace-only is not. A source block
-  **without** content whose text is empty is `empty` (§5.2), not `source_empty` — the golden says `source_empty`
-  for `lore_after`: record as a disagreement, text supports `empty`.
+- *rev2 (AS1, AS2; replaces the v0 rule):* every block with a source works out its source text first; empty after
+  ECMAScript trim (whitespace-only included) with `keep_empty` off → `source_empty`, content not evaluated, for
+  plain, wrapper, examples, lore and channel blocks alike. The history block is exempt (rp-core reading). A
+  `keep_empty` block over an empty source emits one empty message and does not evaluate content (rp-core reading).
+  (v0, superseded: only a wrapper over `""` was `source_empty`; a plain source block was `empty`.)
 - Overrides (§5.3): apply to every block that runs and whose evaluation completed (also when its output is empty or
   its wrapper source was empty — rp-core reading; the sketch skips `source_empty`: record). "Non-empty card field" =
   length > 0. The card field gets name substitution, then every exact `{{original}}` is replaced by the block's
   output (never re-substituted), then trimmed and checked by §5.2. Trace `override_applied`; `override_blocked`
-  when the case's engine settings turn overrides off.
+  when the case's engine settings turn overrides off. *rev2:* both are the block's reason, one reason per block in
+  the order `limit`, `trimmed`, `source_empty`, `empty`, then the override reason (rp-core reading); the side field
+  `override` stays.
 - Name substitution (§6.4) exactly in: card fields, persona description, examples, lore entry text, card override
   fields. Tokens `{{char}}` and `{{user}}` with no inner whitespace, ASCII case-insensitive, and `<BOT>`, `<CHAR>`,
   `<USER>` (case-sensitive). Not in: author note, memory, channel text, option text, separators, history.
@@ -195,8 +205,11 @@ Assembly (§5, §6, §8):
   order, default `order` 100), then document order. Depth larger than the history → top; clamped insertions keep
   their declared depth for ordering among themselves (deeper first) (rp-core reading). Sequence blocks after the
   history block follow all depth-0 insertions.
-- No history block at all → depth insertions at the end of the sequence (literal, even after a trailing prefill) +
-  `block.depth_without_history`. A history block that does not run → insertions where it stands (rp-core reading).
+- *rev2 (AS5; replaces the v0 rule):* no (valid) history block → depth insertions go before the trailing run of
+  assistant messages, so a prefill stays last, + `block.depth_without_history`; an invalid history block counts as
+  absent (rp-core reading). A history block that does not run → insertions where it stands (rp-core reading). (v0,
+  superseded: at the very end, even after a trailing prefill.)
+- *rev2:* a placement switch whose `by` is not a single choice uses its `default`, else `sequence` (§7.8).
 - Lore anchors (§6.3): an anchor with no lore source in the preset falls back to `after_character`, then to
   `before_character`, then the entries are dropped; `lore.unbound_anchor` each time.
 - Unknown channel → empty text + `source.unknown_channel` (info).
@@ -207,7 +220,8 @@ Assembly (§5, §6, §8):
   its baseline. For `continue`, the partial text of the target is appended after layout as a trailing assistant
   message (rp-core reading; the text says only that history excludes it).
 - Budget (§8.3) if time allows, with a pluggable token counter (cases use `codepoints/4` rounded up; the CLI uses
-  rp-core's tokenizer). Removals are listed in the result.
+  rp-core's tokenizer). Removals are listed in the result. *rev2:* the history block is `trimmed` when it had
+  messages and the budget removed all of them.
 
 ## D-274. State, captures, commits
 
@@ -217,25 +231,35 @@ Assembly (§5, §6, §8):
 - Commit shape: `{ template: Op[], picks: {key: value}, captures: Op[] | null, capture_error?: {...} }`, ordered
   (template writes in evaluation order, then capture ops in §9.4 order). `state_after` includes picks.
 - Staged writes and picks are discarded for `quiet` and `impersonate` and when the reply is not `completed`.
+  *rev2 (ST12):* a stopped reply that the host keeps is still stored (`stored` transforms on its text, nothing
+  stripped) and gets display text (rp-core reading), with no captures and no commit.
 - Captures (§9.4) as written: same raw `R` for all, document order, matches in text order, ops in order on a working
-  copy (snapshot + staged), atomic, then strip the union of ranges of `strip: true` captures **even if the ops
-  failed** (step 4 is unconditional: record), then tidy **only when something was removed**: trailing spaces/tabs
-  removed on lines that contained a removed range, runs of three or more line breaks → two, trim; then `stored`
-  transforms.
+  copy (snapshot + staged), atomic, then strip the union of ranges of `strip: true` captures, then tidy **only when
+  something was removed**: trailing spaces/tabs removed on lines that contained a removed range, runs of three or
+  more line breaks → two, trim; then `stored` transforms. *rev2 (ST4b):* a failed or timed-out capture set strips
+  nothing (v0, superseded: strip even if the ops failed). `R` is without the prefill: with `includes_prefill` the
+  case runner removes the assembled prefill from the reply's start.
 - Op semantics (rp-core reading; §9.2 vs §9.4 reconciled): a declared-type mismatch only warns (`logic.type`); an op
-  **fails** only when it is impossible: `push`/`remove`/`pop`/`shift` on a non-list (null counts as an empty list),
-  `add` with non-numeric operands, `append` to a non-string (null counts as ""), `as` conversion failure (`number`:
-  numeric string; `bool`: `true`/`false`/`1`/`0`, ASCII case-insensitive; `json`: must parse), `merge` of
-  non-objects, a failed or invalid `patch`, a non-map intermediate in a nested `var`. `unset` sets `null`.
+  **fails** only when it is impossible: `push`/`remove`/`pop`/`shift` on a non-list (null counts as an empty list;
+  *rev2:* stored as `[]`), `add` with non-numeric operands (*rev2, ST5:* null counts as 0; numeric strings may be
+  signed), `append` to a non-string (null counts as ""), `as` conversion failure (`number`: numeric string; `bool`:
+  *rev2:* the text's truthiness, never fails — v0 accepted only `true`/`false`/`1`/`0`; `json`: must parse), `merge`
+  of non-objects (*rev2, ST5:* null counts as `{}`), a failed or invalid `patch`, a non-map intermediate in a nested `var`. `unset` sets `null`.
   `pop`/`shift` on an empty list do nothing. `merge` is a deep merge of objects; lists of objects with `key` merge
   by that key, other lists are replaced. `patch` is RFC 6902 in full (add, remove, replace, move, copy, test).
 - Capture templates: `$0`, `$1`…`$99` (ECMAScript rule: `$10` with one group is `$1` + `"0"`), `$<name>` (unknown
   group → `""`), `$$`; nothing else.
 - Zero-length matches advance by one code point (`u`) or one code unit, as ECMAScript global matching.
-- `continue`: taken literally (§8.2, §9.4, §9.5): the continue assembly starts from the message's baseline, captures
-  re-run over the raw original plus the raw continuation, and the new commit **replaces** the message's commit. This
-  can lose template writes of the original assembly (a block not run on `continue`): show it in a fixture and
-  propose wording.
+- *rev2 (ST8; replaces the v0 rule):* `continue` keeps the target's template part and picks: its snapshot is the
+  target's baseline plus that part and the picks; its own staged writes are appended to the template part (picks it
+  stages itself join the kept ones: rp-core reading); captures re-run over the raw original plus the raw
+  continuation from that baseline, and their result replaces the target's capture part. (v0, superseded: the
+  continue started from the message's baseline and its commit replaced the message's whole commit, losing template
+  writes.)
+- *rev2 (ST10, IN1):* on replay, an op that no longer applies (an undeclared variable included) is skipped and
+  reported as `state.replay` (a template op alone, a capture part or manual commit whole); only malformed commits
+  are case errors. A case's `state` is the state before the first history message; the history's commits replay on
+  top (a partial `state.chat` is completed from the defaults: rp-core reading).
 - Reprocess and manual commits (§9.7) as pure functions if time allows.
 - **State level claim**: the library is S2 by construction (state is always derived by replay from the case's
   history, including swipes, continue and manual commits). rp-core sessions do not run MORS presets at all, so the
@@ -363,3 +387,43 @@ wording about engines.
 6. Existing preset formats and fixtures unchanged (their tests green, no fixture diff).
 7. No private or community preset anywhere; neutral wording; no evaluation of anything but MORS Logic.
 8. `feedback/preset-v0-notes.md` complete per D-281.
+
+## rev2: the revision of 2026-12-23 (D-283…D-289)
+
+Status: lead's rulings for branch `mors-preset-rev2`, 2026-12-23, short form. In ARCHITECTURE: revision 23,
+D-283…D-289, question 32. The feedback is `feedback/preset-0.1-rev2-notes.md`.
+
+- **D-283. The rule.** Explicit text of the new spec (MORS 7d8c3aa) wins, even where it contradicts another sentence
+  or looks like an oversight; where two explicit sentences contradict each other or the text is silent, rp-core
+  keeps its behaviour as a labelled "rp-core reading" and the feedback reports it. Every item with status
+  change_needed is built (the brief's 20 rows and 16 more). Out of scope: the §6.3 follow-up of MORS 01fa16b and the
+  session integration.
+- **D-284. Vendoring.** `test/fixtures/mors/` mirrors MORS paths (spec, schema, Lantern, tests/FORMAT.md,
+  tests/README.md, tests/preset/**, LICENSE.md, LICENSES/); `VENDOR.md` with upstream, commit, date, licence map,
+  every file + sha256 and a "Local changes" section; `tools/vendor-mors.ts` copies with `git show <commit>:<path>`;
+  `vendor.test.ts` re-hashes every file and checks the src schema copy `src/mors/preset/schema-0.1.json`. Retired:
+  `test/fixtures/standards/preset-*`, `test/fixtures/mors-preset/`, `lantern-golden.test.ts`.
+- **D-285. KNOWN_STALE.** `KNOWN_STALE` (Logic rows) and `KNOWN` (case pointers) list vendored expectations a
+  revision made stale, each with its decision id; state `stale` must fail. Emptied when the regenerated tests were
+  re-vendored from MORS `tests-rev2` (2cee7fb); the mechanism stays.
+- **D-286. W7.** §12 reserved member names at any depth (native and extensions included) → `preset.invalid`,
+  `data.check: "reserved_name"`, error; values never checked. §13 profiles derived in load (`LoadedPreset.profiles`,
+  literal set, order Core, Logic, State, Transforms), printed in the `preset check` stderr summary; `--json`
+  unchanged; no diagnostic when a declared `requires.profiles` differs.
+- **D-287. New codes.** `transform.error` (warning; runner statuses ok | timed_out | too_large | error; the output cap
+  stays `transform.timeout`); `state.replay` (warning; message id, pointer into the history, data {part, op,
+  reason}).
+- **D-288. Readings.** As written: `d6` = `1d6`; `\u{…}` 1–6 digits; `as: bool` truthiness; `get` on a list → null +
+  logic.type, default unused; keep_empty wrapper over an empty source → empty message, content not evaluated; history
+  block `trimmed`. Kept: history block exempt from source_empty; invalid history block counts as absent; indexing
+  null silent; a non-finite numeric string is not numeric; min/max spread one list; bare `opt` legal, `opt[x]` a load
+  error at the `[`; non-integer → reason `range`; postfix after a number, string, true, false or null literal →
+  logic.parse at the `.`/`[` (a list literal keeps postfix, as the grammar says; the first ruling also named list
+  literals, which the text does not); load-error positions at the first character of the offending token; a case's
+  `state` is the state before the first history message; with `includes_prefill` the prefill is removed from the
+  reply's start first.
+- **D-289. Fixtures, feedback, docs.** Stale expectations regenerated from the text (two independent hand
+  derivations, then compared with rp-core) on MORS branch `tests-rev2` (2cee7fb; not pushed yet), vendored into
+  rp-core; readings kept only where an expectation still rests on one. Feedback `feedback/preset-0.1-rev2-notes.md`
+  (A–F); one pointer line on top of `feedback/preset-v0-notes.md`. USER-GUIDE and ARCHITECTURE follow the new
+  behaviour.

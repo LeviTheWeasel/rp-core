@@ -1,5 +1,7 @@
 # MORS Preset v0: notes from rp-core
 
+> **Superseded in part:** the revision of 2026-12-23 (MORS 7d8c3aa) answered this report; what rp-core did about it, and what is still open in the revised text, is in [`preset-0.1-rev2-notes.md`](preset-0.1-rev2-notes.md). This report is kept as it was written.
+
 rp-core, 23.12.2026. rp-core is the second, independent reading of the MORS Preset v0 draft
 (`preset-v0-spec.md`, sha256 `d6aa9e27…`, and `preset-v0.schema.json`, sha256 `84fc01d3…`, both vendored at
 `test/fixtures/standards/`; the schema also byte-identical in `src/mors/preset/`). The first reading is the

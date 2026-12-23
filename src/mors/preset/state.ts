@@ -707,7 +707,7 @@ function replayDiagnostic(m: StateMessage, path: string, f: ReplayFailure): Mors
   const d: MorsDiagnostic = {
     code: 'state.replay',
     level: CODE_LEVELS['state.replay'] ?? 'warning',
-    message: `${typeof m.id === 'string' ? `Message ${m.id}: ` : ''}${f.message}; skipped on replay.`,
+    message: `${typeof m.id === 'string' ? `Message ${m.id}: ` : ''}${f.message.replace(/\.$/, '')}; skipped on replay.`,
     path,
     data: { part: f.part, op: f.op, reason: f.reason },
   };

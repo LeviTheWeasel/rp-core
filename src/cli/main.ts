@@ -12,7 +12,7 @@
 // chat, tui and new (D-164). The RoleCall story import: `import <file.rolecall>` (D-185, import-story.ts).
 // M6 adds `--stdio` (JSON-RPC 2.0 over JSONL) for external UIs. `explain` (D-245): lore diagnostics as
 // MORS Trace 0.2 and a report a card creator can read, for a session's answers, a replayed chat or
-// a saved trace (explain.ts). `preset check` (D-279): validate a MORS Preset v0 file and print its diagnostics
+// a saved trace (explain.ts). `preset check` (D-279): validate a MORS Preset 0.1 file and print its diagnostics
 // (preset.ts). `preset run` (D-279): run one MORS preset conformance case and print the assembled messages.
 // `preset test` (D-279): run conformance cases against their `expect` and print pass or fail per case.
 //
@@ -366,15 +366,16 @@ flag mistake (--turn with --all or --last, a view flag with --json, --timeline o
     flags: { json: 'bool' },
     usage: 'rp-core preset check <file> [--json]\n       rp-core preset run <case.json> [--json]\n       rp-core preset test <case.json|dir>... [--json]',
     summary: 'validate a MORS preset file (draft standard), or run its test cases',
-    help: `check loads a MORS Preset v0 file ("format": "mors.preset") and validates it: the schema, the rules
+    help: `check loads a MORS Preset 0.1 file ("format": "mors.preset") and validates it: the schema, the rules
 the schema can't express (one id namespace, option defaults, placement switches, one history block,
-declared chat variables), every template, condition and transform tag (MORS Logic load errors) and the
-regex rules (captures must be portable). Nothing in the file is evaluated; "<% %>" stays literal text
-and is reported as foreign_template. Nothing is written. While the file fails the schema, only the
-schema errors are listed: the other checks run once they are fixed.
+declared chat variables, no member named like connection data), every template, condition and
+transform tag (MORS Logic load errors) and the regex rules (captures must be portable). Nothing in the
+file is evaluated; "<% %>" stays literal text and is reported as foreign_template. Nothing is written.
+While the file fails the schema, only the schema errors are listed: the other checks run once they are
+fixed.
 One line per diagnostic: level code id path line:col message ("-" where a diagnostic has no id, path
 or position; path is a JSON pointer into the file, line:col a position inside that string). The counts
-go to stderr.
+and the profiles the preset uses (Core, Logic, State, Transforms) go to stderr.
   --json  print the diagnostics as one JSON array: {code, level, message, id?, path?, pos?, data?}
 Exit 0 with no error, 1 with any error, 5 when the file cannot be read or is not a MORS preset (not
 UTF-8, not JSON, or no "format": "mors.preset"), 64 for a flag mistake.

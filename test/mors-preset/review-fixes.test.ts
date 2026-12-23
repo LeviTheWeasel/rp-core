@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Regression tests for the review of branch mors-preset-v0 (MORS Preset v0 spec §6.3, §7.2, §7.5, §7.7–§7.8, §9.4,
+// Regression tests for the review of branch mors-preset-v0 (MORS Preset 0.1 spec §6.3, §7.2, §7.5, §7.7–§7.8, §9.4,
 // §9.6, §10.3–§10.4, §11.4; lead's note D-272 – D-279): the display floor against markup a browser re-parses (svg/math
 // raw text, noembed, animation values) and case-folding offsets; S0 chat writes and picks inside one block; lore
 // fallback order independent of the host's key order; clock instants without an offset; `\u{…}` with leading zeros
