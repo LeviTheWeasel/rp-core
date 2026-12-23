@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Assembly rules of MORS Preset v0 (spec §5, §6, §8; lead's note D-273, D-278), one small preset per rule, all
-// written for this test: run decisions (§5.1), evaluation passes vs layout order (§8.1), empty blocks and keep_empty
-// (§5.2), wrappers and source_empty (§6.1), card overrides with {{original}} (§5.3), placement switches and depth
-// ordering (§5.4), depth without history, names prefixes and examples (§6.2), name substitution scope (§6.4), lore
-// anchors and channels (§6.3), generation types (§8.2), budget (§8.3), state levels (§9.6), limits (§7.8).
+// Assembly rules of MORS Preset 0.1 (§5, §6, §8, as revised in MORS 7d8c3aa; lead's note D-273, D-278), one small
+// preset per rule, all written for this test: run decisions (§5.1), evaluation passes vs layout order (§8.1), empty
+// blocks and keep_empty (§5.2), source_empty for every source kind and whitespace-only sources (§6.1; AS1, AS2,
+// N-6.1-1), card overrides with {{original}} and override_blocked (§5.3; N-5.3-1), placement switches, invalid
+// switches and depth ordering (§5.4, §7.8; N-7.8-5), depth without history before a trailing prefill (§5.4; AS5),
+// names prefixes and examples (§6.2), name substitution scope (§6.4), lore anchors and channels (§6.3), generation
+// types (§8.2), budget and the trimmed history block (§8.3; N-8.3-2), state levels (§9.6), limits (§7.8).
 
 import { describe, expect, test } from 'bun:test';
 import { assemble, splitExamples, substituteNames, type AssemblyInput, type AssemblyResult } from '../../src/mors/preset/assemble.ts';
@@ -190,23 +192,70 @@ describe('§6.1 wrappers and source_empty', () => {
     expect(r.extensions['rp-core'].draws.map((d) => d.block)).toEqual(['next']);
   });
 
-  test('a whitespace-only source is not empty: the content is evaluated with it', async () => {
-    const l = clean([{ id: 'w', source: { from: 'card.scenario' }, content: '[{{ source }}]' }]);
-    const r = await run(l, { card: { name: 'Mara', scenario: '  ' } });
-    expect(lines(r)).toEqual(['system:[  ]']);
+  test('AS2: a whitespace-only source is empty: the wrapper is skipped without evaluating its content', async () => {
+    const l = clean([wrap({ from: 'card.scenario' })]);
+    // ECMAScript whitespace: spaces, tabs and line breaks, NBSP and the ideographic space included.
+    for (const scenario of ['  ', ' \t\n\r ', ' ', '　  ']) {
+      const r = await run(l, { card: { name: 'Mara', scenario } });
+      expect(r.messages).toEqual([]);
+      expect(block(r, 'w')).toMatchObject({ ran: true, reason: 'source_empty', messages: [] });
+      expect(r.extensions['rp-core'].draws).toEqual([]);
+    }
   });
 
-  test('keep_empty evaluates the wrapper with an empty source', async () => {
-    const l = clean([{ id: 'w', source: { from: 'memory' }, content: 'memory: "{{ source }}"', keep_empty: true }]);
-    const r = await run(l, { memory: '' });
-    expect(lines(r)).toEqual(['system:memory: ""']);
+  test('N-6.1-1: keep_empty over an empty source gives one empty message; the content is not evaluated (no draw, no write)', async () => {
+    const l = clean([{ id: 'w', source: { from: 'memory' }, content: 'memory: "{{ source }}"{{#set turn.x = 1}}{{ random(\'r\', \'s\') }}', keep_empty: true }]);
+    for (const memory of ['', '  ']) {
+      const r = await run(l, { memory });
+      expect(lines(r)).toEqual(['system:']);
+      expect(block(r, 'w')).toMatchObject({ ran: true, messages: [0] });
+      expect(block(r, 'w').reason).toBeUndefined();
+      expect(r.extensions['rp-core'].draws).toEqual([]);
+      expect(r.extensions['rp-core'].writes).toEqual([]);
+    }
   });
 
-  test('a source block without content and an empty source is empty (§5.2), not source_empty', async () => {
+  test('AS1: a source block without content and an empty (or whitespace-only) source is source_empty', async () => {
     const l = clean([{ id: 's', source: { from: 'author_note' } }]);
-    const r = await run(l, { author_note: '' });
+    for (const author_note of ['', ' \n ']) {
+      const r = await run(l, { author_note });
+      expect(r.messages).toEqual([]);
+      expect(block(r, 's')).toMatchObject({ ran: true, reason: 'source_empty', messages: [] });
+    }
+    // With keep_empty: one empty message, no reason.
+    const k = await run(clean([{ id: 's', source: { from: 'author_note' }, keep_empty: true }]), { author_note: '  ' });
+    expect(lines(k)).toEqual(['system:']);
+    expect(block(k, 's').reason).toBeUndefined();
+  });
+
+  test('AS1: every source kind with empty text is source_empty (card fields, persona, lore, channel, memory)', async () => {
+    const l = clean([
+      { id: 'desc', source: { from: 'card.description' } },
+      { id: 'pers', source: { from: 'card.personality' } },
+      { id: 'scen', source: { from: 'card.scenario' } },
+      { id: 'persona', source: { from: 'persona.description' } },
+      { id: 'mem', source: { from: 'memory' } },
+      { id: 'lore', source: { from: 'lore', anchor: 'after_character' } },
+      { id: 'side', source: { from: 'lore', anchor: 'named', outlet: 'side' } },
+      { id: 'chan', source: { from: 'channel', name: 'summary' } },
+    ]);
+    const r = await run(l, { card: { name: 'Mara', description: ' ' }, lore: { anchors: { after_character: [{ content: ' ' }] }, named: { side: [] } }, channels: { summary: '\n' } });
     expect(r.messages).toEqual([]);
-    expect(block(r, 's').reason).toBe('empty');
+    expect(r.extensions['rp-core'].blocks.map((b) => [b.id, b.reason ?? null])).toEqual([
+      ['desc', 'source_empty'],
+      ['pers', 'source_empty'],
+      ['scen', 'source_empty'],
+      ['persona', 'source_empty'],
+      ['mem', 'source_empty'],
+      ['lore', 'source_empty'],
+      ['side', 'source_empty'],
+      ['chan', 'source_empty'],
+    ]);
+  });
+
+  test('a content block (no source) with empty output stays empty, never source_empty', async () => {
+    const r = await run(clean([{ id: 'c', content: '{{ "  " }}' }]));
+    expect(block(r, 'c').reason).toBe('empty');
   });
 });
 
@@ -247,10 +296,31 @@ describe('§5.3 card overrides', () => {
     expect(block(r, 'main')).toMatchObject({ reason: 'empty', override: 'applied' });
   });
 
-  test('a host that turns overrides off keeps the block (override_blocked)', async () => {
+  test('N-5.3-1: a host that turns overrides off keeps the block; the reason is override_blocked', async () => {
     const r = await run(sp('Default.'), { card: { name: 'Mara', system_prompt: 'Card.' }, engine: { allow_overrides: false } });
     expect(lines(r)).toEqual(['system:Default.']);
-    expect(block(r, 'main').override).toBe('blocked');
+    expect(block(r, 'main')).toMatchObject({ ran: true, reason: 'override_blocked', override: 'blocked', messages: [0] });
+  });
+
+  test('N-5.3-1: an empty card field blocks nothing (no reason); an empty or source_empty block keeps that reason when blocked', async () => {
+    const off = { engine: { allow_overrides: false } };
+    const plain = await run(sp('Default.'), { card: { name: 'Mara', system_prompt: '' }, ...off });
+    expect(block(plain, 'main').reason).toBeUndefined();
+    expect(block(plain, 'main').override).toBeUndefined();
+    // rp-core reading (one reason per block): a reason that says why no message was laid out wins over override_blocked.
+    const empty = await run(sp('  '), { card: { name: 'Mara', system_prompt: 'Card.' }, ...off });
+    expect(block(empty, 'main')).toMatchObject({ reason: 'empty', override: 'blocked' });
+    const l = clean([{ id: 'post', override: 'card.post_history', source: { from: 'card.scenario' }, content: 'S {{ source }}' }]);
+    const srcEmpty = await run(l, { card: { name: 'Mara', scenario: ' ', post_history_instructions: 'Post.' }, ...off });
+    expect(srcEmpty.messages).toEqual([]);
+    expect(block(srcEmpty, 'post')).toMatchObject({ reason: 'source_empty', override: 'blocked' });
+  });
+
+  test('AS1 with §5.3: an override applies to a plain source block whose source is empty (override_applied)', async () => {
+    const l = clean([{ id: 'post', override: 'card.post_history', source: { from: 'author_note' } }]);
+    const r = await run(l, { author_note: '  ', card: { name: 'Mara', post_history_instructions: 'Post [{{original}}]' } });
+    expect(lines(r)).toEqual(['system:Post []']);
+    expect(block(r, 'post')).toMatchObject({ reason: 'override_applied', override: 'applied' });
   });
 
   test('an override is never applied to a block that does not run', async () => {
@@ -336,15 +406,84 @@ describe('§5.4 placement', () => {
     expect(r.extensions['rp-core'].origins.map((o) => o.from)).toEqual(['block', 'history', 'block', 'lore', 'block']);
   });
 
-  test('without a history block the insertions go to the end of the sequence, after a trailing prefill (depth_without_history)', async () => {
+  test('AS5: without a history block the insertions go after the last sequence message that is not a trailing assistant message (depth_without_history)', async () => {
     const l = clean([
       { id: 'sys', content: 'S' },
       { id: 'd1', content: 'D1', placement: { position: 'depth', depth: 1 } },
       { id: 'prefill', role: 'assistant', content: 'Pre' },
     ]);
     const r = await run(l, { history: HIST.slice(0, 2), lore: { at_depth: [{ depth: 3, content: 'L3' }] } });
-    expect(lines(r)).toEqual(['system:S', 'assistant:Pre', 'system:L3', 'system:D1']);
+    // No history messages are laid out, so every depth exceeds the history: deepest first (§5.4).
+    expect(lines(r)).toEqual(['system:S', 'system:L3', 'system:D1', 'assistant:Pre']);
+    expect(r.extensions['rp-core'].origins.map((o) => o.from)).toEqual(['block', 'lore', 'block', 'block']);
+    expect(block(r, 'd1').messages).toEqual([2]);
     expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'block.depth_without_history', level: 'warning', data: { check: 'no_history_block' } })]);
+  });
+
+  test('AS5: depth 0 and depth 3 with a prefill: the whole trailing assistant run stays last; the load lint and the run diagnostic', async () => {
+    const blocks = [
+      { id: 'sys', content: 'S' },
+      { id: 'd0', content: 'D0', placement: { position: 'depth', depth: 0 } },
+      { id: 'u', role: 'user', content: 'U' },
+      { id: 'd3', content: 'D3', placement: { position: 'depth', depth: 3, role: 'user' } },
+      { id: 'a1', role: 'assistant', content: 'A1' },
+      { id: 'prefill', role: 'assistant', content: 'Pre' },
+    ];
+    const l = load(blocks);
+    expect(l.diagnostics.filter((d) => d.code === 'block.depth_without_history').map((d) => [d.id, d.data])).toEqual([
+      ['d0', { check: 'static' }],
+      ['d3', { check: 'static' }],
+    ]);
+    const r = await run(l);
+    expect(lines(r)).toEqual(['system:S', 'user:U', 'user:D3', 'system:D0', 'assistant:A1', 'assistant:Pre']);
+    expect(codes(r)).toEqual(['block.depth_without_history']);
+    // Every sequence message an assistant message: the insertions go first.
+    const onlyA = await run(clean([{ id: 'd0', content: 'D0', placement: { position: 'depth', depth: 0 } }, { id: 'pre', role: 'assistant', content: 'Pre' }]));
+    expect(lines(onlyA)).toEqual(['system:D0', 'assistant:Pre']);
+    // No trailing assistant message: the insertions go to the end.
+    const noPre = await run(clean([{ id: 'sys', content: 'S' }, { id: 'd0', content: 'D0', placement: { position: 'depth', depth: 0 } }]));
+    expect(lines(noPre)).toEqual(['system:S', 'system:D0']);
+  });
+
+  test('AS5: on continue the partial text still comes after the prefill, after the insertions', async () => {
+    const l = clean([
+      { id: 'sys', content: 'S' },
+      { id: 'd0', content: 'D0', placement: { position: 'depth', depth: 0 } },
+      { id: 'prefill', role: 'assistant', content: 'Pre' },
+    ]);
+    const r = await run(l, { history: HIST, gen: { type: 'continue' } });
+    expect(lines(r)).toEqual(['system:S', 'system:D0', 'assistant:Pre', 'assistant:a2']);
+  });
+
+  test('N-7.8-5: a placement switch whose `by` is not a single choice uses its default, else sequence', async () => {
+    const options = [{ id: 'mode', type: 'text', label: 'Mode', default: 'x' }];
+    const mk = (withDefault: boolean) =>
+      load(
+        [
+          { id: 'head', content: 'H' },
+          H,
+          {
+            id: 'moving',
+            content: 'M',
+            placement: { by: 'mode', cases: { x: { position: 'depth', depth: 0, role: 'user' } }, ...(withDefault ? { default: { position: 'depth', depth: 1 } } : {}) },
+          },
+        ],
+        { options },
+      );
+    const l = mk(false);
+    expect(l.diagnostics.filter((d) => d.code === 'preset.invalid').map((d) => d.data?.check)).toContain('placement_switch');
+    const r = await run(l, { history: HIST.slice(0, 2) });
+    expect(lines(r)).toEqual(['system:H', 'user:u1', 'assistant:a1', 'system:M']);
+    expect(block(r, 'moving').placement).toEqual({ position: 'sequence' });
+    const r2 = await run(mk(true), { history: HIST.slice(0, 2) });
+    expect(lines(r2)).toEqual(['system:H', 'user:u1', 'system:M', 'assistant:a1']);
+    // A multi-select choice is not a single choice either.
+    const multi = load(
+      [H, { id: 'moving', content: 'M', placement: { by: 'many', cases: { a: { position: 'depth', depth: 1 } } } }],
+      { options: [{ id: 'many', type: 'choice', label: 'Many', min: 0, max: 2, default: ['a'], choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }] },
+    );
+    const r3 = await run(multi, { history: HIST.slice(0, 2) });
+    expect(lines(r3)).toEqual(['user:u1', 'assistant:a1', 'system:M']);
   });
 
   test('a history block that does not run takes the insertions where it stands (reported)', async () => {
@@ -418,10 +557,19 @@ describe('§6.2 history, examples and names', () => {
     expect(lines(r)).toEqual(['user:Ilya: Ilya: Hi', 'assistant:Mara: Mara: Ho']);
   });
 
-  test('no examples: the block is empty', async () => {
+  test('AS1: no examples (or only whitespace example text): the block is source_empty', async () => {
     const r = await run(clean([{ id: 'ex', source: { from: 'examples' } }]));
     expect(r.messages).toEqual([]);
-    expect(block(r, 'ex').reason).toBe('empty');
+    expect(block(r, 'ex')).toMatchObject({ ran: true, reason: 'source_empty', messages: [] });
+    const ws = await run(clean([{ id: 'ex', source: { from: 'examples' } }]), { card: { name: 'Mara', examples: [[{ role: 'user', content: ' ' }]] } });
+    expect(ws.messages).toEqual([]);
+    expect(block(ws, 'ex').reason).toBe('source_empty');
+    // A wrapper over no examples is skipped the same way; keep_empty keeps one empty message.
+    const wrapped = await run(clean([{ id: 'ex', source: { from: 'examples' }, content: '<ex>{{ source }}</ex>' }]));
+    expect(block(wrapped, 'ex').reason).toBe('source_empty');
+    const kept = await run(clean([{ id: 'ex', source: { from: 'examples' }, keep_empty: true }]));
+    expect(lines(kept)).toEqual(['system:']);
+    expect(block(kept, 'ex').reason).toBeUndefined();
   });
 });
 
@@ -591,6 +739,19 @@ describe('§8.3 budget', () => {
     expect(lines(r)).toEqual(['system:xxxxxxxx', 'system:D1', 'assistant:a2']);
     expect(block(r, 'ex').reason).toBe('trimmed');
     expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'budget.overflow', data: { tokens: 4, limit: 1 } })]);
+  });
+
+  test('N-8.3-2: a history block that lost all its messages is trimmed; one that never had any is not', async () => {
+    const l0 = clean([{ id: 'sys', content: 'xxxxxxxx' }, H], { budget: { history: { keep_min_messages: 0 } } });
+    const r = await run(l0, { history: HIST, budget: { limit_tokens: 2, count: countCodepointsQuarter } });
+    expect(lines(r)).toEqual(['system:xxxxxxxx']);
+    expect(block(r, 'history')).toMatchObject({ ran: true, reason: 'trimmed', messages: [] });
+    expect(r.extensions['rp-core'].removed).toHaveLength(4);
+    const kept = await run(l0, { history: HIST, budget: { limit_tokens: 3, count: countCodepointsQuarter } });
+    expect(block(kept, 'history')).toMatchObject({ ran: true, messages: [1] });
+    expect(block(kept, 'history').reason).toBeUndefined();
+    const none = await run(l0, { history: [], budget: { limit_tokens: 1, count: countCodepointsQuarter } });
+    expect(block(none, 'history').reason).toBeUndefined();
   });
 
   test('trim_order examples first', async () => {

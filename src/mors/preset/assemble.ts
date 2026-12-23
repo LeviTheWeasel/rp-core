@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Assembly of one generation from a loaded MORS preset (MORS Preset v0 spec §5, §6, §8; lead's note
-// .notes/preset-v0-decisions.md D-273, D-278). The steps of §8.1, in order:
+// Assembly of one generation from a loaded MORS preset (MORS Preset 0.1 §5, §6, §8, as revised in MORS 7d8c3aa;
+// lead's note .notes/preset-v0-decisions.md D-273, D-278; rev2 items AS1, AS2, AS5, N-5.3-1, N-6.1-1, N-7.8-5,
+// N-8.3-2, N-15-2). The steps of §8.1, in order:
 //
 // 1. Options (§4): stored selection → effective default → validation → `when` (options.ts, MORS Logic).
 // 2. State snapshot: the chat state for the assembly's history, given by the caller (`snapshot`: the replayed
@@ -13,20 +14,29 @@
 // 4. Run decisions (§5.1), before anything is evaluated: `on` (`generation_type`), the block toggle (`toggle_off`),
 //    `when` (`when_false`), read against the snapshot only. Invalid blocks (§7.8) never run (`invalid`).
 // 5. Evaluation in three passes (early, normal, late), document order inside a pass, one draw stream. Sources are
-//    resolved and wrappers evaluated in the same order; a wrapper whose source text is the empty string is skipped
-//    without evaluating its content (`source_empty`, unless `keep_empty`). The output is trimmed; empty output gives
-//    no message (`empty`, unless `keep_empty`). Overrides (§5.3) apply to every block that ran and completed (also
-//    with empty output or an empty wrapper source; rp-core reading): the card field, when non-empty, gets name
-//    substitution, then every exact `{{original}}` is replaced by the block's trimmed output, then it is trimmed and
-//    checked as in §5.2.
+//    resolved and wrappers evaluated in the same order. Any block with a source (plain, wrapper, examples, lore,
+//    channel) whose source text is empty after ECMAScript trim is `source_empty` and its content is not evaluated
+//    (§6.1; AS1, AS2); with `keep_empty` it gives one empty message instead, still without evaluating content
+//    (N-6.1-1). The source text of `examples` is the example messages' contents joined by "\n", separators and
+//    `names` prefixes included (rp-core reading). The history block is exempt (N-6.1-3, rp-core reading). Otherwise
+//    the output is trimmed; empty output gives no message (`empty`, unless `keep_empty`). Overrides (§5.3) apply to
+//    every block that ran and completed, also with empty output or `source_empty`: the card field, when non-empty,
+//    gets name substitution, then every exact `{{original}}` is replaced by the block's trimmed output, then it is
+//    trimmed and checked as in §5.2. With overrides turned off by the host the block keeps its own output and the
+//    reason is `override_blocked` (N-5.3-1). One reason per block (rp-core reading of §5.3/§15): `limit` and
+//    `trimmed`, then a reason that says why no message was laid out (`source_empty`, `empty`), then
+//    `override_applied` / `override_blocked`; the side field `override` always says applied or blocked.
 // 6. Layout in document order: sequence blocks where they stand, history at the history block, depth insertions per
 //    §5.4 (ordered by slot, then declared depth deeper first for insertions clamped to the top, then `order`, then
 //    preset blocks before the card's depth prompt before lore entries, then document / lore order), sequence blocks
-//    after the history block after every depth-0 insertion. Without a history block the insertions go to the end of
-//    the sequence with `block.depth_without_history`; a history block that does not run takes them where it stands
-//    (rp-core reading, also reported). A placement switch takes the case of its option's value, else its default,
-//    else `sequence`.
-// 7. Budget (§8.3, budget.ts), when the caller gives a limit.
+//    after the history block after every depth-0 insertion. Without a history block (an invalid one counts as
+//    absent, N-5.4-1, rp-core reading) the insertions go after the last sequence message that is not a trailing
+//    assistant message, so a prefill stays last (AS5), with `block.depth_without_history`; a history block that does
+//    not run takes them where it stands (also reported). A placement switch takes the case of its option's value,
+//    else its default, else `sequence`; a switch whose `by` is not a single choice, or that the loader listed in
+//    `loaded.invalid.switches`, uses its default, else `sequence` (§7.8; N-7.8-5).
+// 7. Budget (§8.3, budget.ts), when the caller gives a limit. A block that lost all its messages is `trimmed`, the
+//    history block included when the budget removed every history message it had (N-8.3-2).
 // For `continue`, the partial text of the message being extended is appended after layout as a trailing assistant
 // message (rp-core reading). A trailing assistant message is a prefill; the list is never changed for models
 // without prefill (the adapter's `assembly.prefill_unsupported`, reported by the case runner).
@@ -35,7 +45,9 @@
 // card override fields: `{{char}}` / `{{user}}` (no inner whitespace, ASCII case-insensitive) and `<BOT>`, `<CHAR>`,
 // `<USER>` (case-sensitive). Never to the author's note, memory, channel text, option text, separators or history.
 // Prompt transforms (§10.1) run through a hook (`applyPromptTransforms`, transforms.ts unless the caller passes one) on
-// history messages and lore entry text before they are laid out; the history `names` prefix comes after them.
+// history messages and lore entry text before they are laid out; the history `names` prefix comes after them. The
+// rp-core extension declares `transforms.prompt` for their per-transform records (§15, N-15-2); the case runner fills
+// it, the assembler never does.
 //
 // The result is the canonical message list plus everything the run decided, under `extensions["rp-core"]`
 // (D-278): effective options, seed, clock, blocks in document order, reads, writes, draws, picks, removals.
@@ -65,8 +77,8 @@ import {
   type VarType,
 } from './logic/index.ts';
 import { compareCodePoints } from './logic/values.ts';
-import { choiceInfo, resolvePresetOptions } from './options.ts';
-import { applyPromptTransforms } from './transforms.ts';
+import { choiceBounds, choiceInfo, resolvePresetOptions } from './options.ts';
+import { applyPromptTransforms, type TransformRecord } from './transforms.ts';
 import { LORE_ANCHORS, PLACEMENT_ORDER_DEFAULT } from './types.ts';
 import type {
   Block,
@@ -218,6 +230,7 @@ export type BlockReason =
   | 'source_empty'
   | 'empty'
   | 'override_applied'
+  | 'override_blocked'
   | 'limit'
   | 'trimmed';
 
@@ -230,6 +243,7 @@ export type BlockRecord = {
   placement?: Placement;
   /** Indices into `messages`. */
   messages: number[];
+  /** Whether a non-empty card field replaced the block (§5.3); kept beside `reason`, which can say something else. */
   override?: 'applied' | 'blocked';
 };
 
@@ -270,6 +284,11 @@ export type RpCoreAssembly = {
   staged: Snapshot;
   /** Tokens of the final list, when a budget was applied. */
   tokens?: number;
+  /**
+   * What the preset's prompt-effect transforms did (MORS Preset 0.1 §15, N-15-2). The assembler leaves it out; the
+   * case runner fills it from the default prompt hook when any transform applied.
+   */
+  transforms?: { prompt: TransformRecord[] };
 };
 
 export type AssemblyResult = {
@@ -416,12 +435,17 @@ class ReadOnlyStore implements Store {
   }
 }
 
-/** Resolves a block's placement (§5.4): a switch takes its option's case, else its default, else sequence. */
-function resolvePlacement(p: Placement | PlacementSwitch | undefined, options: OptionValues): Placement {
+/**
+ * Resolves a block's placement (§5.4): a switch takes its option's case, else its default, else sequence. A switch
+ * whose `by` is not a single choice (`max` 1) never reads its cases: it uses its default, else sequence (§7.8;
+ * N-7.8-5). The loader reports such a switch as `preset.invalid` (`placement_switch`) and lists it in
+ * `loaded.invalid.switches`; a switch listed there (by the loader or a hook) is treated the same way.
+ */
+function resolvePlacement(p: Placement | PlacementSwitch | undefined, options: OptionValues, singleChoice: (id: string) => boolean, invalidSwitch: boolean): Placement {
   if (p === undefined) return { position: 'sequence' };
   if ('by' in p) {
     const v = options[p.by];
-    if (typeof v === 'string' && Object.hasOwn(p.cases, v)) return p.cases[v]!;
+    if (!invalidSwitch && singleChoice(p.by) && typeof v === 'string' && Object.hasOwn(p.cases, v)) return p.cases[v]!;
     return p.default ?? { position: 'sequence' };
   }
   return p;
@@ -548,6 +572,10 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     group: map({ members: fromJson(input.group?.members ?? []), active: fromJson(input.group?.active ?? []) }),
   };
   const choices = choiceInfo(loaded.options);
+  const singleChoice = (id: string): boolean => {
+    const d = loaded.options.find((o) => o.id === id);
+    return d !== undefined && d.option.type === 'choice' && choiceBounds(d.option).max === 1;
+  };
 
   // 3. Lore: anchors, fallbacks, prompt transforms.
   const lore = input.lore ?? {};
@@ -761,9 +789,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
         return '';
       }
       case 'examples':
-        return exampleUnits(s.separator, s.names)
-          .map((u) => u.map((m) => m.content).join('\n'))
-          .join('\n');
+        return joinUnits(exampleUnits(s.separator, s.names));
       case 'history':
         return historyMsgs.map((m) => m.content).join('\n');
     }
@@ -780,58 +806,72 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       return unit;
     });
 
+  const joinUnits = (units: CanonicalMessage[][]): string => units.map((u) => u.map((m) => m.content).join('\n')).join('\n');
+
   const evaluate = (i: number): void => {
     const b = preset.blocks[i]!;
     const rec = records[i]!;
-    const placement = resolvePlacement(b.placement, options);
+    const placement = resolvePlacement(b.placement, options, singleChoice, loaded.invalid.switches.has(i));
     const role: Role = placement.role ?? b.role ?? 'system';
     const out: BlockOut = { index: i, block: b, record: rec, placement, role, isHistory: i === historyBlock };
     outs[i] = out;
     if (out.isHistory) return;
+    evaluateBlock(i, b, out);
+    // N-5.3-1: override_blocked is the reason of a blocked block that still laid out its own message.
+    if (rec.override === 'blocked' && rec.reason === undefined && (out.text !== undefined || out.units !== undefined)) rec.reason = 'override_blocked';
+  };
+
+  const evaluateBlock = (i: number, b: Block, out: BlockOut): void => {
+    const rec = out.record;
     const keepEmpty = b.keep_empty === true;
-    // Examples without content: a list of dialogues.
-    if (b.source?.from === 'examples' && b.content === undefined) {
-      out.units = exampleUnits(b.source.separator, b.source.names);
-      if (applyOverride(b, out, out.units.map((u) => u.map((m) => m.content).join('\n')).join('\n'), keepEmpty)) return;
-      if (out.units.length === 0) {
-        out.units = undefined;
+    // §6.1 (AS1, AS2, N-6.1-1): the source text comes first. Empty after trimming whitespace: the block is
+    // source_empty and `content` is not evaluated; with keep_empty it gives one empty message instead. The override
+    // (§5.3) still applies, with an empty `{{original}}`.
+    let units: CanonicalMessage[][] | undefined;
+    let src: string | undefined;
+    if (b.source !== undefined) {
+      if (b.source.from === 'examples') {
+        units = exampleUnits(b.source.separator, b.source.names);
+        src = joinUnits(units);
+      } else src = sourceString(b, i);
+      if (src.trim() === '') {
+        if (!keepEmpty) rec.reason = 'source_empty';
+        if (applyOverride(b, out, '', keepEmpty)) return;
         if (keepEmpty) out.text = '';
-        else rec.reason = 'empty';
+        return;
       }
+    }
+    // Examples without content: a list of dialogues.
+    if (units !== undefined && b.content === undefined) {
+      out.units = units;
+      applyOverride(b, out, src!, keepEmpty);
       return;
     }
     let output: string;
     if (b.content !== undefined) {
-      const wrapper = b.source !== undefined;
-      const src = wrapper ? sourceString(b, i) : undefined;
-      if (wrapper && src === '' && !keepEmpty) {
-        rec.reason = 'source_empty';
-        output = '';
-      } else {
-        const path = `/blocks/${i}/content`;
-        const env = baseEnv(b.id, path);
-        if (wrapper) env.roots = { ...roots, source: src! };
-        const r = evalTemplate(contentUnit(i, b)!, env);
-        for (const d of r.diagnostics) diags.add(d);
-        logReads(b.id, 'content', r.reads);
-        for (const w of r.writes) writes.push({ block: b.id, pos: w.pos, target: w.target, value: toJson(w.value), staged: w.staged });
-        for (const d of r.draws) draws.push({ index: d.index, fn: d.fn, block: b.id, pos: d.pos, u: d.u, result: toJson(d.result) });
-        for (const p of r.picks) picks.push({ block: b.id, pos: p.pos, key: p.key, value: toJson(p.value), drawn: true });
-        if ((r.writes.some((w) => w.scope === 'chat') || r.picks.length > 0) && level === 'S0') {
-          diags.add({
-            code: 'state.unsupported',
-            message: 'This engine runs without chat state (S0): the block\'s chat writes and picks are ignored.',
-            id: b.id,
-            path,
-          });
-        }
-        if (r.limitHit) {
-          rec.reason = 'limit';
-          return;
-        }
-        output = r.output;
+      const path = `/blocks/${i}/content`;
+      const env = baseEnv(b.id, path);
+      if (src !== undefined) env.roots = { ...roots, source: src };
+      const r = evalTemplate(contentUnit(i, b)!, env);
+      for (const d of r.diagnostics) diags.add(d);
+      logReads(b.id, 'content', r.reads);
+      for (const w of r.writes) writes.push({ block: b.id, pos: w.pos, target: w.target, value: toJson(w.value), staged: w.staged });
+      for (const d of r.draws) draws.push({ index: d.index, fn: d.fn, block: b.id, pos: d.pos, u: d.u, result: toJson(d.result) });
+      for (const p of r.picks) picks.push({ block: b.id, pos: p.pos, key: p.key, value: toJson(p.value), drawn: true });
+      if ((r.writes.some((w) => w.scope === 'chat') || r.picks.length > 0) && level === 'S0') {
+        diags.add({
+          code: 'state.unsupported',
+          message: 'This engine runs without chat state (S0): the block\'s chat writes and picks are ignored.',
+          id: b.id,
+          path,
+        });
       }
-    } else output = sourceString(b, i);
+      if (r.limitHit) {
+        rec.reason = 'limit';
+        return;
+      }
+      output = r.output;
+    } else output = src!;
     const trimmed = output.trim();
     if (applyOverride(b, out, trimmed, keepEmpty)) return;
     if (trimmed === '' && !keepEmpty) {
@@ -841,7 +881,10 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     out.text = trimmed;
   };
 
-  /** §5.3. Returns true when the card field replaced the block's output. */
+  /**
+   * §5.3. Returns true when the card field replaced the block's output. A blocked override (the host turned
+   * overrides off) leaves the block alone and is marked on the record (`override: 'blocked'`).
+   */
   const applyOverride = (b: Block, out: BlockOut, original: string, keepEmpty: boolean): boolean => {
     if (b.override === undefined) return false;
     const field = b.override === 'card.system_prompt' ? card.system_prompt : card.post_history_instructions;
@@ -932,7 +975,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       while (k < inserts.length && slot(inserts[k]!) === s) region.push(...inserts[k++]!.messages);
       if (s < n) region.push(hist[s]!);
     }
-    return loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? [...before, ...region, ...after] : [...before, ...after, ...region];
+    if (loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock]) return [...before, ...region, ...after];
+    // AS5: without a (valid) history block the insertions go after the last sequence message that is not a trailing
+    // assistant message, so a prefill stays last.
+    const seq = [...before, ...after];
+    let cut = seq.length;
+    while (cut > 0 && seq[cut - 1]!.role === 'assistant') cut--;
+    return [...seq.slice(0, cut), ...region, ...seq.slice(cut)];
   };
 
   // Depth insertions without a (running) history block.
@@ -942,7 +991,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     diags.add({
       code: 'block.depth_without_history',
       message: none
-        ? 'Depth placement needs a history block; the insertions go to the end of the sequence.'
+        ? 'Depth placement needs a history block; the insertions go after the last sequence message before any trailing assistant messages (a prefill stays last).'
         : 'The history block does not run; the depth insertions go where it stands.',
       ...(none ? {} : { id: preset.blocks[historyBlock]!.id, path: `/blocks/${historyBlock}` }),
       data: { check: none ? 'no_history_block' : 'history_not_run' },
@@ -998,7 +1047,11 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   outs.forEach((o) => {
     if (!o) return;
     if (o.isHistory || o.text !== undefined || o.units !== undefined) o.record.placement = o.isHistory ? { position: 'sequence' } : o.placement;
-    if (!o.isHistory && o.record.messages.length === 0 && ((o.units?.length ?? 0) > 0 || o.text !== undefined)) o.record.reason = 'trimmed';
+    if (o.record.messages.length > 0) return;
+    // §8.3: a block that lost all its messages is trimmed; the history block too, when it had history messages and
+    // the budget removed every one of them (N-8.3-2).
+    const had = o.isHistory ? historyRuns && historyMsgs.length > 0 : (o.units?.length ?? 0) > 0 || o.text !== undefined;
+    if (had) o.record.reason = 'trimmed';
   });
 
   // Staged values.

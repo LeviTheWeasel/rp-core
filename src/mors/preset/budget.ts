@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Budget trimming of an assembled MORS message list (MORS Preset v0 spec §8.3, §8.1 step 7; lead's note D-273).
+// Budget trimming of an assembled MORS message list (MORS Preset 0.1 §8.3, §8.1 step 7, MORS 7d8c3aa; lead's note
+// D-273). The `trimmed` block reasons (N-8.3-2) are set by assemble.ts from the removals listed here.
 // When the list is longer than the host's limit, the oldest history messages go one by one (never below
 // `keep_min_messages`, default 2), then example dialogues whole, last first, in the preset's `trim_order` (default
 // history, then examples). After every removal the list is laid out again by the caller, so depth insertions keep

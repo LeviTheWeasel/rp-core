@@ -5,8 +5,7 @@
 // (test/fixtures/mors/tests/preset/cases/lantern.case.json, MORS 7d8c3aa; spec §5, §6, §7.7, §8; lead's note D-273,
 // D-277, D-278; item N-vendor-golden). The values asserted here are literal copies of the case's `expect`: the 22
 // messages, the block decisions, the staged write `visits: 3`, the staged pick `barkeep_name_for_user: friend` and the
-// two draws. `lore_after` (a source block with an empty source) is `source_empty` by §6.1 (AS1); until rp-core's AS1
-// change lands, `empty` is accepted as well (LORE_AFTER below).
+// two draws. `lore_after` (a source block with an empty source) is `source_empty` by §6.1 (AS1).
 //
 // The prompt effect of transforms (§10) is a hook of assemble.ts (transforms.ts by default).
 // The Lantern history needs it once (`sign_prompt_trim`, depth.min 2, takes the sign off the greeting), so these
@@ -22,9 +21,6 @@ import { compareCase, defaultCaseHooks, runCaseFile } from '../../src/mors/prese
 const MORS = join(import.meta.dir, '..', 'fixtures', 'mors');
 const CASE = join(MORS, 'tests', 'preset', 'cases', 'lantern.case.json');
 const LANTERN = join(MORS, 'examples', 'preset', 'lantern.json');
-
-/** AS1-PENDING: `source_empty` (the case's expectation); `empty` is accepted until rp-core's AS1 change lands. */
-const LORE_AFTER: (string | undefined)[] = ['source_empty', 'empty'];
 
 /** The case's expected block decisions: [id, ran, reason]. */
 const BLOCKS: [string, boolean, string | null][] = [
@@ -70,8 +66,8 @@ const standInPrompt: ApplyPromptTransforms = (targets, ctx) =>
 /** Runs the case with the default hooks (state.ts replay and commit stage), the prompt hook replaced when given. */
 const runLantern = (prompt?: ApplyPromptTransforms) => runCaseFile(CASE, prompt ? { ...defaultCaseHooks(), applyPromptTransforms: prompt } : undefined);
 
-/** AS1-PENDING: difference paths, leaving out lore_after's reason while AS1 is pending (see LORE_AFTER). */
-const paths = (ds: Array<{ path: string }> | undefined): string[] => (ds ?? []).map((d) => d.path).filter((p) => p !== '/blocks/lore_after/reason');
+/** Difference paths. */
+const paths = (ds: Array<{ path: string }> | undefined): string[] => (ds ?? []).map((d) => d.path);
 
 describe('Lantern assembly against its case', () => {
   test('the case passes: messages, block decisions, options, writes, picks, draws, staged state, commit stage, no diagnostics', async () => {
@@ -104,8 +100,7 @@ describe('Lantern assembly against its case', () => {
     for (const [id, ran, reason] of BLOCKS) {
       const b = blocks.find((x) => x.id === id)!;
       expect({ id, ran: b.ran }).toEqual({ id, ran });
-      if (id === 'lore_after') expect(LORE_AFTER).toContain(b.reason);
-      else expect({ id, reason: (b.reason ?? null) as string | null }).toEqual({ id, reason });
+      expect({ id, reason: (b.reason ?? null) as string | null }).toEqual({ id, reason });
     }
     expect(blocks.find((x) => x.id === 'style_end')!.override).toBe('applied');
     const placement = Object.fromEntries(blocks.map((b) => [b.id, b.placement]));
