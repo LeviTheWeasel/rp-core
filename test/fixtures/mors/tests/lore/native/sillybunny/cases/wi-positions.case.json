@@ -1,9 +1,9 @@
 {
   "format": "mors.lore.case",
   "version": "0.1",
-  "id": "st-wi-positions-01",
+  "id": "sillybunny-wi-positions-01",
   "description": "Native snapshot: one entry per engine position 0-7, orders inside a slot, an outlet the prompt places and one it does not, a disabled entry, the Author's Note on.",
-  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "policy": "native:sillybunny@3021edcae",
   "profile": "extended",
   "books": [
     {

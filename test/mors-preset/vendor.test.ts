@@ -3,9 +3,9 @@
 //
 // The vendored MORS material in test/fixtures/mors/ (rulings "Vendoring"; items N-vendor-golden, N-schema-flags):
 // every file VENDOR.md lists still has its recorded sha256 and a source commit the "Source commits" list names, no
-// file sits there unlisted, the normative texts are the ones the briefs named (the Preset schema from the 2026-12-23
-// revision, MORS 7d8c3aa; the Preset spec with the revised §6.3, the Lore spec and the Lore schema from the Lore 0.1
-// revision, MORS 01fa16b), and src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
+// file sits there unlisted, the normative texts are the ones the briefs named (the Preset spec and schema of Preset 0.1
+// revision 3, whose hashes the rev3 brief gives, and the Lore spec and schema of the Lore 0.1 revision, all from MORS
+// main ca59428), and src/mors/preset/schema-0.1.json is a byte copy of the vendored schema.
 // tools/vendor-mors.ts writes VENDOR.md (per-file source commits: `--at <path>@<sha>`).
 
 import { describe, expect, test } from 'bun:test';
@@ -18,10 +18,10 @@ const SRC_SCHEMA = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 's
 
 /** The hashes the briefs give for the normative files, with the commit each comes from. */
 const PINNED: Record<string, { sha256: string; commit: string }> = {
-  'spec/preset/0.1/spec.md': { sha256: '08cfa3424483acdbe62a08f293c7e93be11bd91a91ae975762ad2d2ac5935200', commit: '01fa16b' },
-  'schemas/preset/0.1/schema.json': { sha256: 'bb2a0a13510101ee6bdf1233fce6003e2c9dc8ba1d0acb1c80df7b7dcadabe92', commit: 'ac777de' },
-  'spec/lore/0.1/spec.md': { sha256: '0e0411dc5e5f73c8858bbebab5aea748be71ff374a623fe2da310907fc597d39', commit: '01fa16b' },
-  'schemas/lore/0.1/schema.json': { sha256: 'ce31a12bdf78e40cb6d642063a32a65223856d0c036ca37f0472ab9b49ce59dd', commit: '01fa16b' },
+  'spec/preset/0.1/spec.md': { sha256: '0c803aa7f315186f196690993c98bcba377d5b0d885e917bba1d888823031d26', commit: 'ca59428' },
+  'schemas/preset/0.1/schema.json': { sha256: 'ae3363486289854593dc5e29bd6a0b683359fa6e863185297c344afdccc2b64d', commit: 'ca59428' },
+  'spec/lore/0.1/spec.md': { sha256: '0e0411dc5e5f73c8858bbebab5aea748be71ff374a623fe2da310907fc597d39', commit: 'ca59428' },
+  'schemas/lore/0.1/schema.json': { sha256: 'ce31a12bdf78e40cb6d642063a32a65223856d0c036ca37f0472ab9b49ce59dd', commit: 'ca59428' },
 };
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');

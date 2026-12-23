@@ -503,18 +503,31 @@ const ENGINE_NAMES: Record<string, string> = {
 /** An engine's display name. */
 export const engineName = (engine: string): string => ENGINE_NAMES[engine] ?? engine;
 
+/**
+ * Engines whose rules the report names after the engine they follow. SillyBunny is the SillyTavern fork whose world
+ * info rp-core follows; rp-core's own policy is `native:sillybunny@3021edcae` (the MORS editors' name for that build,
+ * MORS ca59428), and the report keeps calling those rules SillyTavern's, as it did before the rename.
+ */
+const RULES_OF: Record<string, string> = { sillybunny: 'sillytavern' };
+
+/** The engine a native policy names (`native:<engine>@…`), as the report names its rules. */
+function rulesEngine(policy: string): string | undefined {
+  const m = /^native:([^@]+)/.exec(policy);
+  return m ? (RULES_OF[m[1]!] ?? m[1]!) : undefined;
+}
+
 /** Whose rules a policy follows: "SillyTavern's rules", "the portable MORS rules". */
 export function rulesOwner(policy: string): string {
   if (policy === 'portable') return 'the portable MORS rules';
-  const m = /^native:([^@]+)/.exec(policy);
-  return m ? `${engineName(m[1]!)}'s rules` : policy;
+  const e = rulesEngine(policy);
+  return e !== undefined ? `${engineName(e)}'s rules` : policy;
 }
 
 /** The rules line's subject from producer.policy: "like SillyTavern", "the portable MORS rules". */
 export function rulesWords(policy: string): string {
   if (policy === 'portable') return 'the portable MORS rules';
-  const m = /^native:([^@]+)/.exec(policy);
-  return m ? `like ${engineName(m[1]!)}` : policy;
+  const e = rulesEngine(policy);
+  return e !== undefined ? `like ${engineName(e)}` : policy;
 }
 
 const UNIT_WORDS: Record<string, string> = { tokenizer: 'tokens', chars: 'characters', fixed: 'units' };

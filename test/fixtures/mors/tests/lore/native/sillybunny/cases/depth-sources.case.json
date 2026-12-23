@@ -1,9 +1,9 @@
 {
   "format": "mors.lore.case",
   "version": "0.1",
-  "id": "st-depth-sources-01",
+  "id": "sillybunny-depth-sources-01",
   "description": "Native snapshot: one entry at depth 1 with the system role, next to other depth-1 insertions of the prompt.",
-  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "policy": "native:sillybunny@3021edcae",
   "profile": "extended",
   "books": [
     {

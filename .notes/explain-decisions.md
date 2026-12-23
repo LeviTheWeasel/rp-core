@@ -119,7 +119,8 @@ its parent, with `fires` = the simulated fires of earlier turns: after turn k, t
   failure).
 
 **D-252. Output.** `producer = {name: "rp-core", version: <package.json version>, policy:
-"native:sillytavern@sillybunny-3021edcae", deviations: [...]}`; no `policy_notes`, no `capabilities`.
+"native:sillybunny@3021edcae", deviations: [...]}` (until 2026-12-23 `native:sillytavern@sillybunny-3021edcae`; renamed
+to the MORS editors' name for the build, MORS ca59428); no `policy_notes`, no `capabilities`.
 `run.cost = {method: "tokenizer", tokenizer: "o200k"}`; budget numbers are rp-core's budget units (o200k × the turn's
 token correction, D-50), and `run.settings.token_scale` says which factor applied (recorded: the factor in force
 when explaining; feedback). `run.settings` also carries `scan_depth`, `include_names`, `budget`, `recursion`,

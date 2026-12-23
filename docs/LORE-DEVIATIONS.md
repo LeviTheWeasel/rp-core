@@ -3,7 +3,8 @@
 rp-core's lore engine follows SillyTavern's world info as SillyBunny `3021edcae` implements it
 (`PROVENANCE.md`; the golden cases in `test/golden/st/` were captured from that commit). This file
 lists every place where it knowingly does something else. `rp-core explain` names the same list in
-every MORS Trace it writes: `producer.policy` is `native:sillytavern@sillybunny-3021edcae`,
+every MORS Trace it writes: `producer.policy` is `native:sillybunny@3021edcae` (the name the MORS
+editors give that build's snapshots),
 and `producer.deviations` holds the ids of the [current deviations](#current-deviations) below
 (D-252, D-253 in `docs/ARCHITECTURE.md`).
 

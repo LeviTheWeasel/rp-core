@@ -113,7 +113,7 @@ function traceWith(roll: { value: number; needed: number }, units: number): Trac
   return {
     format: 'mors.trace',
     version: '0.2',
-    producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
+    producer: { name: 'rp-core', policy: 'native:sillybunny@3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [], cost: { method: 'tokenizer', tokenizer: 'o200k' } },
     turns: [
       {

@@ -2,17 +2,16 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS ac777de, and the two Preset §6.3 cases wharf-lore-slots-01 and
-// wharf-note-off-01 with their preset from branch tests-lore; see test/fixtures/mors/VENDOR.md; lead's note D-277,
-// D-280) runs with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are
+// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main ca59428, see test/fixtures/mors/VENDOR.md; lead's note
+// D-277, D-280) runs with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are
 // pinned here too: `reading` annotations on expected items and the top-level `readings` map are never compared, and
 // an expected `commit.capture_error` is compared on the fields it lists (§9.4 step 3, D-274).
 //
 // KNOWN lists the case pointers whose vendored expectation rp-core knowingly does not meet. A difference is
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
-// the decision and why the expectation is stale. The list is empty: the cases were regenerated for the 2026-12-23
-// revision (MORS branch tests-rev2) and every case passes.
+// the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
+// revision 3 (MORS main ca59428), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';

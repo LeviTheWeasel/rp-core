@@ -257,9 +257,10 @@ export type Variable = {
 
 export type CaptureConversion = 'text' | 'number' | 'bool' | 'json';
 
+/** §9.4: `as` is allowed on `set`, `push` and `remove` only; `append` takes text and `add` a number (N-9.4-4). */
 export type CaptureOp =
-  | { op: 'set' | 'push' | 'remove' | 'append'; var: string; value: string; as?: CaptureConversion }
-  | { op: 'add'; var: string; value: string }
+  | { op: 'set' | 'push' | 'remove'; var: string; value: string; as?: CaptureConversion }
+  | { op: 'append' | 'add'; var: string; value: string }
   | { op: 'unset' | 'pop' | 'shift'; var: string }
   | { op: 'merge'; var: string; value: string; key?: string }
   | { op: 'patch'; var: string; value: string };

@@ -1,9 +1,9 @@
 {
   "format": "mors.lore.case",
   "version": "0.1",
-  "id": "st-wi-recursion-01",
+  "id": "sillybunny-wi-recursion-01",
   "description": "Native snapshot: text recursion three levels deep, an entry lore may not wake, an entry whose text wakes nothing; tie order across recursion passes.",
-  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "policy": "native:sillybunny@3021edcae",
   "profile": "extended",
   "books": [
     {

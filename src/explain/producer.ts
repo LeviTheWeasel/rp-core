@@ -12,8 +12,11 @@ import type { TracePolicy, TraceProducer } from './types.ts';
 
 export const PRODUCER_NAME = 'rp-core';
 
-/** The native engine and revision the lore engine follows. */
-export const TRACE_POLICY: TracePolicy = 'native:sillytavern@sillybunny-3021edcae';
+/**
+ * The native engine and revision the lore engine follows, named as the MORS editors name the snapshots of that build
+ * (MORS ca59428: `native:sillybunny@3021edcae`; `native:sillytavern@<version>` is kept for upstream SillyTavern).
+ */
+export const TRACE_POLICY: TracePolicy = 'native:sillybunny@3021edcae';
 
 export interface LoreDeviation {
   /** Stable public id (schema pattern: dot-separated [a-z0-9_] words). */

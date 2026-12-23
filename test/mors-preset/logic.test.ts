@@ -16,8 +16,8 @@
 //
 // KNOWN_STALE lists the rows whose vendored expectation rp-core knowingly does not meet, each with the decision and
 // why the row is stale. Every listed row must FAIL (the test asserts it), so a row that starts passing is noticed;
-// every other row must pass. The list is empty: the table was regenerated for the 2026-12-23 revision (MORS branch
-// tests-rev2) and every row passes. Row-level `note` and `reading` are annotations and are never compared.
+// every other row must pass. The list is empty: no vendored row contradicts Preset 0.1 revision 3 (MORS main
+// ca59428), and every row passes. Row-level `note` and `reading` are annotations and are never compared.
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';

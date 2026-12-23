@@ -1265,8 +1265,8 @@ compared with `diff` or `cmp`. Pretty-print it with `jq .`. `--last`, `--entry` 
 narrow it; `--timeline`, `--ids` and `--changes` are for the views and are refused with `--json`
 (exit 64). In outline:
 
-- `producer`: `rp-core`, its version, the policy `native:sillytavern@sillybunny-3021edcae` (SillyTavern's
-  world info as SillyBunny implements it), `deviations`, the ids of the places where rp-core knowingly
+- `producer`: `rp-core`, its version, the policy `native:sillybunny@3021edcae` (SillyTavern's world
+  info as the SillyBunny build 3021edcae implements it), `deviations`, the ids of the places where rp-core knowingly
   differs, each explained in [`docs/LORE-DEVIATIONS.md`](LORE-DEVIATIONS.md), and `capabilities`.
 - `run`: `mode` (`recorded` or `replayed`), the `seed` (file mode only: in a session each answer keeps
   its own), `source` (the app and file format the chat came from), the `books` in the order they were

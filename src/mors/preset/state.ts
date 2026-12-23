@@ -32,13 +32,14 @@
 //   the `display` transforms on the stored text, both reading the state after the commit (hooks `applyStored` /
 //   `applyDisplay`, default transforms.ts `textEffect`).
 // - Op semantics (§9.4): a declared-type mismatch only warns (`logic.type`); an op fails only when it is impossible:
-//   push / remove / pop / shift on a non-list, `add` with a non-numeric operand, `append` to a non-string or of a
-//   non-string, an `as` conversion that fails (`number`: a numeric string; `json`: must parse; `bool` is the text's
-//   truthiness, §7.4, and never fails, N-9.4-2), `merge` of non-objects, a failed or invalid `patch` (RFC 6902 in
-//   full), a non-map on the way of a nested `var`. `null` counts as 0 for `add`, {} for `merge`, [] for the list ops
-//   and "" for `append` (ST5; N-9.4-1: remove / pop / shift on null store []). `unset` sets null. pop / shift on an
-//   empty list do nothing. `merge` is a deep merge of objects; lists of objects merge element by element on `key`
-//   (equal `key` values deep-merge, others are appended), other lists are replaced.
+//   push / remove / pop / shift on a non-list, `add` with a non-numeric operand, `append` to a non-string (`append`
+//   takes its text unconverted: the schema refuses `as` on it, N-9.4-4), an `as` conversion that fails (`number`: a
+//   numeric string; `json`: must parse; `bool` is the text's truthiness, §7.4, and never fails, N-9.4-2), `merge` of
+//   non-objects, a failed or invalid `patch` (RFC 6902 in full), a non-map on the way of a nested `var`. `null`
+//   counts as 0 for `add`, {} for `merge`, [] for the list ops and "" for `append` (ST5; N-9.4-1: remove / pop /
+//   shift on null store []). `unset` sets null. pop / shift on an empty list do nothing. `merge` is a deep merge of
+//   objects; lists of objects merge element by element on `key` (equal `key` values deep-merge, others are appended),
+//   other lists are replaced.
 // - Capture templates: `$0`, `$1`…`$99` (the ECMAScript rule for two digits), `$<name>` (unknown → ""), `$$`; nothing
 //   else (regex/runner.ts `expandTemplate`, dialect `capture`). Zero-length matches advance as ECMAScript global
 //   matching does (one code point with `u`, one code unit without); they remove nothing.
@@ -513,6 +514,9 @@ export function resolveCaptureOp(op: CaptureOp, m: RegexMatch): { ok: true; op: 
     case 'pop':
     case 'shift':
       return { ok: true, op: { op: op.op, var: op.var } };
+    case 'append':
+      // §9.4 / schema (N-9.4-4): `append` takes the expanded text as it is, with no conversion.
+      return { ok: true, op: { op: 'append', var: op.var, value: expandTemplate(op.value, view, 'capture') } };
     case 'add': {
       const text = expandTemplate(op.value, view, 'capture');
       const n = asNumber(text);
@@ -531,10 +535,6 @@ export function resolveCaptureOp(op: CaptureOp, m: RegexMatch): { ok: true; op: 
       const text = expandTemplate(op.value, view, 'capture');
       const v = convertCaptured(text, op.as);
       if (v === undefined) return fail(`as_${op.as}`, `${op.op} ${op.var}: ${JSON.stringify(text)} does not convert to ${op.as}.`);
-      if (op.op === 'append') {
-        if (typeof v !== 'string') return fail('not_text', `append to ${op.var} needs text, got a ${typeName(v)}.`);
-        return { ok: true, op: { op: 'append', var: op.var, value: v } };
-      }
       return { ok: true, op: { op: op.op, var: op.var, value: v as JsonValue } };
     }
   }

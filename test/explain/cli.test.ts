@@ -139,7 +139,7 @@ describe('rp-core explain, session mode (recorded)', () => {
       expect(latest.run).toMatchObject({ mode: 'recorded', includes_text: false, cost: { method: 'tokenizer', tokenizer: 'o200k' } });
       // Recorded mode has no run seed (each answer keeps its own, D-258).
       expect(latest.run.seed).toBeUndefined();
-      expect(latest.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' });
+      expect(latest.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillybunny@3021edcae' });
       expect(latest.turns).toHaveLength(1);
       expect(latest.turns[0]).toMatchObject({ recomputed: true, generation: 'normal' });
 

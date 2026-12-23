@@ -45,7 +45,8 @@ members of a diagnostic's `data` use the table's own names, since the text names
   unsupported features (§4.2) and the static checks (§3.1).
 - `lore/books/`: the books they load.
 - `lore/roll-vectors.json`: addressed-roll rows for §6.7.
-- `lore/native/sillytavern/`: five informative native snapshots of one SillyTavern build (not conformance cases).
+- `lore/native/sillybunny/`: five informative native snapshots of one build of SillyBunny, a SillyTavern fork (not
+  conformance cases).
 
 First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. Expectations were
 derived by hand from the text, independently twice, and adjudicated; readings follow the Preset convention above.

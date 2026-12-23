@@ -3,7 +3,7 @@
   "version": "0.1",
   "book": {
     "name": "golden",
-    "description": "Native SillyTavern snapshot input (wi-keys): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "description": "Native SillyBunny snapshot input (wi-positions): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
     "language": "en",
     "license": "CC0-1.0"
   },
@@ -16,21 +16,10 @@
   "entries": [
     {
       "id": "0",
-      "title": "whole word miss",
-      "content": "KEY lamp (whole word; text has lamppost only).",
+      "title": "before constant",
+      "content": "WI before, constant, order 100.",
       "activation": {
-        "mode": "triggered",
-        "triggers": [
-          {
-            "type": "keyword",
-            "keys": [
-              "lamp"
-            ]
-          }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        "mode": "always"
       },
       "placement": {
         "slot": "before_character"
@@ -45,29 +34,23 @@
     },
     {
       "id": "1",
-      "title": "substring hit",
-      "content": "KEY lamp (substring allowed).",
+      "title": "before keyed",
+      "content": "WI before, keyed lantern, order 50.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "lamp"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        },
-        "scan": {
-          "whole_words": false
-        }
+        ]
       },
       "placement": {
         "slot": "before_character"
       },
-      "order": 100,
+      "order": 50,
       "extensions": {
         "x-st": {
           "uid": 1,
@@ -77,27 +60,21 @@
     },
     {
       "id": "2",
-      "title": "case sensitive miss",
-      "content": "KEY Kettle (case-sensitive; text has kettle).",
+      "title": "after",
+      "content": "WI after, keyed lantern.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              {
-                "text": "Kettle",
-                "case_sensitive": true
-              }
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "after_character"
       },
       "order": 100,
       "extensions": {
@@ -109,24 +86,21 @@
     },
     {
       "id": "3",
-      "title": "case insensitive hit",
-      "content": "KEY KETTLE (case-insensitive).",
+      "title": "AN top",
+      "content": "WI AN top, keyed harbor.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "KETTLE"
+              "harbor"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "author_note_top"
       },
       "order": 100,
       "extensions": {
@@ -138,23 +112,21 @@
     },
     {
       "id": "4",
-      "title": "regex hit",
-      "content": "KEY /ket+le/i regex.",
+      "title": "AN bottom",
+      "content": "WI AN bottom, keyed harbor.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
-            "type": "regex",
-            "pattern": "KET+LE",
-            "flags": "i"
+            "type": "keyword",
+            "keys": [
+              "harbor"
+            ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "author_note_bottom"
       },
       "order": 100,
       "extensions": {
@@ -166,24 +138,23 @@
     },
     {
       "id": "5",
-      "title": "cyrillic whole word",
-      "content": "KEY мир (whole word; text has мирный).",
+      "title": "depth 0 system",
+      "content": "WI depth 0 system, order 100.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "мир"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
       },
       "order": 100,
       "extensions": {
@@ -195,26 +166,25 @@
     },
     {
       "id": "6",
-      "title": "cyrillic exact",
-      "content": "KEY маяк (whole word, present).",
+      "title": "depth 0 system early",
+      "content": "WI depth 0 system, order 50.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "маяк"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "at_depth",
+        "depth": 0,
+        "role": "system"
       },
-      "order": 100,
+      "order": 50,
       "extensions": {
         "x-st": {
           "uid": 6,
@@ -224,24 +194,23 @@
     },
     {
       "id": "7",
-      "title": "multi word",
-      "content": "KEY \"old ferry\" (several words).",
+      "title": "depth 1 user",
+      "content": "WI depth 1 user.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "old ferry"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "at_depth",
+        "depth": 1,
+        "role": "user"
       },
       "order": 100,
       "extensions": {
@@ -253,24 +222,23 @@
     },
     {
       "id": "8",
-      "title": "speaker name",
-      "content": "KEY Traveler (only as the speaker name).",
+      "title": "depth 9 assistant",
+      "content": "WI depth 9 assistant (past the chat).",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "Traveler"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "at_depth",
+        "depth": 9,
+        "role": "assistant"
       },
       "order": 100,
       "extensions": {
@@ -282,31 +250,21 @@
     },
     {
       "id": "9",
-      "title": "and_any",
-      "content": "SEC and_any (kettle + [nope, lamppost]).",
+      "title": "EM top",
+      "content": "WI examples top, keyed harbor.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "kettle"
+              "harbor"
             ]
           }
-        ],
-        "secondary": {
-          "logic": "and_any",
-          "keys": [
-            "nope",
-            "lamppost"
-          ]
-        },
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "before_examples"
       },
       "order": 100,
       "extensions": {
@@ -318,31 +276,21 @@
     },
     {
       "id": "10",
-      "title": "not_all",
-      "content": "SEC not_all (kettle + [lamppost, nope]).",
+      "title": "EM bottom",
+      "content": "WI examples bottom, keyed harbor.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "kettle"
+              "harbor"
             ]
           }
-        ],
-        "secondary": {
-          "logic": "not_all",
-          "keys": [
-            "lamppost",
-            "nope"
-          ]
-        },
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "after_examples"
       },
       "order": 100,
       "extensions": {
@@ -354,30 +302,22 @@
     },
     {
       "id": "11",
-      "title": "not_any",
-      "content": "SEC not_any (kettle + [lamppost]) must not fire.",
+      "title": "outlet",
+      "content": "WI outlet scene, keyed lantern.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "kettle"
+              "lantern"
             ]
           }
-        ],
-        "secondary": {
-          "logic": "not_any",
-          "keys": [
-            "lamppost"
-          ]
-        },
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "named",
+        "name": "scene"
       },
       "order": 100,
       "extensions": {
@@ -389,31 +329,22 @@
     },
     {
       "id": "12",
-      "title": "and_all",
-      "content": "SEC and_all (kettle + [lamppost, ferry]).",
+      "title": "outlet unused",
+      "content": "WI outlet nowhere, keyed lantern.",
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "kettle"
+              "lantern"
             ]
           }
-        ],
-        "secondary": {
-          "logic": "and_all",
-          "keys": [
-            "lamppost",
-            "ferry"
-          ]
-        },
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
-        "slot": "before_character"
+        "slot": "named",
+        "name": "nowhere"
       },
       "order": 100,
       "extensions": {
@@ -425,21 +356,19 @@
     },
     {
       "id": "13",
-      "title": "scan depth 2 miss",
-      "content": "DEPTH anchor (only 3 messages back).",
+      "title": "disabled",
+      "content": "WI disabled entry.",
+      "enabled": false,
       "activation": {
         "mode": "triggered",
         "triggers": [
           {
             "type": "keyword",
             "keys": [
-              "anchor"
+              "lantern"
             ]
           }
-        ],
-        "recursion": {
-          "can_trigger": false
-        }
+        ]
       },
       "placement": {
         "slot": "before_character"
@@ -449,38 +378,6 @@
         "x-st": {
           "uid": 13,
           "displayIndex": 13
-        }
-      }
-    },
-    {
-      "id": "14",
-      "title": "scan depth 4 hit",
-      "content": "DEPTH anchor with scanDepth 4.",
-      "activation": {
-        "mode": "triggered",
-        "triggers": [
-          {
-            "type": "keyword",
-            "keys": [
-              "anchor"
-            ]
-          }
-        ],
-        "recursion": {
-          "can_trigger": false
-        },
-        "scan": {
-          "depth": 4
-        }
-      },
-      "placement": {
-        "slot": "before_character"
-      },
-      "order": 100,
-      "extensions": {
-        "x-st": {
-          "uid": 14,
-          "displayIndex": 14
         }
       }
     }

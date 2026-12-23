@@ -1,9 +1,9 @@
 {
   "format": "mors.lore.case",
   "version": "0.1",
-  "id": "st-wi-budget-01",
+  "id": "sillybunny-wi-budget-01",
   "description": "Native snapshot: the lore budget. A probability-0 entry costs nothing, a higher order is admitted first, the first entry that does not fit stops the walk, a budget-exempt entry is still admitted.",
-  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "policy": "native:sillybunny@3021edcae",
   "profile": "extended",
   "books": [
     {

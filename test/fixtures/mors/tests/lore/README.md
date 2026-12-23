@@ -18,8 +18,9 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Case format: `mors.lo
   wrong only in ways the schema cannot see.
 - `roll-vectors.json` (`mors.lore.roll-cases`): addressed-roll rows for §6.7, the raw roll (`h`, `x`, `u`) and the
   weighted choice. Its `description` explains the columns.
-- `native/sillytavern/`: five native snapshots of one SillyTavern build (`"policy": "native:sillytavern@…"`). They
-  are informative, not conformance cases; see [their README](native/sillytavern/README.md).
+- `native/sillybunny/`: five native snapshots of one build of SillyBunny, a SillyTavern fork
+  (`"policy": "native:sillybunny@3021edcae"`). They are informative, not conformance cases; see
+  [their README](native/sillybunny/README.md).
 
 ## Readings
 

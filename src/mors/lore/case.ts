@@ -108,8 +108,13 @@ export type LoreCaseRun =
   | { status: 'skipped'; reason: string };
 export type LoreCaseDifference = { path: string; message: string; expected?: unknown; actual?: unknown };
 
-/** The native policy whose snapshots this engine is meant to reproduce; `portable` cases run too (report only). */
-export const NATIVE_ST_POLICY = /^native:sillytavern@/;
+/**
+ * The native policy whose snapshots this engine is meant to reproduce: exactly the SillyBunny build rp-core follows,
+ * as the MORS editors named it (ca59428). Not a prefix: `native:sillytavern@<version>` is reserved for captures of
+ * upstream SillyTavern, which may differ from the fork, so those are skipped until rp-core is checked against them.
+ * `portable` cases run too (report only).
+ */
+export const NATIVE_POLICY = 'native:sillybunny@3021edcae';
 
 // ---------------------------------------------------------------------------------------------------- reading
 
@@ -279,7 +284,7 @@ const cp4 = (s: string): number => Math.ceil([...s].length / 4);
 
 export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun {
   const policy = doc.policy ?? 'portable';
-  if (policy !== 'portable' && !NATIVE_ST_POLICY.test(policy)) return { status: 'skipped', reason: `policy ${policy} is not implemented` };
+  if (policy !== 'portable' && policy !== NATIVE_POLICY) return { status: 'skipped', reason: `policy ${policy} is not implemented` };
   const m = mapBooks(doc, doc.books.map((b) => loadBook(b, baseDir)));
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
   const label = (key: string): string => m.bindingOf.get(key) ?? key;

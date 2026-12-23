@@ -20,6 +20,7 @@ import {
   count,
   outcomeGlyph,
   percent,
+  rulesOwner,
   rulesWords,
   settingWords,
   windowSize,
@@ -182,6 +183,9 @@ describe('numbers', () => {
     expect(windowSize(65536)).toBe('64k');
     expect(windowSize(50000)).toBe('50 000');
     expect(rulesWords('native:sillytavern@1.12')).toBe('like SillyTavern');
+    // rp-core's own policy names the SillyBunny build; the report still calls its rules SillyTavern's.
+    expect(rulesWords('native:sillybunny@3021edcae')).toBe('like SillyTavern');
+    expect(rulesOwner('native:sillybunny@3021edcae')).toBe("SillyTavern's rules");
     expect(rulesWords('portable')).toBe('the portable MORS rules');
     expect(settingWords('scan_depth', 100)).toBe('scan depth (100)');
     expect(settingWords('recursive_scanning', false)).toBe('"no recursion"');

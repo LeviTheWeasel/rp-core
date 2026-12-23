@@ -3,10 +3,11 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (MORS branch tests-lore, see test/fixtures/mors/VENDOR.md).
+// vendored test/fixtures/mors/tests/lore (MORS main ca59428, see test/fixtures/mors/VENDOR.md).
 //
-// - native:sillytavern cases are snapshots of the engine rp-core follows: they must pass, except the pointers in
-//   KNOWN (rp-core's named deviations from that engine, test/golden/st/README.md).
+// - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
+//   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
+//   test/golden/st/README.md). Any other native policy (also `native:sillytavern@…`) is skipped.
 // - portable cases: rp-core has no portable evaluator, so each one either runs and matches its expectations apart
 //   from KNOWN pointers, or is unsupported, and then it is listed in UNSUPPORTED with the feature the engine lacks.
 //   The portable KNOWN entries are the rp-core differences the two adjudications of the cases recorded (report only:
@@ -20,7 +21,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  NATIVE_ST_POLICY,
+  NATIVE_POLICY,
   compareLoreCase,
   findLoreCaseFiles,
   readLoreCase,
@@ -39,8 +40,8 @@ const known = (id: string, pointers: string[], why: string): Known[] => pointers
 
 /** Case pointers rp-core knowingly does not meet. */
 const KNOWN: Known[] = [
-  // native:sillytavern snapshots
-  ...known('st-wi-keys-01', ['/expect/by_slot/before_character', '/expect/texts/before_character', '/expect/decisions/4'],
+  // native:sillybunny@3021edcae snapshots
+  ...known('sillybunny-wi-keys-01', ['/expect/by_slot/before_character', '/expect/texts/before_character', '/expect/decisions/4'],
     'G-4 (D-46): the captured engine fires `мир` inside `мирный` (ASCII word boundary, Annex A); rp-core treats Cyrillic letters as word characters, so world/5 stops at match'),
   // portable cases
   ...known('lore-bindings-01', ['/expect/texts/after_character'], 'ST-mode difference: every slot is joined with "\\n" and the book `joiner` is ignored (Lore §5: the joiner of the later entry\'s book; §7 mapping row `joiner`; no Annex A row)'),
@@ -103,7 +104,7 @@ describe('MORS lore cases', () => {
     ids.add(id);
     test(`${id}`, () => {
       expect(r.errors).toEqual([]);
-      const native = NATIVE_ST_POLICY.test(r.doc!.policy ?? 'portable');
+      const native = (r.doc!.policy ?? 'portable') === NATIVE_POLICY;
       if (r.run!.status === 'unsupported') {
         expect(native ? 'native case unsupported' : UNSUPPORTED[id] ? 'listed' : `unlisted: ${r.run!.reasons.join('; ')}`).toBe('listed');
         // Each feature the list names must still be among the adapter's reasons, so the stated cause cannot drift.

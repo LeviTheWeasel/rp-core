@@ -2,8 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Preset 0.1 schema (spec §3; lead's note D-270; item N-schema-flags): the vendored file
-// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS 7d8c3aa) is the upstream one byte for byte, the src copy
-// src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
+// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS ca59428, revision 3) is the upstream one byte for byte,
+// the src copy src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
 // src/mors/preset/schema.ts handles exactly the keywords the schema uses, and it agrees with ajv (draft 2020-12,
 // strict off) on Lantern, on every preset of the vendored conformance tests, on a table of hand-broken documents and
 // on several hundred seeded random mutations of Lantern. Two rules schema 0.1 leaves to the text (flags at most once,
@@ -23,7 +23,7 @@ const SCHEMA_PATH = join(MORS, 'schemas', 'preset', '0.1', 'schema.json');
 const SRC_SCHEMA_PATH = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset', 'schema-0.1.json');
 const LANTERN_PATH = join(MORS, 'examples', 'preset', 'lantern.json');
 const CASE_PRESETS = join(MORS, 'tests', 'preset', 'presets');
-const SCHEMA_SHA256 = 'bb2a0a13510101ee6bdf1233fce6003e2c9dc8ba1d0acb1c80df7b7dcadabe92';
+const SCHEMA_SHA256 = 'ae3363486289854593dc5e29bd6a0b683359fa6e863185297c344afdccc2b64d';
 
 const schemaJson = (): Record<string, unknown> => JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const lantern = (): Record<string, any> => JSON.parse(readFileSync(LANTERN_PATH, 'utf8')) as Record<string, any>;
@@ -190,6 +190,7 @@ const BROKEN: [string, Mutate, string][] = [
   ['capture var outside chat', (d) => (d.captures[0].ops[0].var = 'turn.mood'), '/captures/0/ops/0'],
   ['capture set without value', (d) => delete d.captures[0].ops[0].value, '/captures/0/ops/0'],
   ['capture add with as', (d) => (d.captures[0].ops[0] = { op: 'add', var: 'chat.visits', value: '$1', as: 'number' }), '/captures/0/ops/0'],
+  ['capture append with as', (d) => (d.captures[0].ops[0] = { op: 'append', var: 'chat.mood', value: '$1', as: 'text' }), '/captures/0/ops/0'],
   ['capture unset with value', (d) => (d.captures[0].ops[0] = { op: 'unset', var: 'chat.mood', value: '' }), '/captures/0/ops/0'],
   ['capture merge with empty key', (d) => (d.captures[0].ops[0] = { op: 'merge', var: 'chat.mood', value: '{}', key: '' }), '/captures/0/ops/0'],
   ['transform flag y', (d) => (d.transforms[0].flags = 'gy'), '/transforms/0/flags'],

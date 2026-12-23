@@ -112,7 +112,7 @@ describe("rp-core's producer", () => {
     const d = example();
     d.producer = traceProducer();
     expect(validateTrace(d)).toEqual([]);
-    expect(d.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' });
+    expect(d.producer).toMatchObject({ name: 'rp-core', policy: 'native:sillybunny@3021edcae' });
     expect(d.producer.policy_notes).toBeUndefined();
     // The policy-optional values rp-core emits (D-258).
     expect(d.producer.capabilities).toEqual(['reason.routed', 'via.regex']);

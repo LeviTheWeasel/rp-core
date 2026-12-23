@@ -789,8 +789,7 @@
               "enum": [
                 "set",
                 "push",
-                "remove",
-                "append"
+                "remove"
               ]
             },
             "var": {
@@ -820,7 +819,10 @@
           "additionalProperties": false,
           "properties": {
             "op": {
-              "const": "add"
+              "enum": [
+                "append",
+                "add"
+              ]
             },
             "var": {
               "type": "string",

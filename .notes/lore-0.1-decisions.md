@@ -16,8 +16,9 @@ Inputs: the editors' brief for MORS Lore 0.1; the texts of MORS `01fa16b` (Lore 
 - **D-291. The case adapter is test tooling.** `src/mors/lore/case.ts` maps a `mors.lore.case` onto `runLore` inputs
   where the engine can represent it (anything else makes the case `unsupported`, one reason per feature, with the
   entries named), runs it with explain, maps verdicts and placements to the expectation shape and compares like the
-  preset comparator. `test/mors-lore/cases.test.ts` runs every vendored case: native `sillytavern` snapshots must
-  pass except the pointers in `KNOWN` (rp-core's named deviations, G-4 on `st-wi-keys-01`); portable cases either run
+  preset comparator. `test/mors-lore/cases.test.ts` runs every vendored case: native snapshots (exactly
+  `native:sillybunny@3021edcae` since MORS ca59428; other native policies are skipped) must pass except the pointers
+  in `KNOWN` (rp-core's named deviations, G-4 on `sillybunny-wi-keys-01`, until ca59428 `st-wi-keys-01`); portable cases either run
   and match apart from `KNOWN` pointers (each with a why: an ST-mode difference with its Annex A row or the note that
   there is none, or a portable feature rp-core lacks) or are listed in `UNSUPPORTED`. Every `KNOWN` pointer must
   still differ and every `UNSUPPORTED` case must still be unsupported, so drift is noticed. `tools/lore-case-run.ts`

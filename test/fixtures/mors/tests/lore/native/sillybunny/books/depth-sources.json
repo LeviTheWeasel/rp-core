@@ -3,7 +3,7 @@
   "version": "0.1",
   "book": {
     "name": "golden",
-    "description": "Native SillyTavern snapshot input (depth-sources): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
+    "description": "Native SillyBunny snapshot input (depth-sources): the golden's world info file, field by field per Lore section 7 and Annex A. Book-level scan settings are the engine's global world info settings in force at capture time.",
     "language": "en",
     "license": "CC0-1.0"
   },

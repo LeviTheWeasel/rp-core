@@ -21,7 +21,7 @@ function doc(...entries: TraceDecision[]): TraceDocument {
   return {
     format: 'mors.trace',
     version: '0.2',
-    producer: { name: 'rp-core', policy: 'native:sillytavern@sillybunny-3021edcae' },
+    producer: { name: 'rp-core', policy: 'native:sillybunny@3021edcae' },
     run: { mode: 'replayed', seed: '0', books: [{ binding: 'lib-harbor', name: 'Harbor Town', scope: 'session' }], cost: { method: 'tokenizer', tokenizer: 'o200k' } },
     turns: [
       {

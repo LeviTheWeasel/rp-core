@@ -1,9 +1,9 @@
 {
   "format": "mors.lore.case",
   "version": "0.1",
-  "id": "st-wi-keys-01",
+  "id": "sillybunny-wi-keys-01",
   "description": "Native snapshot: key matching. Whole words (Latin and Cyrillic), case sensitivity, a regex key, secondary logic, per-entry scan depth, the speaker name in the scan text; every entry blocks recursion. Pins word boundaries and tie order.",
-  "policy": "native:sillytavern@sillybunny-3021edcae",
+  "policy": "native:sillybunny@3021edcae",
   "profile": "extended",
   "books": [
     {

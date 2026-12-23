@@ -399,8 +399,23 @@ describe('§9.4 capture templates and conversions', () => {
     expect(resolveCaptureOp({ op: 'merge', var: 'chat.world', value: '$1' }, match('x', ['{'])).ok).toBe(false);
     const add = resolveCaptureOp({ op: 'add', var: 'chat.hp', value: '-$1' }, match('x', ['3']));
     expect(add.ok && add.op).toEqual({ op: 'add', var: 'chat.hp', value: -3 });
-    // append with a non-text conversion fails.
-    expect(resolveCaptureOp({ op: 'append', var: 'chat.notes', value: '$1', as: 'number' }, match('x', ['3'])).ok).toBe(false);
+    // append takes the expanded text as it is (no conversion, N-9.4-4).
+    const app = resolveCaptureOp({ op: 'append', var: 'chat.notes', value: '[$1]' }, match('x', ['3']));
+    expect(app.ok && app.op).toEqual({ op: 'append', var: 'chat.notes', value: '[3]' });
+  });
+
+  test('`as` on append is refused by the schema: the whole file fails (N-9.4-4; R3-13)', () => {
+    const r = loadPreset({
+      format: 'mors.preset',
+      version: '0.1',
+      id: 'test.state',
+      name: 'State',
+      variables: VARS,
+      blocks: [{ id: 'history', source: { from: 'history' } }],
+      captures: [{ id: 'note', pattern: 'note: (\\w+)', ops: [{ op: 'append', var: 'chat.notes', value: '$1', as: 'text' }] }],
+    });
+    expect(r.status).toBe('invalid_shape');
+    expect(r.diagnostics.some((d) => d.code === 'preset.invalid' && d.path === '/captures/0/ops/0')).toBe(true);
   });
 });
 
