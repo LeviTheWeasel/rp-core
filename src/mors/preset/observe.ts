@@ -53,7 +53,11 @@ export type TransformObservation = {
 
 /** The identity of one laid prompt message beyond the assembler's `MessageOrigin`. */
 export type LaidDetail =
-  /** A block message: the lore entries its source text carries, in text order; an `at_depth` entry's message: itself. */
+  /**
+   * A block message: the lore entries its source text carries, in text order (none when the message's content is "",
+   * when the block's `content` never reads `source`, or when an applied override drops the source); an `at_depth`
+   * entry's message: itself. Known limit: a `content` that reads `source` but does not output it still lists them.
+   */
   | { lore: LoreEntry[] }
   /** An example message: the examples block, the dialogue's index in the card's examples, its index in the dialogue. */
   | { examples: string; dialogue: number; message: number }

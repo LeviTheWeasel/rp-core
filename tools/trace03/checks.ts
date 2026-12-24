@@ -63,10 +63,24 @@ const KIND_MEMBERS: Record<string, { turn: string[]; part?: [string, string[]] }
 
 const ROOTS = ['opt', 'turn', 'chat', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model', 'history', 'time', 'group', 'source'];
 
-/** The chat variable a staged write sets, and its key path. */
-function writeTarget(t: string): { name: string; keys: string[] } {
-  const parts = t.split('.');
-  return { name: parts[1] ?? '', keys: parts.slice(2) };
+/**
+ * The chat variable a staged write sets, and its key path, parsed by segments: `.name`, `["key"]` (a JSON string, as
+ * the engine writes string keys) or `[3]`. An unparsable rest is kept as one segment.
+ */
+export function writeTarget(t: string): { name: string; keys: string[] } {
+  const segs: string[] = [];
+  const seg = /^(?:\.?([A-Za-z_][A-Za-z0-9_]*)|\[("(?:[^"\\]|\\.)*"|-?[0-9]+)\])/;
+  let rest = t;
+  while (rest.length > 0) {
+    const m = seg.exec(rest);
+    if (!m) {
+      segs.push(rest);
+      break;
+    }
+    segs.push(m[1] ?? (m[2]!.startsWith('"') ? (JSON.parse(m[2]!) as string) : m[2]!));
+    rest = rest.slice(m[0].length);
+  }
+  return { name: segs[1] ?? '', keys: segs.slice(2) };
 }
 
 function setPath(v: Json | undefined, keys: string[], value: Json): Json | undefined {
@@ -379,6 +393,8 @@ export function checks(doc: Obj, preset?: Obj): CheckResult {
   skipped.push({ check: 'state_drift', why: 'needs the chat that run.inputs.chat fingerprints (one turn, no earlier commit stage in the document)' });
   if (!records.includes('lore')) skipped.push({ check: 'accounting, delivery_mismatch, lore_origin', why: 'lore is not claimed' });
   if (!preset) skipped.push({ check: 'block_order, transform order', why: 'needs the preset' });
+  skipped.push({ check: 'read_root (a source read outside a wrapper block)', why: 'not implemented in this experiment' });
+  skipped.push({ check: 'transform_mismatch (target order: lore slots, then the path)', why: 'not implemented in this experiment; needs the lore input and the chat besides the preset' });
   return { findings, skipped };
 }
 
@@ -431,7 +447,8 @@ export type CompareReport = {
   first_divergence?: Difference;
 };
 
-const RUN_INPUTS = ['preset', 'books', 'inputs', 'start_state', 'settings', 'seed', 'filter', 'cost'];
+// `run.cost` is not here: §6.1 "The counter" makes it an input only on a turn where it changed a decision (costMatters).
+const RUN_INPUTS = ['preset', 'books', 'inputs', 'start_state', 'settings', 'seed', 'filter'];
 const TURN_INPUTS = ['index', 'chat_length', 'generation', 'greeting_index', 'message_count', 'message_id', 'seed', 'target', 'reply', 'gen', 'clock', 'model', 'selections'];
 const COMMIT_INPUTS = ['status', 'reason', 'R'];
 
@@ -491,6 +508,25 @@ function compareDiagnostics(a: unknown, b: unknown, path: string, out: Differenc
 
 const MEASURED = new Set(['units', 'budget']);
 
+/**
+ * §6.1 "The counter": "`run.cost` is an input wherever it changed a decision: on a turn where either trace removed
+ * messages (`removed` not empty), has a `trimmed` block, or has a lore `budget_cut` or `budget_overflowed` stop."
+ */
+function costMatters(t: Obj): boolean {
+  const a = t.assembly as Obj | undefined;
+  if (a && Array.isArray(a.removed) && a.removed.length > 0) return true;
+  if (a && Array.isArray(a.blocks) && (a.blocks as Obj[]).some((b) => b.reason === 'trimmed')) return true;
+  return Array.isArray(t.entries) && (t.entries as Obj[]).some((e) => e.reason === 'budget_cut' || e.reason === 'budget_overflowed');
+}
+
+/** The measured `units` of an assembly (kind `assembly.units`): per message, per block by id, per removal. */
+function unitsOf(a: Obj): Obj {
+  const list = (l: unknown): Json[] => ((l as Obj[] | undefined) ?? []).map((x) => (x.units ?? null) as Json);
+  const blocks: Obj = {};
+  for (const b of (a.blocks as Obj[] | undefined) ?? []) if (b.units !== undefined) blocks[b.id as string] = b.units as Json;
+  return { messages: list(a.messages), blocks, removed: list(a.removed) };
+}
+
 /** §6.2 on two documents. `key` (optional) lets the comparator compute digests of plain texts (§6.3). */
 export function compare(A: Obj, B: Obj, key?: string): CompareReport {
   const recA = (((A.producer as Obj | undefined)?.records as string[] | undefined) ?? ['lore']);
@@ -526,6 +562,11 @@ export function compare(A: Obj, B: Obj, key?: string): CompareReport {
     const tb = turnsB[i]!;
     const tr: TurnReport = { index: i, inputs_differ: [], decisions: [], decisions_follow_from_inputs: false, measured: [], not_comparable: [] };
     const at = `/turns/${i}`;
+    if (costMatters(ta) || costMatters(tb)) {
+      if (runA.cost === undefined || runB.cost === undefined) {
+        if (runA.cost !== undefined || runB.cost !== undefined) tr.inputs_differ.push({ member: '/run/cost', a: runA.cost, b: runB.cost, note: `absent in one trace; an input on turn ${i} (§6.1 "The counter")` });
+      } else compareValues(runA.cost, runB.cost, ctx, '/run/cost', tr.inputs_differ, tr.not_comparable);
+    }
     for (const k of TURN_INPUTS) {
       if (ta[k] === undefined && tb[k] === undefined) continue;
       if (ta[k] === undefined || tb[k] === undefined) tr.inputs_differ.push({ member: `${at}/${k}`, a: ta[k], b: tb[k], note: 'absent in one trace (critic N4)' });
@@ -569,7 +610,10 @@ export function compare(A: Obj, B: Obj, key?: string): CompareReport {
         compareValues(stripMeasured(aa[k], p), stripMeasured(ab[k], p), ctx, p, tr.decisions, tr.not_comparable);
       }
       compareDiagnostics(aa.diagnostics, ab.diagnostics, `${at}/assembly/diagnostics`, tr.decisions);
-      if (has('assembly.units')) compareValues(aa.budget, ab.budget, ctx, `${at}/assembly/budget`, measured, tr.not_comparable);
+      if (has('assembly.units')) {
+        compareValues(aa.budget, ab.budget, ctx, `${at}/assembly/budget`, measured, tr.not_comparable);
+        compareValues(unitsOf(aa), unitsOf(ab), ctx, `${at}/assembly/(units)`, measured, tr.not_comparable);
+      }
     }
     if (has('commit') && ca && cb) {
       const members = ['captures', 'stripped', 'commit', 'state_after', 'stored', 'display', ...(has('commit.reads') ? ['reads'] : []), ...(has('commit.transforms') ? ['transforms', 'unmatched', 'when_false'] : [])];

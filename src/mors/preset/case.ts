@@ -729,9 +729,14 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
     else if (k === 'captures') {
       // FORMAT: a capture record is `{id, ran, no_match, matches, ranges, ops}`, and "one with no match, whether it ran
       // or not, has `no_match: true`"; the trace keeps `no_match` only when it is true (state.ts), so a capture that
-      // matched has `no_match: false` in its record (MORS hawser-capture-idle-01 lists it).
+      // matched has `no_match: false` in its record (MORS hawser-capture-idle-01 lists it). After a matching failure
+      // the engine's records have `matches: []` and no `no_match` (Preset 0.1 at 08fc454 does not decide that record;
+      // D-332), so the record is built from FORMAT's sentence: no match means `no_match: true` (D-334).
       const got = run.commit.captures;
-      const records = (Array.isArray(got) ? (got as Array<Record<string, unknown>>) : []).map((c) => ({ ...c, no_match: c.no_match === true }));
+      const records = (Array.isArray(got) ? (got as Array<Record<string, unknown>>) : []).map((c) => ({
+        ...c,
+        no_match: c.no_match === true || (Array.isArray(c.matches) && c.matches.length === 0),
+      }));
       compareItems('captures', expect.captures!, records, diffs);
     } else if (k === 'commit' && isObj(expect.commit) && isObj(expect.commit.capture_error)) {
       // The commit by JSON equality, except `capture_error`, compared on the fields the expectation lists (its

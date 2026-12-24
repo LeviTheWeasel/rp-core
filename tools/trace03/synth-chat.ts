@@ -9,9 +9,11 @@
 // comes from any real chat, card, book or preset beyond the Lantern example preset itself (its option ids, capture
 // tags and the `<sign>` markup it defines).
 //
-// Shape (aggregate figures only, from a long private chat that is not in the repository):
-// - assistant messages: mean ~5 700 characters, long tail (largest ~35 000 in ~280 messages): log-normal, sigma 0.65;
-// - user messages: mean ~260 characters, log-normal, sigma 0.8;
+// Shape (aggregate figures only, from a long private chat that is not in the repository; the generated chat's own means
+// are 5 926 and 301 characters, at any rumour rate):
+// - assistant messages: target mean ~5 700 characters, long tail (largest ~35 000 in ~280 messages): log-normal,
+//   sigma 0.65;
+// - user messages: target mean ~260 characters, log-normal, sigma 0.8;
 // - a 25-entry book of ~3 200 characters per entry; ~6 entries delivered per turn (4 before the character, 1 after,
 //   1 at depth), chosen per turn with some carry-over from the turn before.
 // Lantern state: every accepted reply carries the commit the preset would make (visits +1 from the `setup` block, the
@@ -119,6 +121,10 @@ export function synthChat(opts: SynthOptions = {}): SynthChat {
   const turns = opts.turns ?? 500;
   const every = Math.max(1, opts.rumourEvery ?? 5);
   const r = prng(opts.seed ?? 20261224);
+  // Rumour text: at every 5th reply from the main stream (the chat's text at one rumour per 5 replies is the reference
+  // shape), at any other reply from a stream of its own, so the rumour rate changes the state and the rumour lines
+  // but not the rest of the chat's text.
+  const rr = prng((opts.seed ?? 20261224) ^ 0x7a11);
 
   const book: SynthEntry[] = [];
   for (let i = 0; i < 25; i++) book.push({ id: `entry_${String(i + 1).padStart(2, '0')}`, content: prose(r, lengthOf(r, 3200, 0.5, 600)) });
@@ -127,6 +133,7 @@ export function synthChat(opts: SynthOptions = {}): SynthChat {
   const raw: string[] = [''];
   const rumourAt: number[] = [0];
   const seen = new Set<string>();
+  const seenMain = new Set<string>();
   let rumours = 0;
   for (let k = 1; k <= turns; k++) {
     messages.push({ id: `m${2 * k - 1}`, role: 'user', content: prose(r, lengthOf(r, 260, 0.8, 20)) });
@@ -137,8 +144,17 @@ export function synthChat(opts: SynthOptions = {}): SynthChat {
     const mood = MOODS[Math.floor(r() * MOODS.length)]!;
     let rumour: string | undefined;
     if (k % every === 0) {
-      do rumour = phrase(r, 8 + Math.floor(r() * 4));
-      while (seen.has(rumour));
+      if (k % 5 === 0) {
+        do rumour = phrase(r, 8 + Math.floor(r() * 4));
+        while (seenMain.has(rumour));
+        seenMain.add(rumour);
+        // A main-stream rumour that an own-stream one already took is redrawn from the own stream, so the main
+        // stream's draws never depend on the rate.
+        while (seen.has(rumour)) rumour = phrase(rr, 8 + Math.floor(rr() * 4));
+      } else {
+        do rumour = phrase(rr, 8 + Math.floor(rr() * 4));
+        while (seen.has(rumour) || seenMain.has(rumour));
+      }
       seen.add(rumour);
       rumours++;
     }

@@ -15,7 +15,12 @@
 // memory and only the numbers are printed (JSON on stdout; progress and checks on stderr).
 //
 //   bun tools/trace03/size.ts [--turns 10,50,100] [--windows 16384,64512] [--rumours 5,1] [--schema <schema.json>]
-//                             [--check-memo] [--tidy] [--pretty]
+//                             [--check-memo] [--tidy] [--pretty] [--totals [--lore-full <B>] [--lore-bare <B>]]
+//
+// --totals adds, per window, rate and form, the least-squares fit of the per-turn size over the sampled turns t ≥ 100
+// and the document totals at 277 and 500 turns (`total`), with the lore part per turn added (defaults: 78 463 B with
+// text and titles for the full form, 8 947 B without either for the shareable forms; Trace 0.2 measurements of a
+// private chat, aggregate numbers only). The default turns include 277 so the fit uses t = 100, 200, 277, 300, 400, 500.
 //
 // --schema validates the full and hmac documents of the smallest sampled turn against the draft schema.
 // --check-memo compares the memoised replay hook with the case runner's own at the two smallest turns.
@@ -353,13 +358,36 @@ export function total(points: Array<{ turn: number; bytes: number }>, run: numbe
 
 // ---------------------------------------------------------------------------------------------------- main
 
+function argNum(name: string, def: number): number {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? Number(process.argv[i + 1]) : def;
+}
+
+/** --totals: the fit over t ≥ 100 and the totals at 277 and 500 turns, per window, rate and form. */
+export function totals(rows: Row[], loreFull: number, loreBare: number): Array<Record<string, number | string>> {
+  const out: Array<Record<string, number | string>> = [];
+  const keys = [...new Set(rows.map((r) => `${r.window}/${r.rumourEvery}`))];
+  for (const key of keys) {
+    const rs = rows.filter((r) => `${r.window}/${r.rumourEvery}` === key).sort((a, b) => a.turn - b.turn);
+    for (const form of Object.keys(rs[0]!.forms)) {
+      const points = rs.map((r) => ({ turn: r.turn, bytes: r.forms[form]!.turn }));
+      const tail = points.filter((p) => p.turn >= 100);
+      const fit = linfit(tail.map((p) => p.turn), tail.map((p) => p.bytes));
+      const lore = form.startsWith('full') ? loreFull : loreBare;
+      const run = rs[0]!.forms[form]!.run;
+      out.push({ window: rs[0]!.window, rumourEvery: rs[0]!.rumourEvery, form, fit_turns: tail.map((p) => p.turn).join(','), a: Math.round(fit.a), b: Math.round(fit.b * 10) / 10, total_277: total(points, run, 277, lore), total_500: total(points, run, 500, lore) });
+    }
+  }
+  return out;
+}
+
 function argList(name: string, def: number[]): number[] {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1]!.split(',').map(Number) : def;
 }
 
 async function main(): Promise<void> {
-  const turns = argList('--turns', [10, 50, 100, 200, 300, 400, 500]);
+  const turns = argList('--turns', [10, 50, 100, 200, 277, 300, 400, 500]);
   const windows = argList('--windows', [16384, 64512]);
   const rates = argList('--rumours', [5, 1]);
   const si = process.argv.indexOf('--schema');
@@ -390,7 +418,12 @@ async function main(): Promise<void> {
       }
     }
   }
-  process.stdout.write(JSON.stringify({ rows }, null, process.argv.includes('--pretty') ? 1 : 0) + '\n');
+  const out: { rows: Row[]; totals?: ReturnType<typeof totals> } = { rows };
+  if (process.argv.includes('--totals')) {
+    out.totals = totals(rows, argNum('--lore-full', 78463), argNum('--lore-bare', 8947));
+    for (const x of out.totals) process.stderr.write(`W=${x.window} rumours 1/${x.rumourEvery} ${x.form}: ${x.a} + ${x.b}·t B per turn (t = ${x.fit_turns}); totals with lore ${(Number(x.total_277) / 1e6).toFixed(1)} MB at 277, ${(Number(x.total_500) / 1e6).toFixed(1)} MB at 500\n`);
+  }
+  process.stdout.write(JSON.stringify(out, null, process.argv.includes('--pretty') ? 1 : 0) + '\n');
 }
 
 if (import.meta.main) await main();

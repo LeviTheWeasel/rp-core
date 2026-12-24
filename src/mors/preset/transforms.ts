@@ -264,7 +264,20 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
 
   // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: per target, one observation
   // per transform that passed the filters, handed over in document order once the target is done.
+  // The two helpers are hoisted out of the target loop, so nothing is allocated per target without an observer.
   const observe = ctx.observe?.transform;
+  type Seen = { list: TransformObservation[]; target: TransformTarget; k: number; ref: string; input: TransformObservation['input'] };
+  const note = (seen: Seen, i: number, reads: TransformObservation['reads'], outcome: TransformObservation['outcome'], matches?: number, emptyFind?: boolean): void => {
+    const o: TransformObservation = { effect, transform: transforms[i]!.id, index: i, target: seen.target, targetIndex: seen.k, ref: seen.ref, input: seen.input, outcome, reads };
+    if (matches !== undefined) o.matches = matches;
+    if (emptyFind) o.empty_find = true;
+    seen.list.push(o);
+  };
+  const flush = (seen: Seen | undefined): void => {
+    if (!seen) return;
+    seen.list.sort((a, b) => a.index - b.index);
+    for (const o of seen.list) observe!(o);
+  };
   const texts: string[] = [];
   for (let k = 0; k < list.length; k++) {
     const target = list[k]!;
@@ -275,18 +288,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       texts.push(target.text);
       continue;
     }
-    const seen: TransformObservation[] | undefined = observe ? [] : undefined;
-    const note = (i: number, reads: TransformObservation['reads'], outcome: TransformObservation['outcome'], matches?: number, emptyFind?: boolean): void => {
-      const o: TransformObservation = { effect, transform: transforms[i]!.id, index: i, target, targetIndex: k, ref, input: input!, outcome, reads };
-      if (matches !== undefined) o.matches = matches;
-      if (emptyFind) o.empty_find = true;
-      seen!.push(o);
-    };
-    const flush = (): void => {
-      if (!seen) return;
-      seen.sort((a, b) => a.index - b.index);
-      for (const o of seen) observe!(o);
-    };
+    const seen: Seen | undefined = observe ? { list: [], target, k, ref, input: input! } : undefined;
     const env = logicEnv(envFor(ctx, choices, target.state ?? ctx.state));
     const planned: Planned[] = [];
     for (const i of mine) {
@@ -298,7 +300,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         for (const d of r.diagnostics) local.push(diags.add(d));
         if (reads) reads.when = r.reads;
         if (!truthy(r.value)) {
-          if (reads) note(i, reads, 'when_false');
+          if (reads) note(seen!, i, reads, 'when_false');
           continue;
         }
       }
@@ -324,7 +326,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       // its pattern then matches" read literally covers this transform too; rp-core takes "skipped" to mean nothing
       // further of it is evaluated (reported to the editors).
       if (!ok) {
-        if (reads) note(i, reads, 'limit');
+        if (reads) note(seen!, i, reads, 'limit');
         continue;
       }
       // §10.3 rev 5 (P4-11; the old reading R4-16 is now the text): "A `find` made only of tags (output and comment
@@ -334,7 +336,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       // reports its own run-time problems", §10.2). The transform is not recorded as applied to that message (§15
       // records are informative). A find with any pattern text (`{{ x }}+`) still runs.
       if (find.scan.parts.every((p) => p.t === 'tag') && find.scan.tags.every((tag, k) => tag.kind !== 'output' || values[k] === '')) {
-        if (reads) note(i, reads, 'no_match', 0, true);
+        if (reads) note(seen!, i, reads, 'no_match', 0, true);
         continue;
       }
       const pattern = buildFindPattern(find.scan, values);
@@ -356,7 +358,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
             data: { check: 'find_pattern', effect, message: ref, pattern },
           }),
         );
-        if (reads) note(i, reads, 'error');
+        if (reads) note(seen!, i, reads, 'error');
         continue;
       }
       // Replacement parts: author template text, the whole match, literal names and tag values.
@@ -377,7 +379,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         }
       }
       if (!ok) {
-        if (reads) note(i, reads, 'limit');
+        if (reads) note(seen!, i, reads, 'limit');
         continue;
       }
       const step: ReplaceStep = { kind: 'replace', id: t.id, pattern, flags, parts };
@@ -387,7 +389,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       planned.push(p);
     }
     if (planned.length === 0) {
-      flush();
+      flush(seen);
       texts.push(target.text);
       continue;
     }
@@ -399,7 +401,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       if (o.status === 'ok') {
         rec.messages.push(ref);
         rec.replaced += o.replaced ?? 0;
-        if (p.reads) note(p.index, p.reads, (o.replaced ?? 0) > 0 ? 'matched' : 'no_match', o.replaced ?? 0);
+        if (p.reads) note(seen!, p.index, p.reads, (o.replaced ?? 0) > 0 ? 'matched' : 'no_match', o.replaced ?? 0);
         continue;
       }
       const ms = Math.round(o.ms * 10) / 10;
@@ -414,10 +416,10 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
             data: { check: 'runner', effect, message: ref, status: 'error', failure: o.failure ?? 'exception', ms },
           }),
         );
-        if (p.reads) note(p.index, p.reads, 'error');
+        if (p.reads) note(seen!, p.index, p.reads, 'error');
         continue;
       }
-      if (p.reads) note(p.index, p.reads, 'timeout');
+      if (p.reads) note(seen!, p.index, p.reads, 'timeout');
       (rec.timed_out ??= []).push(ref);
       local.push(
         diags.add({
@@ -432,7 +434,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         }),
       );
     }
-    flush();
+    flush(seen);
     texts.push(job.text);
   }
   const out = [...records.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
@@ -501,7 +503,7 @@ export async function textEffect(text: string, c: TextHookContext): Promise<{ te
     global: c.global,
     state: c.state,
     timeoutMs: c.budgetMs,
-    ...(c.observe ? { observe: c.observe } : {}),
+    ...(c.observe ? { observe: c.observe } : {}), // observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
   });
   return { text: r.texts[0]!, diagnostics: r.diagnostics, trace: r.transforms };
 }
@@ -560,7 +562,7 @@ export function createPromptTransforms(opts: PromptTransformOptions = {}): (targ
     };
     if (opts.timeoutMs !== undefined) tctx.timeoutMs = opts.timeoutMs;
     if (opts.runner !== undefined) tctx.runner = opts.runner;
-    const watch = opts.observe?.transform;
+    const watch = opts.observe?.transform; // observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
     if (watch) tctx.observe = { ...opts.observe, transform: (o) => watch({ ...o, prompt: targets[o.targetIndex]! }) };
     const r = await applyEffect('prompt', list, tctx);
     opts.onRecords?.(r.transforms, ctx);

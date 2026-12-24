@@ -55,7 +55,7 @@ export type Provenance = {
 export type MapResult = { doc: Obj; run: CaseRun; caseDoc: CaseDocument; loaded?: LoadedPreset; observed: Observed; provenance: Provenance; presetValue?: unknown };
 
 export type MapOptions = {
-  /** The example to copy the inputs the case lacks from (D2: reply.message_id, run.seed, run.mode, run.cost, run.settings, message_count). */
+  /** The example to copy the inputs the case lacks from (D2: reply.message_id, run.seed, run.mode, run.cost, the run.settings members the case lacks, message_count). */
   align?: Obj;
   /** The HMAC key: write the `includes_text: false` form (§3.7) with `hmac-sha256` digests. */
   redactKey?: string;
@@ -265,8 +265,10 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   prov.placeholders['/run/mode'] = `${String(runObj.mode)}: §3.3 has no mode for one generation from a case's given inputs`;
   prov.placeholders['/run/seed'] = 'the case seed (decimal): a case gives only the turn seed';
   if (caseDoc.budget?.tokenizer === undefined) prov.placeholders['/run/cost'] = "codepoints/4, rp-core's counter: the case has no budget, so nothing names a counter (Annex A: budget → run.cost)";
-  prov.placeholders['/run/settings/transform_timeout_ms'] = caseDoc.engine?.transform_timeout_ms === undefined ? '100, the effective default (FORMAT `engine.transform_timeout_ms` absent); §3.4 asks for it' : 'from engine.transform_timeout_ms';
-  prov.placeholders['/run/settings/context_limit'] = caseDoc.budget?.limit_tokens == null ? 'null: the case has no budget; §3.4 asks for it' : 'from budget.limit_tokens';
+  if (caseDoc.engine?.transform_timeout_ms === undefined) prov.placeholders['/run/settings/transform_timeout_ms'] = "100, rp-core's own default (FORMAT `engine.transform_timeout_ms` absent; MORS defines no default, Preset §10.4 says only \"at least 50 ms\"); §3.4 asks for it";
+  else prov.mapped.push('/run/settings/transform_timeout_ms (engine.transform_timeout_ms)');
+  if (caseDoc.budget?.limit_tokens == null) prov.placeholders['/run/settings/context_limit'] = 'null: the case has no budget; §3.4 asks for it';
+  else prov.mapped.push('/run/settings/context_limit (budget.limit_tokens)');
   prov.notes.push('§3.4 "run.settings MUST hold the context window and the lore budget": no member names are given and a preset case runs no lore; not written.');
   prov.mapped.push('/run/preset', '/run/inputs', '/run/start_state', '/run/settings/state_level', '/run/settings/allow_overrides', '/run/diagnostics');
 
@@ -486,7 +488,12 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   return out;
 }
 
-/** D2: the inputs-aligned run copies from the example exactly the inputs a case lacks. */
+/**
+ * D2: the inputs-aligned run copies from the example exactly the inputs a case lacks: `run.mode`, `run.seed`,
+ * `turn.message_count`, and, only where the strict run wrote a placeholder, `run.cost`, the `run.settings` members
+ * `transform_timeout_ms` and `context_limit`, and `reply.message_id`. Settings the case gives stay as mapped; a
+ * settings member the example leaves out is left out too (copying its absence).
+ */
 export function alignInputs(doc: Obj, example: Obj, prov: Provenance): void {
   const run = doc.run as Obj;
   const exRun = example.run as Obj;
@@ -499,13 +506,16 @@ export function alignInputs(doc: Obj, example: Obj, prov: Provenance): void {
     aligned.push(path);
     delete prov.placeholders[path];
   };
+  const lacks = (path: string): boolean => prov.placeholders[path] !== undefined;
   copy(run, exRun, 'mode', '/run/mode');
   copy(run, exRun, 'seed', '/run/seed');
-  copy(run, exRun, 'cost', '/run/cost');
-  copy(run, exRun, 'settings', '/run/settings');
-  for (const k of Object.keys(prov.placeholders)) if (k.startsWith('/run/settings/')) delete prov.placeholders[k];
+  if (lacks('/run/cost')) copy(run, exRun, 'cost', '/run/cost');
+  const settings = (run.settings ?? {}) as Obj;
+  const exSettings = (isObj(exRun.settings) ? exRun.settings : {}) as Obj;
+  for (const k of ['transform_timeout_ms', 'context_limit']) if (lacks(`/run/settings/${k}`)) copy(settings, exSettings, k, `/run/settings/${k}`);
+  run.settings = settings;
   copy(turn, exTurn as Obj, 'message_count', '/turns/0/message_count');
-  if (isObj(turn.reply) && isObj((exTurn as Obj).reply)) {
+  if (isObj(turn.reply) && isObj((exTurn as Obj).reply) && lacks('/turns/0/reply/message_id')) {
     copy(turn.reply as Obj, (exTurn as Obj).reply as Obj, 'message_id', '/turns/0/reply/message_id');
   }
   prov.aligned = aligned;

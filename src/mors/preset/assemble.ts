@@ -1227,13 +1227,19 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
 
   // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: per laid message, the example
   // identity, the lore entries a block's source text carries (in text order; none when an applied override drops the
-  // source, i.e. its card field has no `{{original}}`), or the `at_depth` entry a lore message is.
+  // source, i.e. its card field has no `{{original}}`; none when the message's content is "", e.g. `keep_empty` over a
+  // source of whitespace; none when the block has a `content` template that never reads `source`), or the `at_depth`
+  // entry a lore message is. Known limit: a `content` that reads `source` without outputting it still lists them.
   if (obs?.layout && ent) {
     const carried = (texts: readonly string[] | undefined, entries: readonly LoreEntry[] | undefined): LoreEntry[] =>
       (entries ?? []).filter((_, k) => texts?.[k] !== undefined && texts[k] !== '');
-    const sourceLore = (i: number): LoreEntry[] => {
+    const readsSource = (block: string): boolean =>
+      reads.some((r) => r.block === block && r.unit === 'content' && /^source(?![A-Za-z0-9_])/.test(r.path));
+    const sourceLore = (i: number, content: string): LoreEntry[] => {
+      if (content === '') return [];
       const b = preset.blocks[i]!;
       const rec = records[i]!;
+      if (b.content !== undefined && !readsSource(b.id)) return [];
       if (rec.override === 'applied') {
         const field = b.override === 'card.system_prompt' ? card.system_prompt : card.post_history_instructions;
         if (!(field ?? '').includes('{{original}}')) return [];
@@ -1262,7 +1268,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
         const d = exampleDetail?.get(m);
         if (d) return d;
         const i = preset.blocks.findIndex((b, j) => b.id === o.block && outs[j] !== undefined);
-        const carriedLore = i >= 0 ? sourceLore(i) : [];
+        const carriedLore = i >= 0 ? sourceLore(i, m.content) : [];
         return carriedLore.length > 0 ? { lore: carriedLore } : undefined;
       }),
     );

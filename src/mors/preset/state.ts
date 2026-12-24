@@ -964,7 +964,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
     if (when) {
       const r = evalExpr(when, { ...env, id: c.id, path: `/captures/${i}/when` });
       for (const d of r.diagnostics) diags.add(d);
-      args.observe?.captureWhen?.({ capture: c.id, index: i, reads: r.reads, value: truthy(r.value) });
+      args.observe?.captureWhen?.({ capture: c.id, index: i, reads: r.reads, value: truthy(r.value) }); // observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
       if (!truthy(r.value)) {
         t.reason = 'when_false';
         t.no_match = true;
@@ -1148,7 +1148,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     state,
     distance: 0,
     budgetMs: budget,
-    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}),
+    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}), // observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
   });
   /** §9.4 step 5 and the display effect: the stored text, then its display text, both reading `state`. */
   const storeAndShow = async (text: string, state: Snapshot, out: CommitOutcome): Promise<void> => {
@@ -1204,7 +1204,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     level,
     budgetMs: budget,
     ...(args.hooks?.match ? { match: args.hooks.match } : {}),
-    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}),
+    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}), // observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
   });
   for (const d of cap.diagnostics) diags.add(d);
   const commit: Commit = { ...parts, captures: cap.ok ? (level === 'S0' ? [] : cap.ops) : null };

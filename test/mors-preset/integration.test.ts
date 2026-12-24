@@ -187,6 +187,15 @@ describe('the commit stage in a case', () => {
       const wrong = doc({ captures: [{ id: 'num', no_match }] });
       expect(compareCase(wrong.expect!, await runCase(wrong)).map((d) => d.path)).toEqual(['/captures/0/no_match']);
     }
+    // FORMAT (MORS 08fc454): "A capture that did not run (its `when` false, or skipped as invalid) has `ran: false`;
+    // one with no match, whether it ran or not, has `no_match: true`." After a matching failure the capture ran and
+    // has no match, so its record has `no_match: true`.
+    const failing = doc({ captures: [{ id: 'num', ran: true, matches: [], no_match: true }] });
+    const failed = await runCase(failing, {
+      hooks: { ...defaultCaseHooks(), match: async (job) => ({ text: job.text, steps: job.steps.map((s, index) => ({ index, kind: s.kind, status: 'error' as const, ms: 0, error: 'test failure' })), ms: 0, timedOut: false, kills: 0 }) },
+    });
+    expect(failed.commit?.commit).toMatchObject({ capture_error: { capture: 'num', reason: 'regex_error' } });
+    expect(compareCase(failing.expect!, failed)).toEqual([]);
     const bad = doc({ captures: [{ id: 'num', matches: ['[N:5]'] }, { id: 'other' }] });
     const diffs = compareCase(bad.expect!, await runCase(bad));
     expect(diffs.map((d) => d.path)).toEqual(['/captures', '/captures/0/matches', '/captures/1/id']);

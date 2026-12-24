@@ -1,4 +1,4 @@
-# MORS Trace 0.3 draft review in rp-core: the lead's decisions (D-323…D-333)
+# MORS Trace 0.3 draft review in rp-core: the lead's decisions (D-323…D-334)
 
 Status: lead's rulings for branch `trace-0.3-review` (rp-core, from `main` `4548bcc`), 2026-12-24, short form. Target:
 the draft pull request MORS-RP/mors#10, branch `trace-0.3`, commit `f9995f5` (MORS `main` `273e78b`); spec sha256
@@ -20,7 +20,7 @@ Inputs kept outside the repository; this file is their short form.
   paths, nothing pushed. The MORS clone is read only (`git show` of `origin/pr-10`); nothing is written there. The disk
   is nearly full: no installs, no big files, `TMPDIR` under the home cache, no multi-turn trace document written to disk.
   Original material only; neutral wording about MORS; no personal names, e-mails or absolute local paths in tracked
-  files; the user's private chat appears only as aggregate sizes.
+  files; a private chat, not in the repository, appears only as aggregate sizes.
 - **Scope.** "Do not implement Trace 0.3 beyond the runner experiment in section 1 until the text settles." No Trace
   0.3 producer in `src/`; no change to the Trace 0.2 output, the native producer, the CLI or any conformance result;
   the draft schema is not vendored (tools take its path).
@@ -57,17 +57,19 @@ Inputs kept outside the repository; this file is their short form.
   (redacted 81/81); §7 findings only `ref_unresolved` (12 cases, 35 refs), `commit_mismatch` (5 continue cases: the
   target's template part) and `capture_mismatch` (6 continue cases, 12 ranges); `state_drift` on 5 of 6 continue cases
   under "through the target", 6 of 6 under "before", none on normal turns; the Annex A round trip reproduces
-  `compareCase` on 89/89 with the same paths and no insensitive member. Probes in memory (not fixtures): a key-path
+  `compareCase` on 89/89 with the same paths and no insensitive member. On normal turns `state_drift` holds by
+  construction (the check replays the history with the function that built the snapshot); only the continue readings
+  test the rule. Probes in memory (not fixtures): a key-path
   write (`staged_mismatch` literal reading), two examples blocks (identical removals, schema-valid), a target-less
   continue (`continue_mismatch` twice), a quiet turn (clean).
 - **D-327. Size measurement (D5).** A seeded synthetic chat shaped like a private chat's aggregate figures, as cases at
   t up to 500, W 16 384 and 64 512, three forms with and without `summarise_above: 256`, measured in memory; the lore
-  part added from Trace 0.2 numbers. Full turn at t = 500 ~353 KB (W 64 512) plus ~78 KB lore; structure-only HMAC
-  ~122 KB, growing ~190 B per turn of chat; 500-turn documents ~192 MB full, ~42 MB HMAC. Answer: too large to diff,
-  and a text pool alone does not fix it (`removed`, transforms on removed messages, accumulating state).
-- **D-328. The feedback (D4).** `feedback/trace-0.3-draft-notes.md`, 70 items `T3-n` ranked as the rulings say, then
-  the Lantern turn, record kinds (case runner / library and live chats), size, privacy, the open points, two
-  corrections of the record (AS20's preview; P6-38 item 7 over-claimed origins).
+  part added from Trace 0.2 numbers. Full turn at t = 500 ~353 KB (W 64 512) plus ~78 KB lore; structure-only HMAC ~122
+  KB, growing ~190 B per turn of chat; 500-turn documents ~193 MB full, ~42 MB HMAC (`size.ts --totals`). Answer: too
+  large to diff, and a text pool alone does not fix it (`removed`, transforms on removed messages, accumulating state).
+- **D-328. The feedback (D4).** `feedback/trace-0.3-draft-notes.md`, 72 items `T3-n` (70, plus T3-71 and T3-72 from
+  review) ranked as the rulings say, then the Lantern turn, record kinds (case runner / library and live chats), size,
+  privacy, the open points, two corrections of the record (AS20's preview; P6-38 item 7 over-claimed origins).
 - **D-329. Native producers' assembly (D6).** The notes argue that §8's question needs a yes: rp-core's live engine
   does not run MORS presets, so on real chats it can claim only `lore`; a kind with messages and native origins, without
   blocks, options or state, would let the trace's third purpose hold for such engines.
@@ -78,19 +80,31 @@ Inputs kept outside the repository; this file is their short form.
   without `no_match` after a matching failure, picks listed at S0, read summaries always on: Preset 0.1 at `08fc454`
   does not decide the first, third and fourth (only the draft and PR #10 do), so the engine is unchanged and the mapper
   writes the draft's form, noting each occurrence (the first occurs in 6 cases; the others in none). Reported in the
-  notes (T3-45, T3-52, F.6, G.1). See the open item on the second.
+  notes (T3-45, T3-52, F.6, G.1). The second is decided by FORMAT, not Preset: D-334.
 - **D-333. Tool readings, kept as they are.** Under `--redact` the mapper drops every diagnostic `message` and redacts
   non-normative `data` strings (`DATA_KEPT`); this over-redacts ids in `data` in 9 cases and is reported as waiting for
   the text (T3-62), not tuned. `message_count` follows rp-core's 0.2 convention in the strict run. Read values above
   rp-core's summary threshold are noted per read (none in the suite); `size.ts` restores the snapshot's value for reads
   of a plain chat variable.
 
+- **D-334. Review fixes (three reviews: notes text, code, rulings).** (1) The case adapter builds a capture record
+  with `matches: []` as `no_match: true`: the vendored FORMAT at `08fc454` says a capture "with no match, whether it
+  ran or not, has `no_match: true`", and round 6 already let FORMAT decide the case record (5dd02e6); the engine's own
+  record is unchanged (D-332 holds), no vendored case reaches it, a test in `test/mors-preset/integration.test.ts`
+  quotes the sentence; undone by one line if the lead does not count FORMAT. (2) The layout observer lists no lore
+  entry for a message whose content is `""` (`keep_empty` over whitespace) or for a block whose `content` never reads
+  `source`; a `content` that reads `source` without outputting it stays a documented limit. (3) The transform
+  observer's helpers are hoisted out of the target loop (nothing allocated per target without an observer); the label
+  comment also sits on every call site. (4) Tools: `run.cost` is an input only on a turn with a removal, a `trimmed`
+  block or a lore budget stop (§6.1 "The counter"); measured `units` are compared; write paths are parsed by segment;
+  `--align` copies only what the case lacks; mapper and comparator tests; `size.ts --totals` (fit over t = 100, 200,
+  277, 300, 400, 500, totals at 277 and 500); rumour text has its own random stream, so the 1/1 chat has the 1/5 text
+  and the 1/1 rows were re-measured. (5) Notes: T3-71, T3-72, the corrected proposals, section D from `--totals`,
+  72 items (7 wrong, 24 contradictions, 37 silences, 4 editorial).
+
 ## Open items (for the lead or the fixer)
 
-- The vendored FORMAT at `08fc454` says a capture "with no match, whether it ran or not, has `no_match: true`". After a
-  matching failure rp-core's capture records have `matches: []` and no `no_match` (`src/mors/preset/state.ts:983-993`),
-  so the case adapter would compare `no_match: false`. No vendored case reaches it. This is FORMAT text, not Preset
-  spec text, so D-332's rule does not cover it either way; a one-line fix in the runner if the lead counts FORMAT.
+- D-334 (1) is a fixer's call under the round-6 precedent; the lead confirms or reverts it.
 - Whether to tune `DATA_KEPT` (D-333).
 - Coverage the suite lacks: `when_false` (unit tests only), a key-path write over a redacted map, the probes as cases
   (they would need upstream review).

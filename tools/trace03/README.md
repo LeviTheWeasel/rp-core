@@ -37,7 +37,9 @@ S=$D/schemas/trace/0.3/schema.json
 # strict: only what the case and §3.4 give, placeholders listed in the document's extensions
 bun tools/trace03/preset-case-trace.ts $C --schema $S --preset-checks --out $D/strict.json
 
-# inputs-aligned: copy from the example the inputs a case lacks
+# inputs-aligned: copy from the example the inputs a case lacks (run.mode, run.seed, message_count; run.cost, the
+# run.settings members transform_timeout_ms / context_limit and reply.message_id only where the strict run wrote a
+# placeholder)
 bun tools/trace03/preset-case-trace.ts $C --schema $S --align $D/examples/trace/lantern-turn.json --out $D/aligned.json
 
 # the shareable form of §3.7 under the draft's published test key
@@ -74,7 +76,8 @@ produced from what the tool wrote.
 - **Tool-derived.** The resolved `placement` of a block that ran but laid out no message: the engine resolves it and
   keeps it only for blocks with messages.
 - **Placeholders.** What no input gives: `run.mode`, `run.seed`, `run.cost` without a case budget, the reply's message
-  id, and the effective `transform_timeout_ms` / `context_limit` when the case leaves them out.
+  id, `transform_timeout_ms` when the case leaves it out (100, rp-core's own default: MORS defines none) and
+  `context_limit` without a budget (`null`).
 
 ## Known limits
 
@@ -85,14 +88,24 @@ produced from what the tool wrote.
 - The §7 checks `state_drift`, `accounting`, `delivery_mismatch` and `lore_origin` are not run by `checks.ts` (one
   turn, no lore); `suite.ts` runs `state_drift` from the case history, which `run.inputs.chat` fingerprints.
 - Diagnostic `message` is dropped and non-id `data` strings are redacted under `--redact` (rp-core's reading).
+- The `{block, lore}` origin comes from the source slot texts: a block whose `content` reads `source` but does not
+  output it still lists the entries (a block whose `content` never reads `source`, or whose message is `""`, lists
+  none).
+- `compare.ts` follows §6.2's steps, with these gaps: events are compared only by their count (alignment), not member
+  by member; `first_divergence` is the first input difference, else the first decision difference, not the first in
+  document order; diagnostics compare the normative `data` of Preset §14 only (not Lore §6.8's or the trace's own
+  codes'), which matters only once a trace has a lore part. `checks.ts` lists the §7 checks it does not run in
+  `skipped` (among them `read_root`'s "source outside a wrapper" and the target order of `transform_mismatch`).
 
 ## Size measurement (`synth-chat.ts`, `size.ts`)
 
 `synth-chat.ts` generates a seeded synthetic long chat for the Lantern example preset: original filler text from a
-small neutral word list, message lengths shaped like a long real chat's aggregate figures (assistant mean ~5 700
-characters with a long tail, user ~300), a 25-entry generated book with ~6 entries delivered per turn, and on every
-reply the commit the preset would make (visits, the barkeep pick, the `mood` capture, a `rumour` capture at a set
-rate). `caseFor` writes turn t as one `mors.preset.case` (history of 2t messages, the t-th reply).
+small neutral word list, message lengths drawn to target a long private chat's means (~5 700 characters per
+assistant message with a long tail, ~260 per user message; the generated chat has 5 926 and 301), a 25-entry
+generated book (84 934 characters) with ~6 entries delivered per turn, and on every reply the commit the preset would
+make (visits, the barkeep pick, the `mood` capture, a `rumour` capture at a set rate). Rumour text has its own random
+stream except at every 5th reply, so the rate changes the state but not the rest of the chat's text. `caseFor` writes
+turn t as one `mors.preset.case` (history of 2t messages, the t-th reply).
 
 `size.ts` builds those cases in memory, runs them through the case runner with the observers (and a memoising state
 replay hook, which gives the same documents faster at long histories), maps them with `map.ts`, and prints canonical
@@ -101,8 +114,10 @@ digests under the draft's published test key, the same with `method: "length"`, 
 `summarise_above: 256`. No document is written to disk.
 
 ```sh
-bun tools/trace03/size.ts --schema $S --check-memo > sizes.json        # t = 10…500, W = 16384 and 64512, rumours 1/5 and 1/1
-bun tools/trace03/size.ts --tidy --rumours 5 --turns 10,100,277,500     # plus one prompt transform with a `when` on every message
+# t = 10, 50, 100, 200, 277, 300, 400, 500; W = 16384 and 64512; rumours 1/5 and 1/1; with the fit over t ≥ 100 and
+# the 277- and 500-turn totals (lore part per turn added: --lore-full 78463, --lore-bare 8947 by default)
+bun tools/trace03/size.ts --schema $S --check-memo --totals > sizes.json
+bun tools/trace03/size.ts --tidy --rumours 5 --totals > tidy.json   # plus one prompt transform with a `when` on every message
 ```
 
 The lore part of a trace is not produced by a preset case; add it from Trace 0.2 measurements. rp-core's evaluator

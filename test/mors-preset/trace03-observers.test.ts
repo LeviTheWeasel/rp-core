@@ -6,7 +6,8 @@
 // texts are written for this test; the last test runs the vendored Lantern case with and without observers.
 
 import { describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { assemble, type AssemblyInput, type AssemblyResult, type PromptTransformTarget } from '../../src/mors/preset/assemble.ts';
 import { canonicalJson, runCaseFile } from '../../src/mors/preset/case.ts';
 import { loadPreset, type LoadedPreset } from '../../src/mors/preset/index.ts';
@@ -282,6 +283,40 @@ describe('drop site 5: lore entry identity and example indexes', () => {
     const b = await assemble({ ...input, hooks: { observe: { loreTargets: () => {}, layout: () => {} } } });
     expect(canonicalJson(b)).toBe(canonicalJson(a));
   });
+
+  // Trace 0.3 draft §2.5: `{block, lore}` "lists the entries whose text it carries". A message that carries none of
+  // the source text lists no entry.
+  test('no lore listed for a content that never reads source, or for keep_empty over a source of whitespace', async () => {
+    const w = clean({
+      blocks: [
+        { id: 'wrap', source: { from: 'lore', anchor: 'before_character' }, content: 'Fixed text only.' },
+        { id: 'kept', source: { from: 'lore', anchor: 'after_character' }, keep_empty: true },
+        { id: 'reads', source: { from: 'lore', anchor: 'before_scenario' }, content: '[{{ source }}]' },
+        { id: 'history', source: { from: 'history' } },
+      ],
+    });
+    let details: ReadonlyArray<LaidDetail | undefined> = [];
+    const r = await assemble({
+      loaded: w,
+      card: { name: 'Mara' },
+      persona: { name: 'Ilya' },
+      history: [{ id: 'h0', role: 'user', content: 'hi' }],
+      model: {},
+      gen: { type: 'normal' },
+      seed: '1',
+      lore: {
+        anchors: {
+          before_character: [{ id: 'hidden', content: 'Not in the output.' }],
+          after_character: [{ id: 'blank', content: '   ' }],
+          before_scenario: [{ id: 'shown', content: 'In the output.' }],
+        },
+      },
+      hooks: { observe: { layout: (d) => (details = d) } },
+    });
+    expect(r.messages.map((m) => m.content)).toEqual(['Fixed text only.', '', '[In the output.]', 'hi']);
+    const ids = (d: LaidDetail | undefined) => (d && 'lore' in d ? d.lore.map((e) => e.id) : d);
+    expect(details.map(ids)).toEqual([undefined, undefined, ['shown'], undefined]);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------- the Lantern case
@@ -328,5 +363,78 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     expect(doc.turns[0].commit.reads.map((x: { unit: string; path: string }) => `${x.unit}:${x.path}`)).toEqual(['when:opt.signboard', 'replace:chat.mood']);
     const c = checks(r.doc, r.presetValue as Record<string, any>);
     expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
+  });
+
+  test('a Lantern variant: when_false grouped over targets, unmatched per stage, both schema-free check sets clean', async () => {
+    const { runObservedDoc, mapRun } = await import('../../tools/trace03/map.ts');
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+    const dir = dirname(file);
+    const preset = JSON.parse(readFileSync(join(dir, doc.preset.path), 'utf8')) as Record<string, any>;
+    preset.transforms = [
+      ...(preset.transforms ?? []),
+      // A `when` that is false on every target, in all three effects; a pattern that never matches.
+      { id: 'wf', find: 'the', replace: 'THE', inputs: ['assistant', 'user'], effects: ['prompt', 'stored', 'display'], when: "chat.mood == 'zzz'" },
+      { id: 'never', find: 'qqqzzz', replace: 'x', inputs: ['assistant', 'user'], effects: ['prompt', 'display'] },
+    ];
+    doc.preset = { inline: preset };
+    delete doc.expect;
+    const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dir);
+    const mapped = mapRun(caseDoc, run, observed, presetValue).doc as Record<string, any>;
+    const t = mapped.turns[0];
+    expect(t.assembly.when_false).toEqual([{ transform: 'wf', effect: 'prompt', on: [{ message: 'm0' }, { message: 'm1' }, { message: 'm2' }, { message: 'm3' }] }]);
+    expect(t.assembly.unmatched).toEqual(['never']);
+    expect(t.commit.when_false).toEqual([
+      { transform: 'wf', effect: 'stored', on: [{ reply: true }] },
+      { transform: 'wf', effect: 'display', on: [{ reply: true }] },
+    ]);
+    expect(t.commit.unmatched).toEqual(['never']);
+    // The `when` reads of `wf` are identical per effect but differ in `on`, so they are not merged.
+    expect(t.assembly.reads.filter((x: { transform?: string }) => x.transform === 'wf').map((x: { on: unknown; count?: number }) => [x.on, x.count ?? 1])).toEqual([
+      [{ message: 'm0' }, 1],
+      [{ message: 'm1' }, 1],
+      [{ message: 'm2' }, 1],
+      [{ message: 'm3' }, 1],
+    ]);
+    const c = checks(mapped, presetValue as Record<string, any>);
+    expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
+  });
+
+  test('mergeReads gives identical reads one record with count; writeTarget parses key segments', async () => {
+    const { mergeReads } = await import('../../tools/trace03/map.ts');
+    const { writeTarget } = await import('../../tools/trace03/checks.ts');
+    const r = (path: string, value: number) => ({ block: 'b', unit: 'content', path, value, pos: { line: 1, col: 1, offset: 0 } });
+    expect(mergeReads([r('chat.n', 1), r('chat.n', 1), r('chat.n', 2), r('chat.n', 1)])).toEqual([{ ...r('chat.n', 1), count: 3 }, r('chat.n', 2)]);
+    expect(writeTarget('chat.m.k')).toEqual({ name: 'm', keys: ['k'] });
+    expect(writeTarget('chat.m["a.b"]')).toEqual({ name: 'm', keys: ['a.b'] });
+    expect(writeTarget('chat.list[2].x')).toEqual({ name: 'list', keys: ['2', 'x'] });
+  });
+
+  test('compare: run.cost is an input only on a turn with a removal (§6.1 "The counter")', async () => {
+    const { traceCaseFile } = await import('../../tools/trace03/map.ts');
+    const { compare } = await import('../../tools/trace03/checks.ts');
+    const a = (await traceCaseFile(file)).doc as Record<string, any>;
+    const b = JSON.parse(JSON.stringify(a)) as Record<string, any>;
+    b.run.cost = { method: 'tokenizer', tokenizer: 'other' };
+    const quiet = compare(a, b);
+    expect(quiet.run_inputs_differ).toEqual([]);
+    expect(quiet.turns[0]!.inputs_differ).toEqual([]);
+    b.turns[0].assembly.removed = [{ kind: 'history', id: 'm1' }];
+    const trimmed = compare(a, b);
+    expect(trimmed.turns[0]!.inputs_differ.map((d) => d.member)).toEqual(['/run/cost/tokenizer']);
+  });
+
+  test('--align copies only what the case lacks: settings the case gives stay', async () => {
+    const { traceCaseFile } = await import('../../tools/trace03/map.ts');
+    const example = {
+      run: { mode: 'recorded', seed: '7', cost: { method: 'tokenizer', tokenizer: 'x/1' }, settings: { state_level: 'S0', allow_overrides: false } },
+      turns: [{ reply: { message_id: 'm4' } }],
+    };
+    const r = await traceCaseFile(file, { align: example });
+    const run = r.doc.run as Record<string, any>;
+    expect([run.mode, run.seed, run.cost]).toEqual(['recorded', '7', { method: 'tokenizer', tokenizer: 'x/1' }]);
+    // state_level and allow_overrides come from the case; the two members the case lacks follow the example (absent).
+    expect(run.settings).toEqual({ state_level: 'S2', allow_overrides: true });
+    expect((r.doc.turns as Array<Record<string, any>>)[0]!.reply.message_id).toBe('m4');
   });
 });
