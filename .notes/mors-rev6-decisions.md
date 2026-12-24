@@ -9,6 +9,10 @@ D-315…D-321, question 37. The feedback is `feedback/lore-0.1-rev4-notes.md` (L
 cases"); readings are labelled `R6-n` in code and tests. The previous round is `.notes/mors-rev5-decisions.md`
 (D-307…D-314, readings `R5-n`).
 
+> **Next round:** `.notes/mors-rev7-decisions.md` (D-351…D-356; Lore 0.1 rev 5/6, Preset 0.1 rev 7/8, Trace 0.2 rev 5,
+> MORS `c7b9747`). There R6-7 is moot (one block per source), R6-9 superseded (the continue partial is rendered and
+> costs that), R6-11 and R6-13 are text, and so are R6-1 … R6-6, R6-8 and R6-10; R6-12 stays an adapter limit.
+
 **Rulings note.** The rulings were written before building, from six reader maps (Lore, Preset, the §8.3 budget,
 Trace and FORMAT, the editors' fixture edits with a probe run, the editors' checker) and a critic's pass over them,
 whose corrections won where they disagreed (the brief's P5-12 row misdescribed rp-core's record; L3-26 and P5-8 were
@@ -35,11 +39,11 @@ root is a new silence). Inputs kept outside the repository; this file is their s
   "exceeds" = strictly greater; R6-5 a kind left out of `trim_order` is never trimmed; R6-6 `keep_min_messages` counts
   the running history block's chat messages only (target excluded, insertions never, a greeting ordinary); R6-7
   example units over all examples blocks in document order, highest first, wrapper/override/`keep_empty` messages
-  never trimmed; R6-8 laid out again from scratch, top ties by depth descending, `order`, kind; R6-9 continue partial
-  counted, never removed, raw stored text; R6-10 `budget.overflow` a warning, no id or path, informative
-  `{tokens, limit}`, the trimmed list emitted. Lore: R6-11 a non-number `weight` is not 0; R6-12 (adapter limit, not
+  never trimmed (*rev 7:* moot, D-353); R6-8 laid out again from scratch, top ties by depth descending, `order`, kind; R6-9 continue partial
+  counted, never removed, raw stored text (*rev 7:* superseded, D-353); R6-10 `budget.overflow` a warning, no id or path, informative
+  `{tokens, limit}`, the trimmed list emitted. Lore: R6-11 a non-number `weight` is not 0 (*rev 7:* text, D-354); R6-12 (adapter limit, not
   a reading) an anchored regex trigger over a multi-message scan buffer makes a portable case unsupported; R6-13
-  `empty_match` only when `flags` are absent or a string of allowed letters.
+  `empty_match` only when `flags` are absent or a string of allowed letters (*rev 7:* text, D-354).
 - **Fate of the R5-n readings.** Text: R5-1, R5-5, R5-6, R5-7 (apart from the non-string flags edge, R6-13), R5-8
   ("input" reworded "admitted"), R5-9, R5-11, R5-12. Half text: R5-13 (Trace §2 now supports it; Lore §6.9 asked).
   Kept: R5-4. Superseded: R5-2 (L3-11), R5-10 (L3-18). Dropped: R5-3 (replaced by an unsupported rule).

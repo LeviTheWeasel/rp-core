@@ -1,5 +1,7 @@
 # MORS Preset 0.1, revision 6: notes from rp-core
 
+> **Superseded in part:** revisions 7 and 8 of 2026-12-24 (MORS c7b9747) answered this report; what rp-core did about it, and what is still open in the revised text, is in [`preset-0.1-rev7-notes.md`](preset-0.1-rev7-notes.md). Since then rp-core's budget removals have FORMAT's range shape (`{kind: "history", from, to, count}`, and examples items without `block`), R6-7 is moot (one block per source), R6-9 is superseded (the continue partial is rendered and costs that), and R6-1 … R6-6, R6-8 and R6-10 are text now. This report is kept as it was written.
+
 rp-core, 24.12.2026. These notes answer the editors' third brief of 2026-12-24 for revision 6 of MORS Preset 0.1,
 which answers rp-core's notes on revision 5 (`feedback/preset-0.1-rev5-notes.md`, which stays as the editors triaged
 it, apart from a pointer line to these notes). The Lore 0.1 revision 4 and Trace 0.2 revision 4 rows of the same

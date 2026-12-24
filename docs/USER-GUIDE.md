@@ -1420,7 +1420,7 @@ Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays te
 
 | Part of the draft | In rp-core |
 |---|---|
-| The file (§3, §4, §12, §13, §14) | The schema, which allows no member it does not define, at the top level too (a misspelt member refuses the whole file; an app's own data goes in `native` or `extensions`, whose keys look like `vendor.name`; `$schema` is allowed and ignored), and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses (text that does not parse adds none), and a warning when a declared `requires.profiles` leaves one out; warnings for `override` on the history block (which is ignored), for `==` or `!=` between a multi-select option and a single text (a list never equals a text), for depth placement without a valid history block and for a preset that places neither character anchor; the hint fields `sampling.bias`, `reasoning_effort` (also `auto`, `min`, `max`) and `delivery` are accepted and kept as written, and change nothing in the messages, since rp-core sends no MORS preset to a model |
+| The file (§3, §4, §12, §13, §14) | The schema, which allows no member it does not define, at the top level too (a misspelt member refuses the whole file; an app's own data goes in `native` or `extensions`, whose keys look like `vendor.name`; `$schema` is allowed and ignored), and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one block per source (a second block that places the same card field, lore anchor or outlet, channel, examples or history is invalid and skipped, whether or not either runs), declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses (text that does not parse adds none), and a warning when a declared `requires.profiles` leaves one out; warnings for `override` on the history block (which is ignored), for `==` or `!=` between a multi-select option and a single text (a list never equals a text), for depth placement without a valid history block and for a preset that places neither character anchor; the hint fields `sampling.bias`, `reasoning_effort` (also `auto`, `min`, `max`) and `delivery` are accepted and kept as written, and change nothing in the messages, since rp-core sends no MORS preset to a model |
 | MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value, a list or map measured as it would print; `matches()` refuses nested counted repeats that multiply to more than 1 000), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
 | Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), the lore append slots and the Author's Note slots (lore entries the preset drops are not transformed), name substitution, generation types, the budget |
 | State (§9) | Chat variables, `pick`, captures, the commit of each reply (none for a stopped reply, which is still stored), the state of any history replayed from its commits (swipes, `continue`, manual changes; an operation that no longer applies is skipped with `state.replay`; a `continue`'s stored and display text see the target's manual changes), `merge` with `null` on either side treated as an empty map, reprocess |
@@ -1436,14 +1436,16 @@ a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); 
 marks it untrusted.
 
 Where the draft does not decide something, rp-core made a choice. These choices, and what is still unclear in the
-draft, are listed for its authors in [`feedback/preset-0.1-rev6-notes.md`](../feedback/preset-0.1-rev6-notes.md)
-(revision 6, with how the budget section read when its first test cases were written); the reports on the earlier
-revisions are [`feedback/preset-0.1-rev5-notes.md`](../feedback/preset-0.1-rev5-notes.md) (revision 5),
+draft, are listed for its authors in [`feedback/preset-0.1-rev7-notes.md`](../feedback/preset-0.1-rev7-notes.md)
+(revisions 7 and 8); the reports on the earlier revisions are
+[`feedback/preset-0.1-rev6-notes.md`](../feedback/preset-0.1-rev6-notes.md) (revision 6, with how the budget section
+read when its first test cases were written), [`feedback/preset-0.1-rev5-notes.md`](../feedback/preset-0.1-rev5-notes.md) (revision 5),
 [`feedback/preset-0.1-rev4-notes.md`](../feedback/preset-0.1-rev4-notes.md) (revision 4),
 [`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md) (revision 3),
 [`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md) (revision 2) and
 [`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft). The matching reports on MORS Lore
 and on the trace format `rp-core explain` writes are
+[`feedback/lore-0.1-rev5-notes.md`](../feedback/lore-0.1-rev5-notes.md) (Lore revisions 5 and 6, Trace revision 5),
 [`feedback/lore-0.1-rev4-notes.md`](../feedback/lore-0.1-rev4-notes.md) (Lore revision 4, Trace revision 4),
 [`feedback/lore-0.1-rev3-notes.md`](../feedback/lore-0.1-rev3-notes.md) (Lore revision 3, Trace revision 3),
 [`feedback/lore-0.1-rev2-notes.md`](../feedback/lore-0.1-rev2-notes.md) (Lore revision 2, Trace revision 2) and
@@ -1465,8 +1467,8 @@ variables, any read or write of `chat`, captures, `pick`, a `requires.state` abo
 preset that uses State also uses Logic, and every preset uses Core. An app that implements fewer profiles cannot run
 the preset as written. If the file declares `requires.profiles` and the list leaves out a profile the preset uses,
 the check warns once (`preset.profiles`, at `/requires/profiles`). While a file fails the
-schema, only the schema errors are listed (and stderr says so, without profiles): the other checks need a valid
-shape and run once those are fixed. Lantern has nothing to report and uses every profile:
+schema, only the schema errors and any member named like connection data are listed (and stderr says so, without
+profiles): the other checks need a valid shape and run once those are fixed. Lantern has nothing to report and uses every profile:
 
 ```
 $ rp-core preset check test/fixtures/mors/examples/preset/lantern.json
@@ -1535,23 +1537,23 @@ generation needs, so that anyone can run it and get the same prompt: the preset 
 the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
 history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
 and what the run must produce (`expect`). The cases rp-core tests itself with are the MORS conformance cases,
-vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and eighty-eight more.
+vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and one hundred and four more.
 
 | Field | What it holds |
 |---|---|
 | `preset` | `{"path": "…"}` relative to the case file, or `{"inline": {…}}` |
-| `engine` | `state_level` (`S0`, `S1` or `S2`), `allow_overrides`, `transform_timeout_ms` (default 100, at most 60 000) |
+| `engine` | `state_level` (`S0`, `S1` or `S2`; required: a case without it is a case error), `allow_overrides`, `transform_timeout_ms` (default 100, at most 60 000) |
 | `options` | stored selections by option id, as a host would store them (invalid ones too: they test the fallback) |
 | `state` | optional: the chat variables and picks before the first history message; the history's commits replay on top of it (missing chat variables take their declared defaults) |
-| `card`, `persona`, `group` | the character card's fields (with `examples` as dialogues or as one string, and `depth_prompt`), the persona's name and description, the group (`null` outside one) |
-| `lore` | `anchors` (anchor → entries `{id, content, order?}`; also `personality_append` and `scenario_append`, whose text is added to the card's personality or scenario after a blank line), `named` (outlet → entries; an outlet the preset doesn't place is dropped, with a `lore.unbound_anchor` warning), `at_depth` (entries with `depth`, `role`), `joiner` |
+| `card`, `persona`, `group` | the character card's fields (with `examples` as a list of dialogues, never one string, and `depth_prompt`), the persona's name and description, the group (`null` outside one) |
+| `lore` | `anchors` (anchor → entries `{id, content, order?, binding?}`: every entry needs an `id`, unique among the entries of one `binding`, the book it came from, or among all of them when none gives one; also `personality_append` and `scenario_append`, whose text is added to the card's personality or scenario after a blank line), `named` (outlet → entries; an outlet the preset doesn't place is dropped, with a `lore.unbound_anchor` warning), `at_depth` (entries with `depth`, `role`), `joiner` |
 | `channels`, `author_note`, `memory` | the texts of those sources; `author_note` may be `null` (or left out) for a host that leaves the Author's Note out of the prompt, which also drops the `author_note_top` / `author_note_bottom` entries; with a text, those entries go before and after it in the `author_note` source |
 | `history` | the visible messages, oldest first: `{id, role, content}`, with `swipes` and `active`, `kind: "greeting"`, the reply's `commit` and `manual` changes, `raw` (the reply as the model wrote it) |
 | `model`, `gen` | the model's capabilities (`prefill`, `system_role`, …); the generation `type` and the `target` message of a regenerate, swipe or continue |
 | `seed`, `clock` | a decimal or `0x` string; `{instant, zone}`, the instant with its offset (`2026-12-22T19:30:00Z`), so a case gives the same time on every machine |
 | `budget` | `{limit_tokens, tokenizer: "codepoints/4"}` (optional) |
-| `reply` | `{text, includes_prefill, status}`: the model's reply, for the commit stage; `status` is `completed`, `stopped` (kept by the host: stored, but no captures and no commit) or `failed`; with `includes_prefill` the prefill is taken off the start of the text before the captures read it |
-| `expect` | what the run must produce: `messages`, `blocks`, `draws`, `writes`, `picks`, `removed`, `options`, `snapshot`, `staged`, `diagnostics`, `commit`, `state_after`, `stored`, `display`, `captures` |
+| `reply` | `{text, includes_prefill, status, id?}`: the model's reply (`id` names the message it becomes in a trace, and is not compared), for the commit stage; `status` is `completed`, `stopped` (kept by the host: stored, but no captures and no commit) or `failed`; with `includes_prefill` the prefill is taken off the start of the text before the captures read it |
+| `expect` | what the run must produce: `messages`, `blocks`, `draws`, `writes`, `picks`, `removed`, `options`, `snapshot`, `staged`, `diagnostics`, `commit`, `state_after`, `stored`, `display`, `captures`; a case whose `expect` lists `turn` (a part of a MORS Trace 0.3 turn) is reported as skipped and never counts as passed |
 
 Only the fields `expect` lists are compared. Messages compare as a whole list, role and content; blocks by id,
 on the fields listed; other lists item by item on the fields each item lists, and they must have the same
@@ -1711,7 +1713,7 @@ PASS test/fixtures/mors/tests/preset/cases/beacon-bool-fail-02.case.json beacon-
 …
 PASS test/fixtures/mors/tests/preset/cases/lantern.case.json lantern-normal-01
 …
-68 passed, 0 failed, 0 skipped
+105 passed, 0 failed, 0 skipped
 ```
 
 `preset test` takes case files and folders (searched for `*.case.json`, in name order) and compares each run with
@@ -4061,7 +4063,7 @@ is unsupported (a feature the engine lacks, with the entries named) or skipped (
 follow), plus the differences when the case has expectations. `--out` writes one file per case instead. rp-core's
 lore engine follows SillyTavern's World Info, not Lore's portable rules. Portable cases first go through rp-core's
 Lore validator (`src/mors/lore/check.ts`: the schema, the static checks, the reserved names and the lints), so the
-static cases pass; of the 54 portable cases 23 pass whole, 10 differ in known ways and 21 are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
+static cases pass; of the 81 portable cases 37 pass whole, 19 differ in known ways and 25 are unsupported; `test/mors-lore/cases.test.ts` lists each known difference with its reason. It is a test tool: chats do
 not read `mors.lore` books. Exit 1 when any case has errors or differences.
 
 **Temporary files.** The test run makes one temporary folder under `$TMPDIR` (else `/tmp`) and points

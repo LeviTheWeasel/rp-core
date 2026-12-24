@@ -1,5 +1,7 @@
 # MORS Lore 0.1, revision 4, and Trace 0.2, revision 4: notes from rp-core
 
+> **Superseded in part:** Lore 0.1 revisions 5 and 6 and Trace 0.2 revision 5 of 2026-12-24 (MORS c7b9747) answered this report; what rp-core did about it, and what is still open in the revised texts, is in [`lore-0.1-rev5-notes.md`](lore-0.1-rev5-notes.md). Since then the Lore case adapter passes portable group names to the engine after NFC (L4-11), and R6-11 and R6-13 are text now; L4-14 is still open. This report is kept as it was written.
+
 rp-core, 24.12.2026. These notes answer the editors' third brief of 2026-12-24 for MORS Lore 0.1 revision 4 and
 Trace 0.2 revision 4, which answer rp-core's notes on revision 3 (`feedback/lore-0.1-rev3-notes.md`, which stays as
 the editors triaged it, apart from a pointer line to these notes). The Preset 0.1 revision 6 rows of the same brief
