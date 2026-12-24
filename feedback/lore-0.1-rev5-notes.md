@@ -62,9 +62,10 @@ editors' tools. E: 11 new Lore cases and 8 new books, no merged case edited, no 
 
 **Commits.** rp-core branch `mors-rev7` (from `main` `84092f7`): `6ccf245` (vendor `c7b9747`; the Lore schema copy;
 the FORMAT runner rules), `6914eed` (the Preset rows), `07d66cf` (the Lore rows), `ce543f4` (vendor the new
-fixtures), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (from `c7b9747`): `283b72c`
-(Lore fixtures), `eaa5c38` (Preset fixtures), `f33fd64` (review fixes: the Lore README's `budget_used` rule, the
-`lore-static-regex-03` description). Neither branch is pushed or merged yet.
+fixtures), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (rebased on `main` `82c9169`, which changes no spec, schema, FORMAT or test file since
+`c7b9747`; pull request #11): `5fad9b8`
+(Lore fixtures), `61d770d` (Preset fixtures), `c96a626` (review fixes: the Lore README's `budget_used` rule, the
+`lore-static-regex-03` description). The rp-core branch is not merged yet.
 
 ## A. The brief's table (Lore and Trace rows)
 
@@ -321,12 +322,11 @@ not the spec).* [reconcile §2, u-checker 1.5, 1.10, u-lore §4]
 
 ## E. The fixtures
 
-On MORS branch `tests-rev7` (from `c7b9747`), commit `283b72c`: 11 new cases under `tests/lore/cases/` and 8 new books
+On MORS branch `tests-rev7` (rebased on `main` `82c9169`), commit `5fad9b8`: 11 new cases under `tests/lore/cases/` and 8 new books
 under `tests/lore/books/`, with `tests/lore/README.md` (70 → 81 cases; the coverage list; a revision 5/6 paragraph
 listing the eleven cases, the split, the listing rule, the one reading and the absent-decision note) and the Lore part
 of `tests/README.md`. No merged case was edited; no FORMAT proposal. Seven cases now carry their books inline (the four
-new ones whose books fail the schema or hold a reserved name outside the entries among them). Not pushed; no pull
-request yet. The tree holds 81 portable cases and 81 books. Commit `f33fd64` (review fixes) corrects the Lore
+new ones whose books fail the schema or hold a reserved name outside the entries among them). Pull request #11. The tree holds 81 portable cases and 81 books. Commit `c96a626` (review fixes) corrects the Lore
 README's `budget_used` rule (the cases of revisions 4, 5 and 6 list it without a merged budget) and drops a compile
 reason from the `lore-static-regex-03` description; no expectation changed.
 
@@ -358,7 +358,7 @@ and the critic agree on every value; the rolls were recomputed by four independe
 
 All nine Lore bullets of the brief's §3 (ten designs, eleven cases after the split) are covered. No case holds `iiv` (the open rule).
 
-**In rp-core (`ce543f4`).** Re-vendored with per-file `--at` (the 11 cases, 8 books and both READMEs from `283b72c`;
+**In rp-core (`ce543f4`).** Re-vendored with per-file `--at` (the 11 cases, 8 books and both READMEs from `5fad9b8`;
 the pins stay `c7b9747`'s). `test/mors-lore/cases.test.ts`: 81 portable cases, 37 whole, 19 with `KNOWN` (80 pointers
 in 23 groups), 25 unsupported; 5 native snapshots, 4 whole, 1 with G-4. Before this round: 70 portable cases, 31
 whole, 15 with `KNOWN` (73 pointers in 18 groups), 24 unsupported. The validator's "vendored books" test gained one

@@ -72,7 +72,7 @@ describe('vendored books', () => {
     'static-zero-weights-loft.json': ['lore.invalid error window_range b/bram', 'lore.invalid error zero_weights b/cato', 'lore.invalid error window_range b/dora', 'lore.invalid error zero_weights b/dora', 'lore.invalid error window_range b/eli'],
     'unsupported-precedence.json': ['lore.invalid error window_range b/ghost-ship'],
     'unsupported-regex-buoys.json': ['lore.lint warning empty_match b/bell-buoy'],
-    // Revision 5/6 books (MORS tests-rev7 283b72c): group-select-signal's effective select is its first member's in
+    // Revision 5/6 books (MORS tests-rev7 5fad9b8): group-select-signal's effective select is its first member's in
     // code-point id order (`｡`, U+FF61, `weight`; in UTF-16 `😀` would come first), so the lint lands on `😀` (§6).
     'group-select-signal.json': ['lore.lint warning group_select b/😀'],
   };

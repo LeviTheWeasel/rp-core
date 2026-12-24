@@ -7,14 +7,14 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `c7b9747653bdf362a324608f1c9066ce9f4d3df9` (the default source commit)
-- Note: spec, schemas and tests from main c7b9747 (Lore 0.1 revision 6, Preset 0.1 revision 8, Trace 0.2 revision 5; merge of the Trace 0.3 review, PR #10); the new and changed test files from MORS tests-rev7 (283b72c Lore revision 5 and 6 fixtures, eaa5c38 Preset revision 7 and 8 fixtures, f33fd64 review fixes)
+- Note: spec, schemas and tests from main c7b9747 (Lore 0.1 revision 6, Preset 0.1 revision 8, Trace 0.2 revision 5; merge of the Trace 0.3 review, PR #10); the new and changed test files from MORS tests-rev7 (5fad9b8 Lore revision 5 and 6 fixtures, 61d770d Preset revision 7 and 8 fixtures, c96a626 review fixes)
 
 Source commits:
 
 - `c7b9747` = `c7b9747653bdf362a324608f1c9066ce9f4d3df9` (Merge pull request #10 from MORS-RP/trace-0.3), committed 2026-12-24T17:59:38+02:00; every file not listed with another commit
-- `f33fd64` = `f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73` (Tests: review fixes for the revision 5-8 fixtures), committed 2026-12-24T20:41:29+02:00
-- `283b72c` = `283b72c1f25b43ca5fc0014efd317f0a5d0b61e3` (Tests: Lore 0.1 revision 5 and 6 fixtures), committed 2026-12-24T19:52:34+02:00
-- `eaa5c38` = `eaa5c38b5b435f21691b12fd73bde94a52be7b7a` (Tests: Preset 0.1 revision 7 and 8 fixtures (budget, duplicate sources, refused files)), committed 2026-12-24T19:52:43+02:00
+- `c96a626` = `c96a6265d0b43281d5a834e75eebc531e58c85e2` (Tests: review fixes for the revision 5-8 fixtures), committed 2026-12-24T21:01:42+02:00
+- `5fad9b8` = `5fad9b8ee4b5eadc2a4f297b14c7f526f4282643` (Tests: Lore 0.1 revision 5 and 6 fixtures), committed 2026-12-24T21:01:42+02:00
+- `61d770d` = `61d770d92b75c747d841e05368ceea321cbdd100` (Tests: Preset 0.1 revision 7 and 8 fixtures (budget, duplicate sources, refused files)), committed 2026-12-24T21:01:42+02:00
 
 ## Licences
 
@@ -50,8 +50,8 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `c7b9747` | `41defc00f6b693c6d4e9561ff0fe42ae0734206e60a12302a5e3b261750c9229` |
 | `spec/trace/0.2/spec.md` | CC BY 4.0 | `c7b9747` | `4c20f81fe5b6b5560ce5492e3eac37c8b6aec4bb9df8160b3aef28f2f0ab7c94` |
 | `tests/FORMAT.md` | CC0 1.0 | `c7b9747` | `ec28e3d376fd0711ca2fab907811bd4b2e5634aea952bfe5ed6d885c03a3cf1d` |
-| `tests/README.md` | CC0 1.0 | `f33fd64` | `6bd07c1c55e634d11f724205731c41dfd5e8a7369e4a7de833b477bb50c84e0c` |
-| `tests/lore/README.md` | CC0 1.0 | `f33fd64` | `7c219592d423758ba35be59a21373e245897ac61f3862aa25fb3305425b67ddb` |
+| `tests/README.md` | CC0 1.0 | `c96a626` | `6bd07c1c55e634d11f724205731c41dfd5e8a7369e4a7de833b477bb50c84e0c` |
+| `tests/lore/README.md` | CC0 1.0 | `c96a626` | `7c219592d423758ba35be59a21373e245897ac61f3862aa25fb3305425b67ddb` |
 | `tests/lore/books/bell-tower.json` | CC0 1.0 | `c7b9747` | `0c75d390ca5ec644ff63a585d447110e2eb94533b888507251e9b7e385d3fd6a` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `c7b9747` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
 | `tests/lore/books/bindings-chat.json` | CC0 1.0 | `c7b9747` | `4a825a8099d4478bf658872b2a35cfc64ec2b08804fd406b3b14773bdf8deaf1` |
@@ -68,8 +68,8 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/books/budget-merged-chat.json` | CC0 1.0 | `c7b9747` | `dbf85c37d2c2b20816d8e64f96944d739bdc13c5fdf514e77b7bcf05b355d4c9` |
 | `tests/lore/books/candidates.json` | CC0 1.0 | `c7b9747` | `4feaef0bab4d8de8fcf0dc5925834e8e6debd69a72b729f43431ad216c2b5357` |
 | `tests/lore/books/empty-depth.json` | CC0 1.0 | `c7b9747` | `ea38d5f934bf85b7cef7f601aa360c9d0dbaff70014f088f97c5bd4ee05edeb9` |
-| `tests/lore/books/filter-order-forge.json` | CC0 1.0 | `283b72c` | `d4b811a1cdbf3b135a61596e753a85fb7f04aa37ed0cd85bd6f90da3450c3ccd` |
-| `tests/lore/books/filter-order-kiln.json` | CC0 1.0 | `283b72c` | `083d82880494a69ebe5e0f08ac7d20fea73e29da88f6f72389f6e23d6393fb47` |
+| `tests/lore/books/filter-order-forge.json` | CC0 1.0 | `5fad9b8` | `d4b811a1cdbf3b135a61596e753a85fb7f04aa37ed0cd85bd6f90da3450c3ccd` |
+| `tests/lore/books/filter-order-kiln.json` | CC0 1.0 | `5fad9b8` | `083d82880494a69ebe5e0f08ac7d20fea73e29da88f6f72389f6e23d6393fb47` |
 | `tests/lore/books/filter-order-yard.json` | CC0 1.0 | `c7b9747` | `720d32dd5d16412c073c70f2206d17fb64158b6bd4aa0e9793010ab84ac9a704` |
 | `tests/lore/books/filter-order.json` | CC0 1.0 | `c7b9747` | `fa5b6a327d112be7a5718ca4268198fb9a3852d78e45963cdf6ecca2debc0125` |
 | `tests/lore/books/greetings.json` | CC0 1.0 | `c7b9747` | `5e438785bc6981bb84e80cb27d655c7a7cfdd88ae50d445c13faa91490b90535` |
@@ -80,13 +80,13 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/books/group-select-inn.json` | CC0 1.0 | `c7b9747` | `836b04192c22edf62e8389dbcad7f053867253587613ae8cdd5432da55e66cf9` |
 | `tests/lore/books/group-select-invalid.json` | CC0 1.0 | `c7b9747` | `66edf6e5d82d2f51ac9a69f93f4db51d6c9a05a2860680c63d2e89d2b9a3f655` |
 | `tests/lore/books/group-select-lamps.json` | CC0 1.0 | `c7b9747` | `5f41a85218675bca42ca605a784b08d64c0dab5eed71431b1d21446107ab992f` |
-| `tests/lore/books/group-select-signal.json` | CC0 1.0 | `283b72c` | `9189fdebe2d9ebd4ea0fefdd549ddddbfbba335382bf6ee0ba89983644d539da` |
+| `tests/lore/books/group-select-signal.json` | CC0 1.0 | `5fad9b8` | `9189fdebe2d9ebd4ea0fefdd549ddddbfbba335382bf6ee0ba89983644d539da` |
 | `tests/lore/books/group-weight-inn.json` | CC0 1.0 | `c7b9747` | `095e790745c80ebdf5b00df7b8d2fe7ad891dab20df9104af3c5c426d12d1212` |
-| `tests/lore/books/group-weight-lamp-room.json` | CC0 1.0 | `283b72c` | `c976512949ba68b48a4b712440a1ea5f19d56d4070554ef143ff93694a951551` |
+| `tests/lore/books/group-weight-lamp-room.json` | CC0 1.0 | `5fad9b8` | `c976512949ba68b48a4b712440a1ea5f19d56d4070554ef143ff93694a951551` |
 | `tests/lore/books/group-weight-light.json` | CC0 1.0 | `c7b9747` | `9773d6268da029868668289bbb0f109e7f54c89b0cff0fabe8cb6bc324aceef8` |
 | `tests/lore/books/group-weight-quay.json` | CC0 1.0 | `c7b9747` | `286120f109f2fcf280cb0df1994b586a03095d5abfc7a5feb3b5b9e1060cbf3b` |
 | `tests/lore/books/group-weight-ropewalk.json` | CC0 1.0 | `c7b9747` | `61c10fd7a9d3e19a9fce4e12d381befcf6b7414b1af83d186a545e4bfe0b67e3` |
-| `tests/lore/books/group-weight-terrace.json` | CC0 1.0 | `283b72c` | `ff278787ed4a4e4c071521d54cd913ae23df3a10b80fb3e080300db6c6e21648` |
+| `tests/lore/books/group-weight-terrace.json` | CC0 1.0 | `5fad9b8` | `ff278787ed4a4e4c071521d54cd913ae23df3a10b80fb3e080300db6c6e21648` |
 | `tests/lore/books/names.json` | CC0 1.0 | `c7b9747` | `c3dfb3ab3bd3e7da0e18a089667dd3908949035695a7f4dd6342ef7af1d24e8a` |
 | `tests/lore/books/namespace-canal.json` | CC0 1.0 | `c7b9747` | `404de4b3c8bb817a88db1cdb69eae307fd50776949da9f397dc1099fedb07c58` |
 | `tests/lore/books/namespace-inn.json` | CC0 1.0 | `c7b9747` | `1af34bbacaaeb802ef0c60530e6ea3ad788084ec1921f9e101d9cb255306aca6` |
@@ -100,18 +100,18 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/books/recursion-0.json` | CC0 1.0 | `c7b9747` | `334982b636e44dd8ce27dbd86d1d518fde5b5c0e070b43173504fbd7ed196445` |
 | `tests/lore/books/recursion-2.json` | CC0 1.0 | `c7b9747` | `f1faca9338b4a0b35e801dde48f2cf6545f438d93996038c06d71e8442e42325` |
 | `tests/lore/books/recursion-exclude-keep.json` | CC0 1.0 | `c7b9747` | `ebd391e997f7a661edd0ca46dee802363a0fead738e0944f6186335584e3c7ab` |
-| `tests/lore/books/recursion-exclude-light.json` | CC0 1.0 | `283b72c` | `b280ffd863ab2e689baf91d0acb5b746bbe015fc1bd52c1db362ea6c7a958cc4` |
+| `tests/lore/books/recursion-exclude-light.json` | CC0 1.0 | `5fad9b8` | `b280ffd863ab2e689baf91d0acb5b746bbe015fc1bd52c1db362ea6c7a958cc4` |
 | `tests/lore/books/recursion-exclude-reef.json` | CC0 1.0 | `c7b9747` | `b2f0daa3bc7c4542fed7f2e3d232c0e2498fb4f795927f8df4daddc290eaeecd` |
 | `tests/lore/books/recursion-exclude-wall.json` | CC0 1.0 | `c7b9747` | `c0dd9b43502363ad19d47179dbd30158254b57f1af5a767e8a06c5215aa5668c` |
 | `tests/lore/books/recursion-unlimited.json` | CC0 1.0 | `c7b9747` | `719dcaa44049b9fe08be3acdac71da1abaa8a27cef622911f3c7718d5756cc61` |
-| `tests/lore/books/reserved-pier.json` | CC0 1.0 | `283b72c` | `f9592ce92be2fc7d6c55213e858c351fc7bb8e505c0b8095512e8be2da87c07f` |
+| `tests/lore/books/reserved-pier.json` | CC0 1.0 | `5fad9b8` | `f9592ce92be2fc7d6c55213e858c351fc7bb8e505c0b8095512e8be2da87c07f` |
 | `tests/lore/books/retrieval.json` | CC0 1.0 | `c7b9747` | `5c6381a296090d08216b8c7db512817b28a471b2128a47c442d710cae4998fcc` |
 | `tests/lore/books/scan-anchors.json` | CC0 1.0 | `c7b9747` | `1946bc4012dc3f509a8b53997b9d5e676bd559bb44ac107e33d1777b951fe6a0` |
 | `tests/lore/books/scan-depth.json` | CC0 1.0 | `c7b9747` | `d8c9664bf1f9470d28517c279fdb303efc4e780d8c71c506b95093f72d6ecfed` |
 | `tests/lore/books/scan-join.json` | CC0 1.0 | `c7b9747` | `58f22354eb6510d61348f3b7976bde42cbf70bb88c676416711b18c9092a57b9` |
 | `tests/lore/books/scan.json` | CC0 1.0 | `c7b9747` | `3764d4bf01d9fedf6cc268ce6b6b8fd6cb15135ef617a02ce703716cc4f3db05` |
 | `tests/lore/books/secondary.json` | CC0 1.0 | `c7b9747` | `5465d1fb31b01264d62a96f96fd4853eaca9e28b07dbdf839acdc5e136364d8e` |
-| `tests/lore/books/slot-order-pennants.json` | CC0 1.0 | `283b72c` | `53d5bc4d1ea60eb857304a8c9045a511603e9e27a83544dbaa63e6b323acf98c` |
+| `tests/lore/books/slot-order-pennants.json` | CC0 1.0 | `5fad9b8` | `53d5bc4d1ea60eb857304a8c9045a511603e9e27a83544dbaa63e6b323acf98c` |
 | `tests/lore/books/static-disabled-invalid.json` | CC0 1.0 | `c7b9747` | `64f1c34baf95161cfbaa992d59402dde3eb9bc4668ddc0b0ae5ff2c388c536dc` |
 | `tests/lore/books/static-duplicate.json` | CC0 1.0 | `c7b9747` | `261e2db2ae3802297b88b8cd0b098a38ec623311dca646bbc1df86cd2d65c440` |
 | `tests/lore/books/static-empty-match-gauge.json` | CC0 1.0 | `c7b9747` | `4bdd2ce529987b26428e85acb85fec4da0e79401cca786fbca02b0a7a17f8736` |
@@ -147,8 +147,8 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-empty-depth-01.case.json` | CC0 1.0 | `c7b9747` | `9bc0124cd667e1163e8ac171035e30cda08731d02e28779127c53b6e658a660e` |
 | `tests/lore/cases/lore-filter-order-01.case.json` | CC0 1.0 | `c7b9747` | `f4a667fe1d2b677d8df0c61c4d43ffa70c706cb14a403f696b8db6a38cd50871` |
 | `tests/lore/cases/lore-filter-order-02.case.json` | CC0 1.0 | `c7b9747` | `de7468a3db717f80082390d87d9fc2559fa71aae882ffcccb7f157972ce5c5e7` |
-| `tests/lore/cases/lore-filter-order-03.case.json` | CC0 1.0 | `283b72c` | `7253c37d1cd1516c41a98a597ea8291cfe4ea63e8f19b96191827368664fe4b5` |
-| `tests/lore/cases/lore-filter-order-04.case.json` | CC0 1.0 | `283b72c` | `7366d5c30c00f8d33d3106c7210bdbf67e51c8da95f8a847ca238322c97af584` |
+| `tests/lore/cases/lore-filter-order-03.case.json` | CC0 1.0 | `5fad9b8` | `7253c37d1cd1516c41a98a597ea8291cfe4ea63e8f19b96191827368664fe4b5` |
+| `tests/lore/cases/lore-filter-order-04.case.json` | CC0 1.0 | `5fad9b8` | `7366d5c30c00f8d33d3106c7210bdbf67e51c8da95f8a847ca238322c97af584` |
 | `tests/lore/cases/lore-greetings-01.case.json` | CC0 1.0 | `c7b9747` | `682ac555d86a6da9f1ce6d03e2831e9c54665416ba3e7688a92e5d75a664d0c8` |
 | `tests/lore/cases/lore-group-multi-01.case.json` | CC0 1.0 | `c7b9747` | `2b97def5258e2c229a7391c49b710de4aa89fa5e767dd749e85e3869816bed49` |
 | `tests/lore/cases/lore-group-order-01.case.json` | CC0 1.0 | `c7b9747` | `f3873f631b5617e49721dd99c00090efdc6f0a353664a6b828a7a2d8f13ccda9` |
@@ -158,11 +158,11 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-group-select-03.case.json` | CC0 1.0 | `c7b9747` | `7a15632e1867a8cf62f83006d9daea7579f36d0a5c5003d81462c8687c5e40fa` |
 | `tests/lore/cases/lore-group-select-04.case.json` | CC0 1.0 | `c7b9747` | `94a6ccd22bd738717c2bf913b96523aede9e06a8b9a889efbe4ef48927188987` |
 | `tests/lore/cases/lore-group-select-05.case.json` | CC0 1.0 | `c7b9747` | `6801014d650d5adcb67608c407047c69db2136e83ce67da664c337483ba19255` |
-| `tests/lore/cases/lore-group-select-06.case.json` | CC0 1.0 | `283b72c` | `5ab39e41a5d1292ccaf50381432ae97adfaedb95a3e2e0a62d8622ee4ca36e74` |
+| `tests/lore/cases/lore-group-select-06.case.json` | CC0 1.0 | `5fad9b8` | `5ab39e41a5d1292ccaf50381432ae97adfaedb95a3e2e0a62d8622ee4ca36e74` |
 | `tests/lore/cases/lore-group-weight-01.case.json` | CC0 1.0 | `c7b9747` | `9693d1f73b9df84e8223c2dc5d62ab162df4ee3e5b1db5039f257c44d0fc7075` |
 | `tests/lore/cases/lore-group-weight-02.case.json` | CC0 1.0 | `c7b9747` | `0deb1a7b0ec1d2904c8343b01cee848bdbce476e811e73f45d267c3c644ffdc3` |
-| `tests/lore/cases/lore-group-weight-03.case.json` | CC0 1.0 | `283b72c` | `612e6e8169b8e05a40d9d62b8cc41833b305a775768302638cd02ee23829d15c` |
-| `tests/lore/cases/lore-group-weight-04.case.json` | CC0 1.0 | `283b72c` | `4f3c6bafa5bd86e1cf89bf3e109c2c2db87960d1c837526181811a2409cf5190` |
+| `tests/lore/cases/lore-group-weight-03.case.json` | CC0 1.0 | `5fad9b8` | `612e6e8169b8e05a40d9d62b8cc41833b305a775768302638cd02ee23829d15c` |
+| `tests/lore/cases/lore-group-weight-04.case.json` | CC0 1.0 | `5fad9b8` | `4f3c6bafa5bd86e1cf89bf3e109c2c2db87960d1c837526181811a2409cf5190` |
 | `tests/lore/cases/lore-names-01.case.json` | CC0 1.0 | `c7b9747` | `4e1c99edcaa43469a3a90927ccedf971e3fcf8a1d91a3223865c3e90f0a33059` |
 | `tests/lore/cases/lore-namespace-01.case.json` | CC0 1.0 | `c7b9747` | `d499b198b679238a24f9faa88a0eb300986b9eda670d48c8fc88ef9c7db9beb5` |
 | `tests/lore/cases/lore-note-off-01.case.json` | CC0 1.0 | `c7b9747` | `c0ad564ba6d114da55edf3478c4130d3db28bfd05a1466fe5aa0c9eaf48b5e52` |
@@ -176,7 +176,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-recursion-2-01.case.json` | CC0 1.0 | `c7b9747` | `0bb0f8670d0a6b2c652423193a03da9f310aa4760fb229bd6bf121c6d1c807ac` |
 | `tests/lore/cases/lore-recursion-exclude-01.case.json` | CC0 1.0 | `c7b9747` | `45d15bf6bdf13dfde65f30790b7870b2b5afd4866f3c49d47d556cdfa771cc48` |
 | `tests/lore/cases/lore-recursion-exclude-02.case.json` | CC0 1.0 | `c7b9747` | `e01a32a145867a5fdfa8bcb0b3863f1740dd58358720cd2f87d3b6ce770cfb55` |
-| `tests/lore/cases/lore-recursion-exclude-03.case.json` | CC0 1.0 | `283b72c` | `faced1d0d2bee61b29a4f52d64d58737fec4f626b644227023c14a1ee9ea1e2d` |
+| `tests/lore/cases/lore-recursion-exclude-03.case.json` | CC0 1.0 | `5fad9b8` | `faced1d0d2bee61b29a4f52d64d58737fec4f626b644227023c14a1ee9ea1e2d` |
 | `tests/lore/cases/lore-recursion-unlimited-01.case.json` | CC0 1.0 | `c7b9747` | `4e7b0cf3f3261a2996b34016193bae4d14fd223b13e515465d8689fbab04f24b` |
 | `tests/lore/cases/lore-regex-count-01.case.json` | CC0 1.0 | `c7b9747` | `63955e7cf8f8217629b4c64215ba4bc55033cf575c5499cda58d00841c66bff6` |
 | `tests/lore/cases/lore-retrieval-01.case.json` | CC0 1.0 | `c7b9747` | `0a3d42da0586482f27badfb75bd741780f34da779f32716293dc930f291dd53a` |
@@ -185,7 +185,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-scan-03.case.json` | CC0 1.0 | `c7b9747` | `16b4f9d9edd45e261e0cc2c550ff4b955c5b0879dc60bd25512d7ad6d2a57954` |
 | `tests/lore/cases/lore-scan-depth-01.case.json` | CC0 1.0 | `c7b9747` | `1fd515e027945b081c4e7b650e8d3d7d6a3693da0ec1d10d0226cb08d8b8e406` |
 | `tests/lore/cases/lore-secondary-01.case.json` | CC0 1.0 | `c7b9747` | `c395acb022bd6ceccaa425533266cdf1e94b8614d81a42dc70f2cb6234ad2576` |
-| `tests/lore/cases/lore-slot-order-01.case.json` | CC0 1.0 | `283b72c` | `78a979697cc2e5aa57aef32075b5d013406a22de903873afc5cd409bcc8a074f` |
+| `tests/lore/cases/lore-slot-order-01.case.json` | CC0 1.0 | `5fad9b8` | `78a979697cc2e5aa57aef32075b5d013406a22de903873afc5cd409bcc8a074f` |
 | `tests/lore/cases/lore-static-disabled-invalid-01.case.json` | CC0 1.0 | `c7b9747` | `a0e2d77c8e81602e37bdb2ec9cf4304f24b2d52799fd32f6a8878520a91e4fa9` |
 | `tests/lore/cases/lore-static-duplicate-01.case.json` | CC0 1.0 | `c7b9747` | `e851355f430f2d1b6632ab994de6e11872156359dbc6054d12b24bec95ecfb21` |
 | `tests/lore/cases/lore-static-empty-match-01.case.json` | CC0 1.0 | `c7b9747` | `22deee3c643766eb3ff8e2f69575cf6781a2d03d79fddbdc900c96eadb4d340d` |
@@ -196,15 +196,15 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-static-parent-cycle-01.case.json` | CC0 1.0 | `c7b9747` | `362cafab665ddb413e9dd085d6425bd59532020ea791ced990c91091f5c542a4` |
 | `tests/lore/cases/lore-static-regex-01.case.json` | CC0 1.0 | `c7b9747` | `aa04aa2e7ab118588fa54d432746d59f7062aee30dafddb6615807d4881e63a6` |
 | `tests/lore/cases/lore-static-regex-02.case.json` | CC0 1.0 | `c7b9747` | `94ca26302a6cd8fc867204472cddb6dae38282a2e8b41120db978b763573ef25` |
-| `tests/lore/cases/lore-static-regex-03.case.json` | CC0 1.0 | `f33fd64` | `97e6daca55b7c59e961a35f95113a8aac09fd81c82b5b256e817f679c91a483f` |
+| `tests/lore/cases/lore-static-regex-03.case.json` | CC0 1.0 | `c96a626` | `97e6daca55b7c59e961a35f95113a8aac09fd81c82b5b256e817f679c91a483f` |
 | `tests/lore/cases/lore-static-reserved-01.case.json` | CC0 1.0 | `c7b9747` | `adb9b4bf570105591ae8397b52e862c1c06880f51733371ad2ac0aba08b70f4f` |
-| `tests/lore/cases/lore-static-reserved-02.case.json` | CC0 1.0 | `283b72c` | `afbdb52340ce74a4ca318209a5862ca2bf51f7838b9804921980b65924311c63` |
-| `tests/lore/cases/lore-static-reserved-03.case.json` | CC0 1.0 | `283b72c` | `f20f9b899689b925c3413b89e6c62844827106ed57dfea6d38016b5ada8c795f` |
+| `tests/lore/cases/lore-static-reserved-02.case.json` | CC0 1.0 | `5fad9b8` | `afbdb52340ce74a4ca318209a5862ca2bf51f7838b9804921980b65924311c63` |
+| `tests/lore/cases/lore-static-reserved-03.case.json` | CC0 1.0 | `5fad9b8` | `f20f9b899689b925c3413b89e6c62844827106ed57dfea6d38016b5ada8c795f` |
 | `tests/lore/cases/lore-static-unknown-parent-01.case.json` | CC0 1.0 | `c7b9747` | `0f10ae2750d2718f657db7d7c95cff2513eed6deb27e76aed29f4ff344a9b905` |
 | `tests/lore/cases/lore-static-window-01.case.json` | CC0 1.0 | `c7b9747` | `c988ab9286ee93cd4188d1e1be024a529e7f83f68392704fce11fc6d9e977f3a` |
 | `tests/lore/cases/lore-static-zero-weights-01.case.json` | CC0 1.0 | `c7b9747` | `3b5a0cfa9232f5bc1f869cad77e9106692a0174344cf9693a6516fccc5e7a061` |
 | `tests/lore/cases/lore-static-zero-weights-02.case.json` | CC0 1.0 | `c7b9747` | `c14313e17e13483c60d22830dedf5c3f19b6aae9e0dbb6b0c1cacc7274be852f` |
-| `tests/lore/cases/lore-static-zero-weights-03.case.json` | CC0 1.0 | `283b72c` | `aff8adfde97d4b6a1105b5c1cba4ca6ffe874bbe37fa0dcff1d2622884e9dd3d` |
+| `tests/lore/cases/lore-static-zero-weights-03.case.json` | CC0 1.0 | `5fad9b8` | `aff8adfde97d4b6a1105b5c1cba4ca6ffe874bbe37fa0dcff1d2622884e9dd3d` |
 | `tests/lore/cases/lore-tags-01.case.json` | CC0 1.0 | `c7b9747` | `a08bad1f521a2b0f2fd26e8ea046499f8f41a700a607064fbf54977904ea700e` |
 | `tests/lore/cases/lore-timers-swipe-01.case.json` | CC0 1.0 | `c7b9747` | `045a45227d9289265f6567df2568dc466a2eaf23cfd245faa077a33b441e6a73` |
 | `tests/lore/cases/lore-timers-swipe-02.case.json` | CC0 1.0 | `c7b9747` | `494c7bb072aed109cc701ed6c7cc5137b76dd2c74fe03ec7859b5bef8b3309f6` |
@@ -252,28 +252,28 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/gate-schema-06.case.json` | CC0 1.0 | `c7b9747` | `93fcc4aad651109b9ba3d87e47193759090034bed47a68c2458dbb3a6e489380` |
 | `tests/preset/cases/gate-schema-07.case.json` | CC0 1.0 | `c7b9747` | `b160e3c49c1a7275dc34a337248b579755c5cc3747bb56ed66c10d286f86c0a2` |
 | `tests/preset/cases/gate-schema-08.case.json` | CC0 1.0 | `c7b9747` | `a186f163d0b14ef31349eef66ba91327f92d21eda46a51f06dd4f60d321b687a` |
-| `tests/preset/cases/gate-schema-09.case.json` | CC0 1.0 | `eaa5c38` | `d378e1bb03fac903e8a5d735060d9c4b0c57b2629c6d0d44f325a07283d8962c` |
-| `tests/preset/cases/gate-source-01.case.json` | CC0 1.0 | `eaa5c38` | `8864c4bfe6335dcf8801c40e581f9e3b40fb1242d4d56426a15bd380678137ce` |
-| `tests/preset/cases/gate-source-02.case.json` | CC0 1.0 | `eaa5c38` | `c3c1775c370e4c578d6f2084c1a9cf10532df4a1bc24e7cccb3eddc820c28e7c` |
-| `tests/preset/cases/hawser-budget-continue-01.case.json` | CC0 1.0 | `eaa5c38` | `312962c429df2feb8b955167a47e2362b17ffe42c33eb701df7439d1d2baf8c9` |
-| `tests/preset/cases/hawser-budget-depth-min-01.case.json` | CC0 1.0 | `eaa5c38` | `86fa0f0a61a34b998010ca8b467e8b099fc6b638a271226f4698b087bd56c656` |
-| `tests/preset/cases/hawser-budget-depth-top-01.case.json` | CC0 1.0 | `eaa5c38` | `564993f4e877731f305318b064629e8e7971a11a9c0050609279798c2fe3e305` |
-| `tests/preset/cases/hawser-budget-emptied-01.case.json` | CC0 1.0 | `eaa5c38` | `d41c5e9afb62d376e77edc1874299837f3143d5668cc38943a0fd844a2c552be` |
-| `tests/preset/cases/hawser-budget-exact-01.case.json` | CC0 1.0 | `eaa5c38` | `9c5893583d8fac192495ed2440493bd5486c0e6bd70b9d7d816d813f0e3ba948` |
+| `tests/preset/cases/gate-schema-09.case.json` | CC0 1.0 | `61d770d` | `d378e1bb03fac903e8a5d735060d9c4b0c57b2629c6d0d44f325a07283d8962c` |
+| `tests/preset/cases/gate-source-01.case.json` | CC0 1.0 | `61d770d` | `8864c4bfe6335dcf8801c40e581f9e3b40fb1242d4d56426a15bd380678137ce` |
+| `tests/preset/cases/gate-source-02.case.json` | CC0 1.0 | `61d770d` | `c3c1775c370e4c578d6f2084c1a9cf10532df4a1bc24e7cccb3eddc820c28e7c` |
+| `tests/preset/cases/hawser-budget-continue-01.case.json` | CC0 1.0 | `61d770d` | `312962c429df2feb8b955167a47e2362b17ffe42c33eb701df7439d1d2baf8c9` |
+| `tests/preset/cases/hawser-budget-depth-min-01.case.json` | CC0 1.0 | `61d770d` | `86fa0f0a61a34b998010ca8b467e8b099fc6b638a271226f4698b087bd56c656` |
+| `tests/preset/cases/hawser-budget-depth-top-01.case.json` | CC0 1.0 | `61d770d` | `564993f4e877731f305318b064629e8e7971a11a9c0050609279798c2fe3e305` |
+| `tests/preset/cases/hawser-budget-emptied-01.case.json` | CC0 1.0 | `61d770d` | `d41c5e9afb62d376e77edc1874299837f3143d5668cc38943a0fd844a2c552be` |
+| `tests/preset/cases/hawser-budget-exact-01.case.json` | CC0 1.0 | `61d770d` | `9c5893583d8fac192495ed2440493bd5486c0e6bd70b9d7d816d813f0e3ba948` |
 | `tests/preset/cases/hawser-budget-examples-01.case.json` | CC0 1.0 | `c7b9747` | `4e1714e47309557204110a29986fe54ea40f880f10ab81019d942f061c22c266` |
 | `tests/preset/cases/hawser-budget-examples-02.case.json` | CC0 1.0 | `c7b9747` | `55d63988359c2f08b423b02b1aed06961c3fede886fde0e141722a394ec36bea` |
-| `tests/preset/cases/hawser-budget-greeting-01.case.json` | CC0 1.0 | `eaa5c38` | `990998df00a745c4a8be67f4a678f9ef86c6206236a4fef1db4fd16dcf8ac32a` |
+| `tests/preset/cases/hawser-budget-greeting-01.case.json` | CC0 1.0 | `61d770d` | `990998df00a745c4a8be67f4a678f9ef86c6206236a4fef1db4fd16dcf8ac32a` |
 | `tests/preset/cases/hawser-budget-history-01.case.json` | CC0 1.0 | `c7b9747` | `512fcdeb1ebfc8036db00b7a6e48078afd2dfaa6a08ff854f2017ee3240fb6b4` |
 | `tests/preset/cases/hawser-budget-keep0-01.case.json` | CC0 1.0 | `c7b9747` | `841297447e76825f1b0f4f6928a5bc3978f8497d26955ddf94391ad5feb90ec5` |
 | `tests/preset/cases/hawser-budget-none-01.case.json` | CC0 1.0 | `c7b9747` | `65b2f9f65beb834a9c9a2e4fafed06649c2fb344d4b3fcaae0e095ee0cfcd4eb` |
 | `tests/preset/cases/hawser-budget-order-01.case.json` | CC0 1.0 | `c7b9747` | `c0014a06c9554b3a555d38ef08a906ac457a6eeb657adfebc06893278e17e0fd` |
-| `tests/preset/cases/hawser-budget-order-02.case.json` | CC0 1.0 | `f33fd64` | `3968eb7fb750c99650bf7b4b40831aa29f6989e2cbabd060427c204d12b4b333` |
-| `tests/preset/cases/hawser-budget-order-03.case.json` | CC0 1.0 | `f33fd64` | `2a0218b51be9c73c6c93965443dc21da7eda4f15b5a6cc2d0973feaf632fb130` |
+| `tests/preset/cases/hawser-budget-order-02.case.json` | CC0 1.0 | `c96a626` | `3968eb7fb750c99650bf7b4b40831aa29f6989e2cbabd060427c204d12b4b333` |
+| `tests/preset/cases/hawser-budget-order-03.case.json` | CC0 1.0 | `c96a626` | `2a0218b51be9c73c6c93965443dc21da7eda4f15b5a6cc2d0973feaf632fb130` |
 | `tests/preset/cases/hawser-budget-overflow-01.case.json` | CC0 1.0 | `c7b9747` | `dad9f8a2db5c44c9aa7f57cb4b69cfd3be55c94b1539ae8d6818aab94f46658b` |
-| `tests/preset/cases/hawser-budget-override-01.case.json` | CC0 1.0 | `f33fd64` | `af4fb056606bb38cca1163c2de0a10df45a56c1bf9ba8958b4ecb3b2e1fd7953` |
+| `tests/preset/cases/hawser-budget-override-01.case.json` | CC0 1.0 | `c96a626` | `af4fb056606bb38cca1163c2de0a10df45a56c1bf9ba8958b4ecb3b2e1fd7953` |
 | `tests/preset/cases/hawser-budget-relayout-01.case.json` | CC0 1.0 | `c7b9747` | `f38fb4c928282058ba2418e873f94c502c0d229f66ce7769e01cfa1750379997` |
-| `tests/preset/cases/hawser-budget-rounding-01.case.json` | CC0 1.0 | `eaa5c38` | `54bca03d735d265ab31832a470f59216eb9963e7ffcb41703066beabb7705eed` |
-| `tests/preset/cases/hawser-budget-wrapper-01.case.json` | CC0 1.0 | `eaa5c38` | `8405f4896010c4e19f798ddf3c75569587c97bf214035c813efc578f3bdbe887` |
+| `tests/preset/cases/hawser-budget-rounding-01.case.json` | CC0 1.0 | `61d770d` | `54bca03d735d265ab31832a470f59216eb9963e7ffcb41703066beabb7705eed` |
+| `tests/preset/cases/hawser-budget-wrapper-01.case.json` | CC0 1.0 | `61d770d` | `8405f4896010c4e19f798ddf3c75569587c97bf214035c813efc578f3bdbe887` |
 | `tests/preset/cases/hawser-capture-idle-01.case.json` | CC0 1.0 | `c7b9747` | `9c785615b6a845f659314de43aa01d0dd59cdeb7765805cba1ca143db4d3abcc` |
 | `tests/preset/cases/hawser-default-type-01.case.json` | CC0 1.0 | `c7b9747` | `f2f4c2b73533b4c38a131b9cf73fbfaa9bb9af369a8406d4c8d7295832322cc4` |
 | `tests/preset/cases/hawser-depth-empty-01.case.json` | CC0 1.0 | `c7b9747` | `57093d01be89c35bb27613c91544602921d0ed3ff971c1b1aad35361784123a3` |
@@ -281,11 +281,11 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/hawser-depth-empty-03.case.json` | CC0 1.0 | `c7b9747` | `34642f2576547e260abe67fa58bb9c78b32eb7a1f5bea37904df626c62499708` |
 | `tests/preset/cases/hawser-depth-space-01.case.json` | CC0 1.0 | `c7b9747` | `cd24df185df49fd27675cf3057c5b11b1c646020b4d844ac1e2cf780221653e9` |
 | `tests/preset/cases/hawser-schema-01.case.json` | CC0 1.0 | `c7b9747` | `0a73a764d96cb7a78c0ab61f596221fce8a7e7b7ea44b1cee1a85ec2e6f4f204` |
-| `tests/preset/cases/hawser-source-01.case.json` | CC0 1.0 | `eaa5c38` | `de1edffad780788daae823bcc268d86016ce5d7cd6899f433d08b9e73c71f4ee` |
+| `tests/preset/cases/hawser-source-01.case.json` | CC0 1.0 | `61d770d` | `de1edffad780788daae823bcc268d86016ce5d7cd6899f433d08b9e73c71f4ee` |
 | `tests/preset/cases/hawser-switch-key-01.case.json` | CC0 1.0 | `c7b9747` | `4f380c7916cc3475d25db2ccbfdb721a81d80b003bef266080510fb9c11f12e5` |
 | `tests/preset/cases/hawser-toggle-dup-01.case.json` | CC0 1.0 | `c7b9747` | `3e822ef5624ebe00fa42c283d0c3507688da65612442b1dbe4d5b83d78ab6dc2` |
 | `tests/preset/cases/hawser-unbound-empty-01.case.json` | CC0 1.0 | `c7b9747` | `90e9d8a788121d6992b435bbbdc174c6e94cc996a7886f757aa5f4238d5c2d13` |
-| `tests/preset/cases/hawser-variable-dup-01.case.json` | CC0 1.0 | `eaa5c38` | `ca5368fa2b4e391696113fdd4cc4e7f82ae93776cdaca69124f2fd402d8c33cf` |
+| `tests/preset/cases/hawser-variable-dup-01.case.json` | CC0 1.0 | `61d770d` | `ca5368fa2b4e391696113fdd4cc4e7f82ae93776cdaca69124f2fd402d8c33cf` |
 | `tests/preset/cases/jetty-anchor-01.case.json` | CC0 1.0 | `c7b9747` | `d04902c3752ec090da4a4b730f1efce915c197cada83e27ec6a624d170af2b14` |
 | `tests/preset/cases/jetty-anchor-02.case.json` | CC0 1.0 | `c7b9747` | `fd7fa471556f75ae43e85e68430148a89a3da83f2eae54eacaec0970d6199d94` |
 | `tests/preset/cases/jetty-anchor-03.case.json` | CC0 1.0 | `c7b9747` | `2de527a14199df71966271c03f3c9523f21fa615242dd7a835c7eb9b91fc1c11` |
@@ -363,8 +363,9 @@ None. Three notes on this set:
   (`4c20f81fe5b6b5560ce5492e3eac37c8b6aec4bb9df8160b3aef28f2f0ab7c94`) and `tests/FORMAT.md`
   (`ec28e3d376fd0711ca2fab907811bd4b2e5634aea952bfe5ed6d885c03a3cf1d`); the three schemas are the brief's bytes.
 - The new and changed test files (the Lore revision 5 and 6 cases and books, the Preset revision 7 and 8 cases, and
-  the two READMEs that count them) come from MORS branch `tests-rev7` (`283b72c`, `eaa5c38`, and `f33fd64` with the
-  review fixes, on top of `c7b9747`), which is not on `main` yet; once it merges (a squash gives other commits),
+  the two READMEs that count them) come from MORS branch `tests-rev7` (`5fad9b8`, `61d770d`, and `c96a626` with the
+  review fixes, rebased on `main` `82c9169`, which changes no file under `spec/`, `schemas/` or `tests/` since
+  `c7b9747`; pull request #11), which is not on `main` yet; once it merges (a squash gives other commits),
   re-vendor from `main`. No spec, schema or FORMAT file changes there, so the pins stay `c7b9747`'s.
 
 ## Re-vendoring
@@ -373,43 +374,43 @@ From the rp-core root, with a MORS checkout that has the commits. This set was m
 
 ```sh
 bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c7b9747653bdf362a324608f1c9066ce9f4d3df9 \
-  --at tests/README.md@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/lore/README.md@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/lore/books/filter-order-forge.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/filter-order-kiln.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/group-select-signal.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/group-weight-lamp-room.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/group-weight-terrace.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/recursion-exclude-light.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/reserved-pier.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/books/slot-order-pennants.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-filter-order-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-filter-order-04.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-group-select-06.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-group-weight-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-group-weight-04.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-recursion-exclude-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-slot-order-01.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-static-regex-03.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/lore/cases/lore-static-reserved-02.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-static-reserved-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-static-zero-weights-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/preset/cases/gate-schema-09.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/gate-source-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/gate-source-02.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-continue-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-depth-min-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-depth-top-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-emptied-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-exact-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-greeting-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-order-02.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/preset/cases/hawser-budget-order-03.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/preset/cases/hawser-budget-override-01.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
-  --at tests/preset/cases/hawser-budget-rounding-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-wrapper-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-source-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-variable-dup-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a
+  --at tests/README.md@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/lore/README.md@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/lore/books/filter-order-forge.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/filter-order-kiln.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/group-select-signal.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/group-weight-lamp-room.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/group-weight-terrace.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/recursion-exclude-light.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/reserved-pier.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/books/slot-order-pennants.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-filter-order-03.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-filter-order-04.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-group-select-06.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-group-weight-03.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-group-weight-04.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-recursion-exclude-03.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-slot-order-01.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-static-regex-03.case.json@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/lore/cases/lore-static-reserved-02.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-static-reserved-03.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/lore/cases/lore-static-zero-weights-03.case.json@5fad9b8ee4b5eadc2a4f297b14c7f526f4282643 \
+  --at tests/preset/cases/gate-schema-09.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/gate-source-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/gate-source-02.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-continue-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-depth-min-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-depth-top-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-emptied-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-exact-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-greeting-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-order-02.case.json@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/preset/cases/hawser-budget-order-03.case.json@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/preset/cases/hawser-budget-override-01.case.json@c96a6265d0b43281d5a834e75eebc531e58c85e2 \
+  --at tests/preset/cases/hawser-budget-rounding-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-budget-wrapper-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-source-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100 \
+  --at tests/preset/cases/hawser-variable-dup-01.case.json@61d770d92b75c747d841e05368ceea321cbdd100
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 cp test/fixtures/mors/schemas/lore/0.1/schema.json src/mors/lore/schema-0.1.json
 ```

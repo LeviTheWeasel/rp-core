@@ -4,7 +4,7 @@
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
 // vendored test/fixtures/mors/tests/lore (MORS main c7b9747 with the Lore revision 5/6 fixtures of MORS tests-rev7
-// 283b72c and the review fixes f33fd64, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 6 and
+// 5fad9b8 and the review fixes c96a626, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 6 and
 // Trace 0.2 revision 5; the Lore revision 4 fixtures of MORS tests-rev6 are on main since 1beadf3).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
@@ -63,7 +63,7 @@ const KNOWN: Known[] = [
   ...known('lore-group-select-04', ['/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll, so no roll is reported at `lgroup/ferry/crossings/0`; the winner happens to be the same'),
   ...known('lore-group-weight-02', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order (Annex A "Ties in insertion"; portable §5: order, rank, id), so walk comes before ash. The zero-total winner ash matches (§6.7; the engine\'s gather order and (binding rank, id) agree here, U4)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
-  // Lore revision 5/6 cases (MORS tests-rev7 283b72c): the winners, the NFC group address and name, the effective
+  // Lore revision 5/6 cases (MORS tests-rev7 5fad9b8): the winners, the NFC group address and name, the effective
   // `select` in code-point order and every decision match; only the group rolls and equal-order ties differ.
   ...known('lore-group-weight-03', ['/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll, so no roll is reported at the NFC address `lgroup/terrace/café/0` (the NFD spelling\'s `u: null` compares clean); bench wins whatever is drawn (awning weighs 0), as the case says, and `group.name` is the NFC name (L4-11)'),
   ...known('lore-group-weight-04', ['/expect/rolls/1'], 'not implemented: no §6.7 addressed roll is reported for `wicks` (`lgroup/lamps/wicks/0`); tallow wins whatever is drawn (rush-light weighs 0). The sole survivor of `beacons` draws nothing, so its `u: null` compares clean'),

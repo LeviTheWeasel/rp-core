@@ -98,8 +98,10 @@ repository; this file is their short form.
   R6 labels. New `preset-rev7.test.ts` (27 tests), `format-rev7.test.ts` (16). Commit `6914eed`.
 - **D-354. Lore rows.** L4-11 in the case adapter (R7-9); native producer documented; confirmation tests for L4-16,
   L4-8, L4-9, L4-10, R7-1, R7-2; labels (R6-11, R6-13, R5-13 text; revision 6 headers). Commit `07d66cf`.
-- **D-355. Fixtures and the reconcile.** MORS `tests-rev7`: `283b72c` (Lore: 11 cases, 8 books,
-  `tests/lore/README.md`, the Lore part of `tests/README.md`; 70 → 81 cases), `eaa5c38` (Preset: 16 cases, the 11
+- **D-355. Fixtures and the reconcile.** MORS `tests-rev7` (rebased before the pull request on `main` `82c9169`,
+  which changes no `spec/`, `schemas/` or `tests/` file since `c7b9747`; same files, same identity; pull request #11;
+  the checker at `82c9169`, 92 tests, gives the same findings on the new files; the hashes here are the rebased ones): `5fad9b8` (Lore: 11 cases, 8 books,
+  `tests/lore/README.md`, the Lore part of `tests/README.md`; 70 → 81 cases), `61d770d` (Preset: 16 cases, the 11
   `hawser-budget-*` and 12 with a `budget`, `hawser-source-01` included, the Preset part of `tests/README.md`; 89 →
   105 cases); in every domain the two blind derivations agreed on every value; no merged case edited; no FORMAT
   proposal; `tools/validate.py` and the checker test (81) pass; the checker agrees with every new load-time finding.
@@ -125,9 +127,9 @@ repository; this file is their short form.
   records name a lore entry of a binding other than `"input"` as `lore:<binding>:<id>`; `tools/trace03`: the
   prompt-target order is antisymmetric (`promptKindOrder`), the suite checks flat-and-`turn` collisions with case.ts
   `turnCollisions` and reports them as not run with a case error; stale comments, the CLI help, the trace03 README
-  and one test title fixed. MORS `f33fd64`: `reading` on the `budget.overflow` item of order-02, order-03 and
+  and one test title fixed. MORS `c96a626`: `reading` on the `budget.overflow` item of order-02, order-03 and
   override-01; README fixes (stale example, revision 5/6 note, rewrap; the Lore `budget_used` rule);
-  `lore-static-regex-03` description. Re-vendored (`VENDOR.md` names `f33fd64`; the dangling-link note covers Trace
+  `lore-static-regex-03` description. Re-vendored (`VENDOR.md` names `c96a626`; the dangling-link note covers Trace
   0.2). Notes: the counts (12 with a `budget`, three "other" bullets, nine Lore bullets, three Lore table rows), the
   L5-18 proposed sentence, R7-4's code location, "Open questions, Q11", two trimmed quotes; ARCHITECTURE pointers
   under D-336 and D-342. Not acted on: a stray scratch folder another agent left in the home cache (left to its owner) and the

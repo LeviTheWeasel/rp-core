@@ -71,8 +71,8 @@ item.
 
 **Commits.** rp-core branch `mors-rev7` (from `main` `84092f7`): `6ccf245` (vendor `c7b9747`; the removed range; the
 FORMAT runner rules), `6914eed` (the Preset rows), `07d66cf` (the Lore rows), `ce543f4` (vendor the new fixtures from
-MORS `tests-rev7`), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (from `c7b9747`):
-`283b72c` (Lore fixtures), `eaa5c38` (Preset fixtures), `f33fd64` (review fixes, H). Neither branch is pushed or
+MORS `tests-rev7`), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (rebased on `main` `82c9169`, which changes no spec, schema, FORMAT or test file since `c7b9747`; pull request #11):
+`5fad9b8` (Lore fixtures), `61d770d` (Preset fixtures), `c96a626` (review fixes, H). The rp-core branch is not
 merged yet.
 
 ## A. The brief's table
@@ -162,7 +162,7 @@ revision 7 or 8 (`load.ts`, `budget.ts`, `assemble.ts`, `transforms.ts`, `case.t
 ### C.1 The readings rp-core takes (R7-n)
 
 Each reading is labelled `R7-n` in the code and its tests. No new fixture rests on one except R7-8, which three budget
-cases need: they explain it in their descriptions and, since `f33fd64`, mark it with a `reading` on their
+cases need: they explain it in their descriptions and, since `c96a626`, mark it with a `reading` on their
 `budget.overflow` item (without the label); the rest are sidestepped by the inputs.
 
 | Reading | What rp-core does | Code | Tests | Item |
@@ -354,7 +354,7 @@ the critic's list, the three fixture adjudications and the reconcile, merged; th
   `trim_order` does not list is never removed").
 - *Proposed.* "… when no unit it may remove is left".
 - *rp-core now.* As proposed (R7-8). `hawser-budget-order-02`, `-order-03` and `-override-01` rest on it and say so in
-  their descriptions and in a `reading` on their `budget.overflow` item (`f33fd64`). For `-override-01` the text comes
+  their descriptions and in a `reading` on their `budget.overflow` item (`c96a626`). For `-override-01` the text comes
   close to deciding it ("each until it has no unit left" with "never below `keep_min_messages`"); it keeps the reading
   so that the three cases say the same.
 
@@ -452,11 +452,11 @@ diagnostics are outside it.
 
 ## F. The fixtures
 
-On MORS branch `tests-rev7` (from `c7b9747`), commit `eaa5c38`: 16 new cases under `tests/preset/cases/`, all with
+On MORS branch `tests-rev7` (rebased on `main` `82c9169`), commit `61d770d`: 16 new cases under `tests/preset/cases/`, all with
 inline presets and `engine.state_level`, and the Preset part of `tests/README.md` (89 → 105 cases, a list "added for
 the spec revision 7 and 8 text", the status sentence). No merged case and no Logic row was edited (646 rows); the
-hashes in `tests/README.md` are unchanged (`c7b9747`'s). No FORMAT proposal. Not pushed; no pull request yet.
-Commit `f33fd64` (review fixes, H) adds a `reading` to the `budget.overflow` item of `hawser-budget-order-02`,
+hashes in `tests/README.md` are unchanged (`c7b9747`'s). No FORMAT proposal. Pull request #11.
+Commit `c96a626` (review fixes, H) adds a `reading` to the `budget.overflow` item of `hawser-budget-order-02`,
 `-order-03` and `-override-01` and corrects the README; no expectation changed.
 
 **How.** Budget: the eleven designs of the §8.3 reader, stripped of their expectations; two blind derivations from the
@@ -494,7 +494,7 @@ an exempt key in a variable's `default` and a repeated block id give nothing). P
 later declaration whose default has the wrong type: `duplicate_variable`, no `logic.type`, the first default in the
 snapshot).
 
-**In rp-core (`ce543f4`).** Re-vendored with per-file `--at` (the 16 cases and `tests/README.md` from `eaa5c38`;
+**In rp-core (`ce543f4`).** Re-vendored with per-file `--at` (the 16 cases and `tests/README.md` from `61d770d`;
 the pins stay `c7b9747`'s). `conformance-cases.test.ts` runs all 105 cases (218 tests), `logic.test.ts` the 646 rows;
 `KNOWN` and `KNOWN_STALE` stay empty. `rp-core preset test test/fixtures/mors/tests/preset/cases`: 105 passed, 0
 failed, 0 skipped.
@@ -524,7 +524,7 @@ Four reviews of both branches (code, fixtures, these notes, the rulings) found n
   observations arrive in), and the suite checks a member listed both flat and under `turn` with the runner's own
   Annex A rule, reporting it as not run with a case error. Comments, the CLI help and the trace03 README were brought
   up to date. Tests in `format-rev7.test.ts`, `preset-rev4.test.ts`, `trace03-observers.test.ts`.
-- **MORS fixtures (`f33fd64`).** The three overflow cases mark their R7-8 reading with `reading`, as the README's
+- **MORS fixtures (`c96a626`).** The three overflow cases mark their R7-8 reading with `reading`, as the README's
   convention asks; the README drops a stale example and is rewrapped; the Lore README's `budget_used` rule names
   revisions 5 and 6; `lore-static-regex-03` gives no compile reason for `v`. Re-vendored into rp-core.
 - **These notes, the Lore notes, the decisions file and ARCHITECTURE.** Counts (12 new cases with a `budget`, three
