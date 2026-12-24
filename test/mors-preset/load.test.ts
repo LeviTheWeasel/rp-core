@@ -528,12 +528,15 @@ describe('§3 the strict root (Preset 0.1 revision 6, MORS 7262d41 and d5e48c4)'
     expect(run.diagnostics.map((x) => `${x.code}:${String(x.data?.check)}:${x.path}`)).toEqual(['preset.invalid:schema:/blokcs']);
   });
 
-  test('a top-level reserved name is a schema violation like any unknown member (U3: the text leaves reserved_name open)', () => {
+  test('a top-level reserved name fails the schema and is still a reserved name (§12 rev 7, P6-25; was U3)', () => {
     const d = base();
     d.api_key = 'x';
     const r = loadPresetValue(d);
     expect(r.status).toBe('invalid_shape');
-    expect(r.diagnostics.map((x) => [x.code, x.path, x.data?.check])).toEqual([['preset.invalid', '/api_key', 'schema']]);
+    expect(r.diagnostics.map((x) => [x.code, x.path, x.data?.check])).toEqual([
+      ['preset.invalid', '/api_key', 'schema'],
+      ['preset.invalid', '/api_key', 'reserved_name'],
+    ]);
   });
 
   test('`$schema` is a member the schema defines: the preset loads and runs, and its value is not template text', async () => {

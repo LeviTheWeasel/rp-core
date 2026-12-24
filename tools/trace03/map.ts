@@ -520,9 +520,8 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     return ka[0] - kb[0] || compareCodePoints(ka[1], kb[1]) || ka[2] - kb[2] || ka[3] - kb[3];
   };
   const ap = transformPart(promptObs, promptTarget, promptCmp, ['prompt']);
-  if (gen.type === 'continue' && targetId !== null) {
-    prov.notes.push("continue with a target: rp-core renders the partial text as stored, without prompt transforms (engine reading R6-9, Preset rev 6); §2.5 and Preset rev 8 §8.2 transform it, so no record names it here (engine remainder)");
-  }
+  // A continue's partial text is a prompt-transform target of the engine since rp-core rev7 (Preset rev 8 §8.2, P6-20):
+  // its records name the target message (kept above through the `continue` origin) and sort after the history.
   if (inputBinding) prov.mapped.push('lore refs: binding "input" for a case lore entry without one (§2.9)');
 
   // Removals (§2.5): the engine writes the history messages as one range item at the place of the first, and examples

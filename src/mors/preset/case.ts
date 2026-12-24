@@ -568,7 +568,9 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
   // REQUIRED in a case file (validateCase); S2 for a document given directly without one.
   const level = doc.engine?.state_level ?? 'S2';
   // The prompt effect (§10, D-276): per-message states at S2 when the state is replayed (from the case's `state`,
-  // IN1), else the snapshot. Their replay diagnostics repeat the snapshot's and are dropped.
+  // IN1), else the snapshot. Their replay diagnostics repeat the snapshot's and are dropped. A continue's partial text
+  // (§8.2 rev 8) reads the state for the history through its target, the target's commit and manual commits included,
+  // as a history message does (reading R7-7; §10.3).
   let applyPromptTransforms = hooks.applyPromptTransforms;
   let promptRecords: TransformRecord[] = [];
   if (applyPromptTransforms === undefined) {
@@ -577,10 +579,11 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
     if (replay && level === 'S2') {
       const states = new Map<number, Promise<Snapshot>>();
       popts.stateFor = (t) => {
-        if (t.index >= baseline.length) return undefined;
+        const through = t.kind === 'continue' && continued !== undefined ? baseline.length : baseline.length - 1;
+        if (t.kind === 'lore' || t.index > through) return undefined;
         let s = states.get(t.index);
         if (s === undefined) {
-          s = Promise.resolve(replay(loaded, baseline.slice(0, t.index + 1), doc)).then((r) => replayResult(r).snapshot);
+          s = Promise.resolve(replay(loaded, caseHistory.slice(0, t.index + 1), doc)).then((r) => replayResult(r).snapshot);
           states.set(t.index, s);
         }
         return s;

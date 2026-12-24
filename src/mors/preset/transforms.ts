@@ -320,11 +320,9 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         }
         values.push(v);
       }
-      // Reading R6-1: a find tag that hits a limit skips the transform for this message (§7.8 "A transform whose
-      // `find` or `replace` tags exceed a limit is skipped for that message"), so its replace tags are not evaluated
-      // either. §10.2 rev 6 "Every other transform evaluates its `replace` tags before the pipeline runs, whether or not
-      // its pattern then matches" read literally covers this transform too; rp-core takes "skipped" to mean nothing
-      // further of it is evaluated (reported to the editors).
+      // §10.2 rev 7 (the old reading R6-1 is now the text): replace tags are evaluated "unless its `find` has already
+      // skipped it for that message (its tags exceeded a limit, 7.8, or the pattern does not compile after
+      // interpolation, 10.3)", so a find tag that hits a limit skips the transform and its replace tags.
       if (!ok) {
         if (reads) note(seen!, i, reads, 'limit');
         continue;
@@ -345,8 +343,8 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         // Compiling only checks syntax; matching happens in the child under the budget.
         new RegExp(pattern, flags);
       } catch (e) {
-        // Reading R6-1, as above: a find that does not compile after interpolation skips the transform for this message
-        // (§10.3, `transform.error`) before its replace tags are evaluated.
+        // §10.2 rev 7 (was R6-1), as above: a find that does not compile after interpolation skips the transform for
+        // this message (§10.3, `transform.error`) before its replace tags are evaluated.
         const rec = record(i);
         (rec.failed ??= []).push(ref);
         local.push(
@@ -512,9 +510,10 @@ export async function textEffect(text: string, c: TextHookContext): Promise<{ te
 
 export type PromptTransformOptions = {
   /**
-   * The state for the history that ends at a history target, its commit included (§10.3 S2). Return undefined (or
-   * omit the function) to use the assembly's snapshot: exact for the latest message, the S1 reading for older ones.
-   * Lore entries always read the assembly's snapshot (rp-core reading).
+   * The state for the history that ends at a history target, its commit included (§10.3 S2); also asked for a
+   * continue's partial text (kind `continue`: the history through the target, its commit and manual commits included;
+   * reading R7-7). Return undefined (or omit the function) to use the assembly's snapshot: exact for the latest
+   * message, the S1 reading for older ones. Lore entries always read the assembly's snapshot (§10.3).
    */
   stateFor?: (target: PromptTransformTarget, ctx: PromptTransformContext) => Partial<Snapshot> | undefined | Promise<Partial<Snapshot> | undefined>;
   timeoutMs?: number;
@@ -543,9 +542,11 @@ export function createPromptTransforms(opts: PromptTransformOptions = {}): (targ
     for (const t of targets) {
       const x: TransformTarget = { input: t.input, text: t.text, distance: t.distance };
       if (t.id !== undefined) x.id = t.id;
-      // Records name a target by its own list: `#<history index>`, `lore:<lore index>` when it has no id.
+      // Records name a target by its own list: `#<history index>`, `lore:<lore index>` when it has no id (a continue's
+      // partial text is `#<its index in the branch>`, just after the history).
       if (t.id === undefined) x.ref = t.kind === 'lore' ? `lore:${t.index}` : `#${t.index}`;
-      if (t.kind === 'history' && opts.stateFor) {
+      // Reading R7-7: the partial text of a continue reads the state a history message reads (§10.3).
+      if ((t.kind === 'history' || t.kind === 'continue') && opts.stateFor) {
         const s = await opts.stateFor(t, ctx);
         if (s !== undefined) x.state = s;
       }

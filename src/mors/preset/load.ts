@@ -11,8 +11,10 @@
 //
 // Static checks the schema can't express are reported as `preset.invalid` with `data.check` naming the check
 // (D-271): duplicate_id, duplicate_variable, duplicate_group, unknown_group, group_cycle, duplicate_choice,
-// choice_range, number_range, option_default, placement_switch, history_blocks, capture_var, reserved_name (the
-// names of §14, N-7.8-3/W2-39; a file that is not JSON or not a `mors.preset` is `schema`, §14 rev 4). Lints use
+// choice_range, number_range, option_default, placement_switch, history_blocks, duplicate_source (Preset rev 7/8,
+// P6-13), capture_var, reserved_name (the names of §14, N-7.8-3/W2-39; a file that is not JSON or not a
+// `mors.preset` is `schema`, §14 rev 4). A file the schema refuses is still checked for reserved names and for
+// nothing else (§12 rev 7, P6-25); one that is not JSON or not a `mors.preset` is not (reading R7-5). Lints use
 // their §14 codes: `logic.type` (a variable default that doesn't match its declared type, §9.2; a capture `var` with
 // key segments into a variable not declared as a map), `block.override_ignored` (§5.3 rev 4, D-6: `override` on a
 // history block), `block.depth_without_history` (§5.4 / §14 rev 4, D-10: at load, without a valid history block),
@@ -37,7 +39,8 @@
 //   `/transforms/i/find`; `pattern` only at `/captures/i/pattern`.
 //
 // An engine may still run a preset with errors (§7.8). Items the loader can't run are listed in
-// `LoadedPreset.invalid`: the later of two items sharing an id; extra history blocks; options without any valid
+// `LoadedPreset.invalid`: the later of two items sharing an id; the later of two blocks with the same source (§5 rev 7,
+// an extra history block included); options without any valid
 // value; captures writing undeclared chat variables; placement switches whose option is not a single choice (the
 // block runs, on the switch's `default`, else sequence). Other static errors leave the item running: a refused
 // option default falls back to the implicit default, a dangling group reference has no effect (groups carry no
@@ -61,7 +64,7 @@ export type LoadedPreset = {
   optionById: ReadonlyMap<string, OptionDecl>;
   /** Declared variables per scope; the first declaration of a name wins. */
   variables: Readonly<Record<VariableScope, ReadonlyMap<string, Variable>>>;
-  /** Index into `preset.blocks` of the history block (the first one, if a broken file has several). */
+  /** Index into `preset.blocks` of the history block (the first one, if a broken file has several; valid or not). */
   historyBlock: number | undefined;
   /**
    * Items that must not run. Blocks, captures and transforms by index into their arrays (ids may be duplicated in
@@ -98,7 +101,7 @@ export type PresetLoad =
   | { status: 'not_json'; message: string; diagnostics: MorsDiagnostic[] }
   /** JSON, but not a `mors.preset` document (not an object, or `format` is not "mors.preset"). */
   | { status: 'not_preset'; message: string; diagnostics: MorsDiagnostic[] }
-  /** A `mors.preset` document that fails the schema; static checks did not run. */
+  /** A `mors.preset` document that fails the schema; of the static checks only `reserved_name` ran (§12 rev 7). */
   | { status: 'invalid_shape'; diagnostics: MorsDiagnostic[] }
   /** Schema-valid; `loaded.hasErrors` tells whether static checks or hooks found errors. */
   | { status: 'loaded'; loaded: LoadedPreset; diagnostics: MorsDiagnostic[] };
@@ -141,8 +144,16 @@ export function loadPresetValue(doc: unknown, hooks: LoadHooks = {}): PresetLoad
   }
   const schemaErrors = presetSchema().validate(doc);
   // §7.8 (rev 4, P3-28): "A file that is not JSON or fails the schema is refused as a whole: nothing in it runs."
+  // §12 (rev 7, P6-25): "A file that fails the schema is still checked for reserved names and for nothing else: a
+  // reserved name that the schema also rejects fails both checks (as in MORS Lore §3.2), and no other static check runs
+  // on a refused file." The schema items come first, then the reserved names in document order; the two exempt places
+  // are matched by pointer as on a valid file. Reading R7-5: a JSON document that is not a `mors.preset` (no object, or
+  // no `"format": "mors.preset"`, above) stays schema-only: it is not a MORS preset at all (a SillyTavern chat preset
+  // carries `reverse_proxy` and `proxy_password`), and the editors' checker does not class it as one. Asked in the notes.
   if (schemaErrors.length > 0) {
-    return { status: 'invalid_shape', diagnostics: schemaErrors.map((e) => schemaDiag(doc as Record<string, unknown>, e)) };
+    const diags = new Diagnostics();
+    reservedNames(doc, diags);
+    return { status: 'invalid_shape', diagnostics: [...schemaErrors.map((e) => schemaDiag(doc as Record<string, unknown>, e)), ...diags.list] };
   }
   const preset = doc as Preset;
   const diags = new Diagnostics();
@@ -212,6 +223,19 @@ function placements(b: Block): Placement[] {
   if (p === undefined) return [{ position: 'sequence' }];
   if (!isSwitch(p)) return [p];
   return [...Object.values(p.cases), p.default ?? { position: 'sequence' }];
+}
+
+/**
+ * The source a block places, as §5 compares it (Preset rev 7/8): `from`, plus `anchor` and `outlet` for `lore` and
+ * `name` for `channel`; `separator` and `names` don't count. Undefined for a block without a source. Parts are joined
+ * by U+0000, which no `from` or anchor holds; an outlet or channel name is JSON-quoted, so no two keys collide.
+ */
+export function sourceKey(b: Block): string | undefined {
+  const s = b.source;
+  if (s === undefined) return undefined;
+  if (s.from === 'lore') return `lore\u0000${s.anchor}\u0000${s.outlet === undefined ? '' : JSON.stringify(s.outlet)}`;
+  if (s.from === 'channel') return `channel\u0000${JSON.stringify(s.name)}`;
+  return s.from;
 }
 
 // ---------------------------------------------------------------------------------------------------- static checks
@@ -367,15 +391,32 @@ function staticChecks(preset: Preset, diags: Diagnostics): LoadedPreset {
     }
   });
 
-  // §5: at most one history block (the schema already forbids `content` on it).
+  // §5 (Preset rev 7/8, P6-13): "Each source is placed by at most one block. A block's source is its `source.from`,
+  // together with `anchor` and `outlet` for `lore` and `name` for `channel` (`separator` and `names` don't count). …
+  // A block whose source is the same as an earlier block's is invalid and skipped (7.8), whether or not either of them
+  // runs: `preset.invalid` with the check `history_blocks` for an extra history block, and `duplicate_source` for any
+  // other source." One pass over every block in document order, at the later block's `source` (§14), id = its id.
+  // Reading R7-3: the earliest block with a source owns it even when that block is itself invalid for another reason
+  // (a repeated id, a template error found later by the hooks): "the same as an earlier block's" names no validity,
+  // and the editors' checker keys every block. Then no block places that source (for `lore`, §6.3 "An anchor counts as
+  // placed when a valid block names it": the entries fall back, or a named outlet's are dropped). Asked in the notes.
+  // Reading R7-4: the skipped block's toggle stays an option; §3 drops the toggle only of "a block skipped as the later
+  // of two sharing an id" (options.ts optionDecls). Asked in the notes.
+  // A channel name is compared by code points as written, not normalised (the text is silent; notes).
   let historyBlock: number | undefined;
+  const sourceOwner = new Map<string, number>();
   preset.blocks.forEach((b, i) => {
-    if (b.source?.from !== 'history') return;
-    if (historyBlock === undefined) {
-      historyBlock = i;
+    const key = sourceKey(b);
+    if (key === undefined) return;
+    const first = sourceOwner.get(key);
+    if (first === undefined) {
+      sourceOwner.set(key, i);
+      if (b.source!.from === 'history') historyBlock = i;
       return;
     }
-    err('history_blocks', `Block "${b.id}" is a second history block; a preset has at most one (the first is "${preset.blocks[historyBlock]!.id}").`, `/blocks/${i}/source`, b.id);
+    const firstId = preset.blocks[first]!.id;
+    if (b.source!.from === 'history') err('history_blocks', `Block "${b.id}" is a second history block; a preset has at most one (the first is "${firstId}").`, `/blocks/${i}/source`, b.id);
+    else err('duplicate_source', `Block "${b.id}" places the same source as block "${firstId}"; each source is placed by at most one block.`, `/blocks/${i}/source`, b.id, { first: `/blocks/${first}` });
     invalid.blocks.add(i);
   });
 
@@ -567,7 +608,7 @@ export const RESERVED_MEMBER_NAMES: ReadonlySet<string> = new Set([
 const CASES_AT = /^\/blocks\/\d+\/placement\/cases$/;
 const DEFAULT_AT = /^\/variables\/\d+\/default$/;
 
-function reservedNames(preset: Preset, diags: Diagnostics): void {
+function reservedNames(preset: unknown, diags: Diagnostics): void {
   const walk = (v: unknown, path: string, id: string | undefined): void => {
     if (Array.isArray(v)) {
       v.forEach((x, i) => walk(x, `${path}/${i}`, id));

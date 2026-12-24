@@ -14,7 +14,9 @@
 // - P5-9 (§14): `logic.type` at `/variables/<i>/default` (load) and `/captures/<i>/ops/<j>` (commit).
 // - §4.4 toggle ids and §5.4 `placement_switch` keys: confirmed.
 // - R6-1 (§10.2 / §7.8): a transform skipped by a find-tag limit evaluates no replace tag.
-// - R6-2..R6-10 (§8.3): the budget readings, one describe each (see src/mors/preset/budget.ts).
+// - R6-2..R6-10 (§8.3): the budget readings, one describe each (see src/mors/preset/budget.ts). Since Preset rev 7
+// (MORS c7b9747) R6-2..R6-6, R6-8 and R6-10 are the text, R6-7 is moot and R6-9 is superseded (P6-20); the describes
+// say so, and the rev 7 rows are in preset-rev7.test.ts.
 
 import { describe, expect, test } from 'bun:test';
 import { assemble, type AssemblyInput, type AssemblyResult, type HistoryMessage } from '../../src/mors/preset/assemble.ts';
@@ -279,7 +281,7 @@ describe('§4.4 toggle ids and §5.4 placement_switch keys (confirmed at rev 6)'
 
 // ---------------------------------------------------------------------------------------------------- R6-1
 
-describe('R6-1: a transform skipped by a find-tag limit evaluates none of its replace tags (§7.8 over §10.2)', () => {
+describe('R6-1 (text since §10.2 rev 7): a transform skipped by a find-tag limit evaluates none of its replace tags (§7.8 over §10.2)', () => {
   test('one logic.limit, at the find; the replace tag (also over 1 MiB) is never evaluated', async () => {
     const l = load([H], {
       variables: [{ name: 'word', scope: 'chat', type: 'list', default: [] }],
@@ -294,7 +296,7 @@ describe('R6-1: a transform skipped by a find-tag limit evaluates none of its re
 
 // ---------------------------------------------------------------------------------------------------- §8.3
 
-describe('R6-2: the counter is ⌈code points ÷ 4⌉ per message content, summed; roles cost nothing', () => {
+describe('R6-2 (text since §8.3 rev 7): the counter is ⌈code points ÷ 4⌉ per message content, summed; roles cost nothing', () => {
   test('code points, not UTF-16 units; no normalisation; rounded up', () => {
     expect(countCodepointsQuarter('')).toBe(0);
     expect(countCodepointsQuarter('abcd')).toBe(1);
@@ -311,7 +313,7 @@ describe('R6-2: the counter is ⌈code points ÷ 4⌉ per message content, summe
   });
 });
 
-describe('R6-3: the limit is the host limit_tokens only', () => {
+describe('R6-3 (text since §8.3 rev 7, P6-9): the limit is the host limit_tokens only', () => {
   const l = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { reply_tokens: 1, context_tokens: 1 } });
   const card = { name: 'Mara', examples: EXAMPLES };
 
@@ -332,7 +334,7 @@ describe('R6-3: the limit is the host limit_tokens only', () => {
   });
 });
 
-describe('R6-4: "exceeds" is strictly greater, and trimming stops as soon as the list fits', () => {
+describe('R6-4 (text since §8.3 rev 7): "exceeds" is strictly greater, and trimming stops as soon as the list fits', () => {
   const l = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { history: { keep_min_messages: 0 } } });
   const card = { name: 'Mara', examples: EXAMPLES };
 
@@ -345,7 +347,7 @@ describe('R6-4: "exceeds" is strictly greater, and trimming stops as soon as the
   });
 });
 
-describe('R6-5: a kind left out of trim_order is never trimmed', () => {
+describe('R6-5 (text since §8.3 rev 7; the overflow is reading R7-8): a kind left out of trim_order is never trimmed', () => {
   const card = { name: 'Mara', examples: EXAMPLES };
 
   test('["history"] never removes examples; [] removes nothing and overflows', async () => {
@@ -362,7 +364,7 @@ describe('R6-5: a kind left out of trim_order is never trimmed', () => {
   });
 });
 
-describe('R6-6: keep_min_messages counts the running history block\'s chat messages only', () => {
+describe('R6-6 (text since §8.3 rev 7): keep_min_messages counts the running history block\'s chat messages only', () => {
   test('depth insertions standing in the history do not count', async () => {
     const l = load([H, { id: 'd', content: 'D', placement: { position: 'depth', depth: 1 } }], { budget: { history: { keep_min_messages: 2 } } });
     const r = await run(l, { history: HIST4, budget: limit(1) });
@@ -467,7 +469,7 @@ describe('§8.3 example units (Preset rev 7/8, P6-13; R6-7 moot): a dialogue of 
   });
 });
 
-describe('R6-8: laid out again from scratch after each removal; ties at the top of the history left', () => {
+describe('R6-8 (text since §8.3 / §5.4 rev 7): laid out again from scratch after each removal; ties at the top of the history left', () => {
   test('clamped and unclamped insertions at the top: deepest first, then order, then kind', async () => {
     const l = load([H, { id: 'far', content: 'F', placement: { position: 'depth', depth: 3 } }], { budget: { history: { keep_min_messages: 1 } } });
     const input: Partial<AssemblyInput> = {
@@ -485,26 +487,26 @@ describe('R6-8: laid out again from scratch after each removal; ties at the top 
   });
 });
 
-describe('R6-9: the continue partial is counted, never removed, as its stored text', () => {
+describe('R6-9 superseded by §8.2 rev 7/8 (P6-20): the continue partial is counted and never removed, at its rendered cost', () => {
   const l = load([{ id: 'history', source: { from: 'history', names: 'always' } }], { budget: { history: { keep_min_messages: 0 } } });
   const hist = [msg('u0', 'user', 'a'), msg('a1', 'assistant', 'b'), msg('u2', 'user', 'c'), msg('a3', 'assistant', 'abcdefgh')];
 
-  test('counted: one more history message goes than without it; stored text, no name prefix', async () => {
-    // Laid-out history: "Ilya: a" (2), "Mara: b" (2), "Ilya: c" (2); the partial "abcdefgh" costs 2.
+  test('counted as the history renders it: "Mara: abcdefgh" costs 4, so the whole history goes (the rows are in preset-rev7.test.ts)', async () => {
+    // Laid-out history: "Ilya: a" (2), "Mara: b" (2), "Ilya: c" (2); the partial "Mara: abcdefgh" (14 code points) 4.
     const r = await run(l, { history: hist, gen: { type: 'continue' }, budget: limit(5) });
-    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'u0', to: 'a1', count: 2 }]);
-    expect(lines(r)).toEqual(['user:Ilya: c', 'assistant:abcdefgh']);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'u0', to: 'u2', count: 3 }]);
+    expect(lines(r)).toEqual(['assistant:Mara: abcdefgh']);
     expect(ext(r).tokens).toBe(4);
   });
 
   test('never removed: still last after everything else is gone, with budget.overflow', async () => {
     const r = await run(l, { history: hist, gen: { type: 'continue' }, budget: limit(1) });
-    expect(lines(r)).toEqual(['assistant:abcdefgh']);
+    expect(lines(r)).toEqual(['assistant:Mara: abcdefgh']);
     expect(r.diagnostics.map((d) => d.code)).toEqual(['budget.overflow']);
   });
 });
 
-describe('R6-10: budget.overflow is a warning with no id and no path; the trimmed list is emitted', () => {
+describe('R6-10 (text since §8.3 / §14 rev 7): budget.overflow is a warning with no id and no path; the trimmed list is emitted', () => {
   test('shape and list', async () => {
     const l = load([{ id: 'sys', content: 'abcdefgh' }, { id: 'ex', source: { from: 'examples' } }, H]);
     const r = await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(3) });

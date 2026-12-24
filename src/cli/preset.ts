@@ -129,7 +129,7 @@ export function cmdPresetCheck(args: PresetCheckArgs): number {
   if (!json) {
     for (const d of r.diagnostics) io.out.write(`${diagnosticLine(d)}\n`);
     const { error, warning, info } = r.counts;
-    if (r.status === 'invalid_shape') io.err.write('rp-core: schema errors are listed first; the other checks run once they are fixed\n');
+    if (r.status === 'invalid_shape') io.err.write('rp-core: schema errors are listed first, then reserved names; the other checks run once the schema errors are fixed\n');
     const profiles = r.loaded ? `; profiles ${r.loaded.profiles.map((p) => PROFILE_NAMES[p]).join(', ')}` : '';
     io.err.write(`${terminalSafe(file)}: ${plural(error, 'error', 'errors')}, ${plural(warning, 'warning', 'warnings')}, ${info} info${profiles}\n`);
   }

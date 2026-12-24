@@ -49,17 +49,19 @@
 //    `loaded.invalid.switches`, uses its default, else `sequence` (§7.8; N-7.8-5).
 // 7. Budget (§8.3, budget.ts), when the caller gives a limit. A block that lost all its messages is `trimmed`, the
 //    history block included when the budget removed every history message it had (N-8.3-2).
-// For `continue`, the partial text of the message being extended is appended after layout as a trailing assistant
-// message (rp-core reading). A trailing assistant message is a prefill; the list is never changed for models
-// without prefill (the adapter's `assembly.prefill_unsupported`, reported by the case runner).
+// For `continue`, the partial text of the message being extended is appended after layout and budget as a trailing
+// assistant message, rendered as the history would render it (prompt transforms at distance 0, then the `names`
+// prefix) and counted at that cost (§8.2 rev 8, P6-20; readings R7-6, R7-7 at step 7). A trailing assistant message is
+// a prefill; the list is never changed for models without prefill (the adapter's `assembly.prefill_unsupported`,
+// reported by the case runner).
 //
 // Name substitution (§6.4) is applied exactly to card fields, the persona description, examples, lore entry text and
 // card override fields: `{{char}}` / `{{user}}` (no inner whitespace, ASCII case-insensitive) and `<BOT>`, `<CHAR>`,
 // `<USER>` (case-sensitive). Never to the author's note, memory, channel text, option text, separators or history.
 // Prompt transforms (§10.1) run through a hook (`applyPromptTransforms`, transforms.ts unless the caller passes one) on
-// history messages and lore entry text before they are laid out; the history `names` prefix comes after them. The
-// rp-core extension declares `transforms.prompt` for their per-transform records (§15, N-15-2); the case runner fills
-// it, the assembler never does.
+// history messages, a continue's partial text and lore entry text before they are laid out; the history `names` prefix
+// comes after them (on the partial too). The rp-core extension declares `transforms.prompt` for their per-transform
+// records (§15, N-15-2); the case runner fills it, the assembler never does.
 //
 // The result is the canonical message list plus everything the run decided, under `extensions["rp-core"]`
 // (D-278): effective options, seed, clock, blocks in document order, reads, writes, draws, picks, removals.
@@ -177,15 +179,21 @@ export type Snapshot = { chat: Record<string, JsonValue>; picks: Record<string, 
 
 // ---------------------------------------------------------------------------------------------------- hooks
 
-/** One text a prompt transform may change: a history message (by distance from the end) or a lore entry. */
+/**
+ * One text a prompt transform may change: a history message (by distance from the end), a lore entry, or the partial
+ * text of a continue's target (§8.2 rev 8: "For prompt transforms the partial text has distance 0").
+ */
 export type PromptTransformTarget = {
-  kind: 'history' | 'lore';
+  kind: 'history' | 'lore' | 'continue';
   /** The transform input it matches (§10.1); null for system / narrator history messages (rp-core reading). */
   input: TransformInput | null;
   text: string;
-  /** History: 0 = the latest message of this assembly's history. Lore: null. */
+  /** History: 0 = the latest message of this assembly's history. Continue: 0. Lore: null. */
   distance: number | null;
-  /** Index into `ctx.history` (history) or into the lore entry list in anchor order (lore). */
+  /**
+   * Index into `ctx.history` (history), into the lore entry list in anchor order (lore), or, for the continue target,
+   * `ctx.history.length` (its place in the branch: the history ends just before it, §8.2).
+   */
   index: number;
   id?: string;
 };
@@ -699,8 +707,15 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   }
   if (loreSlots) obs!.loreTargets!(loreTexts.map((l, k) => ({ index: l.index, entry: l.entry, slot: loreSlots[k]! })));
 
-  // Prompt transforms on history and lore (one batch).
+  // Prompt transforms on history, a continue's partial text and lore (one batch).
   // Default: transforms.ts with the assembly's snapshot for every message (createPromptTransforms takes per-message states).
+  // §8.2 (Preset rev 7/8, P6-20; R6-9 superseded): a continue's partial text is "its stored text, as the history would
+  // render it", and "For prompt transforms the partial text has distance 0 (10.1); the history messages keep the
+  // distances they have in the history" (so the newest history message is at 0 too: the history excludes the target).
+  // Its input is by its role, as a history message's. Reading R7-7: its transforms read the state a history message's
+  // read (§10.3: "the state for the history that ends at the message", its own commit and then its manual commits, at
+  // S2; a caller's `stateFor` gives it, as for the history), not the continue snapshot of §8.2, which leaves out the
+  // capture part; with the default hook, the assembly's snapshot, as every history message.
   const transform = input.hooks?.applyPromptTransforms ?? applyPromptTransforms;
   const targets: PromptTransformTarget[] = [];
   history.forEach((m, i) => {
@@ -714,6 +729,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (m.id !== undefined) t.id = m.id;
     targets.push(t);
   });
+  const continuing = input.gen.type === 'continue' && target !== undefined ? target.message : undefined;
+  if (continuing) {
+    const r = continuing.role;
+    const t: PromptTransformTarget = { kind: 'continue', input: r === 'user' ? 'user' : r === 'assistant' ? 'assistant' : null, text: continuing.content, distance: 0, index: history.length };
+    if (continuing.id !== undefined) t.id = continuing.id;
+    targets.push(t);
+  }
   loreTexts.forEach((l) => {
     const t: PromptTransformTarget = { kind: 'lore', input: 'lore', text: l.text, distance: null, index: l.index };
     if (l.entry.id !== undefined) t.id = l.entry.id;
@@ -731,7 +753,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   });
   if (transformed.length !== targets.length) throw new AssemblyInputError('applyPromptTransforms returned a different number of texts.');
   const historyTexts = transformed.slice(0, history.length);
-  const loreOut = transformed.slice(history.length);
+  const partialText = continuing ? transformed[history.length]! : undefined;
+  const loreOut = transformed.slice(history.length + (continuing ? 1 : 0));
   let li = 0;
   const slotText = new Map<string, string[]>();
   const slotKey = (anchor: string, outlet?: string): string => (anchor === 'named' ? `named:${outlet}` : anchor);
@@ -841,12 +864,14 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // History messages (after prompt transforms).
   const historyBlock = loaded.historyBlock !== undefined && validBlocks[loaded.historyBlock] ? loaded.historyBlock : undefined;
   const historyNames = historyBlock !== undefined ? (preset.blocks[historyBlock]!.source as { names?: Names }).names : undefined;
+  /** §6.2: the `names` prefix, "added after prompt transforms", on user and assistant messages only. */
+  const withPrefix = (m: HistoryMessage, text: string): string => {
+    if (m.role === 'system' || !namePrefix(historyNames, groupChat)) return text;
+    const who = m.name ?? (m.role === 'user' ? userName : charName);
+    return `${who}: ${text}`;
+  };
   const historyMsgs: Laid[] = history.map((m, i) => {
-    let content = historyTexts[i]!;
-    if (m.role !== 'system' && namePrefix(historyNames, groupChat)) {
-      const who = m.name ?? (m.role === 'user' ? userName : charName);
-      content = `${who}: ${content}`;
-    }
+    const content = withPrefix(m, historyTexts[i]!);
     const origin: MessageOrigin = { from: 'history', index: i };
     if (historyBlock !== undefined) origin.block = preset.blocks[historyBlock]!.id;
     if (m.id !== undefined) origin.message = m.id;
@@ -1164,8 +1189,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     const hist = historyRuns ? historyMsgs.slice(trim.historyDropped) : [];
     const n = hist.length;
     const slot = (x: Insertion): number => Math.max(0, n - x.depth);
-    // §5.4; reading R6-8 for a history the budget shortened: clamped and unclamped insertions that meet at the top sort
-    // by slot, then depth (deepest first), `order`, kind (block, card depth prompt, lore), document order.
+    // §5.4 rev 7 ("all of them are placed deepest first (by their own depth), then by the order above"; was reading
+    // R6-8), also for a history the budget shortened: insertions that meet at the top sort by slot, then depth (deepest
+    // first), `order`, kind (block, card depth prompt, lore), document order.
     inserts.sort((a, b) => slot(a) - slot(b) || b.depth - a.depth || a.order - b.order || a.rank - b.rank || a.seq - b.seq);
     const region: Laid[] = [];
     let k = 0;
@@ -1202,18 +1228,27 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     });
   }
 
-  // 7. Budget (§8.3; readings R6-2..R6-10, budget.ts). R6-3: the limit is the host's `limit_tokens` alone; without one
-  // nothing is trimmed. R6-6: only the running history block's chat messages (the target already left out, §8.2)
-  // count toward `keep_min_messages`. R6-9: a continue's partial text is appended to every layout, counted and never
-  // removed, as its stored text (no prompt transform, no name prefix).
+  // 7. Budget (§8.3, budget.ts; R6-2..R6-6, R6-8 and R6-10 are text since Preset rev 7). The limit is the host's
+  // `limit_tokens` alone; without one nothing is removed (P6-9). Only the chat messages the history block lays out (the
+  // target already left out, §8.2) count toward `keep_min_messages`.
+  // §8.2 (Preset rev 7/8, P6-20; R6-9 superseded): the canonical list ends with the target's partial text "(its stored
+  // text, as the history would render it; that text is also what it costs) as an assistant message, after layout and
+  // budget"; it is counted and never removed. Rendered as a history message: the prompt transforms above (distance 0),
+  // then the `names` prefix of 6.2 by the message's own speaker, else the character (persona for a user message).
+  // Reading R7-6, which `names`: the valid history block's, whether or not that block runs for this generation, else
+  // the default `"group"`. §8.2 says "would render": the target is never in the history, so the sentence is a
+  // counterfactual and does not depend on the block running now; and §6 gives `names` its default "group" wherever no
+  // value is written, with §6.2's speaker rule needing no block. Nothing says that a missing or idle history block means
+  // `"none"`. (`historyNames` is undefined without a valid history block, which namePrefix reads as "group"; outside a
+  // group chat that gives no prefix either way.) An invalid history block lays out nothing and places nothing, so its
+  // `names` does not count. An emptied partial is still emitted ("", or "<name>: " under a prefix). Asked in the notes.
   let laid: Laid[];
   let removed: AssemblyRemoval[] = [];
   let tokens: number | undefined;
   const limit = input.budget?.limit_tokens;
-  const partial: Laid | undefined =
-    input.gen.type === 'continue' && target !== undefined
-      ? { role: 'assistant', content: target.message.content, origin: target.message.id !== undefined ? { from: 'continue', message: target.message.id } : { from: 'continue' } }
-      : undefined;
+  const partial: Laid | undefined = continuing
+    ? { role: 'assistant', content: withPrefix(continuing, partialText!), origin: continuing.id !== undefined ? { from: 'continue', message: continuing.id } : { from: 'continue' } }
+    : undefined;
   if (limit !== undefined && limit !== null) {
     const policy = budgetPolicy(preset.budget, limit, input.budget?.count);
     const res = trimToBudget({
@@ -1225,7 +1260,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     laid = res.messages;
     tokens = res.tokens;
     removed = removalItems(res.removed, history);
-    // R6-10: a warning with no id and no path; `data {tokens, limit}` is informative; the list emitted is the trimmed one.
+    // §8.3/§14 rev 7 (was R6-10): a warning with no id and no path; the list emitted is the trimmed one; `data {tokens,
+    // limit}` is informative. Reading R7-8: `overflow` once no unit of a kind in `trim_order` is left (budget.ts).
     if (res.overflow) {
       diags.add({
         code: 'budget.overflow',

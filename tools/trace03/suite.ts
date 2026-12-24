@@ -391,8 +391,8 @@ type CaseReport = {
  * - `probe-keypath-write`: a declared map `m` with default `{j: 1}` and a block that writes `chat.m.k`; §2.5 stages
  *   the variable's whole value, and §7 `staged_mismatch` folds over `snapshot.chat`.
  * - `probe-two-examples`: a second examples block and a limit that trims dialogues. Preset rev 7 §5 makes the later
- *   block invalid (`preset.invalid`, `data.check: "duplicate_source"`) and skipped; rp-core (rev 6) runs both, so
- *   this is now a `duplicate_source` probe of the engine gap, not of the trace.
+ *   block invalid (`preset.invalid`, `data.check: "duplicate_source"`) and skipped; rp-core does so since rev7, so
+ *   the probe now shows the later block `invalid` and dialogues of the first block only.
  * - `probe-continue-no-target`: a continue whose history ends with a user message (no target, Preset §8.2), for
  *   §7 `continue_mismatch` and `turn_inputs`.
  * - `probe-quiet`: a quiet generation with a reply, for §7 `commit_status` and §3.2 ("A replay holds no

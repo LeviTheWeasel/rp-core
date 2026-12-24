@@ -367,12 +367,12 @@ flag mistake (--turn with --all or --last, a view flag with --json, --timeline o
     usage: 'rp-core preset check <file> [--json]\n       rp-core preset run <case.json> [--json]\n       rp-core preset test <case.json|dir>... [--json]',
     summary: 'validate a MORS preset file (draft standard), or run its test cases',
     help: `check loads a MORS Preset 0.1 file ("format": "mors.preset") and validates it: the schema, the rules
-the schema can't express (one id namespace, option defaults, placement switches, one history block,
+the schema can't express (one id namespace, option defaults, placement switches, one block per source,
 declared chat variables, no member named like connection data), every template, condition and
 transform tag (MORS Logic load errors) and the regex rules (captures must be portable). Nothing in the
 file is evaluated; "<% %>" stays literal text and is reported as foreign_template. Nothing is written.
-While the file fails the schema, only the schema errors are listed: the other checks run once they are
-fixed.
+While the file fails the schema, only the schema errors and the reserved member names are listed: the
+other checks run once the schema errors are fixed.
 One line per diagnostic: level code id path line:col message ("-" where a diagnostic has no id, path
 or position; path is a JSON pointer into the file, line:col a position inside that string). The counts
 and the profiles the preset uses (Core, Logic, State, Transforms) go to stderr.
