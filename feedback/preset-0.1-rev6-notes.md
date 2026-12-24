@@ -43,9 +43,11 @@ no FORMAT proposal. I: 3 corrections.
 
 **Commits.** rp-core branch `mors-rev6` (from `main` `e1fa9e5`): `1ca321a` (vendor `08fc454`; the strict root and
 `$schema`), `ee2b263` (the Preset rows and the §8.3 readings), `1c5ab26` (the Lore rows, with one label in
-`assemble.ts`), `5dd02e6` (re-vendor the new fixtures; the capture `no_match` fix) and the commit that adds these
-notes and the docs. MORS branch `tests-rev6` (from `08fc454`): `51dc54e` (Lore fixtures), `8755bc3` (Preset fixtures,
-the first budget cases among them). Neither branch is pushed; the pull request the brief asks for is not opened yet.
+`assemble.ts`), `5dd02e6` (re-vendor the new fixtures; the capture `no_match` fix), `d19e946` (these notes and the docs),
+`10a0ddf` (review fixes; re-vendor `08b60d2`) and `2e02695` (notes and docs for the review fixes). MORS branch
+`tests-rev6` (from `08fc454`): `51dc54e` (Lore fixtures), `8755bc3` (Preset fixtures, the first budget cases among
+them), `08b60d2` (review fixes, `jetty-anchor-03`). `tests-rev6` is pushed as MORS-RP/mors#9; rp-core `mors-rev6` is
+not merged or pushed yet.
 
 ## A. The brief's table
 
@@ -597,7 +599,7 @@ outside it. Points for the editors:
 
 ## H. The fixtures
 
-On MORS branch `tests-rev6` (from `08fc454`), not pushed. `8755bc3`: 20 new cases under `tests/preset/cases/`, all
+On MORS branch `tests-rev6` (from `08fc454`), pull request MORS-RP/mors#9. `8755bc3`: 20 new cases under `tests/preset/cases/`, all
 with inline presets, and the Preset part of `tests/README.md` (68 → 88 cases, a revision 6 list, the status
 paragraph). No existing case and no Logic row was edited (646 rows). No FORMAT proposal: no case needed one.
 

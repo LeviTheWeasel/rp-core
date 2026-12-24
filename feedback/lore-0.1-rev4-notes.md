@@ -49,9 +49,11 @@ books, no existing case edited, no FORMAT proposal. F: 3 corrections.
 
 **Commits.** rp-core branch `mors-rev6` (from `main` `e1fa9e5`): `1ca321a` (vendor `08fc454`; strict Preset root and
 `$schema`; the native producer's `requested` and empty-unsent fixes), `ee2b263` (the Preset rows), `1c5ab26` (the
-Lore rows), `5dd02e6` (re-vendor the new fixtures; the capture `no_match` fix found there) and the commit that adds
-these notes and the docs. MORS branch `tests-rev6` (from `08fc454`): `51dc54e` (Lore fixtures), `8755bc3` (Preset
-fixtures). Neither branch is pushed; the pull request the brief asks for is not opened yet.
+Lore rows), `5dd02e6` (re-vendor the new fixtures; the capture `no_match` fix found there), `d19e946` (these notes and the
+docs), `10a0ddf` (review fixes: native empty unplaced entries, the anchored-lore-buffer and budget-walk unsupported
+rules; re-vendor `08b60d2`) and `2e02695` (notes and docs for the review fixes). MORS branch `tests-rev6` (from
+`08fc454`): `51dc54e` (Lore fixtures), `8755bc3` (Preset fixtures), `08b60d2` (review fixes). `tests-rev6` is pushed
+as MORS-RP/mors#9; rp-core `mors-rev6` is not merged or pushed yet.
 
 ## A. The brief's table (Lore and Trace rows)
 
@@ -449,7 +451,7 @@ The checker agrees with every new book's expected diagnostics except `group-sele
 
 ## E. The fixtures
 
-On MORS branch `tests-rev6` (from `08fc454`), not pushed. `51dc54e`: `tests/lore/**` (14 new books, 16 new cases,
+On MORS branch `tests-rev6` (from `08fc454`), pull request MORS-RP/mors#9. `51dc54e`: `tests/lore/**` (14 new books, 16 new cases,
 `tests/lore/README.md`) and the Lore part of `tests/README.md` (54 → 70 cases, the revision 4 list). No existing case
 was edited. No FORMAT proposal: no case needed one.
 
