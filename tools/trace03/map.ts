@@ -681,7 +681,7 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   if (opts.redactKey !== undefined) {
     redact(doc, loaded, opts.redactKey);
     prov.readings.push(
-      { ref: 'N-40', at: 'reads', reading: 'a bare gen, model or time read stays plain, like gen.type, gen.group, model.* and time.* (§3.7)' },
+      { ref: 'N-40', at: 'reads', reading: 'a bare model or time read stays plain, like model.* and time.* (§3.7); a bare gen read holds gen.speaker, a text, so it is redacted as a value (a map, whole)' },
       { ref: 'N-41', at: 'diagnostics data', reading: 'only the normative data members of the code stay plain (Preset §14 via rp-core, and §2.8 for this spec\'s codes); every other data string is a redaction object' },
     );
   }
@@ -876,8 +876,9 @@ function redactDiagnostics(list: Json | undefined, key: Key): void {
 /** A read under §3.7: plain input-root reads, kept choice values, `[?]` with `keys` for computed string keys. */
 function redactRead(r: Obj, key: Key, keepChoice: (id: string) => (s: string) => boolean): void {
   const path = typeof r.path === 'string' ? r.path : '';
-  // §3.7: gen.type, gen.group, model.* and time.* stay plain; bare gen, model and time too (reading N-40).
-  const plain = /^(gen|gen\.type|gen\.group)$|^(model|time)([.[]|$)/.test(path);
+  // §3.7: gen.type, gen.group, model.* and time.* stay plain; bare model and time too (reading N-40). A bare gen read
+  // holds gen.speaker, a text, so it is a value like any other (a map: redacted whole).
+  const plain = /^(gen\.type|gen\.group)$|^(model|time)([.[]|$)/.test(path);
   const opt = /^opt\.([^.[\]]+)/.exec(path)?.[1];
   if (!plain) r.value = redactValue(r.value as Json, key, opt !== undefined ? keepChoice(opt) : () => false);
   if (typeof r.path === 'string') {

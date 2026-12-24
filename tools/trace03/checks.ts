@@ -159,8 +159,11 @@ const DOT_KINDS: Record<string, [string, string[]]> = {
 };
 
 const ROOTS = ['opt', 'turn', 'chat', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model', 'history', 'time', 'group', 'source'];
-/** §3.7: reads of `gen.type`, `gen.group`, `model.*` and `time.*` stay plain; bare `gen`, `model` and `time` too (reading N-40). */
-const PLAIN_READ = /^(gen|gen\.type|gen\.group)$|^(model|time)([.[]|$)/;
+/**
+ * §3.7: reads of `gen.type`, `gen.group`, `model.*` and `time.*` stay plain; bare `model` and `time` too (reading N-40).
+ * A bare `gen` read holds `gen.speaker`, a text, so it is checked as a value.
+ */
+const PLAIN_READ = /^(gen\.type|gen\.group)$|^(model|time)([.[]|$)/;
 const TARGETLESS = new Set(['normal', 'impersonate', 'quiet']);
 const U64_MAX = 18446744073709551615n;
 
@@ -678,7 +681,7 @@ function redactionChecks(doc: Obj, preset: Obj | undefined, add: (check: string,
       return;
     }
     if (kind === 'plain-read') {
-      if (!summarise) add('redaction', at, 'a read of gen.type, gen.group, model.* or time.* is redacted; §3.7 says it stays plain', 'N-40: bare gen, model and time read as their members');
+      if (!summarise) add('redaction', at, 'a read of gen.type, gen.group, model.* or time.* is redacted; §3.7 says it stays plain', 'N-40: bare model and time read as their members; a bare gen read holds gen.speaker, a text');
       return;
     }
     if (!includesText || narratorOmitted || (kind === 'summarisable' && summarise)) return;

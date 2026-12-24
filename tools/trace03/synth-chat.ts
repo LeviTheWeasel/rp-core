@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Experiment against the MORS Trace 0.3 draft of 2026-12-24 (PR #10, f9995f5); not a producer; will change or go when
-// the text settles (lead's note D-323).
+// Experiment against the MORS Trace 0.3 revised draft (PR #10, aba2f60); not a producer; will change or go when the
+// text settles (lead's note D-323).
 //
 // A seeded synthetic long chat for the Lantern example preset, written as `mors.preset.case` documents (one per
 // sampled turn), for the size measurement in size.ts. All text is generated from a small neutral word list; nothing
@@ -25,6 +25,11 @@
 // Turn t (1-based) is the t-th answer: its history is the greeting, t − 1 exchanges and the t-th user message (2t
 // messages); its reply is the raw text of the t-th assistant message. Histories are prefixes of one chat, so the
 // sampled cases are consistent with each other.
+//
+// Template accumulator (`accumulator: true`, with `withLedger` on the preset): an original addition to the Lantern
+// preset, a chat list variable `ledger` that an early block rewrites on every turn with a template `set` of the whole
+// list (`push(chat.ledger, 'Evening N: the room was <mood>.')`). Each reply's commit then carries that `set` with the
+// whole list, as the template stage would leave it, so the replay gives the ledger of t − 1 evenings at turn t.
 
 import type { CaseDocument, CaseHistoryMessage } from '../../src/mors/preset/case.ts';
 
@@ -101,7 +106,30 @@ export type SynthOptions = {
   seed?: number;
   /** One `[RUMOUR: …]` tag every `rumourEvery` replies (1 = every reply). Default 5. */
   rumourEvery?: number;
+  /** Each reply's commit also rewrites the `ledger` list with a template `set` (see `withLedger`). Default false. */
+  accumulator?: boolean;
 };
+
+/** The ledger line the `ledger` block of `withLedger` writes at turn k, when the mood before the turn is `mood`. */
+export const ledgerLine = (k: number, mood: string): string => `Evening ${k}: the room was ${mood}.`;
+
+/**
+ * The Lantern preset with a template accumulator: a chat list variable `ledger` and an early block, right after
+ * `setup`, that rewrites it on every accepted reply with one more line. Original material for the size measurement.
+ */
+export function withLedger(preset: unknown): unknown {
+  const p = JSON.parse(JSON.stringify(preset)) as { variables: unknown[]; blocks: Array<{ id: string }> };
+  p.variables.push({ name: 'ledger', scope: 'chat', type: 'list', default: [], description: 'One line per evening, rewritten by the template on every turn (synthetic).' });
+  const at = p.blocks.findIndex((b) => b.id === 'setup') + 1;
+  p.blocks.splice(at, 0, {
+    id: 'ledger',
+    title: 'Ledger (synthetic accumulator, outputs nothing)',
+    evaluate: 'early',
+    content:
+      "{{#if gen.type == 'normal' or gen.type == 'regenerate' or gen.type == 'swipe'}}{{#set chat.ledger = push(chat.ledger, 'Evening ' ~ text(chat.visits) ~ ': the room was ' ~ chat.mood ~ '.')}}{{/if}}",
+  } as { id: string });
+  return p;
+}
 
 export type SynthEntry = { id: string; content: string };
 
@@ -135,6 +163,8 @@ export function synthChat(opts: SynthOptions = {}): SynthChat {
   const seen = new Set<string>();
   const seenMain = new Set<string>();
   let rumours = 0;
+  const ledger: string[] = [];
+  let moodBefore = 'quiet';
   for (let k = 1; k <= turns; k++) {
     messages.push({ id: `m${2 * k - 1}`, role: 'user', content: prose(r, lengthOf(r, 260, 0.8, 20)) });
     let body = prose(r, lengthOf(r, 5700, 0.65, 200));
@@ -163,7 +193,13 @@ export function synthChat(opts: SynthOptions = {}): SynthChat {
     const stored = [dots ? body.replace(/\.{4,12}/g, '...') : body, ...(sign ? [sign] : [])].join('\n');
     const captures: unknown[] = [{ op: 'set', var: 'chat.mood', value: mood }];
     if (rumour) captures.push({ op: 'remove', var: 'chat.rumours', value: rumour }, { op: 'push', var: 'chat.rumours', value: rumour });
-    const commit: Record<string, unknown> = { template: [{ op: 'set', var: 'chat.visits', value: k }], captures };
+    const template: unknown[] = [{ op: 'set', var: 'chat.visits', value: k }];
+    if (opts.accumulator) {
+      ledger.push(ledgerLine(k, moodBefore));
+      template.push({ op: 'set', var: 'chat.ledger', value: [...ledger] });
+    }
+    moodBefore = mood;
+    const commit: Record<string, unknown> = { template, captures };
     if (k === 1) commit.picks = { barkeep_name_for_user: 'friend' };
     messages.push({ id: `m${2 * k}`, role: 'assistant', content: stored, commit });
     raw.push(rawText);
@@ -197,8 +233,8 @@ export type CaseFor = {
   turn: number;
   /** The Lantern preset document (inline). */
   preset: unknown;
-  /** budget.limit_tokens. */
-  window: number;
+  /** budget.limit_tokens; `null` for no limit (`context_limit: null`; `model.context` absent, so `null` in the trace). */
+  window: number | null;
 };
 
 /** The `mors.preset.case` for turn t: the Lantern preset inline, the history of 2t messages, the t-th reply. */
@@ -209,7 +245,7 @@ export function caseFor({ chat, turn, preset, window }: CaseFor): CaseDocument {
   return {
     format: 'mors.preset.case',
     version: '0.1',
-    id: `synth-lantern-t${turn}`,
+    id: `synth-lantern-t${turn}${window === null ? '-nolimit' : ''}`,
     description: 'Generated: seeded synthetic chat for the Trace 0.3 size measurement (tools/trace03/synth-chat.ts).',
     preset: { inline: preset },
     engine: { state_level: 'S2', allow_overrides: true },
@@ -242,7 +278,7 @@ export function caseFor({ chat, turn, preset, window }: CaseFor): CaseDocument {
     author_note: '',
     memory: '',
     history: chat.messages.slice(0, 2 * turn),
-    model: { id: 'synthetic-model', context: window, prefill: true, system_role: true, reasoning: false },
+    model: { id: 'synthetic-model', ...(window !== null ? { context: window } : {}), prefill: true, system_role: true, reasoning: false },
     gen: { type: 'normal', group: false, speaker: 'Barkeep', target: null } as CaseDocument['gen'],
     seed: String(1000 + turn),
     clock: { instant: '2026-12-22T19:30:00Z', zone: 'UTC' },

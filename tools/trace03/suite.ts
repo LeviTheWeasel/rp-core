@@ -1,24 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Experiment against the MORS Trace 0.3 draft of 2026-12-24 (PR #10, f9995f5); not a producer; will change or go when
-// the text settles (lead's note D-323). Runs every vendored `mors.preset.case` through the mapper (map.ts) and, for
-// each case, in memory:
+// Experiment against the MORS Trace 0.3 revised draft (PR #10, aba2f60); not a producer; will change or go when the
+// text settles (lead's note D-323). Runs every `mors.preset.case` of a cases directory (the draft's own, with
+// `--cases`: the r2 tree pins the cases by commit) through the mapper (map.ts) and, for each case, in memory:
+// - `compareCase` (src/mors/preset/case.ts), the engine's case verdict. The draft's history removal is one range
+//   `{kind: "history", from, to, count}` (§2.5, FORMAT); the rev 6 engine lists one item per message, so the suite
+//   folds the engine's list in memory before it compares (tools only, no engine change), and also reports the
+//   unfolded verdict; a case that still lists one history item per message (the 08fc454 tree) is compared unfolded.
+//   A case with `expect.turn` (FORMAT) is reported as not run, never as passed: neither `compareCase` nor this suite
+//   compares a trace part there; a member listed both flat and under `turn` is a case error (FORMAT);
 // - the draft schema verdict (ajv 2020, strict false, as checks.ts);
-// - the cheap §7 checks (checks.ts, with the case's preset for the "with the preset" checks), plus `state_drift`
-//   (§3.6), which needs the chat: the suite has it (the case history that `run.inputs.chat` fingerprints);
+// - the §7 checks (checks.ts), "with the preset" (the case's preset) and "with the input files": the case history is
+//   the chat that `run.inputs.chat` fingerprints, and the suite gives `state_drift` the state §3.6 defines for the
+//   turn (one rule: the path's commits and manual commits; for a continue with a target, the path before the target,
+//   then the target's template part and picks, then its manual commits, not its capture part). The state comes from
+//   rp-core's replay (Preset §9.6), so on rp-core's own trace the check is a self-check;
 // - the Annex A round trip: the case's `expect` compared against the trace's members by §6.5 (Annex A's mapping, the
-//   case format's conventions), which must reproduce `compareCase`'s verdict (src/mors/preset/case.ts) on the
-//   engine's own result; and a sensitivity check (each listed member of the trace altered once must give a
-//   difference), so that an empty comparison is not a comparison that looks at nothing.
-// A case whose preset is refused has no assembly. The draft gives no shape for that run; the suite writes two
-// readings (see `refusedDocs`) and reports their schema verdicts and the round trip of their diagnostics.
+//   case format's conventions; `null` in an item compares by JSON equality where the member's type allows `null`,
+//   reading N-1), which must reproduce the folded `compareCase` verdict; and a sensitivity check (each listed member
+//   of the trace altered once must give a difference), so that an empty comparison is not one that looks at nothing.
+// A case whose preset is refused: §3.2 "A refused preset" (the trace claims neither `assembly` nor `commit`, load
+// diagnostics in `run.diagnostics`, no `run.preset`, `run.inputs.preset` the file's digest). The suite writes that
+// trace (`refusedDoc`) and reports its schema verdict, its §7 findings and the round trip of its diagnostics.
 //
-//   bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>] [--redact <key>]
+//   bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>]
+//                              [--redact <key> | --key-hex <hex>] [--summarise-above <n>]
 //
-// --redact also maps every case in the shareable form of §3.7 (HMAC under <key>) and reports its schema verdict and §7
-// findings (the round trip needs plain values, so it runs on the full-text form only). Four synthetic probes (inline
-// variants of a vendored fixture, see `probes`) exercise rules the vendored cases do not reach.
+// --redact (the key's UTF-8 bytes) or --key-hex also maps every case in the shareable form of §3.7 (HMAC digests,
+// `includes_keys: false`), with `run.summarise_above` when --summarise-above is given, and reports its schema verdict,
+// §7 findings, skips and warnings (the round trip needs plain values, so it runs on the full-text form only). Four
+// synthetic probes (inline variants of a fixture, see `probes`) exercise rules the cases do not reach.
 //
 // Nothing is written but the optional JSON report (small: verdicts, ids, findings).
 
@@ -28,18 +40,22 @@ import { join, resolve } from 'node:path';
 import { canonicalJson } from '../../src/explain/canonical.ts';
 import { compareCase, validateCase, type CaseDocument, type CaseExpect, type CaseRun } from '../../src/mors/preset/case.ts';
 import { normativeDataDiffs } from '../../src/mors/preset/diagnostics.ts';
-import { replayCaseHistory } from '../../src/mors/preset/state.ts';
-import { checks, type Finding } from './checks.ts';
-import { mapRun, runObserved, runObservedDoc, type Json, type Obj } from './map.ts';
+import { continueSnapshot, initialSnapshot, replayCaseHistory } from '../../src/mors/preset/state.ts';
+import type { LoadedPreset } from '../../src/mors/preset/load.ts';
+import { parseSeed } from '../../src/mors/preset/logic/index.ts';
+import { checks, type CheckResult, type Finding } from './checks.ts';
+import { mapRun, runObserved, runObservedDoc, TARGET, type Json, type Key, type Obj } from './map.ts';
 
 // ---------------------------------------------------------------------------------------------------- arguments
 
+const USAGE = 'usage: bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>] [--redact <key> | --key-hex <hex>] [--summarise-above <n>]';
 const args = process.argv.slice(2);
 let schemaPath: string | undefined;
 let casesDir = resolve(import.meta.dir, '../../test/fixtures/mors/tests/preset/cases');
 let jsonOut: string | undefined;
 let only: string | undefined;
-let redactKey: string | undefined;
+let redactKey: Key | undefined;
+let summariseAbove: number | undefined;
 for (let i = 0; i < args.length; i++) {
   const a = args[i]!;
   if (a === '--schema') schemaPath = args[++i];
@@ -47,9 +63,23 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--json') jsonOut = args[++i];
   else if (a === '--only') only = args[++i];
   else if (a === '--redact') redactKey = args[++i];
+  else if (a === '--key-hex') {
+    const hex = args[++i] ?? '';
+    if (!/^([0-9a-fA-F]{2})+$/.test(hex)) {
+      console.error('--key-hex: an even number of hex digits');
+      process.exit(2);
+    }
+    redactKey = Uint8Array.from(hex.match(/../g)!.map((b) => parseInt(b, 16)));
+  } else if (a === '--summarise-above') {
+    summariseAbove = Number(args[++i]);
+    if (!Number.isInteger(summariseAbove) || summariseAbove < 0) {
+      console.error('--summarise-above: a whole number of bytes');
+      process.exit(2);
+    }
+  }
 }
 if (schemaPath === undefined) {
-  console.error('usage: bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>] [--redact <key>]');
+  console.error(USAGE);
   process.exit(2);
 }
 
@@ -84,12 +114,14 @@ type Diff = { path: string; expected?: unknown; actual?: unknown };
 /**
  * One listed field of an expected item against the trace item (§6.5): "a `null` inside an expected item means the
  * member must be absent, except a block's `reason`, which is always present in a trace (§2.5), so a `null` reason
- * means 'no reason'". `pos` compares the members the expected item lists (FORMAT).
+ * means 'no reason'". Reading N-1: where the member's type allows `null`, a `null` in the trace is equal too (JSON
+ * equality); read literally, the rule would fail a correct trace that writes the member as `null`. `pos` compares
+ * the members the expected item lists (FORMAT).
  */
 function fieldDiffers(k: string, expected: unknown, actual: Record<string, unknown> | undefined, isBlock = false): boolean {
   const has = actual !== undefined && Object.hasOwn(actual, k);
   if (isBlock && k === 'reason') return !(has && same(expected, actual![k]));
-  if (expected === null) return has;
+  if (expected === null) return has && actual![k] !== null;
   if (k === 'pos' && isObj(expected)) return !isObj(actual?.[k]) || Object.keys(expected).some((m) => m !== READING && !same(expected[m], (actual![k] as Record<string, unknown>)[m]));
   return !has || !same(expected, actual![k]);
 }
@@ -220,36 +252,48 @@ function mutate(doc: Obj, k: string, expect: CaseExpect): boolean {
   return true;
 }
 
-/** §3.6 History-correct state: the snapshot against the §9.6 state of the turn's path, from the chat. */
-function stateDrift(caseDoc: CaseDocument, run: CaseRun, doc: Obj): Array<{ reading: string; equal: boolean; why?: string }> {
-  const loaded = run.loaded!;
+/**
+ * §3.6 History-correct state, from the chat that `run.inputs.chat` fingerprints (the case history), as checks.ts
+ * `CheckInputs.state` takes it. One rule: for a turn that is not a continue with a target, `run.start_state` (the
+ * case's `state`, else the defaults) then, for each message of the path before the turn, its commit and its manual
+ * commits (Preset §9.6); for a continue with a target, that state for the path before the target, then the target's
+ * template part and picks, then the target's manual commits, not its capture part (Preset §8.2, §9.4). Both from
+ * rp-core's replay (state.ts `replayCaseHistory`, `continueSnapshot`): on rp-core's own trace a self-check.
+ */
+function caseState(caseDoc: CaseDocument, loaded: LoadedPreset): (turn: Obj) => Json | undefined {
   const history = caseDoc.history ?? [];
-  const turn = (doc.turns as Obj[])[0]!;
-  const snapshot = (turn.assembly as Obj).snapshot;
-  const index = turn.index as number;
-  const readings: Array<{ name: string; upto: number }> = turn.generation === 'continue'
-    ? [
-        { name: 'path through the target (its commit, then its manual commits)', upto: index + 1 },
-        { name: 'path before the target', upto: index },
-      ]
-    : [{ name: 'the whole path', upto: index }];
-  return readings.map((r) => {
-    try {
-      const s = replayCaseHistory(loaded, history.slice(0, r.upto), caseDoc).snapshot;
-      return { reading: r.name, equal: same(s, snapshot) };
-    } catch (e) {
-      return { reading: r.name, equal: false, why: (e as Error).message };
-    }
-  });
+  return (turn) => {
+    if (typeof turn.index !== 'number') return undefined;
+    const index = turn.index;
+    const base = replayCaseHistory(loaded, history.slice(0, index), caseDoc).snapshot ?? initialSnapshot(loaded);
+    const targeted = turn.generation === 'continue' && turn.target !== null && turn.target !== undefined;
+    const s = targeted ? continueSnapshot(loaded, base, history[index]!, `/history/${index}`).snapshot : base;
+    return clone(s) as unknown as Json;
+  };
 }
 
+/** The state of `caseState` against the trace's snapshot, for the report (the check's own verdict is in the findings). */
+function stateDrift(state: (turn: Obj) => Json | undefined, doc: Obj): { rule: string; equal: boolean; why?: string } {
+  const turn = (doc.turns as Obj[])[0]!;
+  const rule = turn.generation === 'continue' && turn.target !== null ? 'continue with a target: path before it, then its template part and picks, then its manual commits' : 'the path: commits, then manual commits';
+  try {
+    const want = state(turn);
+    return { rule, equal: same(want, (turn.assembly as Obj).snapshot) };
+  } catch (e) {
+    return { rule, equal: false, why: (e as Error).message };
+  }
+}
+
+const sha256 = (v: unknown): string => `sha256:${new Bun.CryptoHasher('sha256').update(canonicalJson(v ?? null)).digest('hex')}`;
+
 /**
- * A refused preset: the draft does not say what a trace of it is. Two readings: (a) nothing ran, so no kind is
- * claimed and the load diagnostics are `run.diagnostics`; (b) `assembly` is claimed and the turn is `unavailable`
- * (§3.2), with the load diagnostics on the run and an empty turn `diagnostics` (the schema asks for the member; no
- * code says why).
+ * A refused preset (§3.2): "nothing runs. The trace claims neither `assembly` nor `commit` (nor their kinds with a
+ * dot); its load diagnostics are in `run.diagnostics`; `run.preset` is absent; and `run.inputs.preset` holds the
+ * file's digest (over its bytes when it is not JSON)." Every refused case's preset is inline JSON, so the digest is
+ * over its RFC 8785 form. The other inputs as map.ts writes them (absent member: `null`, reading N-31). The turn is
+ * listed with the case's inputs that are not assembly inputs; `run.mode` is "replayed" (Annex A).
  */
-function refusedDocs(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown): Record<string, Obj> {
+function refusedDoc(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown): Obj {
   const history = caseDoc.history ?? [];
   const diagnostics = run.diagnostics.map((d) => {
     const o: Obj = { code: d.code, severity: d.level ?? 'warning' };
@@ -260,13 +304,39 @@ function refusedDocs(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown):
     if (d.data !== undefined) o.data = clone(d.data) as Obj;
     return o;
   });
-  const base = (records: string[], turnExtra: Obj): Obj => {
-    const runObj: Obj = { mode: 'preview', seed: '0', books: [], cost: { method: 'tokenizer', tokenizer: 'codepoints/4' }, includes_text: true, diagnostics };
-    const id = isObj(presetValue) && typeof presetValue.id === 'string' && presetValue.id !== '' ? presetValue.id : undefined;
-    if (id !== undefined && presetValue !== undefined) runObj.preset = { id, digest: `sha256:${new Bun.CryptoHasher('sha256').update(canonicalJson(presetValue)).digest('hex')}` };
-    return { format: 'mors.trace', version: '0.3', producer: { name: 'rp-core', version: '0', policy: 'portable', records }, run: runObj, turns: [{ index: history.length, chat_length: history.length, generation: caseDoc.gen?.type ?? 'normal', seq: 1, ...turnExtra }] };
+  const inputs: Obj = { preset: sha256(presetValue) };
+  for (const [name, member] of [['card', 'card'], ['persona', 'persona'], ['chat', 'history'], ['lore', 'lore'], ['global', 'global'], ['author_note', 'author_note'], ['memory', 'memory'], ['channels', 'channels'], ['group', 'group']] as const) {
+    inputs[name] = sha256((caseDoc as Record<string, unknown>)[member]);
+  }
+  const seed = (parseSeed(caseDoc.seed) ?? 0n).toString();
+  const runObj: Obj = { mode: 'replayed', seed, books: [], cost: { method: 'tokenizer', tokenizer: caseDoc.budget?.tokenizer ?? 'codepoints/4' }, includes_text: true, includes_titles: true, inputs, diagnostics };
+  return {
+    format: 'mors.trace',
+    version: '0.3',
+    producer: { name: 'rp-core', version: '0', implements: { preset: { profiles: ['core', 'logic', 'state', 'transforms'], state: 'S2', library_only: true, transforms: 'portable' } }, records: [] },
+    run: runObj,
+    turns: [{ id: caseDoc.id, index: history.length, chat_length: history.length, generation: caseDoc.gen?.type ?? 'normal', seq: 1 }],
   };
-  return { a_no_kind: base([], {}), b_unavailable: base(['assembly'], { status: 'unavailable', diagnostics: [] }) };
+}
+
+/** The engine's `removed` with the history removals folded into one range (§2.5, FORMAT), for `compareCase`. */
+function foldedRun(run: CaseRun): CaseRun {
+  const ext = run.assembly?.extensions['rp-core'];
+  if (!run.assembly || !ext?.removed) return run;
+  const removed: Array<Record<string, unknown>> = [];
+  let range: Record<string, unknown> | undefined;
+  for (const r of ext.removed as Array<Record<string, unknown>>) {
+    if (r.kind !== 'history') {
+      removed.push(r);
+      continue;
+    }
+    if (!range) removed.push((range = { kind: 'history', from: r.id, to: r.id, count: 1 }));
+    else {
+      range.to = r.id;
+      range.count = (range.count as number) + 1;
+    }
+  }
+  return { ...run, assembly: { ...run.assembly, extensions: { ...run.assembly.extensions, 'rp-core': { ...ext, removed: removed as typeof ext.removed } } } };
 }
 
 /** How many items of each member kind a document holds (what the suite exercised). */
@@ -308,6 +378,13 @@ function coverage(doc: Obj): Record<string, number> {
 
 // ---------------------------------------------------------------------------------------------------- the run
 
+type CheckSummary = { findings: Finding[]; skipped: Record<string, number>; warnings: string[] };
+const checkSummary = (r: CheckResult): CheckSummary => {
+  const skipped: Record<string, number> = {};
+  for (const k of r.skipped) skipped[k.check] = (skipped[k.check] ?? 0) + 1;
+  return { findings: r.findings, skipped, warnings: r.warnings };
+};
+
 type CaseReport = {
   id: string;
   file: string;
@@ -315,32 +392,40 @@ type CaseReport = {
   budget: boolean;
   reply: boolean;
   refused: boolean;
+  /** FORMAT `expect.turn`: no comparator here, so the case is not run (never counted as passed). */
+  notRun?: string;
+  caseError?: string;
   schema?: { valid: boolean; errors: Array<{ path: string; message: string }> };
-  refusedReadings?: Record<string, { valid: boolean; errors: string[]; checks: Finding[]; annexA: Diff[] }>;
-  findings: Finding[];
-  stateDrift?: Array<{ reading: string; equal: boolean; why?: string }>;
+  refusedTrace?: { valid: boolean; errors: string[]; checks?: CheckSummary; annexA: Diff[] };
+  checks?: CheckSummary;
+  stateDrift?: { rule: string; equal: boolean; why?: string };
+  /** compareCase on the engine's own result, history removals folded (§2.5); and unfolded, for the record. */
   caseDiffs: string[];
+  caseDiffsUnfolded: string[];
   traceDiffs: string[];
   sameVerdict: boolean;
   samePaths: boolean;
   insensitive: string[];
   notes: string[];
+  readings: string[];
   toolDerived: number;
   coverage?: Record<string, number>;
-  redacted?: { valid: boolean; errors: string[]; findings: Finding[] };
+  redacted?: { valid: boolean; errors: string[]; checks?: CheckSummary; summarised?: number };
   error?: string;
 };
 
 /**
- * Synthetic probes: inline variants of the vendored fixture `hawser-budget-examples-01` (CC0 MORS test material), for
- * the two predictions of the review (critic §4.5) that no vendored case reaches.
- * - `probe-keypath-write` (A-13): a declared map `m` with default `{j: 1}` and a block that writes `chat.m.k`; §2.5
- *   stages the variable's whole value, so the §7 `staged_mismatch` fold must start from the snapshot.
- * - `probe-two-examples` (A-11): a second examples block and a limit that trims dialogues of both; the `removed`
- *   items `{kind: "examples", index}` do not say which block lost the dialogue.
- * - `probe-continue-no-target`: a continue whose history ends with a user message (no target, Preset §8.2), for the
- *   §7 `continue_mismatch` rule.
- * - `probe-quiet`: a quiet generation with a reply, for the §7 `commit_status` rule and §3.2.
+ * Synthetic probes: inline variants of the fixture `hawser-budget-examples-01` (CC0 MORS test material), for rules
+ * no case reaches.
+ * - `probe-keypath-write`: a declared map `m` with default `{j: 1}` and a block that writes `chat.m.k`; §2.5 stages
+ *   the variable's whole value, and §7 `staged_mismatch` folds over `snapshot.chat`.
+ * - `probe-two-examples`: a second examples block and a limit that trims dialogues. Preset rev 7 §5 makes the later
+ *   block invalid (`preset.invalid`, `data.check: "duplicate_source"`) and skipped; rp-core (rev 6) runs both, so
+ *   this is now a `duplicate_source` probe of the engine gap, not of the trace.
+ * - `probe-continue-no-target`: a continue whose history ends with a user message (no target, Preset §8.2), for
+ *   §7 `continue_mismatch` and `turn_inputs`.
+ * - `probe-quiet`: a quiet generation with a reply, for §7 `commit_status` and §3.2 ("A replay holds no
+ *   `impersonate` or `quiet` turns", reading N-3).
  */
 function probes(base: CaseDocument): CaseDocument[] {
   const keypath = clone(base);
@@ -359,13 +444,11 @@ function probes(base: CaseDocument): CaseDocument[] {
   const at = blocks.findIndex((b) => b.id === 'samples');
   blocks.splice(at + 1, 0, { id: 'samples_gate', source: { from: 'examples', separator: '[Gate scene]', names: 'none' } });
   two.budget = { limit_tokens: 40, tokenizer: 'codepoints/4' };
-  // A continue whose history ends with a user message: Preset §8.2 gives it no target (nothing to extend).
   const cont = clone(base);
   cont.id = 'probe-continue-no-target';
   delete cont.budget;
   delete cont.expect;
   cont.gen = { ...(cont.gen ?? { type: 'normal' }), type: 'continue', target: null };
-  // A quiet generation: the commit stage is discarded with reason quiet (Preset §9.3), R still recorded.
   const quiet = clone(base);
   quiet.id = 'probe-quiet';
   delete quiet.budget;
@@ -373,6 +456,22 @@ function probes(base: CaseDocument): CaseDocument[] {
   quiet.gen = { ...(quiet.gen ?? { type: 'normal' }), type: 'quiet' };
   return [keypath, two, cont, quiet];
 }
+
+/** FORMAT `expect.turn`: "A member listed both flat and under `turn` is a case error." */
+function turnExpect(expect: CaseExpect): { notRun?: string; caseError?: string } {
+  if (expect.turn === undefined) return {};
+  const t = expect.turn;
+  const both = isObj(t) ? Object.keys(t).filter((k) => k !== READING && expect[k] !== undefined) : [];
+  if (both.length > 0) return { caseError: `expect lists ${both.join(', ')} both flat and under turn (FORMAT: a case error)`, notRun: 'case error' };
+  return { notRun: 'expect.turn (FORMAT, Trace §6.5): this runner has no comparator for a trace part, so the case is not run (never counted as passed)' };
+}
+
+const mapOpts = (): { redactKey: Key; summariseAbove?: number } => ({ redactKey: redactKey!, ...(summariseAbove !== undefined ? { summariseAbove } : {}) });
+const summarisedCount = (readings: Array<{ ref: string; reading: string }>): number | undefined => {
+  const r = readings.find((x) => x.ref === 'N-18');
+  const m = r?.reading.match(/summarised \((\d+) value/);
+  return m ? Number(m[1]) : undefined;
+};
 
 const files = readdirSync(casesDir).filter((f) => f.endsWith('.json')).sort();
 const reports: CaseReport[] = [];
@@ -382,46 +481,49 @@ for (const f of files) {
   try {
     const { caseDoc, run, observed, presetValue } = await runObserved(file);
     if (only !== undefined && caseDoc.id !== only) continue;
-    rep = { id: caseDoc.id, file: f, generation: caseDoc.gen?.type ?? 'normal', budget: caseDoc.budget !== undefined, reply: caseDoc.reply !== undefined, refused: run.refused === true, findings: [], caseDiffs: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], toolDerived: 0 };
+    rep = { id: caseDoc.id, file: f, generation: caseDoc.gen?.type ?? 'normal', budget: caseDoc.budget !== undefined, reply: caseDoc.reply !== undefined, refused: run.refused === true, caseDiffs: [], caseDiffsUnfolded: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
     const expect = caseDoc.expect ?? {};
-    rep.caseDiffs = compareCase(expect, run).map((d) => d.path);
+    Object.assign(rep, turnExpect(expect));
+    rep.caseDiffsUnfolded = compareCase(expect, run).map((d) => d.path);
+    // The fold follows the case's shape: a tree whose cases still list one history item per message (08fc454) is
+    // compared unfolded.
+    const perMessage = (expect.removed ?? []).some((r) => r.kind === 'history' && r.id !== undefined);
+    rep.caseDiffs = perMessage ? rep.caseDiffsUnfolded : compareCase(expect, foldedRun(run)).map((d) => d.path);
     if (run.refused) {
-      rep.refusedReadings = {};
-      let first: Diff[] | undefined;
-      for (const [name, doc] of Object.entries(refusedDocs(caseDoc, run, presetValue))) {
-        const v = schemaVerdict(doc);
-        const annexA = expectAgainstTrace(expect, doc, true);
-        first ??= annexA;
-        rep.refusedReadings[name] = { valid: v.valid, errors: v.errors.map((e) => `${e.path} ${e.message}`), checks: v.valid ? checks(doc).findings : [], annexA };
-      }
-      rep.traceDiffs = (first ?? []).map((d) => d.path);
+      const doc = refusedDoc(caseDoc, run, presetValue);
+      const v = schemaVerdict(doc);
+      const annexA = expectAgainstTrace(expect, doc, true);
+      rep.refusedTrace = { valid: v.valid, errors: v.errors.map((e) => `${e.path} ${e.message}`), ...(v.valid ? { checks: checkSummary(checks(doc)) } : {}), annexA };
+      rep.traceDiffs = annexA.map((d) => d.path);
     } else {
       const m = mapRun(caseDoc, run, observed, presetValue);
       rep.notes = m.provenance.notes;
+      rep.readings = m.provenance.readings.map((r) => r.ref);
       rep.toolDerived = Object.keys(m.provenance.tool_derived).length;
       rep.coverage = coverage(m.doc);
       rep.schema = schemaVerdict(m.doc);
       const preset = isObj(presetValue) ? (presetValue as Obj) : undefined;
-      rep.findings = checks(m.doc, preset).findings;
-      rep.stateDrift = stateDrift(caseDoc, run, m.doc);
+      const state = caseState(caseDoc, run.loaded!);
+      rep.checks = checkSummary(checks(m.doc, preset, { inputs: { state } }));
+      rep.stateDrift = stateDrift(state, m.doc);
       rep.traceDiffs = expectAgainstTrace(expect, m.doc, false).map((d) => d.path);
-      // Sensitivity: each listed member altered once must give a difference.
       for (const k of Object.keys(expect)) {
-        if (expect[k] === undefined) continue;
+        if (expect[k] === undefined || k === 'turn') continue;
         const doc = clone(m.doc);
         if (!mutate(doc, k, expect)) continue;
         if (expectAgainstTrace(expect, doc, false).length === rep.traceDiffs.length) rep.insensitive.push(k);
       }
       if (redactKey !== undefined) {
-        const r = mapRun(caseDoc, run, observed, presetValue, { redactKey });
+        const r = mapRun(caseDoc, run, observed, presetValue, mapOpts());
         const v = schemaVerdict(r.doc);
-        rep.redacted = { valid: v.valid, errors: v.errors.map((e) => `${e.path} ${e.message}`), findings: v.valid ? checks(r.doc, preset).findings : [] };
+        const sum = summarisedCount(r.provenance.readings);
+        rep.redacted = { valid: v.valid, errors: v.errors.map((e) => `${e.path} ${e.message}`), ...(v.valid ? { checks: checkSummary(checks(r.doc, preset, { inputs: { state } })) } : {}), ...(sum !== undefined ? { summarised: sum } : {}) };
       }
     }
     rep.sameVerdict = (rep.caseDiffs.length === 0) === (rep.traceDiffs.length === 0);
     rep.samePaths = same([...rep.caseDiffs].sort(), [...rep.traceDiffs].sort());
   } catch (e) {
-    rep ??= { id: f, file: f, generation: '?', budget: false, reply: false, refused: false, findings: [], caseDiffs: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], toolDerived: 0 };
+    rep ??= { id: f, file: f, generation: '?', budget: false, reply: false, refused: false, caseDiffs: [], caseDiffsUnfolded: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
     rep.error = (e as Error).stack ?? String(e);
   }
   reports.push(rep);
@@ -429,7 +531,27 @@ for (const f of files) {
 
 // ---------------------------------------------------------------------------------------------------- probes
 
-type ProbeReport = { id: string; caseErrors: unknown[]; schema?: { valid: boolean; errors: string[] }; findings: Finding[]; removed?: Json; engineRemoved?: unknown; staged?: Json; snapshot?: Json; writes?: Json; error?: string };
+type ProbeReport = {
+  id: string;
+  caseErrors: unknown[];
+  schema?: { valid: boolean; errors: string[] };
+  checks?: CheckSummary;
+  stateDrift?: { rule: string; equal: boolean; why?: string };
+  target?: Json;
+  reply?: Json;
+  commit?: { status?: Json; reason?: Json };
+  runMode?: Json;
+  readings?: string[];
+  removed?: Json;
+  engineRemoved?: unknown;
+  blocks?: Json;
+  loadDiagnostics?: Json;
+  staged?: Json;
+  snapshot?: Json;
+  writes?: Json;
+  redacted?: { valid: boolean; checks?: CheckSummary };
+  error?: string;
+};
 const probeReports: ProbeReport[] = [];
 const baseFile = join(casesDir, 'hawser-budget-examples-01.case.json');
 if (only === undefined || only.startsWith('probe-')) {
@@ -437,73 +559,107 @@ if (only === undefined || only.startsWith('probe-')) {
     const base = (await runObserved(baseFile)).caseDoc;
     for (const doc of probes(base)) {
       if (only !== undefined && doc.id !== only) continue;
-      const pr: ProbeReport = { id: doc.id, caseErrors: validateCase(doc), findings: [] };
+      const pr: ProbeReport = { id: doc.id, caseErrors: validateCase(doc) };
       try {
         const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc, casesDir);
         const m = mapRun(caseDoc, run, observed, presetValue);
         const v = schemaVerdict(m.doc);
         pr.schema = { valid: v.valid, errors: v.errors.map((e) => `${e.path} ${e.message}`) };
-        pr.findings = checks(m.doc, presetValue as Obj).findings;
-        const a = (m.doc.turns as Obj[])[0]!.assembly as Obj;
+        const state = caseState(caseDoc, run.loaded!);
+        pr.checks = checkSummary(checks(m.doc, presetValue as Obj, { inputs: { state } }));
+        pr.stateDrift = stateDrift(state, m.doc);
+        const t = (m.doc.turns as Obj[])[0]!;
+        const a = t.assembly as Obj;
+        const c = t.commit as Obj | undefined;
+        pr.target = t.target ?? null;
+        pr.reply = t.reply ?? null;
+        if (c) pr.commit = { status: c.status ?? null, reason: c.reason ?? null };
+        pr.runMode = (m.doc.run as Obj).mode ?? null;
+        pr.readings = m.provenance.readings.map((r) => r.ref);
         pr.removed = a.removed!;
         pr.engineRemoved = run.assembly!.extensions['rp-core'].removed ?? [];
+        pr.blocks = (a.blocks as Obj[]).filter((b) => String(b.id).startsWith('samples')) as unknown as Json;
+        pr.loadDiagnostics = (m.doc.run as Obj).diagnostics ?? [];
         pr.staged = a.staged!;
         pr.snapshot = a.snapshot!;
         pr.writes = a.writes!;
+        if (redactKey !== undefined) {
+          const r = mapRun(caseDoc, run, observed, presetValue, mapOpts());
+          const rv = schemaVerdict(r.doc);
+          pr.redacted = { valid: rv.valid, ...(rv.valid ? { checks: checkSummary(checks(r.doc, presetValue as Obj, { inputs: { state } })) } : {}) };
+        }
       } catch (e) {
         pr.error = (e as Error).message;
       }
       probeReports.push(pr);
     }
   } catch (e) {
-    probeReports.push({ id: 'probes', caseErrors: [], findings: [], error: `no base fixture: ${(e as Error).message}` });
+    probeReports.push({ id: 'probes', caseErrors: [], error: `no base fixture: ${(e as Error).message}` });
   }
 }
 
 // ---------------------------------------------------------------------------------------------------- summary
 
 const ran = reports.filter((r) => !r.refused && r.error === undefined);
-const byCheck = new Map<string, Map<string, Finding[]>>();
-for (const r of ran) {
-  for (const f of r.findings) {
-    const key = f.check === 'staged_mismatch' ? `${f.check} (${f.message.includes('from nothing') ? 'from nothing' : f.message.includes('over the snapshot') ? 'over the snapshot' : 'picks'})` : f.check;
-    const m = byCheck.get(key) ?? new Map<string, Finding[]>();
-    m.set(r.id, [...(m.get(r.id) ?? []), f]);
-    byCheck.set(key, m);
-  }
-}
-const drift = (pred: (r: CaseReport) => boolean) => ran.filter(pred).map((r) => r.id);
+const counted = reports.filter((r) => r.notRun === undefined && r.error === undefined);
+const findingsBy = (pick: (r: CaseReport) => CheckSummary | undefined) => {
+  const by = new Map<string, Array<{ id: string; at: string; severity: string; message: string; reading?: string }>>();
+  for (const r of reports) for (const f of pick(r)?.findings ?? []) by.set(f.check, [...(by.get(f.check) ?? []), { id: r.id, at: f.at, severity: f.severity, message: f.message, ...(f.reading ? { reading: f.reading } : {}) }]);
+  return Object.fromEntries([...by.entries()].sort().map(([k, l]) => [k, { findings: l.length, cases: [...new Set(l.map((x) => x.id))], items: l }]));
+};
+const skipsBy = (pick: (r: CaseReport) => CheckSummary | undefined) => {
+  const by: Record<string, { items: number; cases: number }> = {};
+  for (const r of reports) for (const [k, n] of Object.entries(pick(r)?.skipped ?? {})) by[k] = { items: (by[k]?.items ?? 0) + n, cases: (by[k]?.cases ?? 0) + 1 };
+  return Object.fromEntries(Object.entries(by).sort());
+};
+const warningsOf = (pick: (r: CaseReport) => CheckSummary | undefined) => {
+  const w = new Map<string, number>();
+  for (const r of reports) for (const x of pick(r)?.warnings ?? []) w.set(x, (w.get(x) ?? 0) + 1);
+  return Object.fromEntries(w);
+};
 const summary = {
-  draft: 'MORS Trace 0.3 draft, PR #10 f9995f5',
+  draft: TARGET,
+  cases_dir: casesDir,
   cases: reports.length,
-  ran: ran.length,
+  mapped: ran.length,
   refused: reports.filter((r) => r.refused).map((r) => r.id),
+  not_run: reports.filter((r) => r.notRun !== undefined).map((r) => ({ id: r.id, why: r.notRun, ...(r.caseError ? { case_error: r.caseError } : {}) })),
   errors: reports.filter((r) => r.error !== undefined).map((r) => ({ id: r.id, error: r.error!.split('\n')[0] })),
+  compare_case: {
+    note: 'compareCase on the engine result; folded = history removals as one {kind:"history", from, to, count} (§2.5, FORMAT), in memory',
+    pass_folded: counted.filter((r) => r.caseDiffs.length === 0).length,
+    pass_unfolded: counted.filter((r) => r.caseDiffsUnfolded.length === 0).length,
+    fail_folded: counted.filter((r) => r.caseDiffs.length > 0).map((r) => ({ id: r.id, diffs: r.caseDiffs })),
+    fold_changed: counted.filter((r) => !same(r.caseDiffs, r.caseDiffsUnfolded)).map((r) => r.id),
+  },
   schema: {
     strict_true: strictCompile,
     valid: ran.filter((r) => r.schema?.valid).length,
     invalid: ran.filter((r) => r.schema && !r.schema.valid).map((r) => ({ id: r.id, errors: r.schema!.errors })),
-    refused_readings: Object.fromEntries(['a_no_kind', 'b_unavailable'].map((n) => [n, { valid: reports.filter((r) => r.refusedReadings?.[n]?.valid).map((r) => r.id), invalid: reports.filter((r) => r.refusedReadings && !r.refusedReadings[n]?.valid).map((r) => ({ id: r.id, errors: r.refusedReadings![n]?.errors })) }])),
+    refused: { valid: reports.filter((r) => r.refusedTrace?.valid).map((r) => r.id), invalid: reports.filter((r) => r.refusedTrace && !r.refusedTrace.valid).map((r) => ({ id: r.id, errors: r.refusedTrace!.errors })) },
   },
-  checks: Object.fromEntries([...byCheck.entries()].sort().map(([k, m]) => [k, { cases: m.size, ids: [...m.keys()], findings: [...m.values()].reduce((s, l) => s + l.length, 0), sample: [...m.values()][0]![0] }])),
+  checks: {
+    findings: findingsBy((r) => r.checks ?? r.refusedTrace?.checks),
+    skipped: skipsBy((r) => r.checks ?? r.refusedTrace?.checks),
+    warnings: warningsOf((r) => r.checks ?? r.refusedTrace?.checks),
+  },
   state_drift: {
-    normal_drift: drift((r) => r.generation !== 'continue' && r.stateDrift!.some((d) => !d.equal)),
-    continue_through_target_drift: drift((r) => r.generation === 'continue' && !r.stateDrift![0]!.equal),
-    continue_before_target_drift: drift((r) => r.generation === 'continue' && !r.stateDrift![1]!.equal),
-    continue_any_reading_holds: drift((r) => r.generation === 'continue' && r.stateDrift!.some((d) => d.equal)),
-    errors: ran.filter((r) => r.stateDrift?.some((d) => d.why)).map((r) => ({ id: r.id, why: r.stateDrift!.map((d) => d.why).filter(Boolean) })),
+    computed: ran.filter((r) => r.stateDrift && !r.stateDrift.why).length,
+    equal: ran.filter((r) => r.stateDrift?.equal).length,
+    differ: ran.filter((r) => r.stateDrift && !r.stateDrift.equal).map((r) => ({ id: r.id, rule: r.stateDrift!.rule, why: r.stateDrift!.why })),
+    continue_with_target: ran.filter((r) => r.stateDrift?.rule.startsWith('continue')).map((r) => `${r.id}: ${r.stateDrift!.equal ? 'equal' : 'differs'}`),
   },
   annex_a: {
-    compareCase_pass: reports.filter((r) => r.caseDiffs.length === 0).length,
-    trace_pass: reports.filter((r) => r.error === undefined && r.traceDiffs.length === 0).length,
-    same_verdict: reports.filter((r) => r.sameVerdict).length,
-    same_paths: reports.filter((r) => r.samePaths).length,
-    differ: reports.filter((r) => !r.samePaths).map((r) => ({ id: r.id, compareCase: r.caseDiffs, trace: r.traceDiffs })),
-    insensitive: reports.filter((r) => r.insensitive.length > 0).map((r) => ({ id: r.id, members: r.insensitive })),
+    compareCase_pass: counted.filter((r) => r.caseDiffs.length === 0).length,
+    trace_pass: counted.filter((r) => r.traceDiffs.length === 0).length,
+    same_verdict: counted.filter((r) => r.sameVerdict).length,
+    same_paths: counted.filter((r) => r.samePaths).length,
+    of: counted.length,
+    differ: counted.filter((r) => !r.samePaths).map((r) => ({ id: r.id, compareCase: r.caseDiffs, trace: r.traceDiffs })),
+    insensitive: counted.filter((r) => r.insensitive.length > 0).map((r) => ({ id: r.id, members: r.insensitive })),
   },
-  mapper_notes: Object.fromEntries(
-    [...new Set(ran.flatMap((r) => r.notes))].sort().map((n) => [n, ran.filter((r) => r.notes.includes(n)).map((r) => r.id)]),
-  ),
+  mapper_notes: Object.fromEntries([...new Set(ran.flatMap((r) => r.notes))].sort().map((n) => [n, ran.filter((r) => r.notes.includes(n)).map((r) => r.id)])),
+  mapper_readings: Object.fromEntries([...new Set(ran.flatMap((r) => r.readings))].sort().map((n) => [n, ran.filter((r) => r.readings.includes(n)).length])),
   tool_derived_placements: ran.reduce((s, r) => s + r.toolDerived, 0),
   coverage: Object.fromEntries(
     [...new Set(ran.flatMap((r) => Object.keys(r.coverage ?? {})))].sort().map((k) => [k, { cases: ran.filter((r) => (r.coverage?.[k] ?? 0) > 0).length, items: ran.reduce((s, r) => s + (r.coverage?.[k] ?? 0), 0) }]),
@@ -511,19 +667,27 @@ const summary = {
   ...(redactKey !== undefined
     ? {
         redacted: {
+          summarise_above: summariseAbove ?? null,
           valid: ran.filter((r) => r.redacted?.valid).length,
           invalid: ran.filter((r) => r.redacted && !r.redacted.valid).map((r) => ({ id: r.id, errors: r.redacted!.errors })),
-          checks: Object.fromEntries(
-            [...new Set(ran.flatMap((r) => (r.redacted?.findings ?? []).map((f) => f.check)))].sort().map((c) => [c, ran.filter((r) => r.redacted?.findings.some((f) => f.check === c)).map((r) => r.id)]),
-          ),
-          differs_from_full_text: ran.filter((r) => r.redacted && !same(r.redacted.findings.map((f) => [f.check, f.at]), r.findings.map((f) => [f.check, f.at]))).map((r) => ({ id: r.id, full: r.findings.map((f) => `${f.check} ${f.at}`), redacted: r.redacted!.findings.map((f) => `${f.check} ${f.at}`) })),
+          summarised_values: ran.reduce((s, r) => s + (r.redacted?.summarised ?? 0), 0),
+          summarised_cases: ran.filter((r) => (r.redacted?.summarised ?? 0) > 0).map((r) => `${r.id}: ${r.redacted!.summarised}`),
+          findings: findingsBy((r) => r.redacted?.checks),
+          skipped: skipsBy((r) => r.redacted?.checks),
+          warnings: warningsOf((r) => r.redacted?.checks),
+          differs_from_full_text: ran.filter((r) => r.redacted?.checks && !same(r.redacted.checks.findings.map((f) => [f.check, f.at]), (r.checks?.findings ?? []).map((f) => [f.check, f.at]))).map((r) => ({ id: r.id, full: (r.checks?.findings ?? []).map((f) => `${f.check} ${f.at}`), redacted: r.redacted!.checks!.findings.map((f) => `${f.check} ${f.at}`) })),
         },
       }
     : {}),
-  probes: probeReports,
+  probes: probeReports.map((p) => ({ ...p, snapshot: undefined, staged: p.id === 'probe-keypath-write' ? p.staged : undefined, writes: p.id === 'probe-keypath-write' ? p.writes : undefined })),
 };
 
 const text = JSON.stringify({ summary, cases: reports }, null, 1);
 if (jsonOut) writeFileSync(jsonOut, `${text}\n`);
-const brief = { ...summary, mapper_notes: Object.fromEntries(Object.entries(summary.mapper_notes).map(([k, v]) => [k, v.length > 6 ? `${v.length} cases` : v])) };
+const short = (v: unknown): unknown => (Array.isArray(v) && v.length > 8 ? [...v.slice(0, 8), `… ${v.length - 8} more`] : v);
+const brief = {
+  ...summary,
+  checks: { ...summary.checks, findings: Object.fromEntries(Object.entries(summary.checks.findings).map(([k, v]) => [k, { findings: v.findings, cases: short(v.cases), sample: v.items[0] }])) },
+  mapper_notes: Object.fromEntries(Object.entries(summary.mapper_notes).map(([k, v]) => [k, v.length > 6 ? `${v.length} cases` : v])),
+};
 console.log(JSON.stringify(brief, (k, v: Json) => (k === 'errors' && Array.isArray(v) && v.length > 4 ? [...v.slice(0, 4), `… ${v.length - 4} more`] : v), 1));

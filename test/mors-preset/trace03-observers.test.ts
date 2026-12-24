@@ -698,6 +698,12 @@ describe('tools/trace03 §7 checks and §6 comparison (aba2f60)', () => {
     d.turns[0].assembly.reads[k].value = 'normal';
     d.turns[0].assembly.reads[j].path = 'chat.inv["lamp"]';
     expect(of(checks(d, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${j}/path`]);
+    // A bare gen read holds gen.speaker, a text (N-40): plain, it is a finding; bare model and time stay plain.
+    const b = copy(doc);
+    b.turns[0].assembly.reads[k] = { ...b.turns[0].assembly.reads[k], path: 'gen', value: { group: false, speaker: 'Ines', type: 'normal' } };
+    expect(of(checks(b, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${k}/value`]);
+    b.turns[0].assembly.reads[k] = { ...b.turns[0].assembly.reads[k], path: 'time', value: { date: '2026-12-22', time: '12:00', weekday: 'Tuesday', zone: 'UTC' } };
+    expect(of(checks(b, preset), 'redaction')).toEqual([]);
     d.turns[0].assembly.reads[j].path = 'chat.inv[?]';
     d.turns[0].assembly.reads[j].keys = ['lamp'];
     expect(of(checks(d, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${j}/keys/0`]);
