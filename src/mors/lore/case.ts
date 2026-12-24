@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 (revision 3) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
+// MORS Lore 0.1 (revision 4) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
 // lore engine. Test tooling only (lead's ruling "Portable mode", option D): rp-core has no portable evaluator, so a
 // case runs through the SillyTavern-mode engine (src/lore/**) unchanged. The adapter maps what that engine can
 // represent and reports everything else as `unsupported`, with one reason per feature:
@@ -16,7 +16,11 @@
 //   `empty_match`), with levels; an id-less entry's carry `ref` = the binding id and `index` (FORMAT diagnostics).
 //   A portable regex trigger reaches the engine as the RE2 translation `matches()` uses (translatePattern), so it
 //   keeps its ECMAScript meaning (Lore §6.2); a pattern with no exact translation (`^` / `$` under `m`) or one the
-//   engine (re2js) still refuses is an rp-core limit: the case is unsupported.
+//   engine (re2js) still refuses is an rp-core limit: the case is unsupported. R6-12 (an adapter limit, not a reading
+//   of the text): the engine joins the chat newest first, so a trigger with an anchor (an unescaped `^` or `$` outside
+//   a character class, any flags) sees a different start or end of the buffer once the entry's scan buffer holds more
+//   than one chat message; such a case is unsupported. A pattern that matches across a message boundary without an
+//   anchor (`\n`, `\s`, `[^…]`, …) cannot be told apart statically: that difference shows in the comparison (KNOWN).
 // - books: `mors.lore` → LoreBook. The binding id is the source key, except one `persona` and one `character` book,
 //   which take '@persona' / '@card' so the engine gathers them in its own order; session books follow by rank.
 //   mode always → constant; keyword keys → keys (per-key case/whole-word flags must agree within an entry: the engine
@@ -32,8 +36,9 @@
 //   (Keyword runs §6 without the Extended steps, so there is no step 7), and (portable) Lore §4.2 suppression: an
 //   entry that uses probability below 1, a group, timers, a regex or tag trigger, or an at_depth / named slot leaves
 //   the engine input and stops at eligibility with `unsupported_condition`, one `lore.unsupported` per entry and
-//   feature (R5-9; precedence R5-5: invalid > disabled > unsupported_condition > manual_not_requested); `emits` are
-//   not followed (no diagnostic); every other slot but before/after_character falls back (C3-1). `lore` in `sources` is accepted and changes
+//   feature (§6.8, was R5-9; precedence §6.9, was R5-5: invalid > disabled > unsupported_condition >
+//   manual_not_requested); `emits` are not followed (no diagnostic); every other slot but before/after_character falls
+//   back (C3-1), except the Author's Note slots while `author_note` is false (below). `lore` in `sources` is accepted and changes
 //   nothing (LS-18: text recursion never depended on it). Defaults are not a use of a condition (LS-50): an empty
 //   `greetings` and zero sticky / cooldown need nothing the engine lacks.
 // - chat: newest first (the engine's join, src/lore/scan.ts; Lore §6 step 1 joins oldest first, a documented adapter
@@ -55,14 +60,16 @@
 //   (unbound_outlet) and, portable, is reported once with `lore.unbound_anchor` {slot: "named:<outlet>", fallback:
 //   null}; `author_note: false` drops the Author's Note slots: their entries stop at placement with `unbound_slot`
 //   (placement status unbound, requested: their slot), no diagnostic, never a fallback (Lore §5, FORMAT
-//   `author_note`; P63-3/-4/-6), and only `author_note` decides them (`placed.slots` names ordinary slots), except
-//   under Keyword (§4.2 wins, R5-10). Portable (L2-40, C3-1): an unplaced ordinary slot, and under Keyword any slot
-//   Keyword lacks, falls back to after_character, else before_character, else its entries are dropped
-//   (loreFallbackSlot, shared with the preset assembly); fallen entries are appended after the target's own, slots
-//   in LORE_SLOT_ORDER, delivered with placement {requested: own slot, status: remapped}; one `lore.unbound_anchor`
-//   {slot, fallback} per such slot with admitted entries, empty ones included (R5-8). Decisions come from explain's
+//   `author_note`; P63-3/-4/-6), and only `author_note` decides them (`placed.slots` names ordinary slots), in every
+//   profile, Keyword included (Lore §4.2 since revision 4, L3-18; R5-10, which let them fall back under Keyword, is
+//   superseded). Portable (L2-40, C3-1): an unplaced ordinary slot, and under Keyword any slot Keyword lacks (the
+//   Author's Note slots only while `author_note` is true), falls back to after_character, else before_character, else
+//   its entries are dropped (loreFallbackSlot, shared with the preset assembly); fallen entries are appended after the
+//   target's own, slots in LORE_SLOT_ORDER, delivered with placement {requested: own slot, status: remapped}; one
+//   `lore.unbound_anchor` {slot, fallback} per such slot with admitted entries, empty ones included (§5.1 since
+//   revision 4; was R5-8). Decisions come from explain's
 //   mapVerdict (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written
-//   (§6.9). Portable decisions are then read as Lore 0.1 rev 3 says (portableDecision: `window`, manual entries as
+//   (§6.9). Portable decisions are then read as Lore 0.1 rev 4 says (portableDecision: `window`, manual entries as
 //   `manual_not_requested` (L2-33), exclude_recursion / recursion_limit / secondary_logic relabels (L2-19, §6 step 7,
 //   R5-13), the pass in which the entry became a candidate and the keys it matched then (T3-7)); portable `passes`
 //   follows the step 7 rule (portablePasses, L2-18). Both use the engine's explain-only `candidate` (D-290
@@ -74,12 +81,22 @@
 // ignored (the engine joins with "\n"); the engine judges window (`delay`) and cooldown before matching, so an entry
 // whose keys never match, or that fails `secondary`, is reported at eligibility where §6.9 reports it at match (a
 // known difference, report); a group loser that the engine draws again in a later loop (its group had no admitted
-// winner yet) and that loses again keeps its first pass (T3-7), but the second draw happened (known difference).
+// winner yet) and that loses again keeps its first pass (T3-7), but the second draw happened (known difference); a
+// weighted group draw follows the engine's rule and stream, not §6.7, and so does a draw whose survivors all weigh 0
+// (U4, after L3-11 a group can reach one: an invalid member had a weight, or the group is in a namespace, or the
+// weighted members did not match): §6.7 gives it to the first survivor in (binding rank, id) order, the engine to the
+// first in its gather order (kind, `order` descending, source, position; sticky first), so the outcome differs only
+// when those orders differ, and it shows in the comparison like any other group draw (KNOWN at reconcile).
 // Not representable because the engine's outcome differs, not only its report (→ unsupported, portable only;
 // portableUnsupported): a budget walk the engine stops at the first overflow (`budget_overflowed`; portable skips
-// and continues, Trace §1), and an entry removed at steps 4–6 that the engine judges again and lets pass in a later
+// and continues, Trace §1); an entry removed at steps 4–6 that the engine judges again and lets pass in a later
 // loop (a secondary failure or group loser activated, or stopped at chance or the budget; §6 step 7: not
-// reconsidered).
+// reconsidered); and any budget cut (the overflowing entry itself or one skipped after it) in a non-Keyword run
+// while the step 7 rule could have run another pass: the engine ends recursion at its first overflow and feeds only
+// admitted entries, where Lore runs the budget once after the last pass and its lore buffer holds every activated
+// entry, admitted or not (§6 step 8; §7 "Recursion and budget"). This replaces reading R5-3 (dropped), which capped
+// the portable `passes` at the engine's count, and completes C-1 (D-314), whose check saw only the entries skipped
+// after the overflow, not the overflowing entry itself.
 // Not representable (→ unsupported): tag triggers and emits, prefix keys, mixed key flags in one entry, a group
 // whose effective select is order/score, window.max_messages, non-empty greetings, retrieval and evidence, priority
 // with a budget, scan sources other than chat (and lore), mixed include_names, max_recursion other than
@@ -189,7 +206,7 @@ export const PORTABLE_REQUIRED: readonly string[] = ['reason.invalid', 'reason.w
 export const PORTABLE_CAPABILITIES: readonly string[] = [...PORTABLE_REQUIRED, 'via.regex'];
 
 /**
- * Decision precedence at eligibility (R5-5; Lore §6.9 table order, step 3): the first that applies is reported.
+ * Decision precedence at eligibility (Lore §6.9 table order, step 3; was reading R5-5): the first that applies wins.
  * `invalid` (check.ts, before the engine) > `disabled` > `unsupported_condition` (suppressed, §4.2) >
  * `manual_not_requested`. Every synthesized eligibility stop in this file goes through eligibilityStop.
  */
@@ -346,7 +363,7 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
       if (seen.has(id)) no('duplicate entry ids (Lore §3.1)', ref);
       seen.add(id);
       // Lore §4.2 (C3-1), profile keyword, portable only: an entry that uses a condition Keyword lacks is suppressed:
-      // it leaves the engine input and stops at eligibility (precedence R5-5: a disabled one stays `disabled`).
+      // it leaves the engine input and stops at eligibility (precedence §6.9: a disabled one stays `disabled`).
       if (checked && keyword) {
         const features = keywordFeatures(e);
         if (features.length) {
@@ -402,6 +419,13 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
       if (wholeWords !== undefined) out.wholeWords = wholeWords;
       const depth = es.depth ?? scan.depth;
       if (depth !== undefined) out.scanDepth = depth === 'all' ? Infinity : Number(depth);
+      // R6-12 (adapter limit): the engine joins the chat newest first (Lore §6 step 1: oldest first), so an anchored
+      // regex trigger sees another start or end of the buffer once it holds more than one chat message.
+      if (checked) {
+        const inScan = depth === 'all' ? doc.chat.length : Math.min(depth === undefined ? 2 : Number(depth), doc.chat.length);
+        const anchored = (Array.isArray(a.triggers) ? (a.triggers as unknown[]) : []).some((t) => isObj(t) && t.type === 'regex' && typeof t.pattern === 'string' && hasAnchor(t.pattern));
+        if (anchored && inScan > 1) no('a regex trigger with `^` or `$` over more than one chat message (the engine joins the chat newest first)', ref);
+      }
       names.add((es.include_names ?? scan.include_names ?? true) !== false);
       const srcs = (es.sources ?? scan.sources ?? ['chat']) as string[];
       if (!srcs.includes('chat')) no('scan sources that leave out chat (the engine always scans the chat)', ref);
@@ -482,6 +506,24 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
   return { sources, bindingOf, keyOf, entryOf, patternOf, reasons, includeNames: !names.has(false), slotOf, factOf, suppressed };
 }
 
+/**
+ * R6-12: whether a regex pattern holds an anchor, an unescaped `^` or `$` outside a character class (ECMAScript with
+ * `u`: an escape is a backslash and the next character; `]` right after `[` or `[^` closes the class).
+ */
+export function hasAnchor(pattern: string): boolean {
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') i++;
+    else if (inClass) inClass = c !== ']';
+    else if (c === '[') {
+      inClass = true;
+      if (pattern[i + 1] === '^') i++;
+    } else if (c === '^' || c === '$') return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------------------------------- portable passes
 
 /**
@@ -495,25 +537,29 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
  * entry the engine stopped at delay/cooldown counts as a candidate only when its route matched in pass 0 (the
  * engine's probe); whether it would have become one through the lore buffer in a later pass, rp-core cannot see.
  * Guard: every activated entry's pass stays below `passes` (the engine re-judges group losers and secondary
- * failures, which the rule does not). R5-3: when the engine stopped recursion for a reason the rule does not see
- * (a budget overflow), `passes` is at most the engine's own count. Profile keyword runs only pass 0.
+ * failures, which the rule does not). A run in which the engine cut an entry at the budget while another pass could
+ * have run is unsupported before this count is used (portableUnsupported; R5-3, the cap at the engine's count, is
+ * dropped). Profile keyword runs only pass 0.
  */
-function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<string, EntryFacts>, keyword: boolean, enginePasses: number, overflowed: boolean): number {
+function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<string, EntryFacts>, keyword: boolean): number {
   if (keyword) return 1;
   const activated = verdicts.filter((v) => v.fired || v.why === 'budget-cut');
   let p = 0;
   for (;;) {
     if (!activated.some((v) => v.loop === p)) break;
     const q = p + 1;
-    const wakeable = verdicts.some((v) => {
-      const f = factOf.get(entryKey(v.book, v.id));
-      return f !== undefined && f.wakeable && v.why !== 'disabled' && q <= f.maxRec && !(v.candidate !== undefined && v.candidate.loop < q);
-    });
-    if (!wakeable) break;
+    if (!wakeableIn(verdicts, factOf, q)) break;
     p = q;
   }
-  const passes = Math.max(p + 1, ...activated.map((v) => v.loop + 1));
-  return overflowed ? Math.min(passes, enginePasses) : passes;
+  return Math.max(p + 1, ...activated.map((v) => v.loop + 1));
+}
+
+/** Lore §6 step 7: whether some entry could be woken in pass q (the clause portablePasses quotes; reading R5-4). */
+function wakeableIn(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<string, EntryFacts>, q: number): boolean {
+  return verdicts.some((v) => {
+    const f = factOf.get(entryKey(v.book, v.id));
+    return f !== undefined && f.wakeable && v.why !== 'disabled' && q <= f.maxRec && !(v.candidate !== undefined && v.candidate.loop < q);
+  });
 }
 
 /**
@@ -521,7 +567,7 @@ function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<st
  * entry matched at its first candidacy into `matched_keys` (primary keys as written, each once; Trace §2).
  * - `delay` → `window` without `delay_left` (Trace §1, Lore §6.9: both bounds of `window` are `window`);
  * - L2-33: a valid, enabled `manual` entry the engine did not activate → eligibility / `manual_not_requested` (no
- *   pass, no matched_keys; precedence R5-5: `disabled` stays; a sticky manual entry the engine activated keeps its
+ *   pass, no matched_keys; precedence §6.9 (was R5-5): `disabled` stays; a sticky manual entry the engine activated keeps its
  *   activation, §6 step 3);
  * - §6 step 7 ("an entry removed at steps 4–6 is not reconsidered") with the engine's `candidate`: an entry whose
  *   first candidacy was a secondary failure stays `secondary_logic` at that pass with the keys it matched then,
@@ -530,7 +576,8 @@ function portablePasses(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<st
  *   A later verdict past matching (fired, chance, budget) makes the case unsupported first (runLoreCase);
  * - L2-19: an `exclude_recursion` of an entry whose effective max_recursion is 0 and that is triggerable by lore is
  *   `recursion_limit` at the pass that would have run (the approved max_recursion 0 mapping), even when the portable
- *   rule runs no such pass (reading R5-13: Trace §2 "the pass that would have run" is the pass whose lore buffer held
+ *   rule runs no such pass (reading R5-13, half text since Trace 0.2 rev 4 §2 says that pass "may not have run"; Lore
+ *   §6.9 still says only "the pass that would have run": it is the pass whose lore buffer held
  *   the key, so `pass` may equal `passes`); an `exclude_recursion` in a pass that did not run (pass ≥ the portable
  *   `passes`) is `no_key_match`, pass 0, matched_keys [] (§6.9 last paragraph);
  * - T3-7: a stop after the entry became a candidate (selection, admission) reports the pass in which it became one and
@@ -569,10 +616,20 @@ function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, p
  *   entry that does not fit and continues" (Trace 0.2 rev 3 §1), so a later entry that would fit is not admitted;
  * - the engine judges again an entry that was already removed at steps 4–6 (a secondary failure, a group loser) and
  *   lets it pass in a later loop (activated, or stopped at chance or the budget), where §6 step 7 says such an entry
- *   "is not reconsidered" (a group loser losing again keeps its first pass, T3-7).
+ *   "is not reconsidered" (a group loser losing again keeps its first pass, T3-7);
+ * - the engine ends recursion at its first overflow (any `budget-cut`: the overflowing entry, or one skipped after
+ *   it) and feeds only admitted entries to the next loop, where Lore runs the budget once after the last pass and the
+ *   lore buffer holds every activated entry, admitted or not (§6 step 8, §7 "Recursion and budget"). So a non-Keyword
+ *   run with a cut in loop L is unsupported when some entry could still be woken in pass L + 1 (wakeableIn, the step
+ *   7 rule): who wakes, and so the outcome, may differ. Keyword runs only pass 0. This replaces reading R5-3 (the
+ *   portable `passes` capped at the engine's count, which hid that difference; dropped) and completes C-1 / D-314,
+ *   whose `overflowed` check alone missed the overflowing entry itself.
  */
-function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerdict) => string): string[] {
+function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerdict) => string, factOf: ReadonlyMap<string, EntryFacts>, keyword: boolean): string[] {
   const overflowed = verdicts.filter((v) => v.detail?.overflowed).map(ref);
+  const cuts = verdicts.filter((v) => v.why === 'budget-cut');
+  const lastCut = Math.max(-1, ...cuts.map((v) => v.loop));
+  const stopped = !keyword && cuts.length > 0 && wakeableIn(verdicts, factOf, lastCut + 1) ? cuts.map(ref) : [];
   const again = verdicts
     .filter((v) => {
       const c = v.candidate;
@@ -584,6 +641,7 @@ function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerd
   return [
     ...(overflowed.length ? [`the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): ${overflowed.join(', ')}`] : []),
     ...(again.length ? [`the engine judges again an entry already removed at steps 4–6, portable does not reconsider it (Lore §6 step 7): ${again.join(', ')}`] : []),
+    ...(stopped.length ? [`the engine stops recursion at the budget (its first overflow) and feeds only admitted entries, portable runs the budget once after the last pass while another pass could run (Lore §6 steps 7–8): ${stopped.join(', ')}`] : []),
   ];
 }
 
@@ -640,9 +698,12 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     (LORE_SLOT_ORDER as readonly string[]).includes(slot) && !isNoteSlot(slot) && !(LORE_APPEND_SLOTS as readonly string[]).includes(slot);
   // Portable only (native snapshots keep the engine's ST behaviour: an unplaced slot is not sent): an ordinary slot
   // the case does not place falls back (Lore §5.1, L2-40), and under profile keyword so does every slot Keyword
-  // does not support, the Author's Note and append slots included, whatever `author_note` says (§4.2; R5-10).
+  // does not support, the append slots included, and the Author's Note slots only while `author_note` is not false:
+  // "While the host leaves its Author's Note out, the Author's Note slots' entries are dropped ... in every profile,
+  // with no fallback and no diagnostic" (§4.2, L3-18; R5-10 superseded).
   const fallsBack = (slot: string): boolean =>
-    checked !== undefined && ((keyword && !KEYWORD_SLOTS.has(slot) && slot !== 'at_depth' && slot !== 'named') || (ordinary(slot) && !slotSent(slot)));
+    checked !== undefined &&
+    ((keyword && !KEYWORD_SLOTS.has(slot) && slot !== 'at_depth' && slot !== 'named' && !(isNoteSlot(slot) && doc.author_note === false)) || (ordinary(slot) && !slotSent(slot)));
   const fallbackTo = loreFallbackSlot(slotSent);
   const m = mapBooks(doc, bound, checked, fallsBack);
   if (m.reasons.length) return { status: 'unsupported', reasons: m.reasons };
@@ -727,7 +788,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   });
 
   if (checked) {
-    const reasons = portableUnsupported(r.verdicts ?? [], (v) => `${label(v.book)}/${v.id}`);
+    const reasons = portableUnsupported(r.verdicts ?? [], (v) => `${label(v.book)}/${v.id}`, m.factOf, keyword);
     if (reasons.length) return { status: 'unsupported', reasons };
   }
   /** Trace §2 `matched_keys` from keys the engine matched: primary keys only, each once, a regex trigger as written. */
@@ -746,7 +807,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     typeof p === 'object' && 'depth' in p ? { anchor: 'at_depth', depth: p.depth, role: p.role } : realOutlet(p) !== undefined ? { anchor: 'named', outlet: realOutlet(p)! } : { anchor: slot as TraceAnchorName };
   const refs = placeLoreRefs(r.fired);
   const texts = placeLore(r.fired);
-  const passes = checked ? portablePasses(r.verdicts ?? [], m.factOf, keyword, r.passes ?? 1, r.cut.length > 0) : (r.passes ?? 0);
+  const passes = checked ? portablePasses(r.verdicts ?? [], m.factOf, keyword) : (r.passes ?? 0);
   const actual: LoreActual = { by_slot: {}, texts: {}, decisions: [], rolls: [], passes, budget_used: r.used, diagnostics: [] };
   const delivered = new Set<string>();
   const lists = new Map<string, { rs: LoreRef[]; ts: string[] }>();
@@ -772,7 +833,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   }
   // Lore §5.1 / §4.2 (L2-40, C3-1): the entries of each fallen slot are appended after the target's own entries, the
   // slots in LORE_SLOT_ORDER (the Preset `LoreAnchor` list, then the append slots), each slot reported once with
-  // `lore.unbound_anchor` {slot, fallback} when it has admitted entries, empty ones included (R5-8). Shares the
+  // `lore.unbound_anchor` {slot, fallback} when it has admitted entries, empty ones included (§5.1; was R5-8). Shares the
   // fallback rule with the preset assembly (loreFallbackSlot).
   const admittedIn = (slot: string): boolean => r.fired.some((h) => slotOfHit(entryKey(h.book, h.id), h.entry.position) === slot);
   for (const slot of fallen) {
@@ -847,7 +908,7 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
     }
     actual.decisions.push(...invalidDecisions);
     // Lore §4.2 (C3-1): a suppressed entry stops at eligibility; `lore.unsupported` once per entry and feature, only
-    // for an entry whose decision is `unsupported_condition` (R5-9: a disabled one is reported `disabled`, an invalid
+    // for an entry whose decision is `unsupported_condition` (§6.8: a disabled one is reported `disabled`, an invalid
     // one never reached this list).
     for (const x of m.suppressed) {
       actual.decisions.push({ entry: x.ref, result: 'stopped', stage: 'eligibility', reason: x.reason });

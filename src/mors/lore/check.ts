@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 (revision 3) static validation: the schema, the static checks of §3.1, the reserved connection names
+// MORS Lore 0.1 (revision 4) static validation: the schema, the static checks of §3.1, the reserved connection names
 // of §3.2 and the lints of §6.8 (`lore.lint`). A library with no engine behind it: it answers which books are bound,
 // which entries are invalid and why, and the diagnostics a validator (or an engine loading the books) reports. The
 // Lore case adapter (case.ts) runs it for `portable` cases before it maps the books onto the SillyTavern-mode engine;
@@ -23,7 +23,7 @@
 // - An entry without a usable id (missing, not a string or empty) has no ref (§3.1): each of its findings carries
 //   the binding as `ref` and its position in `entries` as `index` (FORMAT diagnostics; Trace §3 names it by
 //   `data.binding` and `data.index`). This supersedes R4-7's `<binding>/#<index>` ref. Its lints take the same shape
-//   (R5-6: §6.8, FORMAT and Trace §3 name `index` only for `lore.invalid`; report).
+//   (§3.1 and the §6.8 table since Lore 0.1 revision 4; was reading R5-6).
 //
 // Text since Lore 0.1 revision 3 (formerly rp-core readings): an unbound book's entries are not checked, get no
 // decisions and no findings of their own, only its book-level findings are reported (§3.1; was R4-4); `group_select`
@@ -37,24 +37,32 @@
 // - A flag outside `imsu` is a schema failure, and the schema check alone looks at which letters are allowed; a
 //   repeated one (even `gg`) is still a repeated flag, so `gg` fails both checks (one finding per check).
 //
-// Readings (rp-core; R4-5 from the lead's rulings for Lore 0.1 revision 2, R5-n for revision 3):
+// Text since Lore 0.1 revision 4 (formerly rp-core readings R5-1, R5-7; R5-2 superseded):
+// - Group members (§6 step 6; was R5-1): every entry of a bound book whose `activation.group.names` is an array that
+//   lists the group among its string items, valid or not (an array that also holds non-string items fails `schema`,
+//   and its string items still count); id-less members sort last (they are never valid). A group with no member valid
+//   apart from `zero_weights` has no `select` and gives no `group_select` (and no `zero_weights`); `group_select` goes
+//   to every member, valid or not, whose select differs, once per entry however many of its groups it differs from.
+// - `zero_weights` (§3.1, L3-11): a group of a book without a namespace whose `select` is `weight` and whose members,
+//   valid or not, ALL have weight exactly 0 (absent = 100), a group of one member included: every member is invalid,
+//   each entry once however many such groups it is in. Tested as "every weight is 0", never as a sum (a schema-invalid
+//   negative weight could make a sum 0). This supersedes R5-2, which summed and flagged the valid members only.
+// - `empty_match` (§6.2; was R5-7): checked for each regex trigger whose pattern passes `regex_pattern`; the pattern
+//   runs with its flags plus `u` (ECMAScript semantics) on ""; a match gives one lint per entry. The check is
+//   profile-agnostic (§6.8), so a Keyword run that suppresses the entry (§4.2) still reports the lint, and it does not
+//   look at the schema: a trigger with `pattern: ""` fails `schema` (the entry is invalid) and also gets the lint.
+//
+// Readings (rp-core; R4-5 from the lead's rulings for Lore 0.1 revision 2, R6-n for revision 4):
 // - R4-5: parents resolve over every entry of the book with a string id as written (valid or not, enabled or not), so
 //   a parent naming a duplicated id is not unknown. `parent_cycle` is reported for each entry ON a cycle (a
 //   self-parent counts); an entry whose chain only leads into a cycle gets none.
-// - R5-1: a group's members are every entry of a bound book whose `activation.group.names` is an array that lists the
-//   group among its string items, valid or not (an array that also holds non-string items fails `schema`, and its
-//   string items still count); id-less members sort last (they are never valid). A group with no member
-//   valid apart from `zero_weights` has no effective select and gives no `group_select` (report). `group_select` goes
-//   to every member, valid or not, whose select differs.
-// - R5-2: `zero_weights` applies only to a group of a book without a namespace whose effective `select` is `weight`,
-//   when the weights of its members that are valid apart from this check total 0; those members get the finding. A
-//   one-member group with weight 0 is invalid by the letter of §3.1. (The letter says "every member"; report.)
-// - R5-7: `empty_match` (§6.2) is checked for each regex trigger whose pattern passes `regex_pattern` and whose flags
-//   are a subset of `imsu` with none repeated: the pattern runs with its flags plus `u` (ECMAScript semantics) on "";
-//   a match gives one lint per entry. A trigger that fails `regex_pattern` gets none. The check is profile-agnostic,
-//   so a Keyword run that suppresses the entry (§4.2) still reports the lint. It does not look at the schema: a
-//   trigger with `pattern: ""` fails `schema` (the entry is invalid) and, since lints apply to invalid entries too
-//   (§6.8, L2-39), also gets `empty_match`.
+// - R6-11: a member whose `weight` is present but not a number (a schema failure) does not "have weight 0": it counts
+//   as the default 100, so its group is not a zero_weights group (§3.1 names no value for it; report as silent).
+// - R6-13: `empty_match` reads a trigger "whose pattern and flags follow these rules" (§6.2) as one whose `pattern` is
+//   a string that passes `regex_pattern` and whose `flags` are absent or a string of allowed letters (`imsu`) with
+//   none repeated. Non-string flags, or flags such as `g`, give no lint (they already fail the schema). This is in
+//   tension with "whether or not ... fails the schema" in the same paragraph, which the editors' checker reads the
+//   other way (it lints `a*` with `g`); report.
 // Groups and lints are computed over the members the checker can see: the books passed in one call.
 
 import loreSchemaJson from './schema-0.1.json' with { type: 'json' };
@@ -75,7 +83,7 @@ export type LoreDiagnostic = {
   check: LoreInvalidCheck | LoreLintCheck;
   /** An entry ref `<binding>/<id>`, or the binding id for a book-level finding or an entry without a usable id. */
   ref: string;
-  /** The entry's position in `entries` (from 0), only for an entry without a usable id (§3.1, L2-8; R5-6). */
+  /** The entry's position in `entries` (from 0), only for an entry without a usable id (§3.1, §6.8; L2-8). */
   index?: number;
   /** JSON pointer into the book of the first offending member (informative; conformance compares no path). */
   path?: string;
@@ -102,7 +110,7 @@ export type LoreBookCheck = {
 };
 
 export type LoreGroupInfo = {
-  /** The effective `select` (§3.1, §6 step 6; membership R5-1). A group with no valid member is not listed. */
+  /** The group's `select` (§3.1, §6 step 6). A group with no member valid apart from zero_weights is not listed. */
   select: string;
   /** Its valid members (valid apart from `zero_weights`), in (binding rank, binding id, entry id) order. */
   members: string[];
@@ -197,8 +205,8 @@ const addLint = (d: Draft, i: number, check: LoreLintCheck, message: string, pat
 const label = (d: Draft, i: number): string => d.ids[i] ?? `#${i}`;
 
 /**
- * R5-7: whether a regex trigger that passes `regex_pattern` (and whose flags are a subset of `imsu`, none repeated)
- * finds a match in "" when run with its flags plus `u`, as ECMAScript runs it (Lore §6.2 `empty_match`).
+ * Lore §6.2 `empty_match`: whether a regex trigger that passes `regex_pattern` (and whose flags are a subset of
+ * `imsu`, none repeated; R6-13) finds a match in "" when run with its flags plus `u`, as ECMAScript runs it.
  */
 export function matchesEmpty(pattern: string, flags = ''): boolean {
   if (!/^[imsu]*$/.test(flags) || loreRegexProblem(pattern, flags) !== undefined) return false;
@@ -282,8 +290,9 @@ function checkOne(input: LoreBookInput): Draft {
         const flags = typeof t.flags === 'string' ? t.flags : '';
         const why = loreRegexProblem(t.pattern, flags);
         if (why === undefined) {
-          // §6.2 `empty_match` (R5-7): at the first trigger that matches "" (one lint per entry).
-          if (matchesEmpty(t.pattern, flags)) addLint(d, i, 'empty_match', `Regex trigger ${k} finds a match in the empty string (Lore §6.2).`, `/entries/${i}/activation/triggers/${k}`);
+          // §6.2 `empty_match`: at the first trigger that matches "" (one lint per entry); R6-13: flags that are
+          // present but not a string do not "follow these rules", so they give no lint.
+          if ((t.flags === undefined || typeof t.flags === 'string') && matchesEmpty(t.pattern, flags)) addLint(d, i, 'empty_match', `Regex trigger ${k} finds a match in the empty string (Lore §6.2).`, `/entries/${i}/activation/triggers/${k}`);
           return;
         }
         addFound(d, i, 'regex_pattern', `Regex trigger ${k}: ${why} (Lore §6.2).`, `/entries/${i}/activation/triggers/${k}`);
@@ -331,8 +340,8 @@ function checkOne(input: LoreBookInput): Draft {
 export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResult {
   const drafts = inputs.map(checkOne);
 
-  // Groups (§6 step 6, §3.1 zero_weights; R5-1, R5-2). Members: entries of bound books whose group names list
-  // the group, valid or not; `valid` means valid so far, i.e. apart from zero_weights.
+  // Groups (§6 step 6, §3.1 zero_weights). Members: entries of bound books whose group names list the group, valid or
+  // not; `valid` means valid so far, i.e. apart from zero_weights. A non-number weight counts as 100 (R6-11).
   type Member = { d: Draft; i: number; id: string | undefined; valid: boolean; select: string; weight: number };
   const groups = new Map<string, { namespaced: boolean; members: Member[] }>();
   for (const d of drafts) {
@@ -366,7 +375,7 @@ export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResul
   for (const [key, g] of groups) {
     g.members.sort(order);
     const valid = g.members.filter((m) => m.valid);
-    // R5-1: no valid member, no effective select: nothing to differ from, and no zero_weights.
+    // §6 step 6: no member valid apart from zero_weights, no select: nothing to differ from, and no zero_weights.
     if (!valid.length) continue;
     const select = valid[0]!.select;
     info.set(key, { select, members: valid.map((m) => m.d.refs[m.i]!) });
@@ -374,13 +383,13 @@ export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResul
     for (const m of g.members) {
       if (m.select !== select) addLint(m.d, m.i, 'group_select', `group "${name}": select "${m.select}" differs from "${select}", the select of its first valid member (Lore §6 step 6).`, `/entries/${m.i}`);
     }
-    // R5-2: the total is over the members valid apart from this check, and only they get the finding.
-    if (!g.namespaced && select === 'weight' && valid.reduce((s, m) => s + m.weight, 0) === 0) zero.push(...valid);
+    // §3.1 (L3-11; R5-2 superseded): every member, valid or not, has weight exactly 0; then every member gets it.
+    if (!g.namespaced && select === 'weight' && g.members.every((m) => m.weight === 0)) zero.push(...g.members);
   }
   for (const m of zero) addFound(m.d, m.i, 'zero_weights', 'every member of a weighted group has weight 0 (Lore §3.1).', `/entries/${m.i}/activation/group`);
 
   // Results and diagnostics: per book, book-level findings, then per entry (invalid checks, then lints). An entry
-  // without a usable id is named by the binding and its index (§3.1; R5-6 for its lints).
+  // without a usable id is named by the binding and its index (§3.1, §6.8), for its lints too.
   const who = (d: Draft, i: number): { ref: string; index?: number } => (d.refs[i] !== undefined ? { ref: d.refs[i]! } : { ref: d.binding, index: i });
   const diagnostics: LoreDiagnostic[] = [];
   const books: LoreBookCheck[] = drafts.map((d) => {
@@ -396,7 +405,7 @@ export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResul
           diagnostics.push({ code: 'lore.invalid', level: 'error', check: c, ...who(d, i), ...(x.path !== undefined ? { path: x.path } : {}), message: x.message });
         }
       }
-      // §6.8 (Lore 0.1 revision 3): a lint is reported whether or not the entry is invalid for another reason.
+      // §6.8 (since Lore 0.1 revision 3): a lint is reported whether or not the entry is invalid for another reason.
       const l = d.lints.get(i);
       if (l) for (const c of LINT_ORDER) if (l.has(c)) diagnostics.push({ code: 'lore.lint', level: 'warning', check: c, ...who(d, i), ...l.get(c)! });
     }

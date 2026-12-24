@@ -720,9 +720,9 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     if (isPlaced(s) || isAppendSlot(s.anchor) || isNoteSlot(s.anchor)) continue;
     const key = slotKey(s.anchor, s.outlet);
     const texts = slotText.get(key)!;
-    // Counted on the slot's entries: a dropped slot has no transformed texts (P63-12). Reading R5-8: §6.3 "each
-    // unplaced ordinary anchor or outlet that has entries" counts the input entries, "" ones and ones a transform
-    // empties included (the text does not say whether "has entries" comes before or after the empty-entry rule).
+    // Counted on the slot's entries: a dropped slot has no transformed texts (P63-12). §6.3 since rev 6 (was reading
+    // R5-8): each unplaced ordinary anchor or outlet "that has admitted entries (an entry with empty content counts
+    // ...; so does one the prompt transforms empty)"; the case's lore input is the admitted entries.
     const n = s.entries.length;
     if (n === 0) continue;
     const count = `${n} ${n === 1 ? 'entry is' : 'entries are'}`;

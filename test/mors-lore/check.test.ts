@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The MORS Lore 0.1 (revision 3) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
+// The MORS Lore 0.1 (revision 4) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
 // names, §6.8 lints (on invalid entries too, §6.2 `empty_match` included), entries without a usable id (§3.1), and
-// the readings R4-5 (lead's rulings for Lore 0.1 revision 2) and R5-1, R5-2, R5-6, R5-7 (revision 3). R4-4, R4-6,
-// R4-8, R4-9, R4-10 and R4-11 are text since revision 3; R4-7 and R4-19 are superseded by it.
+// the readings R4-5 (lead's rulings for Lore 0.1 revision 2), R6-11 and R6-13 (revision 4). R4-4, R4-6, R4-8, R4-9,
+// R4-10 and R4-11 are text since revision 3, R5-1, R5-6 and R5-7 since revision 4; R4-7 and R4-19 are superseded by
+// revision 3, R5-2 by revision 4 (L3-11: zero_weights over every member, valid or not).
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -43,7 +44,7 @@ describe('vendored books', () => {
   // one group_select per member whose select differs from the effective one, with that member's ref (§6 step 6, Lore
   // 0.1 revision 3; L2-3); group-select-invalid gives it on an invalid member too (§6.8: lints on invalid entries,
   // L2-39); static-lint-invalid gives a lint on an invalid entry; static-empty-match gives empty_match (§6.2, L2-13)
-  // but not on a pattern that fails regex_pattern (R5-7).
+  // but not on a pattern that fails regex_pattern (§6.2).
   const expected: Record<string, string[]> = {
     'bell-tower.json': ['lore.invalid error regex_pattern b/bell-over', 'lore.invalid error regex_pattern b/bell-wrap', 'lore.invalid error regex_pattern b/bell-hush'],
     'tide-board.json': ['lore.invalid error regex_pattern b/high-board', 'lore.invalid error regex_pattern b/spring-board'],
@@ -99,7 +100,7 @@ describe('schema (§3.1)', () => {
     expect(diags(r)).toEqual(['lore.invalid error schema town #1', 'lore.invalid error schema town #2', 'lore.invalid error schema town #3']);
     expect(r.diagnostics.map((d) => [d.ref, d.index])).toEqual([['town', 1], ['town', 2], ['town', 3]]);
   });
-  test('R5-6: lints on an id-less entry take the same shape (binding + index); an id-less group member sorts last', () => {
+  test('L3-13 (§3.1, §6.8; was R5-6): lints on an id-less entry take the same shape (binding + index); an id-less group member sorts last', () => {
     const r = checkLoreBook(
       book([
         { content: 'x', parent: 'pantry' },
@@ -206,7 +207,7 @@ describe('window_range', () => {
   });
 });
 
-describe('groups (LS-45, LS-8; §3.1, §6 step 6; R5-1, R5-2)', () => {
+describe('groups (LS-45, LS-8; §3.1, §6 step 6; L3-10, L3-11, L3-12; R6-11)', () => {
   test('zero_weights: a weighted group of a book without a namespace, every weight 0; all its members', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: 0 }), kw('cook')]), 'town');
     expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b']);
@@ -222,7 +223,7 @@ describe('groups (LS-45, LS-8; §3.1, §6 step 6; R5-1, R5-2)', () => {
   });
   test('the effective select is the first valid member\'s, in (rank, binding, id) order; an invalid one is skipped', () => {
     // `a` would come first but is invalid (window_range), so `b` (order) decides; `c` (weight) gets the lint, and so
-    // does the invalid member `a` (weight), a member all the same (R5-1; §6.8: lints on invalid entries too).
+    // does the invalid member `a` (weight), a member all the same (§6 step 6; §6.8: lints on invalid entries too).
     const a = { ...grouped('a', { names: ['crew'] }), activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['a'] }], group: { names: ['crew'] }, window: { min_messages: 3, max_messages: 1 } } };
     const r = checkLoreBook(book([grouped('c', { names: ['crew'] }), a, grouped('b', { names: ['crew'], select: 'order' })]), 'town');
     expect(r.groups.get(groupKey(undefined, 'town', 'crew'))).toEqual({ select: 'order', members: ['town/b', 'town/c'] });
@@ -234,16 +235,51 @@ describe('groups (LS-45, LS-8; §3.1, §6 step 6; R5-1, R5-2)', () => {
     // `b` is invalid (zero_weights) and its select differs: it gets the group_select lint too (§6.8, L2-39).
     expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b', 'lore.lint warning group_select town/b']);
   });
-  test('R5-1: a group with no valid member has no effective select and gives no group_select', () => {
+  test('§6 step 6 (L3-10; was R5-1): a group with no valid member has no select and gives no group_select', () => {
     const bad = (id: string, select: string): Obj => ({ ...grouped(id, { names: ['crew'], select }), password: 'p' });
     const r = checkLoreBook(book([bad('a', 'order'), bad('b', 'weight'), bad('c', 'score')]), 'town');
     expect(r.groups.has(groupKey(undefined, 'town', 'crew'))).toBe(false);
     expect(diags(r).filter((d) => d.startsWith('lore.lint'))).toEqual([]);
   });
-  test('R5-2: the zero_weights total is over the members valid apart from this check', () => {
-    // `b` (weight 5) is invalid for another reason, so the valid total is 0 and `a` alone gets zero_weights.
+  test('L3-11 (§3.1; R5-2 superseded): zero_weights looks at every member, valid or not', () => {
+    // `b` (weight 5) is invalid for another reason; it still has a weight, so the group is not a zero group and `a`
+    // gets nothing.
     const b = { ...grouped('b', { names: ['crew'], weight: 5 }), password: 'p' };
-    expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), b]), 'town'))).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error schema town/b', 'lore.invalid error reserved_name town/b']);
+    expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), b]), 'town'))).toEqual(['lore.invalid error schema town/b', 'lore.invalid error reserved_name town/b']);
+    // With `b` at weight 0 too, every member weighs 0: both get zero_weights, the invalid `b` as a second finding.
+    const b0 = { ...grouped('b', { names: ['crew'], weight: 0 }), password: 'p' };
+    expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), b0]), 'town'))).toEqual([
+      'lore.invalid error zero_weights town/a',
+      'lore.invalid error schema town/b',
+      'lore.invalid error reserved_name town/b',
+      'lore.invalid error zero_weights town/b',
+    ]);
+    // "Every weight is 0", never a sum: a schema-invalid negative weight does not make a zero group.
+    const neg = grouped('n', { names: ['crew'], weight: -5 });
+    expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 5 }), neg]), 'town'))).toEqual(['lore.invalid error schema town/n']);
+    // An entry in two zero groups gets one zero_weights.
+    const twice = grouped('t', { names: ['crew', 'watch'], weight: 0 });
+    expect(diags(checkLoreBook(book([twice, grouped('w', { names: ['watch'], weight: 0 })]), 'town'))).toEqual(['lore.invalid error zero_weights town/t', 'lore.invalid error zero_weights town/w']);
+  });
+  test('R6-11: a weight that is present but not a number is not 0 (it counts as the default 100)', () => {
+    const odd = grouped('b', { names: ['crew'], weight: '0' });
+    expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), odd]), 'town'))).toEqual(['lore.invalid error schema town/b']);
+  });
+  test('L3-10: a group with no member valid apart from zero_weights gives no group_select and no zero_weights', () => {
+    const bad = (id: string, select: string): Obj => ({ ...grouped(id, { names: ['crew'], select, weight: 0 }), password: 'p' });
+    const r = checkLoreBook(book([bad('a', 'weight'), bad('b', 'order')]), 'town');
+    expect(r.groups.has(groupKey(undefined, 'town', 'crew'))).toBe(false);
+    expect(diags(r).filter((d) => d.includes('zero_weights') || d.includes('group_select'))).toEqual([]);
+  });
+  test('L3-12 corner: an entry invalid only through zero_weights of one group still sets the select of another it leads', () => {
+    // `a-x` (select weight, weight 0) is alone in `solo`, so it is invalid (zero_weights); it comes first in `pair`,
+    // whose select is still its `weight` (valid apart from zero_weights), so `b-y` (select order) gets group_select.
+    // `pair` is not a zero group: `b-y` has the default weight 100.
+    const ax = grouped('a-x', { names: ['solo', 'pair'], weight: 0 });
+    const by = grouped('b-y', { names: ['pair'], select: 'order' });
+    const r = checkLoreBook(book([ax, by]), 'town');
+    expect(r.groups.get(groupKey(undefined, 'town', 'pair'))).toEqual({ select: 'weight', members: ['town/a-x', 'town/b-y'] });
+    expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a-x', 'lore.lint warning group_select town/b-y']);
   });
   test('a namespace group spans books: rank first, then binding id; one lint per differing member', () => {
     const ns = { book: { name: 'T', namespace: 'harbor' } };
@@ -297,7 +333,7 @@ describe('lints on invalid entries (§6.8, Lore 0.1 revision 3; L2-39, R4-19 sup
   });
 });
 
-describe('empty_match (§6.2; R5-7)', () => {
+describe('empty_match (§6.2; L3-15, R6-13)', () => {
   test('an allowed regex trigger that finds a match in "" (its flags plus u) warns; the entry stays valid', () => {
     const warn = ['q*', '^', '\\B', '(?:)', 'x{0}', 'a|', '[^]*', '\\s*'];
     const quiet = ['\\b', '.+', 'mill?', 'q+'];
@@ -318,14 +354,23 @@ describe('empty_match (§6.2; R5-7)', () => {
       'lore.invalid error duplicate_id town/dup',
     ]);
     expect(r.diagnostics[0]!.path).toBe('/entries/0/activation/triggers/1');
-    // `x` is outside imsu: a schema failure, and no lint (R5-7).
+    // `x` is outside imsu: a schema failure, and no lint (R6-13).
     expect(diags(checkLoreBook(book([rx('ex', 'a*', 'x')]), 'town'))).toEqual(['lore.invalid error schema town/ex']);
-    // An empty pattern fails the schema but not regex_pattern: the entry is invalid and gets the lint as well (R5-7).
+    // An empty pattern fails the schema but not regex_pattern: the entry is invalid and gets the lint as well (§6.2).
     expect(diags(checkLoreBook(book([rx('blank', '')]), 'town'))).toEqual(['lore.invalid error schema town/blank', 'lore.lint warning empty_match town/blank']);
+  });
+  test('R6-13: flags that are not a string, or letters outside imsu (`g`), give no lint; absent flags do', () => {
+    const odd = (id: string, flags: unknown): Obj => ({ id, content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'b*', flags }] } });
+    expect(diags(checkLoreBook(book([odd('num', 5), odd('gee', 'g')]), 'town'))).toEqual(['lore.invalid error schema town/num', 'lore.invalid error schema town/gee']);
+    expect(diags(checkLoreBook(book([rx('none', 'b*')]), 'town'))).toEqual(['lore.lint warning empty_match town/none']);
+  });
+  test('L3-15: one trigger fails regex_pattern and another matches "": both findings on the entry', () => {
+    const both = { id: 'both', content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: '(?=a)' }, { type: 'regex', pattern: 'b*' }] } };
+    expect(diags(checkLoreBook(book([both]), 'town'))).toEqual(['lore.invalid error regex_pattern town/both', 'lore.lint warning empty_match town/both']);
   });
 });
 
-describe('group membership with non-string names (R5-1)', () => {
+describe('group membership with non-string names (§6 step 6; was R5-1)', () => {
   test('a names array that also holds a non-string item fails schema, and its string items still make a member', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['g'], select: 'weight' }), grouped('b', { names: ['g', 7], select: 'order' })]), 'town');
     expect(diags(r)).toEqual(['lore.invalid error schema town/b', 'lore.lint warning group_select town/b']);

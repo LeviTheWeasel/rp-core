@@ -9,8 +9,8 @@
 //   is text since Preset rev 6 (§5.4, §6.2): an `at_depth` entry left out as "" is not placed; "placed" is decided on
 //   the layout, before the §8.3 budget.
 // - P4-2 (§14, Lore §6.8): the run form of `lore.unbound_anchor` carries `data.slot` ("named:<outlet>" for an
-//   outlet) and `data.fallback`, both normative; the load form is at `/blocks`. Reading R5-8: "has entries" counts
-//   the input entries, "" ones included.
+//   outlet) and `data.fallback`, both normative; the load form is at `/blocks`. "Has admitted entries" counts the
+//   admitted (input) entries, "" ones and transform-emptied ones included (§6.3 since rev 6; was reading R5-8).
 // - P4-15 (§6.3): an `at_depth` entry whose text is "" (in the input, or after the prompt transforms) gives no
 //   message; whitespace is text.
 // - P4-11 (§10.2, §10.3): a do-nothing `find` does not evaluate its `replace` tags, on input `lore` too.
@@ -120,7 +120,7 @@ describe('P4-5: run form of block.depth_without_history (§5.4 rev 5/6, §14; R5
 
 // ---------------------------------------------------------------------------------------------------- P4-2
 
-describe('P4-2: lore.unbound_anchor data {slot, fallback} and the load form at /blocks (§14 rev 5; reading R5-8)', () => {
+describe('P4-2: lore.unbound_anchor data {slot, fallback} and the load form at /blocks (§14 rev 5; §6.3, was R5-8)', () => {
   test('run form: slot is the anchor, fallback the slot used or null; an outlet is named:<outlet>; no id, no path', async () => {
     const after = load([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }]);
     const r = await run(after, { lore: { anchors: { prompt_top: [{ content: 'T' }] }, named: { cellar: [{ content: 'C' }] } } });
@@ -152,7 +152,7 @@ describe('P4-2: lore.unbound_anchor data {slot, fallback} and the load form at /
     expect(normativeDataDiffs('lore.unbound_anchor', { anchor: 'named', outlet: 'cellar' }, actual, same)).toEqual([]);
   });
 
-  test('R5-8: "has entries" counts the input entries: an unplaced slot whose entries are all "" is reported; an empty list is not', async () => {
+  test('§6.3 (was R5-8): "has admitted entries" counts the admitted entries: an unplaced slot whose entries are all "" is reported; an empty list is not', async () => {
     const after = load([{ id: 'after', source: { from: 'lore', anchor: 'after_character' } }]);
     const r = await run(after, { lore: { anchors: { prompt_top: [{ content: '' }], before_scenario: [] }, named: { cellar: [{ content: 'gone' }] } }, hooks: { applyPromptTransforms: emptyGone } });
     expect(r.messages).toEqual([]);
