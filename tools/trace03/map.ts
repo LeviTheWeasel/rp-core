@@ -27,7 +27,7 @@ import type { LoadedPreset } from '../../src/mors/preset/load.ts';
 import { parseSeed } from '../../src/mors/preset/logic/index.ts';
 import { compareCodePoints } from '../../src/mors/preset/logic/values.ts';
 import type { LaidDetail, PresetObserver, TransformObservation } from '../../src/mors/preset/observe.ts';
-import { activeSwipeIndex, caseStartState, initialSnapshot, type CaptureTrace } from '../../src/mors/preset/state.ts';
+import { activeSwipeIndex, caseStartState, initialSnapshot, replayCaseHistory, type CaptureTrace } from '../../src/mors/preset/state.ts';
 import { AUTHOR_NOTE_SLOTS, LORE_ANCHORS, LORE_APPEND_SLOTS, loreFallbackSlot, type Placement, type PlacementSwitch } from '../../src/mors/preset/types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
@@ -857,7 +857,7 @@ const TRACE_NORMATIVE: Readonly<Record<string, readonly string[]>> = {
   'import.book_setting_ignored': ['binding', 'field'],
   'trace.invalid': ['check'],
 };
-const normativeData = (code: unknown): readonly string[] => {
+export const normativeData = (code: unknown): readonly string[] => {
   const c = typeof code === 'string' ? code : '';
   return NORMATIVE_DATA[c] ?? TRACE_NORMATIVE[c] ?? (c.startsWith('import.') ? ['binding'] : []);
 };
@@ -998,6 +998,26 @@ export function summarise(target: Obj, full: Obj, n: number, method: 'hmac-sha25
     }
   });
   return { values };
+}
+
+/**
+ * The input files of a case, as the §7 checks "with the input files" take them (checks.ts `CheckInputs`): `state`
+ * gives the §3.6 state of a turn's history from the case's `history` and `state` (rp-core's replay, Preset §9.6), for
+ * a turn that is not a continue; a continue's §3.6 state (the target's template part and picks, not its captures) is
+ * not computed (`undefined`: the check skips it). For rp-core's own trace the check is then a self-check; for another
+ * producer's trace of the same case it is a real one.
+ */
+export function caseInputs(caseDoc: CaseDocument, loaded: LoadedPreset | undefined): { state: (turn: Obj, index: number) => Json | undefined } {
+  return {
+    state: (turn) => {
+      if (!loaded || turn.generation === 'continue' || typeof turn.index !== 'number') return undefined;
+      try {
+        return clone(replayCaseHistory(loaded, (caseDoc.history ?? []).slice(0, turn.index), caseDoc).snapshot) as unknown as Json;
+      } catch {
+        return undefined;
+      }
+    },
+  };
 }
 
 /** Runs and maps one case file. */

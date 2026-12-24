@@ -15,15 +15,16 @@
 // under aba2f60 every input the example holds is mapped from the case, so the aligned run is the strict run.
 // --redact writes the shareable form of §3.7 with HMAC-SHA256 digests under <key> (its UTF-8 bytes); --key-hex takes
 // the key as hex bytes. --summarise-above sets `run.summarise_above` (§3.6). --preset-checks also runs the §7 checks
-// marked "with the preset" (the case's preset file). The document goes to stdout in canonical form (RFC 8785), or to
-// --out. The draft schema is read from --schema; it is not vendored. Warnings (the published test key, §3.7) are
-// printed with the verdict.
+// marked "with the preset" (the case's preset file); `state_drift` ("with the input files") always runs, from the case's
+// history (map.ts `caseInputs`). The document goes to stdout in canonical form (RFC 8785), or to --out. The draft
+// schema is read from --schema; it is not vendored. Warnings (the published test key, §3.7; reading N-46) are printed
+// in their own list, never among the findings.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { canonicalJson } from '../../src/explain/canonical.ts';
 import { checks, validateSchema } from './checks.ts';
-import { alignmentReport, TEST_KEY_ID, traceCaseFile, type Key, type Obj } from './map.ts';
+import { alignmentReport, caseInputs, traceCaseFile, type Key, type Obj } from './map.ts';
 
 const USAGE = 'usage: bun tools/trace03/preset-case-trace.ts <case> --schema <schema.json> [--cases <dir>] [--align <example.json>] [--redact <key> | --key-hex <hex>] [--summarise-above <n>] [--preset-checks] [--out <file>]';
 const args = process.argv.slice(2);
@@ -79,17 +80,17 @@ const text = `${canonicalJson(r.doc)}\n`;
 if (out) writeFileSync(out, text);
 else process.stdout.write(text);
 const verdict = validateSchema(r.doc, schema);
-const c = verdict.valid ? checks(r.doc, presetChecks ? (r.presetValue as Obj) : undefined) : { findings: [], skipped: [{ check: '*', why: 'the document fails the schema (§7: not checked further)' }] };
-const warnings: string[] = [];
-const kid = ((r.doc.run as Obj).redaction as Obj | undefined)?.key_id;
-if (kid === TEST_KEY_ID) warnings.push(`run.redaction.key_id is ${TEST_KEY_ID}, the published test key's (§3.7): for examples and tests only; never share such a trace as a report`);
-if ((r.doc.run as Obj).includes_text === true) warnings.push('includes_text is true: the trace holds the story; warn before sharing it (§3.7)');
+const c = verdict.valid
+  ? checks(r.doc, presetChecks ? (r.presetValue as Obj) : undefined, { inputs: caseInputs(r.caseDoc, r.loaded) })
+  : { findings: [], skipped: [{ check: '*', why: 'the document fails the schema (§7: not checked further)' }], warnings: [] };
+const warnings: string[] = [...c.warnings];
+if ((r.doc.run as Obj).includes_text === true || (r.doc.run as Obj).replayable === true) warnings.push('includes_text or replayable is true: the trace holds the story; warn before sharing it (§3.7)');
 console.error(
   JSON.stringify(
     {
       case: r.caseDoc.id,
       schema: { valid: verdict.valid, errors: verdict.errors, strict_true: verdict.strictCompile },
-      checks: c,
+      checks: { findings: c.findings, skipped: c.skipped },
       warnings,
       ...(example ? { align: alignmentReport(r.doc, example) } : {}),
     },

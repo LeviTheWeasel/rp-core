@@ -376,8 +376,11 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     const ext = doc.extensions['rp-core.trace03'];
     expect(Object.keys(ext.placeholders)).toEqual(['/turns/0/id']);
     expect(ext.readings.map((x: { ref: string }) => x.ref)).toEqual(['N-31']);
+    // aba2f60 §7: ref_unresolved applies to traces that claim lore only (§2.9), so the "input" binding is no finding.
     const c = checks(r.doc, r.presetValue as Record<string, any>);
-    expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
+    expect(c.findings).toEqual([]);
+    expect(c.skipped.map((x) => x.check)).toContain('ref_unresolved');
+    expect(c.warnings).toEqual([]);
   });
 
   test('an absent case member is digested as null (reading N-31)', async () => {
@@ -430,7 +433,7 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
       [{ message: 'm3' }, 1],
     ]);
     const c = checks(mapped, presetValue as Record<string, any>);
-    expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
+    expect(c.findings).toEqual([]);
   });
 
   test('transformPart: unmatched coexists with when_false; a when_false target alone is not unmatched', async () => {
@@ -543,5 +546,233 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     example.run.seed = '7';
     example.turns[0].reply = { message_id: 'm4' };
     expect(alignmentReport(strict, example).input_differences.map((d) => d.member)).toEqual(['/run/seed', '/turns/0/reply']);
+  });
+});
+
+describe('tools/trace03 §7 checks and §6 comparison (aba2f60)', () => {
+  const file = join(import.meta.dir, '../fixtures/mors/tests/preset/cases/lantern.case.json');
+  const KEY = 'mors-trace-0.3-test-key-not-secret';
+  const load = async (opts: Record<string, unknown> = {}) => {
+    const { traceCaseFile } = await import('../../tools/trace03/map.ts');
+    const r = await traceCaseFile(file, opts);
+    return { doc: r.doc as Record<string, any>, preset: r.presetValue as Record<string, any> };
+  };
+  const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+  const of = (c: { findings: Array<{ check: string; at: string }> }, check: string) => c.findings.filter((f) => f.check === check).map((f) => f.at);
+
+  test('turn_inputs: seeds, a target on a targetless generation, message_id against reply.message_id', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const d = copy(doc);
+    d.run.seed = '18446744073709551616';
+    d.turns[0].seed = '042';
+    d.turns[0].target = 'm3';
+    d.turns[0].message_id = 'other';
+    expect(of(checks(d), 'turn_inputs')).toEqual(['/run/seed', '/turns/0/seed', '/turns/0/target', '/turns/0/message_id']);
+    // The bound is 2^64 - 1 exactly; a regenerate may have a target; a preview's target is skipped (N-30), not judged.
+    const ok = copy(doc);
+    ok.run.seed = '18446744073709551615';
+    ok.turns[0].generation = 'regenerate';
+    ok.turns[0].target = 'm3';
+    ok.turns[0].message_id = ok.turns[0].reply.message_id;
+    expect(of(checks(ok), 'turn_inputs')).toEqual([]);
+    ok.turns[0].generation = 'preview';
+    const c = checks(ok);
+    expect(of(c, 'turn_inputs')).toEqual([]);
+    expect(c.skipped.some((x) => x.check === 'turn_inputs' && x.at === '/turns/0/target')).toBe(true);
+  });
+
+  test('removal_mismatch: the history range, targets on kept messages, one history item, removed example dialogues', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const a = doc.turns[0].assembly;
+    const kept = a.messages.filter((m: any) => 'history' in m.origin).map((m: any) => m.origin.history);
+    expect(kept).toEqual(['m0', 'm1', 'm2', 'm3']);
+    // A range whose ids are not origins is fine; its inner ids are not known to the trace.
+    const ok = copy(doc);
+    ok.turns[0].assembly.removed = [{ kind: 'history', from: 'h0', to: 'h9', count: 10 }];
+    expect(of(checks(ok), 'removal_mismatch')).toEqual([]);
+    // The range ends on a kept origin (m0); the record on m0 then names an end of the range too.
+    const end = copy(doc);
+    end.turns[0].assembly.removed = [{ kind: 'history', from: 'h0', to: 'm0', count: 2 }];
+    expect(of(checks(end), 'removal_mismatch')).toEqual(['/turns/0/assembly/messages/11/origin', '/turns/0/assembly/transforms/0/on']);
+    // A transform record on a message that is no {history} or {continue} origin; two history items.
+    const off = copy(doc);
+    off.turns[0].assembly.transforms[0].on = { message: 'gone' };
+    off.turns[0].assembly.removed = [
+      { kind: 'history', from: 'h0', to: 'h1', count: 2 },
+      { kind: 'history', from: 'h3', to: 'h3', count: 1 },
+    ];
+    expect(of(checks(off), 'removal_mismatch')).toEqual(['/turns/0/assembly/removed', '/turns/0/assembly/transforms/0/on']);
+    const ex = copy(doc);
+    ex.turns[0].assembly.removed = [{ kind: 'examples', index: 0 }];
+    expect(of(checks(ex), 'removal_mismatch')).toEqual(['/turns/0/assembly/removed']);
+  });
+
+  test('a continue with a target: commit.template ends with the staged writes, ranges run past R, reply names the target', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc, preset } = await load();
+    const d = copy(doc);
+    const t = d.turns[0];
+    t.generation = 'continue';
+    t.target = 'm3';
+    t.reply = { message_id: 'm3' };
+    const n = t.assembly.messages.length;
+    t.assembly.messages.push({ index: n, role: 'assistant', content: 'The lamp', origin: { continue: 'm3' } });
+    const own = t.commit.commit.template;
+    t.commit.commit.template = [{ op: 'set', var: 'chat.mood', value: 'held' }, ...own];
+    t.commit.captures[0].ranges = t.commit.captures[0].ranges.map((r: number[]) => [r[0]! + 1000, r[1]! + 1000]);
+    t.commit.stripped = t.commit.stripped.map((r: number[]) => [r[0]! + 1000, r[1]! + 1000]);
+    const c = checks(d, preset);
+    expect([...of(c, 'commit_mismatch'), ...of(c, 'capture_mismatch'), ...of(c, 'continue_mismatch')]).toEqual([]);
+    // Not a suffix: the target's part after the new writes.
+    t.commit.commit.template = [...own, { op: 'set', var: 'chat.mood', value: 'held' }];
+    expect(of(checks(d, preset), 'commit_mismatch')).toEqual(['/turns/0/commit/commit/template']);
+    // The same template on a normal turn must equal the writes, and the R bound applies.
+    const normal = copy(d);
+    normal.turns[0].generation = 'normal';
+    normal.turns[0].target = null;
+    normal.turns[0].reply = { message_id: 'reply' };
+    normal.turns[0].assembly.messages.pop();
+    const cn = checks(normal, preset);
+    expect(of(cn, 'commit_mismatch')).toEqual(['/turns/0/commit/commit/template']);
+    expect(of(cn, 'capture_mismatch').length).toBeGreaterThan(0);
+    // The reply clause holds only when the stage is not discarded; without a target, no {continue} origin.
+    const wrong = copy(d);
+    wrong.turns[0].commit.commit.template = [{ op: 'set', var: 'chat.mood', value: 'held' }, ...own];
+    wrong.turns[0].reply = { message_id: 'new' };
+    expect(of(checks(wrong, preset), 'continue_mismatch')).toEqual(['/turns/0/reply']);
+    const untargeted = copy(d);
+    untargeted.turns[0].target = null;
+    expect(of(checks(untargeted, preset), 'continue_mismatch')).toEqual([`/turns/0/assembly/messages/${n}`]);
+  });
+
+  test('staged_mismatch folds the staged writes over snapshot.chat (a key-path write keeps the variable whole)', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const d = copy(doc);
+    const a = d.turns[0].assembly;
+    a.snapshot.chat.m = { j: 1 };
+    a.writes = [{ block: a.writes[0].block, target: 'chat.m.k', value: 'v', staged: true, pos: a.writes[0].pos }];
+    a.staged.chat = { m: { j: 1, k: 'v' } };
+    expect(of(checks(d), 'staged_mismatch')).toEqual([]);
+    // The fold "from nothing" is not the rule.
+    a.staged.chat = { m: { k: 'v' } };
+    expect(of(checks(d), 'staged_mismatch')).toEqual(['/turns/0/assembly/staged/chat']);
+    // Into a redacted variable the fold cannot be formed: skipped for that item, neither passed nor failed.
+    a.snapshot.chat.m = { $redacted: { length: 7 } };
+    const c = checks(d);
+    expect(of(c, 'staged_mismatch')).toEqual([]);
+    expect(c.skipped.some((x) => x.check === 'staged_mismatch' && x.at === '/turns/0/assembly/staged/chat')).toBe(true);
+  });
+
+  test('transform_mismatch: unmatched items are {transform, effect} objects; only a record of the same transform and effect conflicts', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc, preset } = await load();
+    const d = copy(doc);
+    const c = d.turns[0].commit;
+    const rec = c.transforms[0];
+    c.unmatched = [{ transform: rec.transform, effect: rec.effect === 'stored' ? 'display' : 'stored' }];
+    c.when_false = [{ transform: rec.transform, effect: rec.effect === 'stored' ? 'display' : 'stored', on: [{ reply: true }] }];
+    expect(of(checks(d, preset), 'transform_mismatch')).toEqual([]);
+    c.unmatched = [{ transform: rec.transform, effect: rec.effect }, 'bare'];
+    expect(of(checks(d, preset), 'transform_mismatch')).toEqual(['/turns/0/commit/unmatched/0', '/turns/0/commit/unmatched/1']);
+  });
+
+  test('redaction: input-root reads stay plain, computed string keys are [?] with keys, a test key is a warning', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc, preset } = await load({ redactKey: KEY });
+    const c = checks(doc, preset);
+    expect(c.findings).toEqual([]);
+    expect(c.warnings.length).toBe(1);
+    expect(c.warnings[0]).toContain('1a7d6d4517c9b9fa');
+    const reads = doc.turns[0].assembly.reads as Array<{ path: string; value: unknown }>;
+    const plain = reads.filter((r) => /^(gen\.type|gen\.group|model|time)/.test(r.path));
+    expect(plain.length).toBeGreaterThan(0);
+    expect(plain.every((r) => typeof r.value !== 'object' || r.value === null)).toBe(true);
+    const d = copy(doc);
+    const k = d.turns[0].assembly.reads.findIndex((r: { path: string }) => r.path === 'gen.type');
+    d.turns[0].assembly.reads[k].value = { $redacted: { length: 6 } };
+    expect(of(checks(d, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${k}/value`]);
+    const j = d.turns[0].assembly.reads.findIndex((r: { path: string }) => r.path.startsWith('chat.'));
+    d.turns[0].assembly.reads[k].value = 'normal';
+    d.turns[0].assembly.reads[j].path = 'chat.inv["lamp"]';
+    expect(of(checks(d, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${j}/path`]);
+    d.turns[0].assembly.reads[j].path = 'chat.inv[?]';
+    d.turns[0].assembly.reads[j].keys = ['lamp'];
+    expect(of(checks(d, preset), 'redaction')).toEqual([`/turns/0/assembly/reads/${j}/keys/0`]);
+  });
+
+  test('state_drift with the input files: an error at S2, info below it; skipped without them', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const snap = copy(doc.turns[0].assembly.snapshot);
+    const inputs = { state: () => snap };
+    expect(checks(doc).skipped.some((x) => x.check === 'state_drift')).toBe(true);
+    expect(of(checks(doc, undefined, { inputs }), 'state_drift')).toEqual([]);
+    const d = copy(doc);
+    d.turns[0].assembly.snapshot.chat.mood = 'calm';
+    expect(checks(d, undefined, { inputs }).findings.filter((f) => f.check === 'state_drift').map((f) => f.severity)).toEqual(['error']);
+    d.run.settings.state_level = 'S1';
+    expect(checks(d, undefined, { inputs }).findings.filter((f) => f.check === 'state_drift').map((f) => f.severity)).toEqual(['info']);
+  });
+
+  test('records: per-turn preset, start_state, the settings trio, preview commit, prompt with assembly', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const d = copy(doc);
+    d.turns[0].preset = d.run.preset;
+    delete d.run.preset;
+    expect(of(checks(d), 'records')).toEqual([]);
+    delete d.turns[0].preset;
+    delete d.run.start_state;
+    delete d.run.settings.context_limit;
+    d.turns[0].mode = 'preview';
+    d.producer.records = [...d.producer.records, 'prompt'];
+    expect(of(checks(d), 'records')).toEqual(['/producer/records', '/run/start_state', '/run/settings/context_limit', '/turns/0/commit', '/turns/0/preset', '/turns/0/prompt']);
+  });
+
+  test('compare: a member one trace lacks is coverage; unavailable against ok is coverage; this spec\'s codes are informative', async () => {
+    const { compare } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const b = copy(doc);
+    delete b.turns[0].requested_target;
+    b.turns[0].diagnostics = [...(b.turns[0].diagnostics ?? []), { code: 'replay.simulated_seed', severity: 'info' }];
+    b.run.settings.transform_timeout_ms = 250;
+    const r = compare(doc, b);
+    expect(r.coverage.not_compared).toEqual(['/turns/0/requested_target']);
+    expect([r.run_inputs_differ, r.turns[0]!.inputs_differ, r.turns[0]!.decisions]).toEqual([[], [], []]);
+    expect(r.turns[0]!.decisions_follow_from_inputs).toBe(false);
+    const u = copy(doc);
+    u.turns[0] = { index: 4, chat_length: 4, generation: 'normal', status: 'unavailable', diagnostics: [{ code: 'turn.context_exceeded', severity: 'error' }] };
+    const ru = compare(doc, u);
+    expect(ru.turns[0]!.coverage).toContain('unavailable');
+    expect(ru.first_divergence).toBeUndefined();
+  });
+
+  test('compare: inputs first, decisions in canonical order; blocks by place; a redaction object against a text', async () => {
+    const { compare } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const b = copy(doc);
+    b.turns[0].selections = { ...b.turns[0].selections, planning: !b.turns[0].selections.planning };
+    b.turns[0].assembly.blocks = [b.turns[0].assembly.blocks[1], b.turns[0].assembly.blocks[0], ...b.turns[0].assembly.blocks.slice(2)];
+    const r = compare(doc, b);
+    expect(r.turns[0]!.inputs_differ.map((x) => x.member)).toEqual(['/turns/0/selections/planning']);
+    expect(r.turns[0]!.decisions_follow_from_inputs).toBe(true);
+    expect(r.turns[0]!.decisions[0]!.member.startsWith('/turns/0/assembly/blocks/0/')).toBe(true);
+    expect(r.first_divergence!.member).toBe('/turns/0/selections/planning');
+    // rp-core's full text against its own redacted form: not comparable without the key, equal with it.
+    const red = (await load({ redactKey: KEY })).doc;
+    const blind = compare(doc, red);
+    const blindCount = blind.run_inputs_not_comparable.length + blind.turns[0]!.inputs_not_comparable.length + blind.turns[0]!.not_comparable.length;
+    expect(blindCount).toBeGreaterThan(0);
+    expect(blind.turns[0]!.decisions).toEqual([]);
+    const keyed = compare(doc, red, KEY);
+    expect([keyed.run_inputs_not_comparable, keyed.turns[0]!.inputs_not_comparable, keyed.turns[0]!.not_comparable, keyed.turns[0]!.decisions, keyed.turns[0]!.inputs_differ]).toEqual([[], [], [], [], []]);
+    expect(Object.values(keyed.turns[0]!.wholes).every((w) => w === 'equal')).toBe(true);
+    // A summarised list compares by the length of its RFC 8785 form.
+    const s = copy(red);
+    s.run.start_state.chat.rumours = { $redacted: { length: JSON.stringify(doc.run.start_state.chat.rumours).length + 1 } };
+    expect(compare(doc, s).run_inputs_differ.map((x) => x.member)).toEqual(['/run/start_state/chat/rumours']);
   });
 });

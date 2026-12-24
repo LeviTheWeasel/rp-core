@@ -1,8 +1,8 @@
 # tools/trace03
 
 Experiment against the MORS Trace 0.3 revised draft (MORS PR #10, commit `aba2f60`; the first draft was `f9995f5`); not
-a producer; will change or go when the text settles. `map.ts`, `preset-case-trace.ts` and `recompute.ts` follow
-`aba2f60`; `checks.ts`, `compare.ts`, `suite.ts` and `size.ts` are being moved to it.
+a producer; will change or go when the text settles. `map.ts`, `preset-case-trace.ts`, `recompute.ts`, `checks.ts`
+and `compare.ts` follow `aba2f60`; `suite.ts` and `size.ts` are being moved to it.
 
 rp-core does not produce Trace 0.3. Its Trace 0.2 output, the native producer, the CLI and every conformance result are
 unchanged. These scripts answer the draft's first review question: can rp-core's MORS Preset case runner write a
@@ -14,8 +14,8 @@ comparison rules (§6)?
 | File | What it does |
 |---|---|
 | `map.ts` | Runs one `mors.preset.case` through `src/mors/preset/case.ts` with the opt-in observers and maps the run to a Trace 0.3 document. Also the §3.7 redaction (HMAC-SHA256). |
-| `checks.ts` | The draft schema verdict (ajv, 2020 dialect), the cheap §7 checks on one document, and the §6.2 comparison of two documents. |
-| `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict, §7 findings and warnings on stderr. |
+| `checks.ts` | The draft schema verdict (ajv, 2020 dialect, schema read from a path), the §7 checks on one document (findings with a severity, per-item skips, and a separate `warnings` list), and the §6.2 comparison of two documents with the §6.1 classes. |
+| `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict, §7 findings (with `state_drift` from the case history) and warnings on stderr. |
 | `recompute.ts` | An independent recomputation of the draft's Lantern examples from the spec text (its own RFC 8785 writer and §3.7 redaction): the `run.inputs` digests and the redacted example under the published test key. |
 | `compare.ts` | Command line for `compare` and `checks`: one JSON report for two documents. |
 | `suite.ts` | Every vendored Preset case through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history), the Annex A round trip against `compareCase`, a sensitivity check, an optional redacted pass, and four synthetic probes for rules no vendored case reaches. |
@@ -51,9 +51,10 @@ bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --redact m
 # the independent recomputation of the examples
 bun tools/trace03/recompute.ts --draft $D
 
-# §6.2 comparison and §7 checks on both documents
+# §6.2 comparison and §7 checks on both documents (--case gives state_drift the case history; --key or --key-hex lets
+# the comparator recompute digests of plain texts against the redacted example)
 bun tools/trace03/compare.ts $D/strict.json $D/examples/trace/lantern-turn.json --schema $S \
-  --preset test/fixtures/mors/examples/preset/lantern.json [--key <hmac key>]
+  --preset $D/examples/preset/lantern.json --case $C/lantern.case.json [--key <hmac key> | --key-hex <hex>]
 ```
 
 ```sh
@@ -94,13 +95,17 @@ produced from what the tool wrote.
 - Read values are the evaluator's: above 1024 units rp-core records a summary instead of the value (noted per read),
   so two reads of different large values can merge into one record.
 - A continue's partial text gets no prompt transform (engine reading R6-9 from Preset rev 6), so no record names it.
-- The §7 checks `state_drift`, `accounting`, `delivery_mismatch` and `lore_origin` are not run by `checks.ts` (one
-  turn, no lore); `suite.ts` runs `state_drift` from the case history, which `run.inputs.chat` fingerprints.
+- `checks.ts` does not run `accounting`, `delivery_mismatch` and `lore_origin` (rp-core's case traces claim no lore),
+  the wrapper half of `read_root`, or the lore-slot part of the transform record order (it needs the lore input);
+  `state_drift` runs when the caller gives the input files as a state callback (`CheckOptions.inputs`; map.ts
+  `caseInputs` replays a case history, not for a continue). For rp-core's own trace that is a self-check. A check
+  that meets a redaction object it cannot decide is skipped for that item (`skipped` with `at`). The test-key warning
+  is in `warnings`, never a finding (reading N-46). Readings: a preview's `target` is not judged (N-30); the
+  reasoning text is a model output under `replayable` (N-24); `unmatched` with both effects lists `stored` first
+  (N-38); `continue_mismatch` is not applied to `prompt.messages` (N-5).
 - Under `--redact`, diagnostic `message` is dropped and `data` members that are not normative are redacted.
-- `compare.ts` follows §6.2's steps of the first draft, with these gaps: events are compared only by their count, not
-  member by member; `first_divergence` is the first input difference, else the first decision difference, not the
-  first in document order; diagnostics compare the normative `data` of Preset §14 only. `checks.ts` lists the §7
-  checks it does not run in `skipped`.
+- `compare.ts` has no lore-part comparison (§6.4; listed under `coverage.not_implemented` when both claim lore), and
+  the normative `data` of MORS Lore §6.8 codes is not known to it (Preset §14's and this spec's are).
 
 ## Size measurement (`synth-chat.ts`, `size.ts`)
 
