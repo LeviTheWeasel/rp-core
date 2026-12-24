@@ -72,6 +72,12 @@ const sha256 = (v: unknown): string => `sha256:${createHash('sha256').update(can
 export async function runObserved(file: string): Promise<{ caseDoc: CaseDocument; run: CaseRun; observed: Observed; presetValue?: unknown }> {
   const r = readCaseFile(file);
   if (!r.doc) throw new Error(`not a usable case: ${JSON.stringify(r.errors)}`);
+  return runObservedDoc(r.doc, dirname(file));
+}
+
+/** Runs a case document (already read and valid) with the observers; `baseDir` resolves a preset path. */
+export async function runObservedDoc(doc: CaseDocument, baseDir: string): Promise<{ caseDoc: CaseDocument; run: CaseRun; observed: Observed; presetValue?: unknown }> {
+  const r = { doc };
   const observed: Observed = { transforms: [], captureWhen: [], heldPicks: [], loreTargets: [], layout: [] };
   const observe: PresetObserver = {
     transform: (o) => observed.transforms.push(o),
@@ -80,11 +86,11 @@ export async function runObserved(file: string): Promise<{ caseDoc: CaseDocument
     loreTargets: (list) => (observed.loreTargets = list.map((t) => ({ ...t }))),
     layout: (d) => (observed.layout = d),
   };
-  const run = await runCase(r.doc, { baseDir: dirname(file), hooks: { ...defaultCaseHooks(), observe } });
+  const run = await runCase(r.doc, { baseDir, hooks: { ...defaultCaseHooks(), observe } });
   let presetValue: unknown;
   if ('path' in r.doc.preset) {
     try {
-      presetValue = JSON.parse(readFileSync(resolve(dirname(file), r.doc.preset.path), 'utf8'));
+      presetValue = JSON.parse(readFileSync(resolve(baseDir, r.doc.preset.path), 'utf8'));
     } catch {
       presetValue = undefined;
     }

@@ -16,6 +16,7 @@ comparison rules (§6)?
 | `checks.ts` | The draft schema verdict (ajv, 2020 dialect), the cheap §7 checks on one document, and the §6.2 comparison of two documents. |
 | `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict and §7 findings on stderr. |
 | `compare.ts` | Command line for `compare` and `checks`: one JSON report for two documents. |
+| `suite.ts` | Every vendored Preset case through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history), the Annex A round trip against `compareCase`, a sensitivity check, an optional redacted pass, and four synthetic probes for rules no vendored case reaches. |
 
 The draft schema and examples are not vendored. Extract them from a MORS clone and pass the paths:
 
@@ -48,6 +49,11 @@ bun tools/trace03/compare.ts $D/strict.json $D/examples/trace/lantern-turn.json 
   --preset test/fixtures/mors/examples/preset/lantern.json [--key <hmac key>]
 ```
 
+```sh
+# every vendored preset case (prints a summary; --json writes the per-case report, a few hundred KB)
+bun tools/trace03/suite.ts --schema $S [--json $D/suite.json] [--redact mors-trace-0.3-test-key-not-secret] [--only <case id>]
+```
+
 Documents are written in canonical form (RFC 8785). Use `TMPDIR` on a disk with room if `/tmp` is small.
 
 ## Where each member comes from
@@ -76,5 +82,29 @@ produced from what the tool wrote.
   define it.
 - Read values are the evaluator's: above 1024 units rp-core records a summary instead of the value (noted per read).
 - Lore transform targets follow the assembler's slot order (named outlets after the append slots).
-- The §7 checks `state_drift`, `accounting`, `delivery_mismatch` and `lore_origin` are not run (one turn, no lore).
+- The §7 checks `state_drift`, `accounting`, `delivery_mismatch` and `lore_origin` are not run by `checks.ts` (one
+  turn, no lore); `suite.ts` runs `state_drift` from the case history, which `run.inputs.chat` fingerprints.
 - Diagnostic `message` is dropped and non-id `data` strings are redacted under `--redact` (rp-core's reading).
+
+## Size measurement (`synth-chat.ts`, `size.ts`)
+
+`synth-chat.ts` generates a seeded synthetic long chat for the Lantern example preset: original filler text from a
+small neutral word list, message lengths shaped like a long real chat's aggregate figures (assistant mean ~5 700
+characters with a long tail, user ~300), a 25-entry generated book with ~6 entries delivered per turn, and on every
+reply the commit the preset would make (visits, the barkeep pick, the `mood` capture, a `rumour` capture at a set
+rate). `caseFor` writes turn t as one `mors.preset.case` (history of 2t messages, the t-th reply).
+
+`size.ts` builds those cases in memory, runs them through the case runner with the observers (and a memoising state
+replay hook, which gives the same documents faster at long histories), maps them with `map.ts`, and prints canonical
+byte counts per turn and per member as JSON. Forms: full (`includes_text: true`), the shareable form of §3.7 with HMAC
+digests under the draft's published test key, the same with `method: "length"`, each without and with
+`summarise_above: 256`. No document is written to disk.
+
+```sh
+bun tools/trace03/size.ts --schema $S --check-memo > sizes.json        # t = 10…500, W = 16384 and 64512, rumours 1/5 and 1/1
+bun tools/trace03/size.ts --tidy --rumours 5 --turns 10,100,277,500     # plus one prompt transform with a `when` on every message
+```
+
+The lore part of a trace is not produced by a preset case; add it from Trace 0.2 measurements. rp-core's evaluator
+records a summary instead of a read value above 1024 units; `size.ts` puts the snapshot's value back for reads of a
+plain chat variable, since the draft summarises nothing without `summarise_above`.
