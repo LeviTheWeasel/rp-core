@@ -7,14 +7,17 @@
 // (checks.ts) on stderr.
 //
 //   bun tools/trace03/preset-case-trace.ts <case> --schema <schema.json> [--cases <dir>] [--align <example.json>]
-//       [--redact <key> | --key-hex <hex>] [--summarise-above <n>] [--preset-checks] [--out <file>]
+//       [--redact <key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>] [--summarise-above <n>]
+//       [--preset-checks] [--out <file>]
 //
 // <case> is a case file; with --cases, a file name, a name without `.case.json`, or a case id in that directory (for
 // the draft's own cases, `--cases <extract>/tests/preset/cases lantern`).
 // --align reads the example and reports the §6.1 inputs where the strict run differs from it; it copies nothing:
 // under aba2f60 every input the example holds is mapped from the case, so the aligned run is the strict run.
 // --redact writes the shareable form of §3.7 with HMAC-SHA256 digests under <key> (its UTF-8 bytes); --key-hex takes
-// the key as hex bytes. --summarise-above sets `run.summarise_above` (§3.6). --preset-checks also runs the §7 checks
+// the key as hex bytes; --key-file (the file's bytes) and --key-env (a variable's UTF-8 bytes) keep it off the command
+// line, where shell history and `ps` show it. A key shorter than 32 bytes gets a warning (§3.7), the published test
+// key excepted. --summarise-above sets `run.summarise_above` (§3.6). --preset-checks also runs the §7 checks
 // marked "with the preset" (the case's preset file); `state_drift` ("with the input files") always runs, from the case's
 // history (map.ts `caseInputs`). The document goes to stdout in canonical form (RFC 8785), or to --out. The draft
 // schema is read from --schema; it is not vendored. Warnings (the published test key, §3.7; reading N-46) are printed
@@ -23,10 +26,10 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { canonicalJson } from '../../src/explain/canonical.ts';
-import { checks, validateSchema } from './checks.ts';
-import { alignmentReport, caseInputs, traceCaseFile, type Key, type Obj } from './map.ts';
+import { checks, schemaFailure, validateSchema } from './checks.ts';
+import { alignmentReport, caseInputs, keyOption, keyWarning, traceCaseFile, type Key, type Obj } from './map.ts';
 
-const USAGE = 'usage: bun tools/trace03/preset-case-trace.ts <case> --schema <schema.json> [--cases <dir>] [--align <example.json>] [--redact <key> | --key-hex <hex>] [--summarise-above <n>] [--preset-checks] [--out <file>]';
+const USAGE = 'usage: bun tools/trace03/preset-case-trace.ts <case> --schema <schema.json> [--cases <dir>] [--align <example.json>] [--redact <key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>] [--summarise-above <n>] [--preset-checks] [--out <file>]';
 const args = process.argv.slice(2);
 let schema: string | undefined;
 let align: string | undefined;
@@ -48,7 +51,8 @@ for (let i = 0; i < args.length; i++) {
       process.exit(2);
     }
     redactKey = Buffer.from(hex, 'hex');
-  } else if (a === '--summarise-above') summariseAbove = Number(args[++i]);
+  } else if (a === '--key-file' || a === '--key-env') redactKey = keyOption(a, args[++i]);
+  else if (a === '--summarise-above') summariseAbove = Number(args[++i]);
   else if (a === '--cases') casesDir = args[++i];
   else if (a === '--out') out = args[++i];
   else if (a === '--preset-checks') presetChecks = true;
@@ -74,6 +78,7 @@ function casePath(name: string): string {
   process.exit(2);
 }
 
+const keyWarn = redactKey !== undefined ? keyWarning(redactKey) : undefined;
 const example = align ? (JSON.parse(await Bun.file(align).text()) as Obj) : undefined;
 const r = await traceCaseFile(casePath(files[0]!), { ...(example ? { align: example } : {}), ...(redactKey !== undefined ? { redactKey } : {}), ...(summariseAbove !== undefined ? { summariseAbove } : {}) });
 const text = `${canonicalJson(r.doc)}\n`;
@@ -82,8 +87,8 @@ else process.stdout.write(text);
 const verdict = validateSchema(r.doc, schema);
 const c = verdict.valid
   ? checks(r.doc, presetChecks ? (r.presetValue as Obj) : undefined, { inputs: caseInputs(r.caseDoc, r.loaded) })
-  : { findings: [], skipped: [{ check: '*', why: 'the document fails the schema (§7: not checked further)' }], warnings: [] };
-const warnings: string[] = [...c.warnings];
+  : schemaFailure(verdict.errors);
+const warnings: string[] = [...c.warnings, ...(keyWarn ? [keyWarn] : [])];
 if ((r.doc.run as Obj).includes_text === true || (r.doc.run as Obj).replayable === true) warnings.push('includes_text or replayable is true: the trace holds the story; warn before sharing it (§3.7)');
 console.error(
   JSON.stringify(

@@ -781,4 +781,145 @@ describe('tools/trace03 §7 checks and §6 comparison (aba2f60)', () => {
     s.run.start_state.chat.rumours = { $redacted: { length: JSON.stringify(doc.run.start_state.chat.rumours).length + 1 } };
     expect(compare(doc, s).run_inputs_differ.map((x) => x.member)).toEqual(['/run/start_state/chat/rumours']);
   });
+
+  test('compare: inside a value, a key one side lacks is a difference, not coverage (§6.3 "differs when a leaf differs")', async () => {
+    const { compare } = await import('../../tools/trace03/checks.ts');
+    const { doc } = await load();
+    const snap = copy(doc);
+    delete snap.turns[0].assembly.snapshot.chat.mood;
+    const rs = compare(doc, snap);
+    expect(rs.turns[0]!.wholes['assembly/snapshot']).toBe('differs');
+    expect(rs.turns[0]!.decisions.map((d) => d.member)).toEqual(['/turns/0/assembly/snapshot/chat/mood']);
+    expect(rs.coverage.not_compared).toEqual([]);
+    const counted = copy(doc);
+    counted.turns[0].assembly.reads[0].count = 2;
+    expect(compare(counted, doc).turns[0]!.decisions.map((d) => d.member)).toEqual(['/turns/0/assembly/reads/0/count']);
+    const opt = copy(doc);
+    delete opt.turns[0].assembly.options[Object.keys(opt.turns[0].assembly.options)[0]!];
+    expect(compare(doc, opt).turns[0]!.wholes['assembly/options']).toBe('differs');
+    const after = copy(doc);
+    delete after.turns[0].commit.state_after.chat[Object.keys(after.turns[0].commit.state_after.chat)[0]!];
+    const ra = compare(doc, after);
+    expect([ra.turns[0]!.wholes['commit/state_after'], ra.coverage.not_compared]).toEqual(['differs', []]);
+  });
+
+  test('compare: traces that summarise differently are not comparable there, not different; turn counts are inputs', async () => {
+    const { compare } = await import('../../tools/trace03/checks.ts');
+    const a = (await load({ redactKey: KEY })).doc;
+    const b = (await load({ redactKey: KEY, summariseAbove: 20 })).doc;
+    const r = compare(a, b);
+    expect([r.run_inputs_differ, r.turns[0]!.decisions]).toEqual([[], []]);
+    expect(r.run_inputs_not_comparable).toContain('/run/start_state/chat/rumours');
+    // §6.2 step 2: different turn counts differ in their inputs.
+    const two = copy(a);
+    two.turns = [...two.turns, copy(two.turns[0])];
+    const rc = compare(a, two);
+    expect(rc.run_inputs_differ.map((d) => d.member)).toEqual(['/turns (count)']);
+    expect(rc.first_divergence!.member).toBe('/turns (count)');
+  });
+
+  test('staged_mismatch under summarise_above: a chat write redacted per string against its summarised staged value is skipped', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { redactText } = await import('../../tools/trace03/map.ts');
+    const { canonicalJson: cj } = await import('../../src/explain/canonical.ts');
+    const { doc, preset } = await load({ redactKey: KEY });
+    const long = 'the harbourmaster sold the lighthouse oil';
+    const d = copy(doc);
+    d.turns[0].assembly.writes.push({ block: 'setup', target: 'chat.mood', value: redactText(long, KEY), staged: true, pos: { line: 4, col: 1, offset: 300 } });
+    d.turns[0].assembly.staged.chat.mood = redactText(cj(long), KEY);
+    const of = (c: { findings: Array<{ check: string }> }) => c.findings.filter((f) => f.check === 'staged_mismatch');
+    expect(of(checks(d, preset))).toHaveLength(1); // without summarise_above the two forms are two lengths
+    d.run.summarise_above = 20;
+    const c = checks(d, preset);
+    expect(of(c)).toEqual([]);
+    expect(c.skipped.some((x) => x.check === 'staged_mismatch' && x.at === '/turns/0/assembly/staged/chat')).toBe(true);
+  });
+
+  test('transform_mismatch: on one target and effect, input assistant before reasoning, as the mapper writes it (§2.5)', async () => {
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const { transformPart } = await import('../../tools/trace03/map.ts');
+    const { doc, preset } = await load();
+    const p = copy(preset);
+    p.transforms = [
+      { id: 'r0', name: 'r0', find: 'x', replace: 'y', inputs: ['reasoning'], effects: ['stored'] },
+      { id: 'a1', name: 'a1', find: 'x', replace: 'y', inputs: ['assistant'], effects: ['stored'] },
+    ];
+    const ob = (transform: string, index: number, input: string) => ({ transform, index, effect: 'stored', input, outcome: 'matched', matches: 1, reads: { when: [], find: [], replace: [] } });
+    const order = ['assistant', 'reasoning'];
+    const cp = transformPart([ob('r0', 0, 'reasoning'), ob('a1', 1, 'assistant')] as never, () => ({ reply: true }), (x, y) => order.indexOf(x.input as string) - order.indexOf(y.input as string), ['stored', 'display']);
+    expect(cp.records.map((r) => r.transform)).toEqual(['a1', 'r0']);
+    const d = copy(doc);
+    Object.assign(d.turns[0].commit, { transforms: cp.records, unmatched: [], when_false: [] });
+    expect(checks(d, p).findings.filter((f) => f.check === 'transform_mismatch')).toEqual([]);
+    d.turns[0].commit.transforms = [...cp.records].reverse();
+    expect(checks(d, p).findings.filter((f) => f.check === 'transform_mismatch').map((f) => f.message)).toEqual(['on one target and effect, a record with input reasoning comes before one with input assistant']);
+  });
+
+  test('the mapper: reasoning null when nothing is stored; reply.id; the N-3 reading; lone surrogates scrubbed', async () => {
+    const { runObservedDoc, mapRun, redactText } = await import('../../tools/trace03/map.ts');
+    const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+    delete base.expect;
+    const map = async (doc: Record<string, any>, opts: Record<string, unknown> = {}) => {
+      const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dirname(file));
+      return mapRun(caseDoc, run, observed, presetValue, opts).doc as Record<string, any>;
+    };
+    const withReasoning = copy(base);
+    withReasoning.reply = { ...withReasoning.reply, reasoning: 'thinking about fog', id: 'r9' };
+    const committed = await map(withReasoning);
+    expect(committed.turns[0].commit.reasoning).toEqual({ R: 'thinking about fog', stored: 'thinking about fog', display: 'thinking about fog' });
+    expect(committed.turns[0].reply).toEqual({ message_id: 'r9' });
+    const quiet = copy(withReasoning);
+    quiet.gen = { ...(quiet.gen ?? {}), type: 'quiet' };
+    const q = await map(quiet);
+    expect([q.turns[0].commit.status, q.turns[0].commit.reasoning, q.turns[0].reply]).toEqual(['discarded', { R: 'thinking about fog', stored: null, display: null }, null]);
+    expect(q.extensions['rp-core.trace03'].readings.map((x: { ref: string }) => x.ref)).toContain('N-3');
+    // §3.7: a lone surrogate becomes U+FFFD before the length and the digest.
+    const lone = copy(base);
+    lone.reply = { ...lone.reply, text: `fog \ud800 ahead` };
+    const red = await map(lone, { redactKey: KEY });
+    expect(red.turns[0].commit.R).toEqual(redactText('fog \ufffd ahead', KEY));
+  });
+
+  test('the $redacted escape: a summarised or whole-redacted value is measured and digested as recorded', async () => {
+    const { runObservedDoc, mapRun, redactText } = await import('../../tools/trace03/map.ts');
+    const { canonicalJson: cj } = await import('../../src/explain/canonical.ts');
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+    const recorded = { note: { $redacted: { length: 3 } } };
+    doc.state.chat.rumours = recorded;
+    delete doc.expect;
+    const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dirname(file));
+    const red = mapRun(caseDoc, run, observed, presetValue, { redactKey: KEY }).doc as Record<string, any>;
+    expect(red.run.start_state.chat.rumours).toEqual(redactText(cj(recorded), KEY));
+    const sum = mapRun(caseDoc, run, observed, presetValue, { redactKey: KEY, summariseAbove: 10 }).doc as Record<string, any>;
+    expect(sum.run.start_state.chat.rumours).toEqual(redactText(cj(recorded), KEY));
+  });
+
+  test('state_drift runs on a continue with a target (map.ts caseInputs, the rule suite.ts uses)', async () => {
+    const { traceCaseFile, caseInputs } = await import('../../tools/trace03/map.ts');
+    const { checks } = await import('../../tools/trace03/checks.ts');
+    const r = await traceCaseFile(join(dirname(file), 'ledger-continue.case.json'));
+    const inputs = caseInputs(r.caseDoc, r.loaded);
+    expect(inputs.state((r.doc as Record<string, any>).turns[0], 0)).toBeDefined();
+    const c = checks(r.doc, r.presetValue as Record<string, any>, { inputs });
+    expect(c.findings.filter((f) => f.check === 'state_drift')).toEqual([]);
+    expect(c.skipped.some((x) => x.check === 'state_drift')).toBe(false);
+  });
+
+  test('schemaFailure gives check schema; narrator "omitted": narrator text is plain is a finding; size counts when_false targets', async () => {
+    const { checks, schemaFailure } = await import('../../tools/trace03/checks.ts');
+    const { measure } = await import('../../tools/trace03/size.ts');
+    expect(schemaFailure([{ path: '/turns/0', message: 'must have required property index' }]).findings).toEqual([{ check: 'schema', at: '/turns/0', message: 'must have required property index', severity: 'error' }]);
+    const { doc } = await load();
+    const d = copy(doc);
+    d.run.narrator = 'omitted';
+    d.turns[0].assembly.messages[0].visibility = 'narrator';
+    const c = checks(d);
+    expect(c.findings.filter((f) => f.check === 'redaction').map((f) => f.at)).toEqual(['/turns/0/assembly/messages/0/content']);
+    expect(c.skipped.some((x) => x.check === 'redaction' && x.why.includes('narrator "omitted"'))).toBe(true);
+    const w = copy(doc);
+    w.turns[0].assembly.removed = [{ kind: 'history', from: 'm1', to: 'm1', count: 1 }];
+    w.turns[0].assembly.when_false = [{ transform: 'sign_prompt_trim', effect: 'prompt', on: [{ message: 'm0' }, { message: 'm1' }] }];
+    const m = measure(w, ['m0', 'm1', 'm2', 'm3']);
+    expect(m.members['assembly transform records/reads/when_false on removed messages']).toBeGreaterThan(0);
+  });
 });

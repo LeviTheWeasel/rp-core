@@ -20,7 +20,7 @@
 //                                  [--persona <persona>] [--window <tokens>]
 
 import { createHmac, randomBytes } from 'node:crypto';
-import { canonicalJson } from '../../src/explain/canonical.ts';
+import { canonicalJson, wellFormed } from '../../src/explain/canonical.ts';
 import { withoutTitles } from '../../src/explain/output.ts';
 import { explainReplayed, readReplayInputs } from '../../src/explain/replay.ts';
 
@@ -31,8 +31,9 @@ type Method = 'hmac-sha256' | 'length';
 
 /** A §3.7 redaction object for a text (UTF-16 length; digest under `key` with HMAC). */
 export function redactionOf(text: string, method: Method, key: Buffer): Record<string, unknown> {
-  const r: Record<string, unknown> = { length: text.length };
-  if (method === 'hmac-sha256') r.digest = `hmac-sha256:${createHmac('sha256', key).update(text, 'utf8').digest('hex')}`;
+  const t = wellFormed(text); // §3.7: lone surrogates become U+FFFD before the length and the digest
+  const r: Record<string, unknown> = { length: t.length };
+  if (method === 'hmac-sha256') r.digest = `hmac-sha256:${createHmac('sha256', key).update(t, 'utf8').digest('hex')}`;
   return { $redacted: r };
 }
 

@@ -50,32 +50,41 @@ export function validateSchema(doc: unknown, schemaPath: string): SchemaVerdict 
 
 // ---------------------------------------------------------------------------------------------------- helpers
 
-/** Equality of two values of one document: redaction objects of one key compare by digest; otherwise unknown. */
+/**
+ * Equality of two values of one document: redaction objects of one key compare by digest; otherwise unknown. `summarised`
+ * (the document sets `summarise_above`): two redaction objects whose lengths differ by two or more may stand for one
+ * string, one per string (its text) and one summarised (its RFC 8785 form, quotes and escapes included), so they are
+ * unknown, not different; §6.3's "They differ when their lengths differ" does not say which form each object takes.
+ */
 type Tri = 'equal' | 'differs' | 'unknown';
-function triEq(a: unknown, b: unknown): Tri {
+function triEq(a: unknown, b: unknown, summarised = false): Tri {
   const ra = isRedacted(a);
   const rb = isRedacted(b);
   if (ra && rb) {
-    if (a.$redacted.length !== b.$redacted.length) return 'differs';
+    if (a.$redacted.length !== b.$redacted.length) return summarised && Math.abs(a.$redacted.length - b.$redacted.length) >= 2 ? 'unknown' : 'differs';
     if (a.$redacted.digest !== undefined && b.$redacted.digest !== undefined) return a.$redacted.digest === b.$redacted.digest ? 'equal' : 'differs';
     return 'unknown';
   }
   if (ra || rb) {
     const [red, plain] = ra ? [a as Redacted, b] : [b as Redacted, a];
+    // A value that itself holds redaction objects (a list redacted item by item) has no text to measure.
+    if (holdsRedaction(plain)) return 'unknown';
     return plainForms(plain).some((t) => t.length === red.$redacted.length) ? 'unknown' : 'differs';
   }
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return 'differs';
-    return combine(a.map((x, i) => triEq(x, b[i])));
+    return combine(a.map((x, i) => triEq(x, b[i], summarised)));
   }
   if (isObj(a) && isObj(b)) {
     const ka = Object.keys(a).sort();
     const kb = Object.keys(b).sort();
     if (!eq(ka, kb)) return 'differs';
-    return combine(ka.map((k) => triEq(a[k], b[k])));
+    return combine(ka.map((k) => triEq(a[k], b[k], summarised)));
   }
   return eq(a, b) ? 'equal' : 'differs';
 }
+/** Whether a value holds a redaction object at any depth. */
+const holdsRedaction = (v: unknown): boolean => isRedacted(v) || (Array.isArray(v) ? v.some(holdsRedaction) : isObj(v) && Object.values(v).some(holdsRedaction));
 const combine = (l: Tri[]): Tri => (l.includes('differs') ? 'differs' : l.includes('unknown') ? 'unknown' : 'equal');
 
 /**
@@ -140,6 +149,18 @@ export type Finding = { check: string; at: string; message: string; severity: Se
 export type Skip = { check: string; why: string; at?: string };
 export type CheckResult = { findings: Finding[]; skipped: Skip[]; warnings: string[] };
 /**
+ * §7: a document that fails the schema "gets `trace.invalid` with check `schema`" and is not checked further. One
+ * finding per schema error (the first 20), at the error's path.
+ */
+export function schemaFailure(errors: ReadonlyArray<{ path: string; message: string }>): CheckResult {
+  const list = errors.length > 0 ? errors.slice(0, 20) : [{ path: '', message: 'the document fails the schema' }];
+  return {
+    findings: list.map((e) => ({ check: 'schema', at: e.path, message: e.message, severity: 'error' as Severity })),
+    skipped: [{ check: '*', why: 'the document fails the schema (§7: not checked further)' }],
+    warnings: [],
+  };
+}
+/**
  * The input files a validator may hold (§7 "with the input files"), given as what the checks need from them: `state`
  * returns the state §3.6 defines for a turn's history (from the chat that `run.inputs.chat` fingerprints), or
  * `undefined` when the caller cannot compute it.
@@ -181,6 +202,7 @@ export function checks(doc: Obj, preset?: Obj, opts: CheckOptions = {}): CheckRe
   const settings = (run.settings ?? {}) as Obj;
   const turns = (doc.turns as Obj[] | undefined) ?? [];
   const events = doc.events as Obj[] | undefined;
+  const tri = (x: unknown, y: unknown): Tri => triEq(x, y, typeof run.summarise_above === 'number');
   const level = (settings.state_level ?? ((producer.implements as Obj | undefined)?.preset as Obj | undefined)?.state) as string | undefined;
 
   // N-46: the SHOULD warning on the published test key is a warning, never a finding.
@@ -377,7 +399,7 @@ export function checks(doc: Obj, preset?: Obj, opts: CheckOptions = {}): CheckRe
         const limited = new Set(blocks.filter((b) => b.reason === 'limit').map((b) => b.id));
         const picks = (a.picks as Obj[]) ?? [];
         const pickDraws = ((a.draws as Obj[]) ?? []).filter((d) => d.fn === 'pick' && !limited.has(d.block));
-        const same = (p: Obj, d: Obj): Tri => (p.block === d.block && eq(p.pos, d.pos) ? triEq(p.value, d.result) : 'differs');
+        const same = (p: Obj, d: Obj): Tri => (p.block === d.block && eq(p.pos, d.pos) ? tri(p.value, d.result) : 'differs');
         for (const d of pickDraws) {
           const r = combineAny(picks.map((p) => same(p, d)));
           if (r === 'differs') add('pick_mismatch', `${at}/assembly/draws`, `pick draw at ${canonicalJson(d.pos)} in ${String(d.block)} has no picks record`);
@@ -411,13 +433,13 @@ export function checks(doc: Obj, preset?: Obj, opts: CheckOptions = {}): CheckRe
         folded[name] = v;
       }
       if (foldSkip === undefined) {
-        const r = triEq(folded, staged.chat ?? {});
+        const r = tri(folded, staged.chat ?? {});
         if (r === 'differs') add('staged_mismatch', `${at}/assembly/staged/chat`, 'staged.chat is not the fold of the staged writes, in order, over snapshot.chat, restricted to the variables written');
         else if (r === 'unknown') skip('staged_mismatch', 'a redacted or summarised value whose digest the validator cannot form (§7)', `${at}/assembly/staged/chat`);
       } else if (foldSkip !== 'unfoldable') skip('staged_mismatch', foldSkip, `${at}/assembly/staged/chat`);
       const pickMap: Obj = {};
       for (const p of (a.picks as Obj[]) ?? []) pickMap[p.key as string] = p.value as Json;
-      const rp = triEq(pickMap, staged.picks ?? {});
+      const rp = tri(pickMap, staged.picks ?? {});
       if (rp === 'differs') add('staged_mismatch', `${at}/assembly/staged/picks`, 'staged.picks is not the staged picks');
       else if (rp === 'unknown') skip('staged_mismatch', 'a redacted pick value without a digest', `${at}/assembly/staged/picks`);
       // removal_mismatch (§2.5)
@@ -488,23 +510,23 @@ export function checks(doc: Obj, preset?: Obj, opts: CheckOptions = {}): CheckRe
         const commit = c.commit;
         const tmpl = ((a.writes as Obj[]) ?? []).filter((w) => w.staged === true).map((w) => ({ op: 'set', var: w.target, value: w.value }));
         const have = (commit.template as Json[] | undefined) ?? [];
-        const r = continueWithTarget ? (have.length < tmpl.length ? 'differs' : triEq(have.slice(have.length - tmpl.length), tmpl)) : triEq(have, tmpl);
+        const r = continueWithTarget ? (have.length < tmpl.length ? 'differs' : tri(have.slice(have.length - tmpl.length), tmpl)) : tri(have, tmpl);
         if (r === 'differs') add('commit_mismatch', `${at}/commit/commit/template`, continueWithTarget ? 'commit.template does not end with the staged chat writes as set operations (a continue with a target: the target\'s template part followed by them, Preset §9.4)' : 'commit.template is not the staged chat writes as set operations in evaluation order');
         else if (r === 'unknown') skip('commit_mismatch', 'a redacted value without a digest', `${at}/commit/commit/template`);
         const sp = ((a.staged as Obj | undefined)?.picks ?? {}) as Obj;
         if (continueWithTarget) {
           for (const [k, v] of Object.entries(sp)) {
-            const rk = triEq((commit.picks as Obj | undefined)?.[k], v);
+            const rk = tri((commit.picks as Obj | undefined)?.[k], v);
             if (rk === 'differs') add('commit_mismatch', `${at}/commit/commit/picks`, `a staged pick ${k} is not in commit.picks`);
             else if (rk === 'unknown') skip('commit_mismatch', 'a redacted pick value without a digest', `${at}/commit/commit/picks/${k}`);
           }
         } else {
-          const rk = triEq(commit.picks, sp);
+          const rk = tri(commit.picks, sp);
           if (rk === 'differs') add('commit_mismatch', `${at}/commit/commit/picks`, 'commit.picks is not staged.picks');
           else if (rk === 'unknown') skip('commit_mismatch', 'a redacted pick value without a digest', `${at}/commit/commit/picks`);
         }
         if (commit.captures !== null) {
-          const rc = triEq(commit.captures, caps.flatMap((x) => (x.ops as Json[]) ?? []));
+          const rc = tri(commit.captures, caps.flatMap((x) => (x.ops as Json[]) ?? []));
           if (rc === 'differs') add('commit_mismatch', `${at}/commit/commit/captures`, "commit.captures is not the captures' ops in document order");
           else if (rc === 'unknown') skip('commit_mismatch', 'a redacted operation value without a digest', `${at}/commit/commit/captures`);
         }
@@ -525,7 +547,7 @@ export function checks(doc: Obj, preset?: Obj, opts: CheckOptions = {}): CheckRe
       const want = opts.inputs?.state?.(t, i);
       if (want === undefined) skip('state_drift', opts.inputs?.state ? 'the caller cannot compute the state for this turn' : 'needs the chat that run.inputs.chat fingerprints (§7 "with the input files")', `${at}/assembly/snapshot`);
       else {
-        const r = triEq(a.snapshot, want);
+        const r = tri(a.snapshot, want);
         const severity: Severity = level === 'S2' ? 'error' : 'info';
         if (r === 'differs') add('state_drift', `${at}/assembly/snapshot`, `the snapshot differs from the state its history defines (${severity === 'error' ? 'S2: an error' : 'below S2: info'})`, undefined, severity);
         else if (r === 'unknown') skip('state_drift', 'a redacted or summarised value whose digest the validator cannot form (§7)', `${at}/assembly/snapshot`);
@@ -649,16 +671,20 @@ function transformChecks(add: (check: string, at: string, message: string, readi
       const eb = effects.indexOf(wf[i]!.effect as string);
       if (eb < ea || (eb === ea && pos(wf[i]!.transform) < pos(wf[i - 1]!.transform))) add('transform_mismatch', `${at}/when_false`, 'when_false is not in document order');
     }
-    // Within one target: by transform in document order; in the commit stage and in events the stored effect first,
-    // and on one target input assistant before reasoning.
+    // Within one target: in the commit stage and in events the stored effect first, and on one target input assistant
+    // before reasoning (§2.5); then by transform in document order.
+    const INPUTS = ['assistant', 'reasoning'];
     for (let i = 1; i < records.length; i++) {
       const a = records[i - 1]!;
       const b = records[i]!;
       if (!eq(a.on, b.on)) continue;
       const ea = effects.indexOf(a.effect as string);
       const eb = effects.indexOf(b.effect as string);
+      const ia = INPUTS.indexOf(a.input as string);
+      const ib = INPUTS.indexOf(b.input as string);
       if (eb < ea) add('transform_mismatch', `${at}/transforms/${i}`, 'on one target, a display record comes before a stored record');
-      else if (eb === ea && pos(b.transform) < pos(a.transform)) add('transform_mismatch', `${at}/transforms/${i}`, 'records of one target and effect are not in document order');
+      else if (eb === ea && stage !== 'assembly' && ib < ia) add('transform_mismatch', `${at}/transforms/${i}`, 'on one target and effect, a record with input reasoning comes before one with input assistant');
+      else if (eb === ea && (stage === 'assembly' || ib === ia) && pos(b.transform) < pos(a.transform)) add('transform_mismatch', `${at}/transforms/${i}`, 'records of one target, effect and input are not in document order');
     }
   }
 }
@@ -828,6 +854,26 @@ function redactionChecks(doc: Obj, preset: Obj | undefined, add: (check: string,
     reads(e.reads, `${at}/reads`);
     diagnostics(e.diagnostics, `${at}/diagnostics`);
   });
+  // With narrator "omitted", narrator text is plain: checked on the records that carry visibility "narrator" (messages,
+  // reads, writes); the members without visibility (snapshot, staged, state_after, start_state, operations, capture
+  // matches, events) do not say which of their values are narrator content.
+  if (narratorOmitted) {
+    const plainIn = (v: unknown): boolean => typeof v === 'string' || (Array.isArray(v) ? v.some(plainIn) : isObj(v) && !isRedacted(v) && Object.values(v).some(plainIn));
+    const marked = (r: Obj, k: string, at: string): void => {
+      if (r.visibility === 'narrator' && plainIn(r[k])) add('redaction', `${at}/${k}`, 'with narrator "omitted", narrator text is plain');
+    };
+    ((doc.turns as Obj[] | undefined) ?? []).forEach((t, i) => {
+      for (const p of ['assembly', 'prompt'] as const) {
+        const part = t[p] as Obj | undefined;
+        ((part?.messages as Obj[] | undefined) ?? []).forEach((m, k) => marked(m, 'content', `/turns/${i}/${p}/messages/${k}`));
+      }
+      const a = t.assembly as Obj | undefined;
+      ((a?.reads as Obj[] | undefined) ?? []).forEach((r, k) => marked(r, 'value', `/turns/${i}/assembly/reads/${k}`));
+      ((a?.writes as Obj[] | undefined) ?? []).forEach((w, k) => marked(w, 'value', `/turns/${i}/assembly/writes/${k}`));
+      (((t.commit as Obj | undefined)?.reads as Obj[] | undefined) ?? []).forEach((r, k) => marked(r, 'value', `/turns/${i}/commit/reads/${k}`));
+    });
+    if (includesText) skip('redaction', 'with narrator "omitted": a redaction object on a member that carries no visibility (snapshot, staged, state_after, run.start_state, operations, capture matches, events) may be narrator content, and a plain text there may not be; accepted, not decided');
+  }
   if (undecided > 0) skip('redaction', `${undecided} redaction object(s) in recorded values of a full-text trace: each may be a recorded $redacted map (§3.7), which the object alone does not tell`);
   if (!includesText) skip('redaction', 'Diagnostic.message "built only from the code, ids, …" and texts in info, extensions and policy_notes.detail: not decidable by this tool');
 }
@@ -870,19 +916,31 @@ const COMMIT_INPUTS = ['status', 'reason', 'R'];
 /** §2.8 "Codes of this spec": informative in every place (§6.1). */
 const thisSpecCode = (code: unknown): boolean => typeof code === 'string' && (code.startsWith('trace.') || code.startsWith('import.') || code.startsWith('replay.') || code === 'accounting.book_shadowed' || code === 'turn.context_exceeded');
 
-type Ctx = { keyA?: string; keyB?: string; key?: Key; notCompared: string[] };
+type Ctx = { keyA?: string; keyB?: string; key?: Key; notCompared: string[]; sumA?: unknown; sumB?: unknown };
 
-/** Value equality under §6.3, with redaction objects; `key` lets the comparator digest plain texts. */
-function compareValues(a: unknown, b: unknown, ctx: Ctx, path: string, out: Difference[], nc: string[]): void {
+/**
+ * Value equality under §6.3, with redaction objects; `key` lets the comparator digest plain texts. `top`: the value is a
+ * member of the run, a turn, a stage or an event, where a member that one trace records and the other does not is
+ * coverage (§6.2 step 1, §3.1); inside a value (a whole, a list item, a record of a list), a key that one side has and
+ * the other lacks is a difference ("A whole … differs when a leaf differs", §6.3).
+ */
+function compareValues(a: unknown, b: unknown, ctx: Ctx, path: string, out: Difference[], nc: string[], top = true): void {
   if (a === undefined || b === undefined) {
-    if (a !== undefined || b !== undefined) ctx.notCompared.push(path);
+    if (a === undefined && b === undefined) return;
+    if (top) ctx.notCompared.push(path);
+    else out.push({ member: path, a: a ?? null, b: b ?? null, note: `present in trace ${a === undefined ? 'b' : 'a'} only (inside a value: a difference, §6.3)` });
     return;
   }
   const ra = isRedacted(a);
   const rb = isRedacted(b);
   if (ra || rb) {
     if (ra && rb) {
-      if (a.$redacted.length !== b.$redacted.length) return void out.push({ member: path, a, b });
+      if (a.$redacted.length !== b.$redacted.length) {
+        // One trace may hold a string redacted per string (its text) and the other the same string summarised (its RFC
+        // 8785 form, two or more units longer): with different summarise_above, the lengths alone do not tell.
+        if (!eq(ctx.sumA, ctx.sumB) && Math.abs(a.$redacted.length - b.$redacted.length) >= 2) return void nc.push(path);
+        return void out.push({ member: path, a, b });
+      }
       if (a.$redacted.digest !== undefined && b.$redacted.digest !== undefined && ctx.keyA !== undefined && ctx.keyA === ctx.keyB) {
         if (a.$redacted.digest !== b.$redacted.digest) out.push({ member: path, a, b });
         return;
@@ -890,6 +948,9 @@ function compareValues(a: unknown, b: unknown, ctx: Ctx, path: string, out: Diff
       return void nc.push(path);
     }
     const [red, text, redKeyId] = ra ? [a as Redacted, b, ctx.keyA] : [b as Redacted, a, ctx.keyB];
+    // A value that itself holds redaction objects (a list redacted item by item, against the same list summarised) has
+    // no text to measure or digest.
+    if (holdsRedaction(text)) return void nc.push(path);
     const forms = plainForms(text).filter((t) => t.length === red.$redacted.length);
     if (forms.length === 0) return void out.push({ member: path, a, b, note: 'the text\'s length (or its RFC 8785 form\'s) is not length (§6.3)' });
     if (ctx.key !== undefined && red.$redacted.digest !== undefined && keyId(ctx.key) === redKeyId) {
@@ -900,11 +961,11 @@ function compareValues(a: unknown, b: unknown, ctx: Ctx, path: string, out: Diff
   }
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return void out.push({ member: `${path} (length)`, a: a.length, b: b.length });
-    a.forEach((x, i) => compareValues(x, b[i], ctx, `${path}/${i}`, out, nc));
+    a.forEach((x, i) => compareValues(x, b[i], ctx, `${path}/${i}`, out, nc, false));
     return;
   }
   if (isObj(a) && isObj(b)) {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'info') compareValues(a[k], b[k], ctx, `${path}/${k}`, out, nc);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'info') compareValues(a[k], b[k], ctx, `${path}/${k}`, out, nc, false);
     return;
   }
   if (!eq(a, b)) out.push({ member: path, a, b });
@@ -978,7 +1039,7 @@ export function compare(A: Obj, B: Obj, key?: Key): CompareReport {
   const runA = (A.run ?? {}) as Obj;
   const runB = (B.run ?? {}) as Obj;
   const notCompared: string[] = [];
-  const ctx: Ctx = { keyA: (runA.redaction as Obj | undefined)?.key_id as string | undefined, keyB: (runB.redaction as Obj | undefined)?.key_id as string | undefined, ...(key !== undefined ? { key } : {}), notCompared };
+  const ctx: Ctx = { keyA: (runA.redaction as Obj | undefined)?.key_id as string | undefined, keyB: (runB.redaction as Obj | undefined)?.key_id as string | undefined, ...(key !== undefined ? { key } : {}), notCompared, sumA: runA.summarise_above, sumB: runB.summarise_above };
   const turnsA = (A.turns as Obj[]) ?? [];
   const turnsB = (B.turns as Obj[]) ?? [];
   const eventsCompared = has('events');
@@ -995,6 +1056,9 @@ export function compare(A: Obj, B: Obj, key?: Key): CompareReport {
     events: [],
   };
   for (const k of RUN_INPUTS) compareValues(runA[k], runB[k], ctx, `/run/${k}`, report.run_inputs_differ, report.run_inputs_not_comparable);
+  // §6.2 step 2: traces whose turn or event counts differ "differ in their inputs".
+  if (turnsA.length !== turnsB.length) report.run_inputs_differ.push({ member: '/turns (count)', a: turnsA.length, b: turnsB.length, note: 'the traces do not align (§6.2 step 2)' });
+  if (evA.length !== evB.length) report.run_inputs_differ.push({ member: '/events (count)', a: evA.length, b: evB.length, note: 'the traces do not align (§6.2 step 2)' });
   const sa = (runA.settings ?? {}) as Obj;
   const sb = (runB.settings ?? {}) as Obj;
   for (const [k, kind] of Object.entries(SETTINGS_INPUTS)) if (has(kind)) compareValues(sa[k], sb[k], ctx, `/run/settings/${k}`, report.run_inputs_differ, report.run_inputs_not_comparable);

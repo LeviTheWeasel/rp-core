@@ -6,19 +6,21 @@
 // alignment, inputs first, decisions with the §6.3 list rules, measured values) and runs the §7 checks on both
 // (checks.ts). Prints one JSON report.
 //
-//   bun tools/trace03/compare.ts <a.json> <b.json> [--schema <schema.json>] [--key <hmac key> | --key-hex <hex>]
+//   bun tools/trace03/compare.ts <a.json> <b.json> [--schema <schema.json>]
+//       [--key <hmac key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>]
 //       [--preset <preset.json>] [--case <case.json>]
 //
-// --key (UTF-8 bytes) or --key-hex lets the comparator compute digests of plain texts against redaction objects
+// --key (UTF-8 bytes), --key-hex, --key-file (the file's bytes) or --key-env (a variable's UTF-8 bytes; the last two keep
+// the key out of shell history and `ps`) lets the comparator compute digests of plain texts against redaction objects
 // (§6.3). --preset enables the §7 checks marked "with the preset". --case gives the checks the input files of a
 // `mors.preset.case` (`state_drift` from its history; map.ts `caseInputs`). --schema adds each document's schema
 // verdict (the schema is read from the path; it is not vendored). The §7 warnings (the published test key, reading
 // N-46) are listed apart from the findings.
 
-import { checks, compare, validateSchema } from './checks.ts';
-import { caseInputs, runObserved, type Key, type Obj } from './map.ts';
+import { checks, compare, schemaFailure, validateSchema } from './checks.ts';
+import { caseInputs, keyOption, keyWarning, runObserved, type Key, type Obj } from './map.ts';
 
-const USAGE = 'usage: bun tools/trace03/compare.ts <a.json> <b.json> [--schema <schema.json>] [--key <hmac key> | --key-hex <hex>] [--preset <preset.json>] [--case <case.json>]';
+const USAGE = 'usage: bun tools/trace03/compare.ts <a.json> <b.json> [--schema <schema.json>] [--key <hmac key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>] [--preset <preset.json>] [--case <case.json>]';
 const args = process.argv.slice(2);
 let schema: string | undefined;
 let key: Key | undefined;
@@ -36,7 +38,8 @@ for (let i = 0; i < args.length; i++) {
       process.exit(2);
     }
     key = Buffer.from(hex, 'hex');
-  } else if (a === '--preset') presetPath = args[++i];
+  } else if (a === '--key-file' || a === '--key-env') key = keyOption(a, args[++i]);
+  else if (a === '--preset') presetPath = args[++i];
   else if (a === '--case') casePath = args[++i];
   else files.push(a);
 }
@@ -53,13 +56,14 @@ if (casePath) {
 }
 const check = (d: Obj) => {
   const v = schema ? validateSchema(d, schema) : undefined;
-  if (v && !v.valid) return { findings: [], skipped: [{ check: '*', why: 'the document fails the schema (§7: not checked further)' }], warnings: [] };
+  if (v && !v.valid) return schemaFailure(v.errors);
   return checks(d, preset, inputs ? { inputs } : {});
 };
 const report = {
   a: files[0],
   b: files[1],
   ...(schema ? { schema: { a: validateSchema(A, schema), b: validateSchema(B, schema) } } : {}),
+  ...(key !== undefined && keyWarning(key) ? { warnings: [keyWarning(key)] } : {}),
   comparison: compare(A, B, key),
   checks: { a: check(A), b: check(B) },
 };

@@ -209,7 +209,9 @@ export function measure(doc: Obj, historyIds: readonly string[]): { doc: number;
   const msgs = (a.messages ?? []) as Obj[];
   const removedItems = (a.removed ?? []) as Obj[];
   const removedIds = removedHistoryIds(removedItems, historyIds);
-  const onRemoved = (x: Obj): boolean => isObj(x.on) && typeof (x.on as Obj).message === 'string' && removedIds.has((x.on as Obj).message as string);
+  // A record's or a read's `on` is one target; a when_false item's `on` lists its targets (§2.5).
+  const targetsOf = (x: Obj): Obj[] => (Array.isArray(x.on) ? (x.on as Json[]).filter((t): t is Obj => isObj(t)) : isObj(x.on) ? [x.on as Obj] : []);
+  const onRemoved = (x: Obj): boolean => targetsOf(x).some((t) => typeof t.message === 'string' && removedIds.has(t.message as string));
   const contentBy: Record<string, number> = { history: 0, lore: 0, other: 0 };
   for (const m of msgs) {
     const o = m.origin as Obj;
@@ -222,7 +224,7 @@ export function measure(doc: Obj, historyIds: readonly string[]): { doc: number;
   const tr = (a.transforms ?? []) as Obj[];
   const wf = (a.when_false ?? []) as Obj[];
   const onRemovedBytes = [...tr, ...reads, ...wf].filter(onRemoved).reduce((s, x) => s + bytes(x) + 1, 0);
-  const historyTargets = (xs: Obj[]): number => xs.filter((x) => isObj(x.on) && typeof (x.on as Obj).message === 'string').reduce((s, x) => s + bytes(x) + 1, 0);
+  const historyTargets = (xs: Obj[]): number => xs.filter((x) => targetsOf(x).some((t) => typeof t.message === 'string')).reduce((s, x) => s + bytes(x) + 1, 0);
   const cc = (c.commit ?? {}) as Obj;
   const { assembly: _a, commit: _c, ...identity } = turn;
   const members: Members = {

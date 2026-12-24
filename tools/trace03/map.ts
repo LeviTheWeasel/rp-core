@@ -27,7 +27,7 @@ import type { LoadedPreset } from '../../src/mors/preset/load.ts';
 import { parseSeed } from '../../src/mors/preset/logic/index.ts';
 import { compareCodePoints } from '../../src/mors/preset/logic/values.ts';
 import type { LaidDetail, PresetObserver, TransformObservation } from '../../src/mors/preset/observe.ts';
-import { activeSwipeIndex, caseStartState, initialSnapshot, replayCaseHistory, type CaptureTrace } from '../../src/mors/preset/state.ts';
+import { activeSwipeIndex, caseStartState, continueSnapshot, initialSnapshot, replayCaseHistory, type CaptureTrace } from '../../src/mors/preset/state.ts';
 import { AUTHOR_NOTE_SLOTS, LORE_ANCHORS, LORE_APPEND_SLOTS, loreFallbackSlot, type Placement, type PlacementSwitch } from '../../src/mors/preset/types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
@@ -282,7 +282,7 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   const producer: Obj = {
     name: 'rp-core',
     version,
-    implements: { preset: { profiles: ['core', 'logic', 'state', 'transforms'], state: 'S2', library_only: true, transforms: 'portable' } },
+    implements: { preset: { profiles: ['core', 'logic', 'state', 'transforms'], state: level, library_only: true, transforms: 'portable' } },
     records,
   };
 
@@ -615,9 +615,13 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     }
     let reasoning: Json = null;
     if (typeof reply.reasoning === 'string') {
-      reasoning = { R: reply.reasoning, stored: reply.reasoning, display: reply.reasoning };
+      // §2.6: stored and display are null when nothing is stored (a discarded turn).
+      const kept = status === 'discarded' ? null : reply.reasoning;
+      reasoning = { R: reply.reasoning, stored: kept, display: kept };
       prov.mapped.push('/turns/0/commit/reasoning/R (reply.reasoning: Annex A)');
-      prov.tool_derived['/turns/0/commit/reasoning/stored, display'] = "R unchanged: rp-core's case runner runs no transform with input reasoning (a preset that has one would change them)";
+      prov.tool_derived['/turns/0/commit/reasoning/stored, display'] = status === 'discarded'
+        ? 'null: the turn is discarded, nothing is stored (§2.6)'
+        : "R unchanged: rp-core's case runner runs no transform with input reasoning (a preset that has one would change them)";
     } else prov.mapped.push('/turns/0/commit/reasoning (null: the reply has no reasoning, Annex A)');
     const stage: Obj = {
       status,
@@ -661,16 +665,17 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   };
   // §3.7: strings are valid Unicode (lone surrogates → U+FFFD) before any length or digest is computed.
   doc = scrubStrings(doc);
+  // Summarising measures and digests the full value as recorded, before the $redacted escape (reading N-39).
+  const full = opts.summariseAbove !== undefined ? clone(doc) : undefined;
   const escaped = escapeRecorded(doc, opts.redactKey);
   if (escaped > 0) {
     prov.readings.push({
       ref: 'N-39',
       at: 'recorded values',
-      reading: `${escaped} recorded map(s) with the single member $redacted written as a redaction object of their RFC 8785 form, at any depth inside a value, ${redacting ? 'with an HMAC digest under the redaction key' : 'with length only (no key: the value is lost)'}`,
+      reading: `${escaped} recorded map(s) with the single member $redacted written as a redaction object of their RFC 8785 form, at any depth inside a value, ${redacting ? 'with an HMAC digest under the redaction key' : 'with length only (no key: the value is lost)'}; a value that is summarised, or a map redacted whole, is measured and digested on its text as recorded, not on the escaped form`,
     });
   }
-  if (opts.summariseAbove !== undefined) {
-    const full = clone(doc);
+  if (opts.summariseAbove !== undefined && full !== undefined) {
     const { values } = summarise(doc, full, opts.summariseAbove, redacting ? 'hmac-sha256' : 'length', opts.redactKey ?? '');
     prov.readings.push({
       ref: 'N-18',
@@ -747,6 +752,29 @@ export function keyId(key: Key): string {
 /** The `key_id` of the published test key `mors-trace-0.3-test-key-not-secret` (§3.7: a validator warns on it). */
 export const TEST_KEY_ID = '1a7d6d4517c9b9fa';
 
+/**
+ * A key kept off the command line (where shell history and `ps` would show it): `--key-file <path>` reads the file's
+ * bytes (one trailing newline dropped); `--key-env <NAME>` reads the environment variable's UTF-8 bytes.
+ */
+export function keyOption(flag: '--key-file' | '--key-env', arg: string | undefined): Key {
+  if (arg === undefined || arg === '') throw new Error(`${flag}: a ${flag === '--key-file' ? 'path' : 'variable name'}`);
+  if (flag === '--key-env') {
+    const v = process.env[arg];
+    if (v === undefined || v === '') throw new Error(`--key-env: ${arg} is not set`);
+    return v;
+  }
+  const b = readFileSync(arg);
+  const n = b.length > 0 && b[b.length - 1] === 0x0a ? (b.length > 1 && b[b.length - 2] === 0x0d ? b.length - 2 : b.length - 1) : b.length;
+  return new Uint8Array(b.subarray(0, n));
+}
+
+/** §3.7 "A key is at least 32 random bytes": a warning for a shorter key, the published test key excepted. */
+export function keyWarning(key: Key): string | undefined {
+  const n = typeof key === 'string' ? Buffer.byteLength(key, 'utf8') : key.length;
+  if (n >= 32 || keyId(key) === TEST_KEY_ID) return undefined;
+  return `the redaction key is ${n} bytes; §3.7 asks for at least 32 random bytes`;
+}
+
 /** One redaction object: length in UTF-16 code units, digest over the UTF-8 bytes (lone surrogates as U+FFFD). */
 export function redactText(text: string, key: Key): Obj {
   const t = wellFormed(text);
@@ -758,15 +786,26 @@ function redactionObject(text: string, method: 'hmac-sha256' | 'length', key: Ke
   return { $redacted: method === 'hmac-sha256' ? { length: t.length, digest: `hmac-sha256:${hmacHex(key, t)}` } : { length: t.length } };
 }
 
+/** The redaction objects that escapeRecorded wrote, each with the recorded `$redacted` map it stands for. */
+const ESCAPED = new WeakMap<object, Json>();
+/** A value with every escaped map put back as recorded: the text that a whole-map redaction digests. */
+const unescaped = (v: Json): Json => {
+  if (isObj(v) && ESCAPED.has(v)) return ESCAPED.get(v)!;
+  if (Array.isArray(v)) return v.map(unescaped);
+  if (isObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unescaped(x as Json)]));
+  return v;
+};
+
 /**
  * A recorded value under §3.7: strings redacted, numbers/booleans/null kept, list items each, a map whole as its
- * RFC 8785 text. A redaction object already in place (a summarised or escaped value) stays.
+ * RFC 8785 text (as recorded: an escaped `$redacted` map inside it counts as its original text). A redaction object
+ * already in place (a summarised or escaped value) stays.
  */
 export function redactValue(v: Json, key: Key, keep: (s: string) => boolean = () => false): Json {
   if (isRedaction(v)) return v;
   if (typeof v === 'string') return keep(v) ? v : redactText(v, key);
   if (Array.isArray(v)) return v.map((x) => redactValue(x, key, keep));
-  if (isObj(v)) return redactText(canonicalJson(v), key);
+  if (isObj(v)) return redactText(canonicalJson(unescaped(v)), key);
   return v;
 }
 
@@ -782,7 +821,9 @@ function escapeRecorded(doc: Obj, key: Key | undefined): number {
     if (isObj(v)) {
       if (isRedaction(v)) {
         n++;
-        return redactionObject(canonicalJson(v), key !== undefined ? 'hmac-sha256' : 'length', key ?? '');
+        const o = redactionObject(canonicalJson(v), key !== undefined ? 'hmac-sha256' : 'length', key ?? '');
+        ESCAPED.set(o, v);
+        return o;
       }
       const o: Obj = {};
       for (const [k, x] of Object.entries(v)) o[k] = esc(x as Json);
@@ -1003,21 +1044,33 @@ export function summarise(target: Obj, full: Obj, n: number, method: 'hmac-sha25
 
 /**
  * The input files of a case, as the §7 checks "with the input files" take them (checks.ts `CheckInputs`): `state`
- * gives the §3.6 state of a turn's history from the case's `history` and `state` (rp-core's replay, Preset §9.6), for
- * a turn that is not a continue; a continue's §3.6 state (the target's template part and picks, not its captures) is
- * not computed (`undefined`: the check skips it). For rp-core's own trace the check is then a self-check; for another
- * producer's trace of the same case it is a real one.
+ * gives the §3.6 history-correct state of a turn from the case's `history` and `state`, by one rule: for a turn that
+ * is not a continue with a target, `run.start_state` (the case's `state`, else the defaults) then, for each message of
+ * the path before the turn, its commit and its manual commits (Preset §9.6); for a continue with a target, that state
+ * for the path before the target, then the target's template part and picks, then the target's manual commits, not
+ * its capture part (Preset §8.2, §9.4). Both from rp-core's replay (state.ts `replayCaseHistory`, `continueSnapshot`):
+ * for rp-core's own trace a self-check, for another producer's trace of the same case a real one. `undefined` when the
+ * replay fails (the check skips it); `stateOrThrow` gives the error instead.
  */
-export function caseInputs(caseDoc: CaseDocument, loaded: LoadedPreset | undefined): { state: (turn: Obj, index: number) => Json | undefined } {
+export function caseInputs(caseDoc: CaseDocument, loaded: LoadedPreset | undefined): { state: (turn: Obj, index?: number) => Json | undefined; stateOrThrow: (turn: Obj) => Json | undefined } {
+  const history = caseDoc.history ?? [];
+  const stateOrThrow = (turn: Obj): Json | undefined => {
+    if (!loaded || typeof turn.index !== 'number') return undefined;
+    const index = turn.index;
+    const base = replayCaseHistory(loaded, history.slice(0, index), caseDoc).snapshot ?? initialSnapshot(loaded);
+    const targeted = turn.generation === 'continue' && turn.target !== null && turn.target !== undefined;
+    const s = targeted ? continueSnapshot(loaded, base, history[index]!, `/history/${index}`).snapshot : base;
+    return clone(s) as unknown as Json;
+  };
   return {
     state: (turn) => {
-      if (!loaded || turn.generation === 'continue' || typeof turn.index !== 'number') return undefined;
       try {
-        return clone(replayCaseHistory(loaded, (caseDoc.history ?? []).slice(0, turn.index), caseDoc).snapshot) as unknown as Json;
+        return stateOrThrow(turn);
       } catch {
         return undefined;
       }
     },
+    stateOrThrow,
   };
 }
 

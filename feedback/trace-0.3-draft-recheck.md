@@ -35,24 +35,27 @@ from the runs, re-run where there was doubt. rp-core is cited as evidence of wha
 the source of a rule.
 
 **Ids.** `R3-n` is a problem of this re-check. Its bracketed working id `[N-n]` is the critic's, with the same number:
-R3-35 is folded into R3-22, and R3-53 and R3-54 came from the runs and sit where they rank, so the numbers are not in
-order there. `T3-n`, `LS-n`, `B-0`, `D-1`, `E-n`, `F-n`, `G-n` and the C rows are the ids of our first notes and of the
-brief's appendix. `R-n` in section C names a suite finding.
+R3-35 is folded into R3-22, and R3-53 and R3-54 came from the runs and have no working id. Items sit where they rank, so
+the numbers are not in order in places: R3-53 and R3-54 in A.5, and, after three reviews of these notes, R3-41 in A.4
+and R3-4 and R3-17 in A.6. The italic label after an item's title names its kind; the section gives its rank, so a
+contradiction can rank under A.1 or A.2. `T3-n`, `LS-n`, `B-0`, `D-1`, `E-n`, `F-n`, `G-n` and the C rows are the ids of
+our first notes and of the brief's appendix. `R-n` in section C names a suite finding.
 
 **Sections.** A. Problems, ranked: A.1 checks or rules that reject correct traces; A.2 the comparison reports the wrong
 class; A.3 wrong; A.4 contradictions; A.5 silences and check gaps; A.6 editorial. B. Where we disagree with the editor's
 decisions, and where we agree. C. Brief §1: the experiments. D. Brief §2: the mapping, all 106 ids. E. Corrections of
 the record. F. Offers and questions.
 
-**Counts.** A: 53 problems (A.1 5, A.2 10, A.3 2, A.4 14, A.5 18, A.6 4); one is pre-existing (R3-1, in FORMAT since
-`08fc454`); a run or a probe gave evidence for 19 of them. B: three decisions contested (R3-16, R3-18, R3-6), one
-question (R3-20), one note on a reason (R3-52), seven agreements. C: Lantern differs from the example in no value (4
-informative members only), LS-1 … LS-4 are gone, 67 of 67 redaction objects recomputed; the 89 cases give 0 §7 findings
-in the full and the redacted form and 89/89 on the Annex A round trip; size is bounded by the window under two
-conditions, measured; of the nine privacy kinds 3 are closed, 3 disclosed, 2 partly closed and partly disclosed, 1 still
-open (narrowed). D: of the 72 T3 items, 59 resolved, 7 resolved differently (fine), 6 not resolved, 0 wrong; of the 34
-other ids, 19 resolved, 1 resolved differently (fine), 14 not applied with a reason we accept. E: 4 corrections. F: one
-offer, one request, seven readings put as questions.
+**Counts.** A: 53 problems (A.1 4, A.2 10, A.3 1, A.4 14, A.5 18, A.6 6); one is pre-existing (R3-1, in FORMAT since
+`08fc454`) and one partly (R3-2's `delivery_mismatch` half, from Trace 0.2 §3); a run or a probe gave evidence for 19 of
+them (R3-1, 3, 4, 5, 7, 16, 18, 19, 31, 32, 37, 39, 40, 41, 43, 46, 50, 53, 54). B: three decisions contested (R3-16,
+R3-18, R3-6), one question (R3-20), one note on a reason (R3-52), seven agreements. C: Lantern differs from the example
+in no value (4 informative members only), LS-1 … LS-4 are gone, 67 of 67 redaction objects recomputed; the 89 cases give
+0 §7 findings in the full and the redacted form and 89/89 on the Annex A round trip; size is bounded by the window under
+three conditions, measured; of the nine privacy kinds 3 are closed, 3 disclosed, 2 partly closed and partly disclosed,
+and 1 closed for the members we raised, with a new channel open (R3-41). D: of the 72 T3 items, 60 resolved, 7 resolved
+differently (fine), 5 not resolved, 0 wrong; of the 34 other ids, 19 resolved, 1 resolved differently (fine), 14 not
+applied with a reason we accept. E: 4 corrections. F: one offer, one request, seven readings put as questions.
 
 **Commits.** rp-core branch `trace-0.3-recheck` (from `main` `38e8b3c`): `b2c9e16` (the mapper re-aimed at `aba2f60`),
 `71f4025` (checks and comparison after the revised §6 and §7; the Lantern runs), `ebe36e8` (the suite, size and privacy
@@ -64,7 +67,7 @@ or written there.
 ### A.1 Checks or rules that reject correct traces
 
 None of the §7 checks rejected a correct trace on our runs (section C): 0 findings on Lantern and on the 89 cases, in
-both forms. These five reject one in situations the cases do not reach, or in the case format's own rule.
+both forms. These four reject one in situations the cases do not reach, or in the case format's own rule.
 
 **R3-1. The case null rule fails correct traces where `null` is a recorded value.** *Contradiction; pre-existing
 (FORMAT has the sentence since `08fc454`; our first notes missed it).* [N-1]
@@ -81,15 +84,20 @@ both forms. These five reject one in situations the cases do not reach, or in th
   `wharf-note-off-01` (`data.fallback: null`) and `skiff-merge-null-01` (`captures[0].ops[0].value: null`). They pass
   under our reading (JSON equality where the member's type allows `null`), which the tools take and record.
 - *Proposed.* "A `null` means absent only for a member that a trace never writes as `null`. A member whose type allows
-  `null` compares by JSON equality; a case says "absent" by not listing it." The same in FORMAT.
+  `null` compares by JSON equality, and cannot be asserted absent: a trace always writes it (§3.1)." The same in
+  FORMAT. (Leaving a field out cannot say "absent": FORMAT's runner "compares **only the listed fields**".)
 
-**R3-2. `delivery_mismatch` and `lore_origin` fail filtered traces.** *Contradiction.* [N-2; continues T3-19]
+**R3-2. `delivery_mismatch` and `lore_origin` fail filtered traces.** *Contradiction; partly pre-existing (the
+`delivery_mismatch` half is Trace 0.2 §3's "each delivery's refs point back to it", which our T3-19 missed; its first
+option, our wording, covered `ref_unresolved` only).* [N-2; continues T3-19]
 - *Sentence.* §3.5: "with `run.filter`, accounting covers only the listed refs; `run.books` and `deliveries` stay
   whole". Only `ref_unresolved` gained "unless `run.filter` leaves it out (§3.5)". `delivery_mismatch`: "a delivery
   lists an entry whose decision does not point back to it"; `lore_origin`: "an origin names an entry whose decision on
   that turn is not `delivered`".
-- *Problem.* A filtered trace that also records an assembly has whole deliveries and origins that name entries with no
-  decision. `delivery_mismatch` fails them; `lore_origin` is undecided.
+- *Problem.* Every filtered lore trace keeps whole deliveries that list entries with no decision, so
+  `delivery_mismatch` fails it, a plain 0.2 lore trace read as 0.3 included (0.2 had the same rule beside the same
+  `run.filter` sentence). A filtered trace that also records an assembly or a prompt has origins that name entries with
+  no decision, and `lore_origin` is undecided there.
 - *Evidence.* Text only: no case trace claims lore, so the tools skip both checks on all 89.
 - *Proposed.* One sentence in the §7 intro: "Refs that `run.filter` leaves out have no decision; `ref_unresolved`,
   `lore_origin` and `delivery_mismatch` do not test them."
@@ -105,18 +113,6 @@ both forms. These five reject one in situations the cases do not reach, or in th
   enforces §3.2. The tools write `replayed` anyway and flag the turn (a reading; question in F).
 - *Proposed.* §3.2: "A replay MAY end with one `impersonate`, `quiet` or preview turn: the generation asked for after
   the path." Or exempt case traces in Annex A.
-
-**R3-4. Annex A's diagnostics union counts this spec's informative codes.** *Contradiction, latent.* [N-4]
-- *Sentence.* Annex A: "the union of `run.diagnostics`, `turn.diagnostics` and each stage's `diagnostics`, as a
-  multiset"; FORMAT: "no extra diagnostic is allowed". §6.1: "(In every place, diagnostics of the codes this spec
-  defines, §2.8, are informative.)" §3.3: "Without stored seeds, seeds derive from `run.seed` (diagnostic
-  `replay.simulated_seed`)."
-- *Problem.* A runner that reads a case seed as derived writes `replay.simulated_seed` and fails every case, although
-  §6 never compares that code. §6.2 step 4 drops it for a careful reader; Annex A and FORMAT read alone do not.
-- *Evidence.* rp-core's runner reads the case seed as stored and writes none, as the Lantern example does
-  (`run.diagnostics: []`); no sentence says so.
-- *Proposed.* Annex A: "the union …, leaving out the codes of this spec (§2.8)"; "a case's seed is a stored seed".
-  §6.5: "is a part of a turn, or derived from one (Annex A)".
 
 **R3-5. Checks whose scope over `prompt.messages` is unsaid, and a SHOULD that would be an error.** *Silence.* [N-5]
 - *Sentence.* `continue_mismatch`: "the message list does not end with the `{continue}` origin, apart from a prefill
@@ -160,12 +156,14 @@ both forms. These five reject one in situations the cases do not reach, or in th
 - *Proposed.* "A `timeout` skip is recorded on every target, including a chat message that the budget then removes;
   `removal_mismatch` exempts it." Or a `timeouts` list on the history removal item, an input.
 
-**R3-8. A redacted `Book.name` makes every turn not comparable.** *Contradiction (introduced).* [N-8]
+**R3-8. §6.1 and §6.4 list `run.books` differently.** *Classification (consistency).* [N-8]
 - *Sentence.* §3.7: "With `run.includes_keys: false`, … book names (`Book.name`) are redaction objects". §6.1 Inputs:
   "`run`: `preset`, `books`, `inputs`". §6.4: "`run.books` (by binding, digest and `settings`)".
-- *Problem.* Two shareable traces with `method: "length"` (the default) have `Book.name` objects that are not
-  comparable; a run input, so by §6.2 step 3 no decision of any turn is compared. A lore-only trace escapes through
-  §6.4.
+- *Problem.* §6.1 makes the whole `books` member an input, `name` and `revision` included; §6.4 names the members it
+  compares. Under §6.1 alone, a redacted `Book.name` with `method: "length"` is a run input that is not comparable, and
+  by §6.2 step 3 ("not comparable … treated as under a differing input", our T3-14(c) wording) every turn follows. That
+  changes nothing in practice: under `length`, two shareable assembly traces never compare their turns anyway, by
+  design (`gen.speaker` and `R` are texts and turn inputs, C.1). The point is that the two lists should agree.
 - *Evidence.* Text: case traces have no books.
 - *Proposed.* §6.1: "`books` (by `binding`, `scope`, `digest`, `settings`, `entries` and `shadowed_by`; `name` and
   `revision` are informative)", and the same list in §6.4.
@@ -241,26 +239,28 @@ T3-23 not resolved]
   bound a turn's size by the window, and summarising (§3.6) bounds accumulating state in shareable traces." CHANGELOG:
   "A turn's size is then bounded by the window." §3.6: "`chat` writes and the operations of commits, captures and
   manual commits are kept whole: they are what a state replay needs."
-- *Problem.* It holds only with a context limit smaller than the chat and with growing state kept in variables.
-- *Evidence (measured, C.3).* With no limit (`context_limit: null`, as the Lantern example writes), the shareable turn
-  grows by 416 B per turn of chat (hmac+s256; 240 B with `length`, 6.5 KB full): 223 KB at t = 500 and 67.6 MB for 500
-  turns. With a template accumulator (a `chat` list rewritten by a `set` every turn), each line is a ~116 B redaction
-  object twice per turn (`assembly.writes`, `commit.commit.template`): +231 B per turn of chat, 47.5 / 53.2 MB for 500
-  turns instead of 17.8 / 23.5 MB. Without `summarise_above` (a MAY, R3-18), state grows again: +92 B (one rumour per
-  5 replies) to +463 B (per reply). The critic's estimates for the first two are confirmed by the runs (no limit:
-  estimated 228 KB at t = 500 and ~68 MB; accumulator: ~115 KB at t = 500 and ~29 MB more per 500 turns, measured
-  29.7 MB); its other two terms (pick maps with computed keys, `state.replay` skips repeated after a preset change) are
-  still estimates, not measured.
+- *Problem.* Mainly the accumulator: §3.6 keeps `chat` writes and operations whole, so a growing value written by a
+  template grows inside a window too, and "summarising (§3.6) bounds accumulating state in shareable traces" is false
+  there. Then the size it means: §3.4 says "Four numbers name a size and are not interchangeable", and the bound comes
+  from `run.settings.context_limit` (Preset §8.3), not from the context window in `run.settings`, which the assembly
+  does not cut by. With no limit, the prompt is the whole chat, and a trace of that prompt grows with it; the sentence
+  should say so rather than imply a bound. It holds only with a context limit smaller than the chat, growing state kept
+  in variables, and `summarise_above` set.
+- *Evidence (measured, C.3).* With a template accumulator (a `chat` list rewritten by a `set` every turn), each line
+  is a ~116 B redaction object twice per turn (`assembly.writes`, `commit.commit.template`): +231 B per turn of chat at
+  any window, 47.5 / 53.2 MB for 500 turns instead of 17.8 / 23.5 MB. With no limit (`context_limit: null`, as the
+  Lantern example writes), the shareable turn grows by 416 B per turn of chat (hmac+s256; 240 B with `length`, 6.5 KB
+  full), mostly the two redaction objects of each `{history}` message: 223 KB at t = 500 and 67.6 MB for 500 turns.
+  Without `summarise_above` (a MAY, R3-18), state grows again: +92 B (one rumour per 5 replies) to +463 B (per reply).
+  The readers' estimates, which the critic took, are close at t = 500 (no limit: 228 against 223.4 KB, ~68 against
+  67.6 MB; accumulator: ~29 MB more per 500 turns, measured 29.7 MB) and high at t = 100 (66 against 57.1 KB); the
+  other two terms (pick maps with computed keys, `state.replay` skips repeated after a preset change) are still
+  estimates, not measured.
 - *Proposed.* §8 and the CHANGELOG: "With a context limit, the rules of §2.5 (one history removal item, transform
   records only on the messages that stay) bound a turn's size by the window, and `summarise_above` (§3.6) bounds state
   kept in variables. A turn still grows with the chat when there is no limit or the window is never reached, and when a
-  growing value is written by a `chat` write or an operation, which §3.6 keeps whole."
-
-**R3-17. A recomputed turn "keeps the recorded … target", a decision.** *Wrong (editorial weight after
-verification).* [N-17]
-- *Sentence.* §3.3: "With an assembly, a recomputed turn also keeps the recorded clock, selections and target."
-- *Problem.* `target` is now a Decision (§6.1) and `requested_target` the input (§3.4 "the requested target").
-- *Proposed.* "… keeps the recorded clock, selections and `requested_target`; `target` is resolved again."
+  growing value is written by a `chat` write or an operation, which §3.6 keeps whole." (The bound is the context
+  limit, `run.settings.context_limit`; see §3.4's four sizes.)
 
 ### A.4 Contradictions
 
@@ -272,17 +272,22 @@ verification).* [N-17]
   now exact enough that two engines give the same shareable trace."
 - *Problem.* (a) With the same threshold, one producer summarises a value and another keeps it, so two shareable
   traces differ. (b) A summarised string (its RFC 8785 form, quotes included) and the same string redacted as a text
-  have different `length` and digest. (c) Pick values, `Commit.picks`, a `manual` event's `before`/`after` and
+  have different `length` and digest, and §6.3's "They differ when their lengths differ" then reports two traces of one
+value as different when one summarised it and the other did not; §6.3 does not say how a summarised object compares
+with a per-string one. (c) Pick values, `Commit.picks`, a `manual` event's `before`/`after` and
   `staged` are not settled. (d) The threshold is in UTF-8 bytes, `length` in UTF-16 units, and the text does not say
   whether it is measured before or after redaction. (e) §6.3 has "not comparable", not "skipped". (f) A full trace that
   summarises without `run.redaction` gets length-only objects that never compare equal.
 - *Evidence.* (b) is confirmed by a probe: a 1 190-unit `chat` write is a text object of length 1 190 in `writes` and a
-  summary of length 1 192 in `staged` and `state_after`, two digests for one text, and `staged_mismatch` rejects this
-  correct trace (a checker cannot tell a summary from a redacted text, so it cannot do what §3.6 asks: it "reports it as
-  skipped"). In the 89 cases only `tinker-logic-01` summarises (2 read values of 295 B): 81/81 valid, 0 findings. On
-  (d), the size tool's mapper check shows that summarising from the full value and then redacting, and redacting and
-  then summarising by the full value's length, give the same bytes, so the order does not matter once the threshold is
-  measured on the full value; the unit question stands. The size runs show the MAY carries the window bound (R3-16).
+  summary of length 1 192 in `staged` and `state_after`, two digests for one text. Our checker, applying §6.3's "They
+  differ when their lengths differ", rejected this correct trace with `staged_mismatch`; a checker cannot tell the
+  summary from a redacted text, so §3.6's "reports it as skipped" cannot be followed from the objects alone. Since the
+  review our tools skip such a pair (and the comparator reports it not comparable) when the lengths differ by two or
+  more under `summarise_above`: a heuristic of ours, not the text's. In the 89 cases only `tinker-logic-01` summarises
+  (2 read values of 295 B): 81/81 valid, 0 findings. On (d), the size tool's mapper check shows that summarising from
+  the full value and then redacting, and redacting and then summarising by the full value's length, give the same bytes,
+  so the order does not matter once the threshold is measured on the full value; the unit question stands. The size runs
+  show the MAY carries the window bound (R3-16).
 - *Proposed.* "When `summarise_above` is present, a producer summarises every value of the listed kinds whose RFC 8785
   form is longer than it, measured on the full value, and no other value." Define the string form (a string is
   summarised as its RFC 8785 form, or never: either, but one). List the kinds: "read values, `turn` write values, and
@@ -317,15 +322,16 @@ verification).* [N-17]
 - *Sentence.* Annex B: "A 0.2 document becomes a schema-valid 0.3 document by changing it." The front matter adds
   "(unless it writes a zero-padded seed or an empty `message_id`, which 0.3 rejects)". CHANGELOG: "The lore part keeps
   its comparison", and "`tools/validate.py` checks the 0.2 examples that way".
-- *Problem.* (a) Annex B's first bullet lacks the front matter's qualification. (b) The typed `run.settings` members
-  are a third narrowing: `"context_limit": "8k"` is valid 0.2 and invalid 0.3. (c) A 21-digit seed (weak: 0.2 says
-  u64). (d) 0.3 rules that a §7 check does find in 0.2 documents are not listed: strings in informative `data` under
-  `includes_text: false`, `policy_notes.detail`, diagnostic placement, the normative `binding` of `import.*`. (e) The
-  T3-21 residue: §6.4 says `fired_empty` covers a transform-emptied entry "which 0.2 could not record", but 0.2 could
-  record it as `dropped`, so the meaning narrows. (f) The CHANGELOG lines are stale; Annex B understates which
-  diagnostics are compared (R3-9).
-- *Proposed.* Annex B bullet 1: "… by changing it, apart from the schema rules below"; add the typed settings to both
-  places; a list "Rules new in 0.3 that a check finds in a 0.2 document".
+- *Problem.* (a) Annex B's first bullet does not point to its seeds bullet below, which carries the qualification. (b)
+  The typed `run.settings` members are a third narrowing: `"context_limit": "8k"` is valid 0.2 and invalid 0.3. (c) A
+  21-digit seed (weak: 0.2 says u64). (d) 0.3 rules that a §7 check does find in 0.2 documents are not listed: strings
+  in informative `data` under `includes_text: false`, `policy_notes.detail`, diagnostic placement, the normative
+  `binding` of `import.*`. (e) The T3-21 residue: §6.4 says `fired_empty` covers a transform-emptied entry "which 0.2
+  could not record", but 0.2 could record it as `dropped`, so the meaning narrows. (f) The CHANGELOG's "The lore part
+  keeps its comparison" understates §6.4 and the diagnostics now compared, and it lacks the typed settings of (b); Annex
+  B understates which diagnostics are compared (R3-9).
+- *Proposed.* Annex B bullet 1: "… by changing it, apart from the schema rules below (seeds, `message_id`)"; add the
+  typed settings to both places; a list "Rules new in 0.3 that a check finds in a 0.2 document".
 
 **R3-23. Harbor Town as a 0.3 example.** *Contradiction.* [N-23]
 - *Sentence.* Front matter: "the 0.2 lore example, unchanged except for `version`". CHANGELOG, under Trace 0.3:
@@ -411,18 +417,23 @@ verification).* [N-17]
 - *Proposed.* "or whose `generation` is `preview`" in `records`; an optional `gen.type` written only then; `preview`
   named in `turn_inputs`.
 
-**R3-54. A pick key built from chat text undoes the read-key and message redaction.** *Contradiction (new, from the
-privacy run).*
-- *Sentence.* §3.7 What still leaks: "a pick key that a template built from chat text stays, because keys are ids".
-  §2.5: "a computed member whose key is a string is written `[?]` in `path`, and the read carries `keys`".
-- *Problem.* The leak is disclosed, but its reach is not: the key is equal to texts that other rules redact in the
-  same document, and so it publishes them next to their digests.
-- *Evidence.* An original probe with `pick([...], history.last_user)`: the user's message stays plain in the pick
-  key in `picks`, `staged.picks`, `commit.picks`, `state_after.picks` and the held-pick read, while the same text is a
-  redaction object in the message's `content`, in two `history.last_user` reads and in a `[?]` key: three
-  known-plaintext pairs in one document.
-- *Proposed.* Add to the bullet "and with it every text in the trace that equals the key", or redact pick keys that
-  are not literals in the preset.
+**R3-41. Ids in informative `data`, and known-plaintext digests.** *Contradiction (moved here from A.5 after
+review; a new channel beside our kind 2).* [N-41]
+- *Sentence.* §3.7's list of texts names "the strings of non-normative diagnostic `data`", every string, so ids too;
+  the same section says "Ids stay: preset ids, variable names, pick keys, option ids …". §3.7: "a stored selection that
+  is not a declared value is a text, and so is a choice value elsewhere (copied into a variable)"; §2.8: "Informative
+  `data` members follow §3.7: one that holds a text is a redaction object or is left out."
+- *Problem.* Is an id in informative `data` a text? The letter of the first sentence says yes, against "Ids stay", and
+  a redacted id or value equal to one that stays plain elsewhere publishes its digest under the user's key; "What still
+  leaks" does not list it. Our T3-62 proposed "non-normative `data` strings follow §3.7", which would have kept ids
+  plain; the draft went further. The copied-choice-value pair follows from our own T3-58 member rule.
+- *Evidence.* Shareable form of the 81 runnable cases: 19 known-plaintext pairs in 5 cases, all from informative
+  diagnostic `data` (option values and ids, a transform id, `"patch"`), each a string the first sentence makes a text
+  and "Ids stay" would keep. Probe: a copied choice value is digested 6 times next to its plain form in `options`. (The
+  wider scan's 55 plain strings equal to a redacted text are in C.4.)
+- *Proposed.* "the strings of non-normative diagnostic `data`, apart from ids"; and a "What still leaks" bullet: "a text
+  equal to a value that stays plain elsewhere (a choice value copied into a variable) has a digest anyone can match to
+  that value", with "a producer SHOULD leave such an informative `data` member out".
 
 ### A.5 Silences and check gaps
 
@@ -457,7 +468,8 @@ privacy run).*
 **R3-34. `turn.preset`: a part or a turn input?** *Silence.* [N-34]
 - *Sentence.* §3.1: "MUST NOT write a part of a kind it does not claim (turn inputs aside, §2.1)"; §2.1 lists "`seed`,
   `target`, `reply`, `gen`, `clock`, `model` and `selections`".
-- *Proposed.* Add `preset` and `requested_target` to §2.1's list of turn members.
+- *Proposed.* Add `preset` to §2.1's list of turn members (§2.1 already says "`requested_target` is optional (§2.3)";
+  it could be named among the members allowed without a kind too).
 
 **R3-35.** Folded into R3-22 (e).
 
@@ -488,7 +500,6 @@ privacy run).*
   `contains`.
 
 **R3-53. `commit_mismatch` cannot see a continue target's template part.** *Check gap (new, from the suite run).*
-[N-53]
 - *Sentence.* §7 `commit_mismatch`: "(for a continue with a target: the target's template part followed by them, so
   the list ends with them, Preset §9.4)".
 - *Problem.* The check tests only the suffix; the target's own part is in no member of the turn.
@@ -497,16 +508,31 @@ privacy run).*
 - *Proposed.* "with the input files: for a continue with a target, the part before the new writes is the target's
   template part".
 
+**R3-54. A pick key built from chat text undoes the read-key and message redaction.** *Silence (new, from the
+privacy run).*
+- *Sentence.* §3.7 What still leaks: "a pick key that a template built from chat text stays, because keys are ids".
+  §2.5: "a computed member whose key is a string is written `[?]` in `path`, and the read carries `keys`".
+- *Problem.* The leak is disclosed, but its reach is not: the key is equal to texts that other rules redact in the
+  same document, and so it publishes them next to their digests.
+- *Evidence.* An original probe with `pick([...], history.last_user)`: the user's message stays plain in the pick
+  key in `picks`, `staged.picks`, `commit.picks`, `state_after.picks` and the held-pick read, while the same text is a
+  redaction object in the message's `content`, in two `history.last_user` reads and in a `[?]` key: three
+  known-plaintext pairs in one document.
+- *Proposed.* Add to the bullet "and with it every text in the trace that equals the key", or redact pick keys that
+  are not literals in the preset.
+
 **R3-38. Commit-stage record order.** *Silence.* [N-38]
 - *Sentence.* §2.5: "Records are ordered by target, then by transform in document order. … In the commit stage and in
   events, the `stored` effect comes before `display`, and on one target input `assistant` comes before `reasoning`."
   "`unmatched` lists, in document order, `{transform, effect}`".
-- *Problem.* The three keys (document order, effect, input) are not ranked; the example implies effect beats document
-  order. A transform listed in `unmatched` for both effects is not ordered.
+- *Problem.* For commit-stage records, the three keys (document order, effect, input) are not ranked; the example
+  implies effect beats document order. A transform listed in `unmatched` for both effects is not ordered. (`when_false`
+  is settled: "Items are in document order of their transforms; in the commit stage, the `stored` items come before
+  the `display` items".)
 - *Evidence.* The tools take effect, then input, then document order, and `stored` before `display` in `unmatched`
   (readings; 3 case traces carry the `unmatched` reading).
-- *Proposed.* "In the commit stage: by effect, then input, then transform in document order"; the same for
-  `when_false` and `unmatched`.
+- *Proposed.* "In the commit stage: by effect, then input, then transform in document order"; for `unmatched`, a
+  transform listed for both effects gives `stored` first, as `when_false` does.
 
 **R3-39. The `$redacted` escape in full traces.** *Silence.* [N-39]
 - *Sentence.* §3.7: "A recorded value that is a map with the single member `$redacted` is always written as a
@@ -528,20 +554,6 @@ privacy run).*
   reason. Fixed in the tools (`ebe36e8`).
 - *Proposed.* "A bare `model` or `time` read stays plain; a bare `gen` read holds `speaker` and is a value (a map,
   redacted whole)."
-
-**R3-41. Known-plaintext digests.** *Silence (still open from our kind 2).* [N-41]
-- *Sentence.* §3.7: "a stored selection that is not a declared value is a text, and so is a choice value elsewhere
-  (copied into a variable)"; §2.8: "Informative `data` members follow §3.7: one that holds a text is a redaction object
-  or is left out."
-- *Problem.* A redacted value equal to one that stays plain elsewhere publishes its digest under the user's key; "What
-  still leaks" does not list it. Is an id in informative `data` a text?
-- *Evidence.* Shareable form of the 81 runnable cases: 19 known-plaintext pairs in 5 cases, all from informative
-  diagnostic `data` (option values and ids, a transform id, `"patch"`); the wider scan finds 55 plain strings equal to
-  a redacted text in 15 cases, and in 51 of them the redacted side is an informative `data` member. Probe: a copied
-  choice value is digested 6 times next to its plain form in `options`.
-- *Proposed.* A "What still leaks" bullet: "a text equal to a value that stays plain elsewhere (a choice value copied
-  into a variable, an option value or id in informative `data`) has a digest anyone can match to that value", and "a
-  producer SHOULD leave such an informative `data` member out".
 
 **R3-42. Multi-choice values.** *Silence.* [N-42; residue of T3-58]
 - *Sentence.* §3.7: "in `options` and `selections` when the value is one of the option's declared values, and in a
@@ -589,12 +601,28 @@ privacy run).*
 **R3-47. The rule "the last one recorded for it" ignores `select_swipe`.** *Silence.* [N-47]
 - *Sentence.* §3.6: "From the trace, a message's commit is the last one recorded for it before the turn, in `seq`
   order".
-- *Problem.* On a host without per-swipe ids, the active swipe decides which commit holds.
+- *Problem.* On a host without per-swipe ids, the active swipe decides which commit holds. The sentence is close to our
+  own T3-4 wording ("A checker uses each message's commit as last recorded").
 - *Proposed.* "… the last one recorded for its active swipe".
 
 **R3-48. The prefill half of T3-6 left without an open question.** *Silence.* [N-48] See F.
 
 ### A.6 Editorial
+
+**R3-4. Annex A's diagnostics row and this spec's codes.** *Clarity (moved here from A.1 after review).* [N-4]
+§6.5 has a runner compare "by the rules of this section", and §6.1 makes "diagnostics of the codes this spec defines"
+informative, so §6.2 step 4 drops a `replay.simulated_seed` and a case is not failed by it; Annex A, which maps the case
+`seed` to `turn.seed` (a stored seed, so the code does not arise), and FORMAT's "no extra diagnostic is allowed" read
+alone suggest otherwise. rp-core's runner writes none, as the Lantern example does (`run.diagnostics: []`). Proposed:
+Annex A's diagnostics row "the union …, leaving out this spec's codes (§6.1)"; optional wording: "a case's seed is a
+stored seed".
+
+**R3-17. A recomputed turn "keeps the recorded … target".** *Editorial (moved here from A.3 after review).* [N-17]
+§3.3: "With an assembly, a recomputed turn also keeps the recorded clock, selections and target." `target` is now a
+Decision (§6.1) and `requested_target` the input. Recomputed decisions use "**today's** book, preset, window and
+model caps", none of which target resolution (Preset §8.2: the host's request and the chat) depends on, so keeping the
+recorded target and resolving it again give the same result for a correct engine. Proposed: "… keeps the recorded clock,
+selections and `requested_target` (and so resolves the same `target`)."
 
 **R3-49. Small wording.** [N-49] "dropped" in two senses (Preset §6.3 against §1.2 "`dropped`: the entry was placed,
 but its text did not survive request assembly"); §2.6 `ranges` "for a continue" not scoped "with a target";
@@ -605,8 +633,9 @@ examples block".
 
 **R3-50. Versioning and citations.** [N-50] Two different Preset texts are both "Revision 7" (`eb362de`, `d2088bd`);
 the §8.3 range sentence ("removed history messages, always the oldest, as one range") has no Preset revision entry;
-`tests/README.md` names `main`'s hashes; "Revision 7 changes no expectation" sits beside the changed `removed` shape (a
-revision 6 runner fails 7 cases: our engine gives 82/89 unfolded); normative Lore §6.9 and FORMAT cite the Trace 0.3
+`tests/README.md` names `main`'s hashes; "Revision 7 changes no expectation" holds for outcomes (the README says the
+seven budget cases now list one `removed` range), but the shape change fails a revision 6 runner in those 7 cases (our
+engine gives 82/89 unfolded); normative Lore §6.9 and FORMAT cite the Trace 0.3
 draft; the Preset and Lore headers name only Trace 0.2 as companion.
 
 **R3-51. The §5 row "capture `no_match` with `ran: true`".** [N-51] Its wording ("the model didn't write «[MOOD: …]»
@@ -625,17 +654,20 @@ The brief asks us to say so plainly. These are drafts, and so are our objections
 
 **We disagree: "bounded by the window" (R3-16).** The three size rules do what they were meant to do, and we measured
 it: with a context limit below the chat, the shareable turn is flat from the moment the window fills (C.3). But §8
-and the CHANGELOG state the bound without its conditions, and it fails in two common configurations: a host with no
-limit or a long-context model whose window the chat never fills (+416 B per turn of chat in the shareable form, 67.6
-MB for 500 turns), and a preset that keeps a growing list in a `chat` variable written by a template (+231 B per turn
-of chat, 47.5–53.2 MB). The first is what the Lantern example itself writes (`context_limit: null`). We ask for the
-conditions in the sentence (R3-16's proposal), not for a new rule; a later version may summarise `chat` write values
-in traces that are not replayable.
+and the CHANGELOG state the bound without its conditions. Where it is wrong is a preset that keeps a growing list in a
+`chat` variable written by a template: §3.6 keeps `chat` writes and operations whole, so the value grows inside any
+window (+231 B per turn of chat, 47.5–53.2 MB for 500 turns), and "summarising (§3.6) bounds accumulating state" does
+not hold there. The no-limit case (a host with no limit, or a long-context model whose window the chat never fills:
++416 B per turn of chat, 67.6 MB) is what the Lantern example itself writes (`context_limit: null`); there the prompt
+is the whole chat and the trace grows with it, so the sentence must say which size bounds it (§3.4's four sizes: the
+context limit). We ask for the conditions in the sentence (R3-16's proposal), not for a new rule; a later version may
+summarise `chat` write values in traces that are not replayable.
 
-**We disagree: summarising as a MAY (R3-18).** `summarise_above` is what bounds accumulating state in the shareable
-form (without it: +92 to +463 B per turn of chat), and the PR body promises that two engines give the same shareable
-trace. A MAY per value breaks that promise as soon as one value is above the threshold, and the string form is
-undefined (a probe shows two digests for one text, and a correct trace rejected). With `summarise_above` present,
+**We disagree: summarising as a MAY (R3-18).** `summarise_above` is what bounds accumulating state in the shareable form
+(without it: +92 to +463 B per turn of chat), the brief records the decision "Shareable traces summarise large values
+(`summarise_above`)", and the PR body promises that two engines give the same shareable trace. A MAY per value breaks
+that promise as soon as one value is above the threshold, and the string form is undefined (a probe shows two digests
+for one text, and a checker that follows §6.3's length rule rejects the correct trace). With `summarise_above` present,
 summarising should be a MUST for the listed kinds, measured on the full value, with one form for strings.
 
 **We disagree: members that follow from `target` stay Inputs (R3-6).** Moving `target` to Decisions was right; but
@@ -669,10 +701,12 @@ turn (C.3).
 
 ## C. Brief §1: the experiments
 
-All runs use rp-core's case runner (engine unchanged) through the mapper, checker and comparator of `tools/trace03/`
-at `ebe36e8`, with the schema of `aba2f60` read by path (ajv 8.18.0, `ajv/dist/2020`, `strict: false`). The shareable
-form is §3.7's bug-report form: `includes_text`, `includes_titles` and `includes_keys` false, `narrator: "omitted"`,
-`replayable: false`, HMAC-SHA256 under the published test key, `summarise_above: 256` where said.
+All runs use rp-core's case runner (engine unchanged) through the mapper, checker and comparator of `tools/trace03/` at
+`ebe36e8` (re-run after the review fixes, with the same results: C.1's comparisons and checks, the suite, the injected
+faults, the privacy scan and a size spot check), with the schema of `aba2f60` read by path (ajv 8.18.0, `ajv/dist/2020`,
+`strict: false`). The shareable form is §3.7's bug-report form: `includes_text`, `includes_titles` and `includes_keys`
+false, `narrator: "omitted"`, `replayable: false`, HMAC-SHA256 under the published test key, `summarise_above: 256`
+where said.
 
 ### C.1 Lantern
 
@@ -825,8 +859,9 @@ flat, but ~290 KB per turn at W 64 512, 178 MB for 500 turns).
 shareable turn grows by +416 B per turn of chat: `{history}` content 233 B (two ~116 B redaction objects), message
 records 139 B, `sign_prompt_trim` records on the now-kept messages 36 B, the history block's record 8 B. At t = 100 it
 is 57.1 KB, at t = 500 223.4 KB (full: 3.3 MB); 77% of the 500-turn shareable total and 94% of the full one come from
-the growth term. The critic's estimate (66 KB at t = 100, 228 KB at t = 500, ~68 MB for 500 turns, full ~3.2 MB and
-~850 MB) is confirmed; its `length` total (~46 MB) was high (measured 40.2 MB).
+the growth term. The readers' estimate, which the critic took (66 KB at t = 100, 228 KB at t = 500, ~68 MB for 500
+turns, full ~3.2 MB and ~850 MB), is close at t = 500 and for the totals and high at t = 100 (measured 57.1 KB); its
+`length` total (~46 MB) was high too (measured 40.2 MB).
 
 **New run (b): a template accumulator** (original: the Lantern preset plus a `chat` list `ledger` and an early block
 `{{#set chat.ledger = push(chat.ledger, 'Evening ' ~ text(chat.visits) ~ ': the room was ' ~ chat.mood ~ '.')}}`, one
@@ -835,8 +870,9 @@ the growth term. The critic's estimate (66 KB at t = 100, 228 KB at t = 500, ~68
 `assembly.writes` and `commit.commit.template`, where each line is one ~116 B HMAC object whatever its length: +231 B
 per turn of chat (116 + 116), more than the full form's +71 B for the same two places (35.5 + 35.5, the text itself).
 Bytes per turn, any window (hmac+s256 / full): `writes` 1 588 / 673 at t = 10 and 58 429 / 18 006 at t = 500;
-`commit.template` 1 248 / 417 and 58 089 / 17 750; `staged` stays 159–162 B in the shareable form. The critic's
-estimate (~115 KB per turn at t = 500, ~29 MB more per 500-turn document) is confirmed: 29.7 MB more at both windows.
+`commit.template` 1 248 / 417 and 58 089 / 17 750; `staged` stays 159–162 B in the shareable form. The readers'
+estimate, which the critic took (~115 KB per turn at t = 500, ~29 MB more per 500-turn document), is confirmed: 29.7 MB
+more at both windows.
 
 **The tidy transform** (one prompt transform with a `when` on every message): now flat, +4.5 KB per turn at W 16 384
 and ~20 KB at W 64 512 (0 B on removed messages); 20.1 / 32.9 MB for 500 shareable turns. Round one: +263 KB per turn
@@ -851,8 +887,9 @@ turn becoming ~113 B objects: +6.4 KB per turn (+72%) with HMAC, +1.0 KB with `l
 7.7 MB over 500 turns, a third to a half of the shareable document. The full form is unchanged (78 463 B per turn).
 The reader's estimate of +~1 KB for `includes_keys` (about 9 matched keys per turn) is refuted: there are 61.
 
-**Answer: is a shareable trace of a long chat now bounded by the window? Yes, under two conditions:** a context limit
-smaller than the chat, and growing state kept in variables, not in `chat` writes or operations. Then the shareable
+**Answer: is a shareable trace of a long chat now bounded by the window? Yes, under three conditions:** a context
+limit smaller than the chat, growing state kept in variables (not in `chat` writes or operations), and
+`summarise_above` set, as §3.7's bug-report form recommends. Then the shareable
 turn is flat once the window fills (20.4 KB at W 16 384, 32.1 KB at W 64 512, plus a flat 15.4 KB lore part), and
 500-turn documents are 17.8 and 23.5 MB; all three of round one's growth terms are gone. **It is not bounded** (1) with
 no limit, or a window the chat never reaches: +416 B per turn of chat, 67.6 MB for 500 turns; (2) with a growing value
@@ -873,7 +910,7 @@ test key was used.
 | # | Kind | Verdict | Deciding sentence | Evidence |
 |---|---|---|---|---|
 | 1 | Computed keys in read paths | closed for reads (but see R3-54) | §2.5 "a computed member whose key is a string is written `[?]` in `path`, and the read carries `keys`" | 3 `chat.inventory[?]` reads in `tinker-logic-01`; 0 plain string keys |
-| 2 | One value plain in one member, digested in another | **still open, narrowed** (R3-41) | §3.7 "and so is a choice value elsewhere (copied into a variable)"; §2.8 "a redaction object or is left out" | 19 known-plaintext pairs in 5 cases, all informative diagnostic `data`; the `gen.type` pair is closed |
+| 2 | One value plain in one member, digested in another | closed for the members we raised (input-root reads, choice values in `options` and `selections`); **a new channel open**: ids in informative `data` and copied choice values (R3-41) | §3.7 "and so is a choice value elsewhere (copied into a variable)"; §2.8 "a redaction object or is left out" | 19 known-plaintext pairs in 5 cases, all informative diagnostic `data`; the `gen.type` pair is closed |
 | 3 | Clock and time zone | disclosed | "`turn.clock` and the time zone in `run.settings` say when, and in which zone, the chat was played" | clock plain 81/81 |
 | 4 | Book strings | closed for matched keys, patterns, group and book names; disclosed for outlet names, labels, bindings | "With `run.includes_keys: false`, matched keys …"; "outlet names and labels, and bindings that a producer derives from book names" | `includes_keys: false` written; outlet names stay in normative `data.slot` |
 | 5 | Diagnostic messages, non-normative `data` | closed (one ambiguity, R3-41) | §2.8 "it never quotes a text, a value or a book string" | 0 messages left; only normative `data` plain |
@@ -882,7 +919,8 @@ test key was used.
 | 8 | Narrator values copied elsewhere; the word "narrator" | closed | "wherever the value appears, including the members that carry no `visibility`"; "Preset's narrator messages (Preset §6.2) are ordinary chat messages" | not testable: no case has narrator content |
 | 9 | `Op.key`, ranges, `info`/`extensions`/`detail`, history ids | `Op.key` and `info`/`extensions` closed; ranges and history ids disclosed | "operation keys (`Op.key`)"; "capture ranges show where tags sat in `R`"; "history ids that a host derives from timestamps or file names" | 0 case texts in `extensions` |
 
-Tally: closed 1, 5, 8; disclosed 3, 6, 7; partly closed and partly disclosed 4, 9; still open 2.
+Tally: closed 1, 5, 8; disclosed 3, 6, 7; partly closed and partly disclosed 4, 9; closed for what we raised, with a
+new channel open, 2.
 
 **New channels.**
 
@@ -903,13 +941,15 @@ Tally: closed 1, 5, 8; disclosed 3, 6, 7; partly closed and partly disclosed 4, 
 
 The probe also confirms two rules §3.7 now decides: a lone surrogate in `R` gives length 54 and the digest of the text
 with U+FFFD; an NFD persona name is digested as written, not normalised. Two checker false positives the probe found
-are ours and documented, not spec problems in themselves: `staged_mismatch` under `summarise_above` (evidence for
-R3-18) and `state_drift` on a recorded `$redacted` map (evidence for R3-39).
+are ours, not spec problems in themselves: `staged_mismatch` under `summarise_above` (evidence for R3-18; since the
+review the check skips such a pair, a heuristic of ours) and `state_drift` on a recorded `$redacted` map (evidence for
+R3-39; documented, not fixed).
 
 ## D. Brief §2: the mapping
 
-One verdict per appendix id, 106 in all. The rule for the labels: when the text takes one of the options we proposed,
-the item is **resolved** (also when it is our second option); when it removes the problem by another route, it is
+One verdict per appendix id, 106 in all (106 rows; the 31 other C rows count as one id). The rule for the labels: when
+the text takes one of the options we proposed, the item is **resolved** (also when it is our second option); when it
+removes the problem by another route, it is
 **resolved differently (fine)**. **Not resolved** names the part left; **accepted** means the appendix applied
 nothing ("—" or ✘) and we accept its reason. No item is wrong. Quotes are from the spec unless a file is named; "R3-n"
 points at the problem the item leaves.
@@ -934,7 +974,7 @@ points at the problem the item leaves.
 | T3-13 | resolved | §1.1 "A replaying engine applies the recorded timeouts"; §6.1 "Recorded timeouts: each transform record with `reason: "timeout"`" | removed messages R3-7; other skips R3-14 |
 | T3-14 | not resolved (one sub-point) | §6.2 step 3 "If a run input differs, every turn is reported so." | the other sub-points are resolved; event inputs do not spread (R3-12) |
 | T3-15 | resolved | §6.1 "Every member of a trace is in one of four classes; a few also steer the comparison (below)." | `format`, `version` R3-15 |
-| T3-16 | not resolved (in part) | §2.3 "`target` is the engine's resolution of it (Preset §8.2)"; §6.1 Decisions "Turn: `target`, `status`, `diagnostics`" | `index`, `chat_length`, `reply.message_id` follow `target` (R3-6, B) |
+| T3-16 | resolved | §2.3 "`target` is the engine's resolution of it (Preset §8.2)"; §6.1 Decisions "Turn: `target`, `status`, `diagnostics`" | our first option, taken; the goal is not reached yet, because `index`, `chat_length` and `reply.message_id` follow `target` and stay Inputs (R3-6, new; B) |
 | T3-17 | resolved | §2.2 "when the host passes them to the assembly, `author_note`, `memory`, `channels` and `group`" | the four new digests recomputed equal; absent members R3-31 |
 | T3-18 | resolved | §6.3 "is otherwise not comparable, with the leaves that are not comparable named"; §6.2 step 4 "taking the run first, then turns and events in `seq` order" | `commit` "leaf by leaf" R3-49 |
 
@@ -1050,8 +1090,8 @@ points at the problem the item leaves.
 | Decision 2 | resolved | §2.5 "An engine that does not run a MORS preset records the list it built in `turn.prompt.messages`." | gaps R3-19, R3-20, R3-21, R3-29, R3-33 |
 | C, the other 31 rows | accepted | — | evidence, not proposals |
 
-Totals: T3 items (72): resolved 59, resolved differently 7 (T3-8, T3-43, T3-48, T3-52, T3-56, T3-66, T3-67), not
-resolved 6 (T3-14, T3-16, T3-23, T3-29, T3-55, T3-68, each in part), wrong 0. Other ids (34): resolved 19 (LS-1 …
+Totals: T3 items (72): resolved 60, resolved differently 7 (T3-8, T3-43, T3-48, T3-52, T3-56, T3-66, T3-67), not
+resolved 5 (T3-14, T3-23, T3-29, T3-55, T3-68, each in part), wrong 0. Other ids (34): resolved 19 (LS-1 …
 LS-4, E-1 … E-9, F-6, C rows 16, 17, 33, 34, Decision 2), resolved differently 1 (D-1), accepted 14 (B-0, E-0, F-1 …
 F-5, F-7 … F-10, G-1, G-2, the other 31 C rows). The appendix claims about the draft's validator ("2036 checks") could
 not be checked: the validator is not in the repository at `aba2f60`, and no verdict above rests on it.
@@ -1076,7 +1116,9 @@ makes `narrator` a setting, and the bug-report list recommends `"omitted"`).
 **E.4. The phrase "bounded by the window" was first ours.** Our first notes proposed "Only targets that are in
 `messages` are recorded" with the gloss "(bounded by the window)", and section D said "Cheap rules bound the per-turn
 size by the window". The draft took the rules and the phrase. R3-16 is a correction of our own wording as much as of §8:
-the bound needs a limit below the chat and state in variables.
+the bound needs a limit below the chat, state in variables and `summarise_above`. Four more problems criticise
+sentences close to wording we proposed in round one, and say so where they stand: R3-2 (T3-19's first option), R3-8
+(T3-14 (c)), R3-41 (T3-58 and T3-62) and R3-47 (T3-4).
 
 ## F. Offers and questions
 
@@ -1093,8 +1135,9 @@ prefill block also runs on `continue`"), so the list ends with two assistant mes
 for `R` and `includes_prefill`? The appendix says this is a Preset question; we agree, and ask that Preset list it as
 an open question so it is not lost.
 
-**Readings the tools took, as questions.** Each is recorded in the trace documents' `extensions["rp-core.trace03"]`
-where it applies. Please confirm or correct:
+**Readings the tools took, as questions.** Readings 1, 2, 4, 5 and 6 are recorded in the trace documents'
+`extensions["rp-core.trace03"]` where they apply; 3 lives in the suite's comparison and 7 in the checker's `warnings`
+list, since neither is a property of the document. Please confirm or correct:
 
 1. An absent case member is digested in `run.inputs` as the JSON value `null`, extending FORMAT's "Absent: `null`" for
    `author_note` to the others (R3-31).

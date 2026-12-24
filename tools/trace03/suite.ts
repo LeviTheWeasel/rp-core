@@ -25,9 +25,12 @@
 // trace (`refusedDoc`) and reports its schema verdict, its §7 findings and the round trip of its diagnostics.
 //
 //   bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>]
-//                              [--redact <key> | --key-hex <hex>] [--summarise-above <n>]
+//                              [--redact <key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>]
+//                              [--summarise-above <n>]
 //
-// --redact (the key's UTF-8 bytes) or --key-hex also maps every case in the shareable form of §3.7 (HMAC digests,
+// --redact (the key's UTF-8 bytes), --key-hex, --key-file (the file's bytes) or --key-env (a variable's UTF-8 bytes; the
+// last two keep the key out of shell history and `ps`; a key under 32 bytes gets a warning, the test key excepted)
+// also maps every case in the shareable form of §3.7 (HMAC digests,
 // `includes_keys: false`), with `run.summarise_above` when --summarise-above is given, and reports its schema verdict,
 // §7 findings, skips and warnings (the round trip needs plain values, so it runs on the full-text form only). Four
 // synthetic probes (inline variants of a fixture, see `probes`) exercise rules the cases do not reach.
@@ -40,15 +43,14 @@ import { join, resolve } from 'node:path';
 import { canonicalJson } from '../../src/explain/canonical.ts';
 import { compareCase, validateCase, type CaseDocument, type CaseExpect, type CaseRun } from '../../src/mors/preset/case.ts';
 import { normativeDataDiffs } from '../../src/mors/preset/diagnostics.ts';
-import { continueSnapshot, initialSnapshot, replayCaseHistory } from '../../src/mors/preset/state.ts';
 import type { LoadedPreset } from '../../src/mors/preset/load.ts';
 import { parseSeed } from '../../src/mors/preset/logic/index.ts';
 import { checks, type CheckResult, type Finding } from './checks.ts';
-import { mapRun, runObserved, runObservedDoc, TARGET, type Json, type Key, type Obj } from './map.ts';
+import { caseInputs, keyOption, keyWarning, mapRun, runObserved, runObservedDoc, TARGET, type Json, type Key, type Obj } from './map.ts';
 
 // ---------------------------------------------------------------------------------------------------- arguments
 
-const USAGE = 'usage: bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>] [--redact <key> | --key-hex <hex>] [--summarise-above <n>]';
+const USAGE = 'usage: bun tools/trace03/suite.ts --schema <schema.json> [--cases <dir>] [--json <report.json>] [--only <id>] [--redact <key> | --key-hex <hex> | --key-file <path> | --key-env <NAME>] [--summarise-above <n>]';
 const args = process.argv.slice(2);
 let schemaPath: string | undefined;
 let casesDir = resolve(import.meta.dir, '../../test/fixtures/mors/tests/preset/cases');
@@ -70,7 +72,8 @@ for (let i = 0; i < args.length; i++) {
       process.exit(2);
     }
     redactKey = Uint8Array.from(hex.match(/../g)!.map((b) => parseInt(b, 16)));
-  } else if (a === '--summarise-above') {
+  } else if (a === '--key-file' || a === '--key-env') redactKey = keyOption(a, args[++i]);
+  else if (a === '--summarise-above') {
     summariseAbove = Number(args[++i]);
     if (!Number.isInteger(summariseAbove) || summariseAbove < 0) {
       console.error('--summarise-above: a whole number of bytes');
@@ -82,6 +85,7 @@ if (schemaPath === undefined) {
   console.error(USAGE);
   process.exit(2);
 }
+if (redactKey !== undefined && keyWarning(redactKey)) console.error(`warning: ${keyWarning(redactKey)}`);
 
 // ---------------------------------------------------------------------------------------------------- schema (compiled once)
 
@@ -254,23 +258,10 @@ function mutate(doc: Obj, k: string, expect: CaseExpect): boolean {
 
 /**
  * §3.6 History-correct state, from the chat that `run.inputs.chat` fingerprints (the case history), as checks.ts
- * `CheckInputs.state` takes it. One rule: for a turn that is not a continue with a target, `run.start_state` (the
- * case's `state`, else the defaults) then, for each message of the path before the turn, its commit and its manual
- * commits (Preset §9.6); for a continue with a target, that state for the path before the target, then the target's
- * template part and picks, then the target's manual commits, not its capture part (Preset §8.2, §9.4). Both from
- * rp-core's replay (state.ts `replayCaseHistory`, `continueSnapshot`): on rp-core's own trace a self-check.
+ * `CheckInputs.state` takes it: map.ts `caseInputs` (one rule for every tool, a continue with a target included). Here
+ * the replay's error is kept, for the report.
  */
-function caseState(caseDoc: CaseDocument, loaded: LoadedPreset): (turn: Obj) => Json | undefined {
-  const history = caseDoc.history ?? [];
-  return (turn) => {
-    if (typeof turn.index !== 'number') return undefined;
-    const index = turn.index;
-    const base = replayCaseHistory(loaded, history.slice(0, index), caseDoc).snapshot ?? initialSnapshot(loaded);
-    const targeted = turn.generation === 'continue' && turn.target !== null && turn.target !== undefined;
-    const s = targeted ? continueSnapshot(loaded, base, history[index]!, `/history/${index}`).snapshot : base;
-    return clone(s) as unknown as Json;
-  };
-}
+const caseState = (caseDoc: CaseDocument, loaded: LoadedPreset): ((turn: Obj) => Json | undefined) => caseInputs(caseDoc, loaded).stateOrThrow;
 
 /** The state of `caseState` against the trace's snapshot, for the report (the check's own verdict is in the findings). */
 function stateDrift(state: (turn: Obj) => Json | undefined, doc: Obj): { rule: string; equal: boolean; why?: string } {
@@ -308,7 +299,9 @@ function refusedDoc(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown): 
   for (const [name, member] of [['card', 'card'], ['persona', 'persona'], ['chat', 'history'], ['lore', 'lore'], ['global', 'global'], ['author_note', 'author_note'], ['memory', 'memory'], ['channels', 'channels'], ['group', 'group']] as const) {
     inputs[name] = sha256((caseDoc as Record<string, unknown>)[member]);
   }
-  const seed = (parseSeed(caseDoc.seed) ?? 0n).toString();
+  const parsed = parseSeed(caseDoc.seed);
+  if (parsed === undefined) throw new Error(`the case seed ${JSON.stringify(caseDoc.seed)} is not a 64-bit seed (§3.3)`);
+  const seed = parsed.toString();
   const runObj: Obj = { mode: 'replayed', seed, books: [], cost: { method: 'tokenizer', tokenizer: caseDoc.budget?.tokenizer ?? 'codepoints/4' }, includes_text: true, includes_titles: true, inputs, diagnostics };
   return {
     format: 'mors.trace',
@@ -320,24 +313,29 @@ function refusedDoc(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown): 
 }
 
 /** The engine's `removed` with the history removals folded into one range (§2.5, FORMAT), for `compareCase`. */
-function foldedRun(run: CaseRun): CaseRun {
+function foldedRun(run: CaseRun): { run: CaseRun; interleaved: boolean } {
   const ext = run.assembly?.extensions['rp-core'];
-  if (!run.assembly || !ext?.removed) return run;
+  if (!run.assembly || !ext?.removed) return { run, interleaved: false };
   const removed: Array<Record<string, unknown>> = [];
   let range: Record<string, unknown> | undefined;
-  for (const r of ext.removed as Array<Record<string, unknown>>) {
+  let interleaved = false;
+  let lastHistory = -2;
+  (ext.removed as Array<Record<string, unknown>>).forEach((r, i) => {
     if (r.kind !== 'history') {
       removed.push(r);
-      continue;
+      return;
     }
     if (!range) removed.push((range = { kind: 'history', from: r.id, to: r.id, count: 1 }));
     else {
+      if (lastHistory !== i - 1) interleaved = true;
       range.to = r.id;
       range.count = (range.count as number) + 1;
     }
-  }
-  return { ...run, assembly: { ...run.assembly, extensions: { ...run.assembly.extensions, 'rp-core': { ...ext, removed: removed as typeof ext.removed } } } };
+    lastHistory = i;
+  });
+  return { run: { ...run, assembly: { ...run.assembly, extensions: { ...run.assembly.extensions, 'rp-core': { ...ext, removed: removed as typeof ext.removed } } } }, interleaved };
 }
+const FOLD_NOTE = 'compareCase fold: the engine removed history messages that are not consecutive in its removal order; folded into one range at the first one (as map.ts writes the trace)';
 
 /** How many items of each member kind a document holds (what the suite exercised). */
 function coverage(doc: Obj): Record<string, number> {
@@ -478,9 +476,19 @@ const reports: CaseReport[] = [];
 for (const f of files) {
   const file = join(casesDir, f);
   let rep: CaseReport | undefined;
+  if (only !== undefined && f !== only && f !== `${only}.case.json`) {
+    // The id without running the engine (a file that does not parse is run, and fails, as before).
+    let id: unknown;
+    try {
+      id = (JSON.parse(readFileSync(file, 'utf8')) as { id?: unknown }).id;
+    } catch {
+      id = undefined;
+    }
+    if (id !== undefined && id !== only) continue;
+  }
   try {
     const { caseDoc, run, observed, presetValue } = await runObserved(file);
-    if (only !== undefined && caseDoc.id !== only) continue;
+    if (only !== undefined && caseDoc.id !== only && f !== only && f !== `${only}.case.json`) continue;
     rep = { id: caseDoc.id, file: f, generation: caseDoc.gen?.type ?? 'normal', budget: caseDoc.budget !== undefined, reply: caseDoc.reply !== undefined, refused: run.refused === true, caseDiffs: [], caseDiffsUnfolded: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
     const expect = caseDoc.expect ?? {};
     Object.assign(rep, turnExpect(expect));
@@ -488,7 +496,8 @@ for (const f of files) {
     // The fold follows the case's shape: a tree whose cases still list one history item per message (08fc454) is
     // compared unfolded.
     const perMessage = (expect.removed ?? []).some((r) => r.kind === 'history' && r.id !== undefined);
-    rep.caseDiffs = perMessage ? rep.caseDiffsUnfolded : compareCase(expect, foldedRun(run)).map((d) => d.path);
+    const folded = foldedRun(run);
+    rep.caseDiffs = perMessage ? rep.caseDiffsUnfolded : compareCase(expect, folded.run).map((d) => d.path);
     if (run.refused) {
       const doc = refusedDoc(caseDoc, run, presetValue);
       const v = schemaVerdict(doc);
@@ -497,7 +506,7 @@ for (const f of files) {
       rep.traceDiffs = annexA.map((d) => d.path);
     } else {
       const m = mapRun(caseDoc, run, observed, presetValue);
-      rep.notes = m.provenance.notes;
+      rep.notes = [...m.provenance.notes, ...(folded.interleaved && !perMessage ? [FOLD_NOTE] : [])];
       rep.readings = m.provenance.readings.map((r) => r.ref);
       rep.toolDerived = Object.keys(m.provenance.tool_derived).length;
       rep.coverage = coverage(m.doc);

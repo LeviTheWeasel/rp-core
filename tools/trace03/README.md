@@ -26,7 +26,7 @@ comparison rules (§6)?
 The draft schema and examples are not vendored. Extract them from a MORS clone and pass the paths:
 
 ```sh
-D=~/.cache/trace03-draft-r2
+D=<a directory for the extract of aba2f60>
 mkdir -p $D && git -C <mors> archive aba2f60 spec schemas examples tests tools | tar -x -C $D
 ```
 
@@ -47,7 +47,8 @@ bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --preset-c
 # aligned run is the strict run; --align reports the §6.1 inputs that still differ from the example (none for Lantern)
 bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --align $D/examples/trace/lantern-turn.json --out $D/aligned.json
 
-# the shareable form of §3.7 under the draft's published test key (--key-hex <hex> for a key in bytes;
+# the shareable form of §3.7 under the draft's published test key (--key-hex <hex> for a key in bytes; --key-file
+# <path> or --key-env <NAME> keep a real key out of shell history and `ps`; a key under 32 bytes gets a warning;
 # --summarise-above 256 for the recommended summarising)
 bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --redact mors-trace-0.3-test-key-not-secret \
   --out $D/redacted.json
@@ -109,19 +110,25 @@ produced from what the tool wrote.
 - `checks.ts` does not run `accounting`, `delivery_mismatch` and `lore_origin` (rp-core's case traces claim no lore),
   the wrapper half of `read_root`, or the lore-slot part of the transform record order (it needs the lore input);
   `state_drift` runs when the caller gives the input files as a state callback (`CheckOptions.inputs`; map.ts
-  `caseInputs` replays a case history, not for a continue; `suite.ts` also gives a continue's state by §3.6's rule).
+  `caseInputs` replays a case history, a continue with a target by §3.6's rule, for every tool).
   For rp-core's own trace that is a self-check. A check that meets a redaction object it cannot decide is skipped for
   that item (`skipped` with `at`). The test-key warning is in `warnings`, never a finding (reading N-46). Readings: a
   preview's `target` is not judged (N-30); the reasoning text is a model output under `replayable` (N-24); `unmatched`
   with both effects lists `stored` first (N-38); `continue_mismatch` is not applied to `prompt.messages` (N-5).
-- `checks.ts` cannot tell a summarised value from a redacted text, so under `summarise_above` a long `chat` write
-  (a text object in `writes`) against its summarised value in `staged` is a `staged_mismatch` on a correct trace; the
-  draft's cases do not reach it (only two read values summarise). `state_drift` fed a raw state holding a recorded
-  `$redacted` map takes it for a redaction object and differs from the escaped value in the trace.
+- `checks.ts` cannot tell a summarised value from a redacted text. In a document with `summarise_above`, two
+  redaction objects whose lengths differ by two or more (a string per string against its summarised RFC 8785 form),
+  or a value holding redaction objects against one, are skipped, not failed; `compare()` reports them not comparable
+  when the two traces' `summarise_above` differ. A real difference of such a pair goes unreported: a heuristic of the
+  tool's, not of the text. `state_drift` fed a raw state holding a recorded `$redacted` map takes it for a redaction
+  object and differs from the escaped value in the trace.
+- `compare()` treats a member that one trace records and the other does not as coverage only at the level of the
+  run, a turn, a stage or an event; inside a value a key on one side only is a difference.
 - On a continue with a target, `commit_mismatch` checks only that the commit ends with the new writes, not that the
   part before them is the target's template part.
 - No check enforces §3.2's "no quiet in a replay": a quiet case turn (written `replayed`, reading N-3) passes.
 - Under `--redact`, diagnostic `message` is dropped and `data` members that are not normative are redacted.
+- With `narrator: "omitted"`, the `redaction` check tests only records with `visibility: "narrator"` (messages, reads,
+  writes); members without `visibility` (snapshot, staged, operations, events) are skipped.
 - `compare.ts` has no lore-part comparison (§6.4; listed under `coverage.not_implemented` when both claim lore), and
   the normative `data` of MORS Lore §6.8 codes is not known to it (Preset §14's and this spec's are).
 
