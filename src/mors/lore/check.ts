@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 (revision 4) static validation: the schema, the static checks of §3.1, the reserved connection names
+// MORS Lore 0.1 (revision 6) static validation: the schema, the static checks of §3.1, the reserved connection names
 // of §3.2 and the lints of §6.8 (`lore.lint`). A library with no engine behind it: it answers which books are bound,
 // which entries are invalid and why, and the diagnostics a validator (or an engine loading the books) reports. The
 // Lore case adapter (case.ts) runs it for `portable` cases before it maps the books onto the SillyTavern-mode engine;
@@ -34,8 +34,20 @@
 // flag fails `regex_pattern` and its pattern is listed in `regex_errors` (§6.2, §6.9; was R4-11). rp-core's details:
 // - Two reserved names in one entry give one `reserved_name` finding (at the first path); a book-level finding
 //   likewise counts once per (book, check). The binding id breaks a rank tie in the group order (§6.5).
-// - A flag outside `imsu` is a schema failure, and the schema check alone looks at which letters are allowed; a
-//   repeated one (even `gg`) is still a repeated flag, so `gg` fails both checks (one finding per check).
+// - A flag outside `imsu` is a schema failure, and the schema check alone looks at which letters are allowed (text since
+//   Lore 0.1 revision 5, §3.1: "Flags that are not a string, or hold a letter outside `imsu`, fail the schema only";
+//   L4-8: no `regex_pattern`, no `empty_match`, no `regex_errors` for `a` + `v` or `a*` + `g`).
+// - R7-1 (reading; the text contradicts itself): a repeated letter, whatever the letter, is still a repeated flag, so
+//   `iiv` and `gg` fail both checks (`schema` and `regex_pattern`, one finding each) and the pattern is listed in
+//   `regex_errors`. §3.1 ("or its flags repeat a letter (6.2); the entry is invalid"), §6.2, §6.9 ("its flags repeat a
+//   letter") and the schema's own description ("a repeated flag fails the static check regex_pattern (spec 6.2); any
+//   other letter fails only this schema") support it; §3.1's next sentence ("hold a letter outside `imsu`, fail the
+//   schema only"), the revision 5 changelog and the editors' checker say schema only. Reported, not changed.
+// - R7-2 (reading): the pattern of a trigger whose flags fail the schema (a letter outside `imsu`, or flags that are
+//   not a string, read as no flags) is still checked, so `(` with flags `g` fails `schema` and `regex_pattern`, with
+//   `regex_errors ["("]`: §3.1's "fail the schema only" is about the flags, and a pattern that "doesn't compile or
+//   isn't allowed" fails `regex_pattern` (§3.1, §6.9) whatever its flags. The editors' checker drops the whole trigger;
+//   reported. `empty_match` is the exception the text makes: "(flags that fail the schema don't)" (§6.2).
 //
 // Text since Lore 0.1 revision 4 (formerly rp-core readings R5-1, R5-7; R5-2 superseded):
 // - Group members (§6 step 6; was R5-1): every entry of a bound book whose `activation.group.names` is an array that
@@ -52,17 +64,18 @@
 //   profile-agnostic (§6.8), so a Keyword run that suppresses the entry (§4.2) still reports the lint, and it does not
 //   look at the schema: a trigger with `pattern: ""` fails `schema` (the entry is invalid) and also gets the lint.
 //
-// Readings (rp-core; R4-5 from the lead's rulings for Lore 0.1 revision 2, R6-n for revision 4):
+// Text since Lore 0.1 revision 5 (formerly rp-core readings R6-11, R6-13; L4-9, L4-8):
+// - A member whose `weight` is not a number (a schema failure) counts as the default 100 (§3.1: "A member whose
+//   `weight` is not a number counts as the default 100"; was R6-11), so its group is not a zero_weights group. A
+//   group with no `select` (no member valid apart from this check) is not checked (§3.1).
+// - `empty_match` is checked for a trigger "whose pattern and flags follow these rules (flags that fail the schema
+//   don't)" (§6.2; was R6-13): a `pattern` that passes `regex_pattern` and `flags` absent or a string of allowed
+//   letters (`imsu`), none repeated. Non-string flags, or flags such as `g`, give no lint.
+//
+// Readings (rp-core; R4-5 from the lead's rulings for Lore 0.1 revision 2, R7-n above for revision 5/6):
 // - R4-5: parents resolve over every entry of the book with a string id as written (valid or not, enabled or not), so
 //   a parent naming a duplicated id is not unknown. `parent_cycle` is reported for each entry ON a cycle (a
 //   self-parent counts); an entry whose chain only leads into a cycle gets none.
-// - R6-11: a member whose `weight` is present but not a number (a schema failure) does not "have weight 0": it counts
-//   as the default 100, so its group is not a zero_weights group (§3.1 names no value for it; report as silent).
-// - R6-13: `empty_match` reads a trigger "whose pattern and flags follow these rules" (§6.2) as one whose `pattern` is
-//   a string that passes `regex_pattern` and whose `flags` are absent or a string of allowed letters (`imsu`) with
-//   none repeated. Non-string flags, or flags such as `g`, give no lint (they already fail the schema). This is in
-//   tension with "whether or not ... fails the schema" in the same paragraph, which the editors' checker reads the
-//   other way (it lints `a*` with `g`); report.
 // Groups and lints are computed over the members the checker can see: the books passed in one call.
 
 import loreSchemaJson from './schema-0.1.json' with { type: 'json' };
@@ -152,7 +165,8 @@ const schemaMessage = (errors: SchemaError[]): string => {
  * order fixes only the message: a repeated flag, ES syntax with `u` (the trigger's own flags never change validity),
  * the braced-quantifier rules (repeatCountError, shared with `matches()`), lookaround and backreferences, then the
  * portable profile checked as `matches()` checks it (a pattern whose flags are `u`). Which letters are allowed is the
- * schema's (§6.2; was R4-11) and is not looked at here; a repeated letter is, whatever the letter (`gg` fails both checks).
+ * schema's (§3.1, §6.2; was R4-11) and is not looked at here; a repeated letter is, whatever the letter (R7-1: `gg` and
+ * `iiv` fail both checks).
  */
 export function loreRegexProblem(pattern: string, flags = ''): string | undefined {
   const seen = new Set<string>();
@@ -206,7 +220,8 @@ const label = (d: Draft, i: number): string => d.ids[i] ?? `#${i}`;
 
 /**
  * Lore §6.2 `empty_match`: whether a regex trigger that passes `regex_pattern` (and whose flags are a subset of
- * `imsu`, none repeated; R6-13) finds a match in "" when run with its flags plus `u`, as ECMAScript runs it.
+ * `imsu`, none repeated: §6.2 "flags that fail the schema don't", was R6-13) finds a match in "" when run with its
+ * flags plus `u`, as ECMAScript runs it.
  */
 export function matchesEmpty(pattern: string, flags = ''): boolean {
   if (!/^[imsu]*$/.test(flags) || loreRegexProblem(pattern, flags) !== undefined) return false;
@@ -287,11 +302,12 @@ function checkOne(input: LoreBookInput): Draft {
       const failing: string[] = [];
       (a.triggers as unknown[]).forEach((t, k) => {
         if (!isObject(t) || t.type !== 'regex' || typeof t.pattern !== 'string') return;
+        // R7-2: flags that fail the schema do not exempt the pattern (non-string flags are read as none).
         const flags = typeof t.flags === 'string' ? t.flags : '';
         const why = loreRegexProblem(t.pattern, flags);
         if (why === undefined) {
-          // §6.2 `empty_match`: at the first trigger that matches "" (one lint per entry); R6-13: flags that are
-          // present but not a string do not "follow these rules", so they give no lint.
+          // §6.2 `empty_match`: at the first trigger that matches "" (one lint per entry); flags that are present but
+          // not a string fail the schema, so they give no lint (§6.2 since revision 5; was R6-13).
           if ((t.flags === undefined || typeof t.flags === 'string') && matchesEmpty(t.pattern, flags)) addLint(d, i, 'empty_match', `Regex trigger ${k} finds a match in the empty string (Lore §6.2).`, `/entries/${i}/activation/triggers/${k}`);
           return;
         }
@@ -341,7 +357,8 @@ export function checkLoreBooks(inputs: readonly LoreBookInput[]): LoreCheckResul
   const drafts = inputs.map(checkOne);
 
   // Groups (§6 step 6, §3.1 zero_weights). Members: entries of bound books whose group names list the group, valid or
-  // not; `valid` means valid so far, i.e. apart from zero_weights. A non-number weight counts as 100 (R6-11).
+  // not; `valid` means valid so far, i.e. apart from zero_weights. A non-number weight counts as 100 (§3.1 since
+  // revision 5; was R6-11).
   type Member = { d: Draft; i: number; id: string | undefined; valid: boolean; select: string; weight: number };
   const groups = new Map<string, { namespaced: boolean; members: Member[] }>();
   for (const d of drafts) {

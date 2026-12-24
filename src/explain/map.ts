@@ -292,6 +292,12 @@ function rollOf(v: ExplainVerdict): { roll?: TraceRoll } {
   return d?.rolled !== undefined && d.needed !== undefined ? { roll: { value: truncRoll(d.rolled), needed: d.needed } } : {};
 }
 
+/**
+ * The group as the engine named it. A native trace writes the engine's group string as is (SillyTavern trims names and
+ * does not normalise them, so two spellings of one name are two groups there); Trace 0.2 §2 says `name` is "after NFC"
+ * whatever the policy, which this producer does not apply (Lore 0.1 revision 5, L4-11: reported, not changed). The
+ * Lore case adapter passes portable names to the engine after NFC already (src/mors/lore/case.ts).
+ */
 function groupOf(v: ExplainVerdict): { group?: { name: string; winner?: TraceRef } } {
   const g = v.detail?.group;
   if (g === undefined) return {};

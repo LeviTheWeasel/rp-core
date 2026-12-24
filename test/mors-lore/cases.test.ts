@@ -15,7 +15,7 @@
 //   the ST-mode engine is not changed, and no expectation was bent to fit it). Each says why: an ST-mode difference
 //   (with its Annex A row as Lore 0.1 words it, unchanged since revision 2, or that there is none), or a portable
 //   feature rp-core does not implement.
-//   Portable cases run the Lore static checks first (src/mors/lore/check.ts; Lore 0.1 revision 4), so the static
+//   Portable cases run the Lore static checks first (src/mors/lore/check.ts; Lore 0.1 revision 6), so the static
 //   cases run, the parent cases (broken parents as lore.lint, LS-46) included; Keyword cases get Lore §4.2
 //   suppression and slot fallback (C3-1), and unplaced slots fall back (L2-40).
 //   As with KNOWN_STALE elsewhere, every KNOWN pointer must still differ and every UNSUPPORTED case must still be
@@ -907,11 +907,138 @@ describe('lore case adapter', () => {
     expect(ran(docB).decisions.find((x) => x.entry === 'town/a')).toMatchObject({ result: 'stopped', stage: 'selection', reason: 'group_lost' });
   });
 
+  test('L4-10 (§6.7 since revision 5): a zero total draws nothing; the case\'s `u: null` at the `lgroup` address compares clean', () => {
+    // The engine still draws from its own `lore.group` stream (the Annex A row "Zero total weight in a group"), which is
+    // never reported, so an expected `"u": null` holds; the winner is the engine's first in gather order, here also the
+    // first in (binding rank, id) order. Where the two orders differ the winner differs (U4 above; KNOWN at reconcile).
+    const g = (id: string, weight: number, more: Record<string, unknown> = {}): Record<string, unknown> =>
+      entry(id, ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], group: { names: ['crew'], weight }, ...more } });
+    const a = ran(caseOf([g('a', 0), g('b', 0), g('c', 5, { window: { min_messages: 3, max_messages: 1 } })]));
+    const expectRows = {
+      decisions: [
+        { entry: 'town/a', result: 'delivered', group: null },
+        { entry: 'town/b', result: 'stopped', stage: 'selection', reason: 'group_lost', group: { name: 'crew', winner: 'town/a' } },
+      ],
+      rolls: [{ address: ['lgroup', 'town', 'crew', '0'], u: null }],
+    };
+    expect(compareLoreCase(expectRows, a, PORTABLE_CAPABILITIES)).toEqual([]);
+    expect(a.rolls).toEqual([]);
+  });
+
   test('a book needs a path or an inline book', () => {
     const dir = mkdtempSync(join(tmpdir(), 'lore-case-'));
     const file = join(dir, 'x.case.json');
     writeFileSync(file, JSON.stringify({ ...caseOf([]), books: [{ binding: 'town', kind: 'global', rank: 3, book: {} }] }));
     expect(readLoreCase(file).errors).toEqual(['/books/0/book needs a "path" (string) or an "inline" book']);
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+// ------------------------------------------------------------------------------------- Lore 0.1 revision 5/6 rows
+
+describe('Lore 0.1 revision 5/6 rows (rev7 brief §2)', () => {
+  const café = 'café'; // NFC
+  const cafeNfd = 'café'; // the same name, NFD
+  const member = (id: string, names: string[]): Record<string, unknown> =>
+    entry(id, ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], group: { names } } });
+  const byEntry = (a: LoreActual): Record<string, Record<string, unknown>> => Object.fromEntries(a.decisions.map((x) => [x.entry as string, x]));
+
+  test('L4-11 (§6.6, §6.7, §6.9): two members spelling one group name both ways are one group: one draw, `group.name` after NFC', () => {
+    const a = ran(caseOf([member('a', [café]), member('b', [cafeNfd])]));
+    const d = byEntry(a);
+    const results = [d['town/a']!.result, d['town/b']!.result].sort();
+    expect(results).toEqual(['delivered', 'stopped']);
+    const loser = a.decisions.find((x) => x.result === 'stopped')!;
+    expect(loser).toMatchObject({ stage: 'selection', reason: 'group_lost' });
+    expect((loser.group as { name: string }).name).toBe(café);
+    expect((loser.group as { name: string }).name).not.toBe(cafeNfd);
+    // The roll: one draw at the NFC address (§6.7). rp-core reports no group roll (the engine draws from its own
+    // stream; KNOWN for any expected group roll with a value), so only the NFC address differs and the NFD spelling's
+    // `u: null` (no draw there) compares clean.
+    const diffs = compareLoreCase(
+      { rolls: [{ address: ['lgroup', 'town', café, '0'], u: 0.5 }, { address: ['lgroup', 'town', cafeNfd, '0'], u: null }] },
+      a,
+      PORTABLE_CAPABILITIES,
+    );
+    expect(diffs.map((x) => x.path)).toEqual(['/expect/rolls/0']);
+    // An entry listing both spellings (uniqueItems allows it) is one member of one group, still one draw.
+    const both = ran(caseOf([member('a', [café, cafeNfd]), member('b', [café])]));
+    expect(both.decisions.map((x) => x.result).sort()).toEqual(['delivered', 'stopped']);
+  });
+
+  test('L4-11: namespaces compare after NFC too, so one group spans two books whose namespaces are spelled both ways', () => {
+    const port = {
+      binding: 'port',
+      kind: 'global' as const,
+      rank: 3,
+      book: { inline: { format: 'mors.lore', version: '0.1', book: { name: 'Port', namespace: 'häfen' }, entries: [member('b', ['crew'])] } },
+    };
+    const doc = caseOf([member('a', ['crew'])]);
+    const town = { ...doc.books[0]!, book: { inline: { format: 'mors.lore', version: '0.1', book: { name: 'Town', namespace: 'häfen' }, entries: [member('a', ['crew'])] } } };
+    const a = ran({ ...doc, books: [town, port] });
+    expect(a.decisions.map((x) => x.result).sort()).toEqual(['delivered', 'stopped']);
+    expect(a.decisions.find((x) => x.result === 'stopped')).toMatchObject({ reason: 'group_lost', group: { name: 'crew' } });
+  });
+
+  test('L4-11: native snapshots keep the engine\'s raw names (two spellings are two groups there)', () => {
+    const a = ran(caseOf([member('a', [café]), member('b', [cafeNfd])], { policy: NATIVE_POLICY }));
+    expect(a.decisions.map((x) => x.result)).toEqual(['delivered', 'delivered']);
+  });
+
+  test('R7-9 (adapter limit): a group name ending in whitespace is unsupported (the engine trims it); a leading space is kept', () => {
+    expect(runLoreCase(caseOf([member('a', ['watch ']), member('b', ['watch'])]), import.meta.dir)).toEqual({
+      status: 'unsupported',
+      reasons: ['a group name that ends in whitespace (the engine trims group names): town/a'],
+    });
+    // The engine's key starts with the group's scope, so a leading space survives the trim: ` watch` and `watch` stay
+    // two groups, each with one member, as §6.6 (code points) has it.
+    const a = ran(caseOf([member('a', [' watch']), member('b', ['watch'])]));
+    expect(a.decisions.map((x) => x.result)).toEqual(['delivered', 'delivered']);
+  });
+
+  test('L4-16 (Trace §2): an eligibility stop carries neither `pass` nor `matched_keys`, even after a key matched', () => {
+    const chat = [
+      { id: 'm0', name: 'Pell', role: 'user' as const, text: 'To the mill.', activated: ['town/cool'] },
+      { id: 'm1', name: 'Mara', role: 'assistant' as const, text: 'The quay is wet.' },
+      { id: 'm2', name: 'Pell', role: 'user' as const, text: 'I walk to the mill and the bell tower.' },
+    ];
+    const cool = entry('cool', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], timing: { cooldown: 5 } } });
+    const late = entry('late', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], window: { min_messages: 9 } } });
+    const a = ran(caseOf([cool, late], { chat }));
+    const d = byEntry(a);
+    expect(d['town/cool']).toMatchObject({ result: 'stopped', stage: 'eligibility', reason: 'cooldown' });
+    expect(d['town/late']).toMatchObject({ result: 'stopped', stage: 'eligibility', reason: 'window' });
+    for (const x of [d['town/cool']!, d['town/late']!]) expect(['pass', 'matched_keys', 'via'].filter((f) => f in x)).toEqual([]);
+    const listed = (e: string, reason: string) => ({ entry: e, result: 'stopped', stage: 'eligibility', reason, pass: null, matched_keys: null });
+    expect(compareLoreCase({ decisions: [listed('town/cool', 'cooldown'), listed('town/late', 'window')] }, a, PORTABLE_CAPABILITIES)).toEqual([]);
+    // The `greeting` stop has no run here: non-empty `greetings` make a case unsupported.
+    const greet = entry('hello', ['mill'], { activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['mill'] }], greetings: [1] } });
+    expect(runLoreCase(caseOf([greet]), import.meta.dir)).toMatchObject({ status: 'unsupported', reasons: ['greetings: town/hello'] });
+  });
+
+  test('L4-8 in a run: flags outside imsu make the entry invalid by the schema alone: no regex_errors, no empty_match', () => {
+    const rx = (id: string, pattern: string, flags: string): Record<string, unknown> => ({ id, content: `${id} text.`, activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, flags }] } });
+    const a = ran(caseOf([rx('star', 'a*', 'g'), rx('vee', 'a', 'v')]));
+    expect(byEntry(a)).toEqual({
+      'town/star': { entry: 'town/star', result: 'stopped', stage: 'eligibility', reason: 'invalid' },
+      'town/vee': { entry: 'town/vee', result: 'stopped', stage: 'eligibility', reason: 'invalid' },
+    });
+    expect(a.diagnostics.map((x) => `${x.code} ${x.check} ${x.ref}`)).toEqual(['lore.invalid schema town/star', 'lore.invalid schema town/vee']);
+    expect(compareLoreCase({ decisions: [{ entry: 'town/vee', regex_errors: null }] }, a, PORTABLE_CAPABILITIES)).toEqual([]);
+  });
+
+  test('R7-1 / R7-2 in a run: `iiv` and a bad pattern under bad flags are invalid with regex_errors as well as schema', () => {
+    const rx = (id: string, pattern: string, flags: string): Record<string, unknown> => ({ id, content: `${id} text.`, activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern, flags }] } });
+    const a = ran(caseOf([rx('ivy', 'a', 'iiv'), rx('open', '(', 'g')]));
+    expect(byEntry(a)).toEqual({
+      'town/ivy': { entry: 'town/ivy', result: 'stopped', stage: 'eligibility', reason: 'invalid', regex_errors: ['a'] },
+      'town/open': { entry: 'town/open', result: 'stopped', stage: 'eligibility', reason: 'invalid', regex_errors: ['('] },
+    });
+    expect(a.diagnostics.map((x) => `${x.code} ${x.check} ${x.ref}`)).toEqual([
+      'lore.invalid schema town/ivy',
+      'lore.invalid regex_pattern town/ivy',
+      'lore.invalid schema town/open',
+      'lore.invalid regex_pattern town/open',
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// MORS Lore 0.1 (revision 4) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
+// MORS Lore 0.1 (revision 6) conformance cases (`mors.lore.case`, Lore §8, tests/FORMAT.md) run against rp-core's
 // lore engine. Test tooling only (lead's ruling "Portable mode", option D): rp-core has no portable evaluator, so a
 // case runs through the SillyTavern-mode engine (src/lore/**) unchanged. The adapter maps what that engine can
 // represent and reports everything else as `unsupported`, with one reason per feature:
@@ -30,7 +30,9 @@
 //   has them per entry); regex triggers → '/pattern/flags' (portable: the pattern's RE2 translation, `s` folded
 //   in); secondary → secondary + logic; probability → 0–100; group → groups + groupWeight, the name scoped to the
 //   book or its namespace (Lore §6.6), when the group's effective `select` is `weight` (LS-8: the select of its
-//   first valid member, §6 step 6; check.ts); recursion → preventRecursion / excludeRecursion; window.min_messages →
+//   first valid member, §6 step 6; check.ts); portable, the namespace and the names after NFC, once per entry, so the
+//   reported `group.name` is the NFC name (Lore §6.6, §6.9 since revision 5; L4-11), and a name ending in whitespace
+//   makes the case unsupported (R7-9, adapter limit: the engine trims group names); recursion → preventRecursion / excludeRecursion; window.min_messages →
 //   delay (portable: its stop is reported as `window`, Trace §1); timing → sticky / cooldown; budget_exempt →
 //   ignoreBudget; scan depth / whole_words → scanDepth / wholeWords; max_recursion 3 or "unlimited" → recursive (the
 //   engine stops after 3 loops, deviation G-5); max_recursion 0: portable (L2-19, approved mapping), the book stays
@@ -73,9 +75,9 @@
 //   `lore.unbound_anchor` {slot, fallback} per such slot with admitted entries, empty ones included (§5.1 since
 //   revision 4; was R5-8). Decisions come from explain's
 //   mapVerdict (Trace 0.2), refs as "binding/entry"; a matched regex trigger is listed by its pattern as written
-//   (§6.9). Portable decisions are then read as Lore 0.1 rev 4 says (portableDecision: `window`, manual entries as
+//   (§6.9). Portable decisions are then read as Lore 0.1 revision 6 says (portableDecision: `window`, manual entries as
 //   `manual_not_requested` (L2-33), exclude_recursion / recursion_limit / secondary_logic relabels (L2-19, §6 step 7,
-//   R5-13), the pass in which the entry became a candidate and the keys it matched then (T3-7)); portable `passes`
+//   R5-13, text since Lore 0.1 revision 5), the pass in which the entry became a candidate and the keys it matched then (T3-7)); portable `passes`
 //   follows the step 7 rule (portablePasses, L2-18). Both use the engine's explain-only `candidate` (D-290
 //   exception, rev5). Native cases keep the engine's
 //   count and passes. Diagnostics: portable, check.ts's plus the adapter's; native, regex keys that did not compile
@@ -89,8 +91,11 @@
 // weighted group draw follows the engine's rule and stream, not §6.7, and so does a draw whose survivors all weigh 0
 // (U4, after L3-11 a group can reach one: an invalid member had a weight, or the group is in a namespace, or the
 // weighted members did not match): §6.7 gives it to the first survivor in (binding rank, id) order, the engine to the
-// first in its gather order (kind, `order` descending, source, position; sticky first), so the outcome differs only
-// when those orders differ, and it shows in the comparison like any other group draw (KNOWN at reconcile).
+// first in its gather order (kind, `order` descending, source, position; sticky first), and it still consumes a value
+// of its own stream, which is the Annex A row "Zero total weight in a group" (Lore 0.1 revision 5; L4-10: §6.7 draws
+// nothing, and a case's `"u": null` at that `lgroup` address compares clean, as the adapter reports no group roll), so
+// the outcome differs only when those orders differ, and it shows in the comparison like any other group draw (KNOWN at
+// reconcile).
 // Not representable because the engine's outcome differs, not only its report (→ unsupported, portable only;
 // portableUnsupported, budgetWalkDiffers): a budget walk that admits another set than §6 step 8 replayed over the
 // engine's activated set (the engine walks by `order` descending, sticky first, loop by loop, with a strict
@@ -464,7 +469,15 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
           const select = checked?.groups.get(groupKey(namespace, b.binding, n))?.select ?? String(a.group.select ?? 'weight');
           if (select !== 'weight') no(`group select "${select}"`, ref);
         }
-        out.groups = (a.group.names as string[]).map((n) => `${scope}${GROUP_SEP}${n}`);
+        // L4-11 (Lore §6.6, §6.7, §6.9 since revision 5): portable group names and namespaces compare by code points
+        // after NFC, so the engine gets the NFC key (groupKey, the checker's), once per entry however many spellings
+        // it lists; the reported `group.name` is then the NFC name. The engine trims every group string
+        // (src/lore/engine.ts makeItem); R7-9 (adapter limit): a key the trim would change (a name ending in
+        // whitespace: the key starts with its scope, so only its end can move) would merge with another group, which
+        // §6.6 keeps apart, so the case is unsupported. Native snapshots keep the engine's raw, trimmed names.
+        const keys = (a.group.names as string[]).map((n) => (checked ? groupKey(namespace, b.binding, n) : `${scope}${GROUP_SEP}${n}`));
+        if (checked && keys.some((k) => k !== k.trim())) no('a group name that ends in whitespace (the engine trims group names)', ref);
+        out.groups = [...new Set(keys)];
         if (typeof a.group.weight === 'number') out.groupWeight = a.group.weight;
       }
       // Keyword does not follow `emits` (§4.2, second exception: no diagnostic).
@@ -598,9 +611,9 @@ function wakeableIn(verdicts: readonly LoreVerdict[], factOf: ReadonlyMap<string
  *   A later verdict past matching (fired, chance, budget) makes the case unsupported first (runLoreCase);
  * - L2-19: an `exclude_recursion` of an entry whose effective max_recursion is 0 and that is triggerable by lore is
  *   `recursion_limit` at the pass that would have run (the approved max_recursion 0 mapping), even when the portable
- *   rule runs no such pass (reading R5-13, half text since Trace 0.2 rev 4 §2 says that pass "may not have run"; Lore
- *   §6.9 still says only "the pass that would have run": it is the pass whose lore buffer held
- *   the key, so `pass` may equal `passes`); an `exclude_recursion` in a pass that did not run (pass ≥ the portable
+ *   rule runs no such pass (was reading R5-13; text since Lore 0.1 revision 5: §6.9 `pass` is "the pass in which a
+ *   route would make it a candidate (step 7), whether or not that pass runs", and §6 step 7 `recursion_limit` the same,
+ *   so `pass` may equal `passes`); an `exclude_recursion` in a pass that did not run (pass ≥ the portable
  *   `passes`) is `no_key_match`, pass 0, matched_keys [] (§6.9 last paragraph);
  * - T3-7: a stop after the entry became a candidate (selection, admission) reports the pass in which it became one and
  *   the keys it matched then (Trace §2, portable), not the engine's last re-judgement.

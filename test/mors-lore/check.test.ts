@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// The MORS Lore 0.1 (revision 4) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
+// The MORS Lore 0.1 (revision 6) static validator, src/mors/lore/check.ts: schema, §3.1 static checks, §3.2 reserved
 // names, §6.8 lints (on invalid entries too, §6.2 `empty_match` included), entries without a usable id (§3.1), and
-// the readings R4-5 (lead's rulings for Lore 0.1 revision 2), R6-11 and R6-13 (revision 4). R4-4, R4-6, R4-8, R4-9,
-// R4-10 and R4-11 are text since revision 3, R5-1, R5-6 and R5-7 since revision 4; R4-7 and R4-19 are superseded by
-// revision 3, R5-2 by revision 4 (L3-11: zero_weights over every member, valid or not).
+// the readings R4-5 (lead's rulings for Lore 0.1 revision 2), R7-1 and R7-2 (revision 5/6). R4-4, R4-6, R4-8, R4-9,
+// R4-10 and R4-11 are text since revision 3, R5-1, R5-6 and R5-7 since revision 4, R6-11 and R6-13 since revision 5
+// (L4-9, L4-8); R4-7 and R4-19 are superseded by revision 3, R5-2 by revision 4 (L3-11: zero_weights over every
+// member, valid or not).
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -204,6 +205,27 @@ describe('regex_pattern (§6.2, E-2 / D-RE2)', () => {
     expect(invalidChecks(gg)).toEqual({ 'town/gull': ['schema', 'regex_pattern'] });
     expect(gg.books[0]!.invalid.get(0)!.regexErrors).toEqual(['gull']);
   });
+  test('L4-8 (§3.1, §6.2 since revision 5): a letter outside imsu is the schema only: no regex_pattern, no empty_match, no regex_errors', () => {
+    // The brief's two triggers: `a*` with `g` (would match "" were the flags allowed) and `a` with `v`.
+    const r = checkLoreBook(book([rx('star', 'a*', 'g'), rx('vee', 'a', 'v')]), 'town');
+    expect(diags(r)).toEqual(['lore.invalid error schema town/star', 'lore.invalid error schema town/vee']);
+    expect([...r.books[0]!.invalid.values()].map((f) => f.regexErrors)).toEqual([[], []]);
+  });
+  test('R7-1 (reading; §3.1 contradicts itself): `iiv` repeats a letter and holds one outside imsu, so it fails both checks', () => {
+    // §3.1 / §6.2 / §6.9 and the schema description: a repeated flag is `regex_pattern`; §3.1's next sentence and the
+    // editors' checker: a letter outside imsu is schema only. rp-core keeps both findings and lists the pattern.
+    const r = checkLoreBook(book([rx('ivy', 'a', 'iiv'), rx('star', 'a*', 'iig')]), 'town');
+    expect(invalidChecks(r)).toEqual({ 'town/ivy': ['schema', 'regex_pattern'], 'town/star': ['schema', 'regex_pattern'] });
+    expect([...r.books[0]!.invalid.values()].map((f) => f.regexErrors)).toEqual([['a'], ['a*']]);
+    // No empty_match for `a*`: its flags fail the schema (§6.2), and its pattern failed regex_pattern anyway.
+    expect(diags(r).some((d) => d.includes('empty_match'))).toBe(false);
+  });
+  test('R7-2 (reading): a disallowed pattern whose flags fail the schema still fails regex_pattern (the flags sentence is about flags)', () => {
+    const num = { id: 'num', content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: '(', flags: 5 }] } };
+    const r = checkLoreBook(book([rx('gee', '(', 'g'), num]), 'town');
+    expect(invalidChecks(r)).toEqual({ 'town/gee': ['schema', 'regex_pattern'], 'town/num': ['schema', 'regex_pattern'] });
+    expect([...r.books[0]!.invalid.values()].map((f) => f.regexErrors)).toEqual([['('], ['(']]);
+  });
   test('LS-44: one finding per entry however many triggers fail; regex_errors in trigger order, once each', () => {
     const e = { id: 'mill', content: 'm', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'b(' }, { type: 'regex', pattern: 'ok' }, { type: 'regex', pattern: 'a(' }, { type: 'regex', pattern: 'b(' }] } };
     const r = checkLoreBook(book([e]), 'town');
@@ -219,7 +241,7 @@ describe('window_range', () => {
   });
 });
 
-describe('groups (LS-45, LS-8; §3.1, §6 step 6; L3-10, L3-11, L3-12; R6-11)', () => {
+describe('groups (LS-45, LS-8; §3.1, §6 step 6; L3-10, L3-11, L3-12; L4-9, was R6-11)', () => {
   test('zero_weights: a weighted group of a book without a namespace, every weight 0; all its members', () => {
     const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: 0 }), kw('cook')]), 'town');
     expect(diags(r)).toEqual(['lore.invalid error zero_weights town/a', 'lore.invalid error zero_weights town/b']);
@@ -273,9 +295,14 @@ describe('groups (LS-45, LS-8; §3.1, §6 step 6; L3-10, L3-11, L3-12; R6-11)', 
     const twice = grouped('t', { names: ['crew', 'watch'], weight: 0 });
     expect(diags(checkLoreBook(book([twice, grouped('w', { names: ['watch'], weight: 0 })]), 'town'))).toEqual(['lore.invalid error zero_weights town/t', 'lore.invalid error zero_weights town/w']);
   });
-  test('R6-11: a weight that is present but not a number is not 0 (it counts as the default 100)', () => {
+  test('L4-9 (§3.1 since revision 5; was R6-11): a weight that is not a number counts as the default 100', () => {
     const odd = grouped('b', { names: ['crew'], weight: '0' });
     expect(diags(checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), odd]), 'town'))).toEqual(['lore.invalid error schema town/b']);
+    // The brief's group {a: weight 0, b: weight null}: `schema` on b only; a stays valid, no zero_weights.
+    const r = checkLoreBook(book([grouped('a', { names: ['crew'], weight: 0 }), grouped('b', { names: ['crew'], weight: null })]), 'town');
+    expect(diags(r)).toEqual(['lore.invalid error schema town/b']);
+    expect(invalidChecks(r)).toEqual({ 'town/b': ['schema'] });
+    expect(r.groups.get(groupKey(undefined, 'town', 'crew'))).toEqual({ select: 'weight', members: ['town/a'] });
   });
   test('L3-10: a group with no member valid apart from zero_weights gives no group_select and no zero_weights', () => {
     const bad = (id: string, select: string): Obj => ({ ...grouped(id, { names: ['crew'], select, weight: 0 }), password: 'p' });
@@ -345,7 +372,7 @@ describe('lints on invalid entries (§6.8, Lore 0.1 revision 3; L2-39, R4-19 sup
   });
 });
 
-describe('empty_match (§6.2; L3-15, R6-13)', () => {
+describe('empty_match (§6.2; L3-15; L4-8, was R6-13)', () => {
   test('an allowed regex trigger that finds a match in "" (its flags plus u) warns; the entry stays valid', () => {
     const warn = ['q*', '^', '\\B', '(?:)', 'x{0}', 'a|', '[^]*', '\\s*'];
     const quiet = ['\\b', '.+', 'mill?', 'q+'];
@@ -366,12 +393,12 @@ describe('empty_match (§6.2; L3-15, R6-13)', () => {
       'lore.invalid error duplicate_id town/dup',
     ]);
     expect(r.diagnostics[0]!.path).toBe('/entries/0/activation/triggers/1');
-    // `x` is outside imsu: a schema failure, and no lint (R6-13).
+    // `x` is outside imsu: a schema failure, and no lint (§6.2 "flags that fail the schema don't"; was R6-13).
     expect(diags(checkLoreBook(book([rx('ex', 'a*', 'x')]), 'town'))).toEqual(['lore.invalid error schema town/ex']);
     // An empty pattern fails the schema but not regex_pattern: the entry is invalid and gets the lint as well (§6.2).
     expect(diags(checkLoreBook(book([rx('blank', '')]), 'town'))).toEqual(['lore.invalid error schema town/blank', 'lore.lint warning empty_match town/blank']);
   });
-  test('R6-13: flags that are not a string, or letters outside imsu (`g`), give no lint; absent flags do', () => {
+  test('§6.2 since revision 5 (was R6-13): flags that are not a string, or letters outside imsu (`g`), give no lint; absent flags do', () => {
     const odd = (id: string, flags: unknown): Obj => ({ id, content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'b*', flags }] } });
     expect(diags(checkLoreBook(book([odd('num', 5), odd('gee', 'g')]), 'town'))).toEqual(['lore.invalid error schema town/num', 'lore.invalid error schema town/gee']);
     expect(diags(checkLoreBook(book([rx('none', 'b*')]), 'town'))).toEqual(['lore.lint warning empty_match town/none']);
