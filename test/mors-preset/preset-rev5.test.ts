@@ -5,8 +5,9 @@
 // describe per row, with the edges the readings (R5-n) fix. Every preset here is written for this test.
 //
 // - P4-5 (§5.4, §14): the run form of `block.depth_without_history` only without a valid history block, and only
-//   when a depth insertion is placed; a valid history block that does not run gives none. Reading R5-11: an
-//   `at_depth` entry left out as "" is not placed; "placed" is decided before the §8.3 budget.
+//   when a depth insertion is placed; a valid history block that does not run gives none. The former reading R5-11
+//   is text since Preset rev 6 (§5.4, §6.2): an `at_depth` entry left out as "" is not placed; "placed" is decided on
+//   the layout, before the §8.3 budget.
 // - P4-2 (§14, Lore §6.8): the run form of `lore.unbound_anchor` carries `data.slot` ("named:<outlet>" for an
 //   outlet) and `data.fallback`, both normative; the load form is at `/blocks`. Reading R5-8: "has entries" counts
 //   the input entries, "" ones included.
@@ -47,7 +48,7 @@ const emptyGone = (ts: readonly PromptTransformTarget[]) => ts.map((x) => (x.kin
 
 // ---------------------------------------------------------------------------------------------------- P4-5
 
-describe('P4-5: run form of block.depth_without_history (§5.4 rev 5, §14; reading R5-11)', () => {
+describe('P4-5: run form of block.depth_without_history (§5.4 rev 5/6, §14; R5-11, text since rev 6)', () => {
   const D1 = { id: 'd1', content: 'D1', placement: { position: 'depth', depth: 1 } };
 
   test('a valid history block that does not run: block, card depth prompt and lore at_depth go where it stands, no diagnostic', async () => {
@@ -82,7 +83,7 @@ describe('P4-5: run form of block.depth_without_history (§5.4 rev 5, §14; read
     expect(depthDiags(r)[0]).not.toHaveProperty('path');
   });
 
-  test('R5-11: an at_depth entry left out as "" is not placed (input or transform-emptied); whitespace is', async () => {
+  test('§6.3 (ex R5-11): an at_depth entry left out as "" is not placed (input or transform-emptied); whitespace is', async () => {
     const l = load([{ id: 'sys', content: 'S' }]);
     const empty = await run(l, { lore: { at_depth: [{ depth: 0, content: '' }] } });
     expect(lines(empty)).toEqual(['system:S']);
@@ -105,7 +106,7 @@ describe('P4-5: run form of block.depth_without_history (§5.4 rev 5, §14; read
     expect(depthDiags(await run(kept))).toHaveLength(1);
   });
 
-  test('R5-11: decided before the §8.3 budget: a depth examples block the budget empties still counts', async () => {
+  test('§5.4 rev 6 (ex R5-11): decided before the §8.3 budget: a depth examples block the budget empties still counts', async () => {
     const l = load([{ id: 'sys', content: 'xxxxxxxx' }, { id: 'ex', source: { from: 'examples' }, placement: { position: 'depth', depth: 0 } }]);
     const card = { name: 'Mara', examples: [[{ role: 'user' as const, content: 'e1' }]] };
     const full = await run(l, { card });

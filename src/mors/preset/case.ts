@@ -715,9 +715,9 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
   if (expect.writes) compareItems('writes', expect.writes, ext.writes, diffs);
   if (expect.picks) compareItems('picks', expect.picks, ext.picks, diffs);
   if (expect.removed) compareItems('removed', expect.removed, ext.removed ?? [], diffs);
-  if (expect.options) {
-    for (const [k, v] of Object.entries(expect.options)) if (!same(v, ext.options[k])) diffs.push({ path: `/options/${k}`, message: `option ${k} differs.`, expected: v, actual: ext.options[k] });
-  }
+  // FORMAT (MORS 08fc454): "`options`: the effective value of every option (Preset §4.1, §4.3), block toggles (Preset
+  // §4.4) included, compared by JSON equality": the whole object, so a missing or an extra option is a difference.
+  if (expect.options !== undefined && !same(expect.options, ext.options)) diffs.push({ path: '/options', message: 'the options differ.', expected: expect.options, actual: ext.options });
   if (expect.snapshot !== undefined && !same(expect.snapshot, ext.snapshot)) diffs.push({ path: '/snapshot', message: 'the snapshot differs.', expected: expect.snapshot, actual: ext.snapshot });
   if (expect.staged !== undefined && !same(expect.staged, ext.staged)) diffs.push({ path: '/staged', message: 'the staged writes differ.', expected: expect.staged, actual: ext.staged });
   compareDiagnostics(expect, run, diffs);

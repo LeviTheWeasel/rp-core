@@ -9,16 +9,43 @@
 // their depth counted from the end of the history that is left. If the list is still too long, `overflow` is set
 // (the assembler reports `budget.overflow`). Every removal is listed.
 //
-// Token counts are the host's. The counter is pluggable: conformance cases use `codepoints/4` rounded up per
-// message (countCodepointsQuarter), summed over the messages' contents; roles and message framing count nothing
-// (rp-core reading: framing is the adapter's).
+// §8.3 has never had conformance cases and is silent on several points (Preset 0.1 rev 6, MORS 08fc454); rp-core's
+// readings, each with a unit test (test/mors-preset/preset-rev6.test.ts, assemble.test.ts §8.3), reported to the
+// editors in the rev 6 notes:
+// - R6-2 (counter): a message costs ⌈n ÷ 4⌉, n its content's Unicode code points as written (not normalised), and
+//   the list costs the sum over its messages; roles and message framing cost nothing (countCodepointsQuarter,
+//   countTokens). FORMAT defines `codepoints/4` only for Lore cases; this copies that rule ("Tokens are counted per
+//   message content").
+// - R6-3 (the limit): the host's limit only, in a case its `budget.limit_tokens`; the preset's `reply_tokens` and
+//   `context_tokens` and the case's `model.context` are neither subtracted nor applied; no limit, no trimming
+//   (assemble.ts step 7; budgetPolicy reads only `keep_min_messages` and `trim_order`).
+// - R6-4 (stop): "exceeds" is strictly greater, and trimming stops as soon as the list fits (checked after every
+//   removal of either kind).
+// - R6-5 (`trim_order`): a kind left out is never trimmed; `[]` trims nothing (then `budget.overflow`).
+// - R6-6 (`keep_min_messages`): counts the running history block's chat messages only, the generation target excluded
+//   (§8.2); depth insertions standing in the history are not history messages; a greeting is an ordinary history
+//   message (assemble.ts passes `historyCount`).
+// - R6-7 (example units): one unit per dialogue per examples block without `content` and without an applied override,
+//   numbered over all such blocks in document order; "last first" takes the highest unit first, so the last block's
+//   last dialogue goes first. A wrapper, an overridden examples block and a `keep_empty` "" message are one message
+//   with no units and are never trimmed (assemble.ts exampleUnitIndex).
+// - R6-8 (laying out again): the caller lays the whole list out from scratch for each trim state; insertions are never
+//   removed; at the top of a shortened history ties sort as at any layout: slot, depth (deepest first), `order`, kind
+//   (preset block, card depth prompt, lore), document order (assemble.ts render).
+// - R6-9 (continue): the partial text is counted, never removed, and costs its stored text as is (no prompt transform,
+//   no name prefix) (assemble.ts `partial`).
+// - R6-10 (overflow): `budget.overflow` is a warning with no id and no path, informative `data {tokens, limit}`; the
+//   emitted list is the trimmed one, with every allowed removal made and listed.
+//
+// Token counts are the host's. The counter is pluggable (BudgetPolicy.count); conformance cases use
+// countCodepointsQuarter.
 
 import type { Budget } from './types.ts';
 
 /** Tokens of one message's content. */
 export type TokenCounter = (text: string) => number;
 
-/** The deterministic counter of conformance cases: Unicode code points divided by 4, rounded up. */
+/** The deterministic counter of conformance cases: Unicode code points divided by 4, rounded up (reading R6-2). */
 export const countCodepointsQuarter: TokenCounter = (text) => {
   let n = 0;
   for (const _ of text) n++;
@@ -35,7 +62,10 @@ export type BudgetPolicy = {
   count: TokenCounter;
 };
 
-/** The policy for a preset's `budget` (defaults: keep 2 history messages, trim history then examples). */
+/**
+ * The policy for a preset's `budget` (defaults: keep 2 history messages, trim history then examples). `limit` is the
+ * host's (reading R6-3): `reply_tokens` and `context_tokens` are hints and are not read.
+ */
 export function budgetPolicy(budget: Budget | undefined, limit: number, count: TokenCounter = countCodepointsQuarter): BudgetPolicy {
   return {
     limit,
@@ -84,6 +114,8 @@ export function trimToBudget<M extends { content: string }>(opts: {
   const state = (): TrimState => ({ historyDropped, examplesDropped: new Set(examplesDropped) });
   let messages = render(state());
   let tokens = countTokens(messages, policy.count);
+  // R6-5: only the kinds `trim_order` lists, in its order, each exhausted before the next. R6-4: "exceeds" is `>`, and
+  // the loop stops as soon as the list fits.
   for (const kind of policy.trimOrder) {
     while (tokens > policy.limit) {
       if (kind === 'history') {
@@ -91,6 +123,7 @@ export function trimToBudget<M extends { content: string }>(opts: {
         removed.push({ kind: 'history', index: historyDropped });
         historyDropped++;
       } else {
+        // R6-7: "last first" is the highest-numbered unit still in the list.
         let unit = -1;
         for (let u = exampleUnits - 1; u >= 0; u--) {
           if (!examplesDropped.has(u)) {
@@ -102,6 +135,7 @@ export function trimToBudget<M extends { content: string }>(opts: {
         examplesDropped.add(unit);
         removed.push({ kind: 'examples', unit });
       }
+      // R6-8: laid out again from scratch after each removal.
       messages = render(state());
       tokens = countTokens(messages, policy.count);
     }

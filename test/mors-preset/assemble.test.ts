@@ -854,10 +854,10 @@ describe('§8.3 budget', () => {
     const r = await run(l, { history: HIST, card, budget: { limit_tokens: 7, count: countCodepointsQuarter } });
     expect(lines(r)).toEqual(['system:xxxxxxxx', 'system:SEP', 'user:e1', 'system:D1', 'assistant:a2']);
     expect(r.extensions['rp-core'].removed).toEqual([
-      { kind: 'history', index: 0, message: 'a' },
-      { kind: 'history', index: 1, message: 'b' },
-      { kind: 'history', index: 2, message: 'c' },
-      { kind: 'examples', block: 'ex', dialogue: 1 },
+      { kind: 'history', id: 'a' },
+      { kind: 'history', id: 'b' },
+      { kind: 'history', id: 'c' },
+      { kind: 'examples', index: 1, block: 'ex' },
     ]);
     expect(r.extensions['rp-core'].tokens).toBe(6);
     expect(r.diagnostics).toEqual([]);

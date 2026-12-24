@@ -279,9 +279,13 @@ export type MessageOrigin =
   | { from: 'lore'; index: number; entry?: string }
   | { from: 'continue'; message?: string };
 
-export type AssemblyRemoval =
-  | { kind: 'history'; index: number; message?: string }
-  | { kind: 'examples'; block: string; dialogue: number };
+/**
+ * One budget removal (§8.3), in removal order. The shape is FORMAT's `removed` item (MORS 08fc454, P5-12): a history
+ * message by its `id` (absent when the host's message has none; case history ids are required), an example dialogue
+ * by its 0-based `index` in `card.examples`. `block`, the examples block the dialogue was removed from, is rp-core's
+ * informative extra: with two examples blocks the same `index` can be removed twice (reading R6-7).
+ */
+export type AssemblyRemoval = { kind: 'history'; id?: string } | { kind: 'examples'; index: number; block: string };
 
 export type RpCoreAssembly = {
   options: Record<string, OptionValue>;
@@ -1008,7 +1012,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
 
   // 6. Layout.
   const depthPrompt = card.depth_prompt;
-  const hasDepthPrompt = depthPrompt !== undefined && depthPrompt.prompt !== '';
+  // §6.2 rev 6 (P5-4): "A depth prompt whose text is `""` after name substitution gives no message, as an `at_depth`
+  // entry does (6.3); whitespace is text." The test is on the substituted text, for the layout and for the run form
+  // of `block.depth_without_history` below alike (`{{char}}` with an empty card name places nothing).
+  const depthPromptText = depthPrompt !== undefined ? names(depthPrompt.prompt) : '';
+  const hasDepthPrompt = depthPrompt !== undefined && depthPromptText !== '';
+  // Reading R6-7 (§8.3, budget.ts): example units are numbered over every examples block that has units (no `content`,
+  // no applied override), in document order, so "last first" takes the last block's last dialogue first.
   const exampleUnitIndex: Array<{ out: number; dialogue: number }> = [];
   for (const o of outs) if (o?.units) o.units.forEach((_, d) => exampleUnitIndex.push({ out: o.index, dialogue: d }));
   const unitIdOf = new Map<string, number>(exampleUnitIndex.map((u, k) => [`${u.out}:${u.dialogue}`, k]));
@@ -1052,7 +1062,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
         order: depthPrompt.order ?? PLACEMENT_ORDER_DEFAULT,
         rank: 1,
         seq: 0,
-        messages: [{ role: depthPrompt.role ?? 'system', content: names(depthPrompt.prompt), origin: { from: 'card.depth_prompt' } }],
+        messages: [{ role: depthPrompt.role ?? 'system', content: depthPromptText, origin: { from: 'card.depth_prompt' } }],
       });
     }
     (lore.at_depth ?? []).forEach((e, k) => {
@@ -1066,6 +1076,8 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     const hist = historyRuns ? historyMsgs.slice(trim.historyDropped) : [];
     const n = hist.length;
     const slot = (x: Insertion): number => Math.max(0, n - x.depth);
+    // §5.4; reading R6-8 for a history the budget shortened: clamped and unclamped insertions that meet at the top sort
+    // by slot, then depth (deepest first), `order`, kind (block, card depth prompt, lore), document order.
     inserts.sort((a, b) => slot(a) - slot(b) || b.depth - a.depth || a.order - b.order || a.rank - b.rank || a.seq - b.seq);
     const region: Laid[] = [];
     let k = 0;
@@ -1082,13 +1094,14 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     return [...seq.slice(0, cut), ...region, ...seq.slice(cut)];
   };
 
-  // Depth insertions without a valid history block. §5.4 rev 5 (P4-5): "Without a valid history block, the engine
-  // reports `block.depth_without_history` once per assembly that places at least one depth insertion (a block, the
-  // card's depth prompt or a lore `at_depth` entry)". A valid history block that does not run takes the insertions
-  // where it stands and gives no diagnostic (the rev 4 `history_not_run` form is gone). The run form has no id and no
-  // path (§14). Reading R5-11: an at_depth entry left out as "" (§6.3, P4-15) is not placed, and "placed" is decided
-  // at layout, before the §8.3 budget (a depth block the budget then empties still counts); whitespace is text, so a
-  // whitespace-only entry or card depth prompt counts.
+  // Depth insertions without a valid history block. §5.4 rev 6: "Without a valid history block, the engine reports
+  // `block.depth_without_history` once per assembly whose layout (8.1 step 6) places at least one depth insertion: a
+  // message from a block with a depth placement, from the card's depth prompt or from a lore `at_depth` entry. A block
+  // that contributes no message (5.2, 6.1), and a depth prompt or entry that gives none (6.2, 6.3), places nothing;
+  // what the budget then removes (8.3) does not change the report." A valid history block that does not run takes the
+  // insertions where it stands and gives no diagnostic. The run form has no id and no path (§14). The former reading
+  // R5-11 is now this text: an at_depth entry or depth prompt that is "" after substitution (§6.2, §6.3) places
+  // nothing, whitespace is text, and the report is decided on the layout before the §8.3 budget.
   const anyDepth =
     outs.some((o) => o !== undefined && o.placement.position === 'depth' && !o.isHistory && (o.text !== undefined || (o.units?.length ?? 0) > 0)) ||
     hasDepthPrompt ||
@@ -1101,7 +1114,10 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     });
   }
 
-  // 7. Budget.
+  // 7. Budget (§8.3; readings R6-2..R6-10, budget.ts). R6-3: the limit is the host's `limit_tokens` alone; without one
+  // nothing is trimmed. R6-6: only the running history block's chat messages (the target already left out, §8.2)
+  // count toward `keep_min_messages`. R6-9: a continue's partial text is appended to every layout, counted and never
+  // removed, as its stored text (no prompt transform, no name prefix).
   let laid: Laid[];
   let removed: AssemblyRemoval[] | undefined;
   let tokens: number | undefined;
@@ -1123,11 +1139,12 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     removed = res.removed.map((r): AssemblyRemoval => {
       if (r.kind === 'history') {
         const m = history[r.index]!;
-        return m.id !== undefined ? { kind: 'history', index: r.index, message: m.id } : { kind: 'history', index: r.index };
+        return m.id !== undefined ? { kind: 'history', id: m.id } : { kind: 'history' };
       }
       const u = exampleUnitIndex[r.unit]!;
-      return { kind: 'examples', block: preset.blocks[u.out]!.id, dialogue: u.dialogue };
+      return { kind: 'examples', index: u.dialogue, block: preset.blocks[u.out]!.id };
     });
+    // R6-10: a warning with no id and no path; `data {tokens, limit}` is informative; the list emitted is the trimmed one.
     if (res.overflow) {
       diags.add({
         code: 'budget.overflow',

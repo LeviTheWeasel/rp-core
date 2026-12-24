@@ -215,7 +215,7 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
   if (ext.removed && ext.removed.length > 0) {
     io.out.write('removed by the budget:\n');
     for (const x of ext.removed) {
-      const line = x.kind === 'history' ? `history ${x.message ?? `#${x.index}`}` : `examples ${x.block} dialogue ${x.dialogue + 1}`;
+      const line = x.kind === 'history' ? `history ${x.id ?? '(no id)'}` : `examples ${x.block} dialogue ${x.index + 1}`;
       io.out.write(`  ${terminalSafe(line)}\n`);
     }
   }

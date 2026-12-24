@@ -293,6 +293,11 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         }
         values.push(v);
       }
+      // Reading R6-1: a find tag that hits a limit skips the transform for this message (§7.8 "A transform whose
+      // `find` or `replace` tags exceed a limit is skipped for that message"), so its replace tags are not evaluated
+      // either. §10.2 rev 6 "Every other transform evaluates its `replace` tags before the pipeline runs, whether or not
+      // its pattern then matches" read literally covers this transform too; rp-core takes "skipped" to mean nothing
+      // further of it is evaluated (reported to the editors).
       if (!ok) continue;
       // §10.3 rev 5 (P4-11; the old reading R4-16 is now the text): "A `find` made only of tags (output and comment
       // tags, nothing else; a `find` of comment tags only included) whose output tags all give `""` does nothing for
@@ -307,6 +312,8 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         // Compiling only checks syntax; matching happens in the child under the budget.
         new RegExp(pattern, flags);
       } catch (e) {
+        // Reading R6-1, as above: a find that does not compile after interpolation skips the transform for this message
+        // (§10.3, `transform.error`) before its replace tags are evaluated.
         const rec = record(i);
         (rec.failed ??= []).push(ref);
         local.push(
