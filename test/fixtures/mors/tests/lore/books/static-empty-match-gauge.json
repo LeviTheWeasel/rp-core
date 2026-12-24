@@ -1,0 +1,45 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Tide gauge",
+    "description": "An entry with one regex trigger that fails regex_pattern and another that matches the empty string, for lore-static-empty-match-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "gauge",
+      "content": "The tide gauge is read at every bell.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(?<=low )tide"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?:tide)?"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ebb",
+      "content": "At the ebb the gauge post stands in mud.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "ebbs?"
+          }
+        ]
+      }
+    }
+  ]
+}

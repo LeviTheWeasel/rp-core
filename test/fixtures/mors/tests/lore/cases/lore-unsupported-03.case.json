@@ -1,0 +1,98 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-unsupported-03",
+  "description": "§4.2 and §6.2 under the Keyword profile, which has no regex triggers. `bell-buoy` has one regex trigger, `(?:bell)*`, an allowed pattern that matches the empty string. `foghorn` has a keyword trigger whose key is in the buffer and a regex trigger `horns?` that cannot match \"\". `pilot` (keyword) is the control. §6.8: \"Static checks and lints don't depend on the profile: a Keyword engine reports `regex_pattern` and `empty_match` for regex triggers it never matches (4.2).\" Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "buoys",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/unsupported-regex-buoys.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Fog is coming in over the bar."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I can hear the foghorn and a bell. Is the pilot out?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "buoys/pilot"
+      ]
+    },
+    "texts": {
+      "after_character": "The pilot boat waits inside the bar."
+    },
+    "decisions": [
+      {
+        "entry": "buoys/bell-buoy",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "buoys/foghorn",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "buoys/pilot",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "pilot"
+        ],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "buoys/bell-buoy",
+        "feature": "regex"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "buoys/bell-buoy",
+        "check": "empty_match"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "buoys/foghorn",
+        "feature": "regex"
+      }
+    ]
+  }
+}

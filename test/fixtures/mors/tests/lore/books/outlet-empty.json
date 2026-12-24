@@ -1,0 +1,46 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Breakwater",
+    "description": "Empty entries in an unplaced slot and an unplaced outlet, for lore-outlet-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "pier-sign",
+      "content": "",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "before_examples"
+      }
+    },
+    {
+      "id": "cellar-key",
+      "content": "",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "named",
+        "name": "cellar"
+      }
+    },
+    {
+      "id": "harbour-bell",
+      "content": "The harbour bell is rung by hand at dusk.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "prompt_top"
+      }
+    }
+  ]
+}

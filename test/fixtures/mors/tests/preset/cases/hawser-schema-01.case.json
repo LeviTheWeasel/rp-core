@@ -1,0 +1,161 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-schema-01",
+  "description": "§3, §12: a preset whose first member is `$schema` (the URL of the Preset schema), which engines ignore, and which keeps an app's data under the well-formed `extensions` key `org.example.ropewalk`. It loads and runs as the same preset would without them, with no diagnostic: `main`, the two history messages, then the `after_character` entry.",
+  "preset": {
+    "inline": {
+      "$schema": "https://mors-rp.org/schemas/preset/0.1/schema.json",
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-schema",
+      "name": "Hawser schema (conformance fixture)",
+      "description": "A preset that names its schema in `$schema` and keeps an app's own data in `extensions`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "extensions": {
+        "org.example.ropewalk": {
+          "spool": 3
+        }
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "walk",
+          "content": "The ropewalk is four hundred paces long.",
+          "order": 100
+        }
+      ]
+    },
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ropewalk."
+      },
+      {
+        "role": "assistant",
+        "content": "Ansel coils a length of rope by the door."
+      },
+      {
+        "role": "user",
+        "content": "Is the long rope ready?"
+      },
+      {
+        "role": "system",
+        "content": "The ropewalk is four hundred paces long."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "options": {},
+    "diagnostics": []
+  }
+}

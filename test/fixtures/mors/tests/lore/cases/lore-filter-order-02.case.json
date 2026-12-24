@@ -1,0 +1,104 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-filter-order-02",
+  "description": "§6 steps 3-4: the step-4 filters apply only to candidates, so an entry whose keys do not match never reaches `window` (Keyword). The message count is 4. `net-loft`'s key `nets` is not in the scan buffer and its window (min_messages 10) fails; `salt-shed`'s key `salt` matches, its `secondary` (and_any `barrel`) fails and its window (max_messages 2) fails too; `smokehouse`'s key `smoke` matches, it has no `secondary`, and its window (min_messages 10) fails; `cooper`'s key matches and its window (2..6) holds, the control. All four are `triggered`, keyword keys only, default scan settings (depth 2, names included). `net-loft` is reported at match (§6.9: \"an eligible entry that never became one is reported at match\"), with `pass` 0 and no `matched_keys` (Trace §2). `smokehouse`'s decision lists no `pass` or `matched_keys`: Trace §2 does not say whether an eligibility stop of an entry that matched carries them. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "yard",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/filter-order-yard.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The yard is quiet before the boats come in."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who keeps it?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The cooper, mostly. He likes the smell of smoke."
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Then show me where the salt is kept."
+    }
+  ],
+  "greeting": 0,
+  "message_count": 4,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "yard/cooper"
+      ]
+    },
+    "texts": {
+      "after_character": "The cooper hoops a barrel in twenty strokes."
+    },
+    "decisions": [
+      {
+        "entry": "yard/net-loft",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "yard/salt-shed",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "secondary_logic",
+        "pass": 0,
+        "matched_keys": [
+          "salt"
+        ]
+      },
+      {
+        "entry": "yard/smokehouse",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "window"
+      },
+      {
+        "entry": "yard/cooper",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "cooper"
+        ],
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 11,
+    "diagnostics": []
+  }
+}

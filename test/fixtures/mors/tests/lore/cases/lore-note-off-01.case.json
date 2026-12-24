@@ -1,0 +1,125 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-note-off-01",
+  "description": "§4.2 and §5 with the host's Author's Note left out, under the Keyword profile (`author_note: false`). `sluice-orders` asks for `author_note_top` (order 10), `tide-warning` for `author_note_bottom` (order 5), `gate-log` for `before_examples`, `lock-keeper` for the default `after_character`; all four are `always`. `placed` is absent, so the host places every ordinary slot; the Keyword profile supports only `before_character` and `after_character`. §4.2: \"While the host leaves its Author's Note out, the Author's Note slots' entries are dropped as section 5 says, in every profile, with no fallback and no diagnostic.\" Cost `codepoints/4`, no budget. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "lock",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/note-off-lock.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The lock gates are closed for the night."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "When do they open?"
+    }
+  ],
+  "greeting": 0,
+  "author_note": false,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "lock/lock-keeper",
+        "lock/gate-log"
+      ],
+      "before_examples": [],
+      "author_note_top": [],
+      "author_note_bottom": []
+    },
+    "texts": {
+      "after_character": "The lock keeper lives in the round house.\nEvery barge is written in the gate log."
+    },
+    "decisions": [
+      {
+        "entry": "lock/sluice-orders",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_slot",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 8
+        },
+        "placement": {
+          "requested": {
+            "anchor": "author_note_top"
+          },
+          "status": "unbound"
+        }
+      },
+      {
+        "entry": "lock/tide-warning",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_slot",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 5
+        },
+        "placement": {
+          "requested": {
+            "anchor": "author_note_bottom"
+          },
+          "status": "unbound"
+        }
+      },
+      {
+        "entry": "lock/gate-log",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "before_examples"
+          },
+          "status": "remapped"
+        }
+      },
+      {
+        "entry": "lock/lock-keeper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 34,
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "before_examples",
+        "fallback": "after_character"
+      }
+    ]
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-depth-space-01",
+  "description": "§5.4, §6.2: hawser-depth-empty-02 with a card depth prompt of one space. Whitespace is text, so the prompt gives the system message \" \"; without a valid history block it is placed after the last sequence message that is not a trailing assistant message (after `tail`), and the run form of `block.depth_without_history` is reported once (§14 gives a path only to the load form).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-depth-space",
+      "name": "Hawser depth space (conformance fixture)",
+      "description": "No history block and no depth placement. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "tail",
+          "content": "Answer in one line."
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [],
+    "depth_prompt": {
+      "depth": 0,
+      "prompt": " ",
+      "role": "system",
+      "order": 100
+    }
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ropewalk."
+      },
+      {
+        "role": "system",
+        "content": "Answer in one line."
+      },
+      {
+        "role": "system",
+        "content": " "
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "tail",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "options": {},
+    "diagnostics": [
+      {
+        "code": "block.depth_without_history",
+        "level": "warning"
+      }
+    ]
+  }
+}

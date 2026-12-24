@@ -1,0 +1,121 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-select-04",
+  "description": "§3.1 `zero_weights` with §6 step 6 (Extended): an entry invalid only through `zero_weights` of one group that is the first member of another. `a-pilot` (weight 0, `select: weight`) is the only member of group `moorings` and the first member, in (binding rank, id) order, of group `crossings`; the other members of `crossings` are `b-ferryman` (`select: order`, weight 100 by default, order 100 by default) and `c-boatman` (`select: weight`, weight 100 by default, order 50). All three are valid otherwise and match the key `crossing`. The book has no namespace and sets `max_recursion: 0`. Seed 11 was chosen so that a weighted choice between `b-ferryman` and `c-boatman` and the `order` rule pick different members. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "ferry",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-select-ferry.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The river is high today."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is there a crossing this morning?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "11",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "ferry/c-boatman"
+      ]
+    },
+    "texts": {
+      "after_character": "The boatman rows standing up, facing forward."
+    },
+    "decisions": [
+      {
+        "entry": "ferry/a-pilot",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "ferry/b-ferryman",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "crossing"
+        ],
+        "group": {
+          "name": "crossings",
+          "winner": "ferry/c-boatman"
+        }
+      },
+      {
+        "entry": "ferry/c-boatman",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "crossing"
+        ],
+        "cost": {
+          "units": 12
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "ferry",
+          "crossings",
+          "0"
+        ],
+        "u": 0.6334544148
+      },
+      {
+        "address": [
+          "lgroup",
+          "ferry",
+          "moorings",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 12,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "ferry/a-pilot",
+        "check": "zero_weights"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "ferry/b-ferryman",
+        "check": "group_select"
+      }
+    ]
+  }
+}

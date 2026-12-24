@@ -1,0 +1,204 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-default-type-01",
+  "description": "§9.2, §9.6, §14: four declared variables. `coils` (chat, number) has the default \"three\" and `tarred` (turn, bool) the default 1, both of the wrong type; `spool` (chat, text, \"hemp\") matches its type and `orders` (chat, list) has the default null, which always matches. Each mismatch is one load-time `logic.type` warning at `/variables/<i>/default`; a mismatch only warns, and the chat state starts from the declared defaults. No `id` is listed: a variable is not among the items whose id §14 names.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-default-type",
+      "name": "Hawser default type (conformance fixture)",
+      "description": "Variables whose defaults do and do not match their declared types. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "coils",
+          "scope": "chat",
+          "type": "number",
+          "default": "three"
+        },
+        {
+          "name": "spool",
+          "scope": "chat",
+          "type": "text",
+          "default": "hemp"
+        },
+        {
+          "name": "tarred",
+          "scope": "turn",
+          "type": "bool",
+          "default": 1
+        },
+        {
+          "name": "orders",
+          "scope": "chat",
+          "type": "list",
+          "default": null
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The spool holds {{ chat.spool }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The spool holds hemp."
+      },
+      {
+        "role": "assistant",
+        "content": "Ansel coils a length of rope by the door."
+      },
+      {
+        "role": "user",
+        "content": "Is the long rope ready?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "options": {},
+    "snapshot": {
+      "chat": {
+        "coils": "three",
+        "spool": "hemp",
+        "orders": null
+      },
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {
+        "coils": "three",
+        "spool": "hemp",
+        "orders": null
+      },
+      "picks": {}
+    },
+    "diagnostics": [
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "path": "/variables/0/default"
+      },
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "path": "/variables/2/default"
+      }
+    ]
+  }
+}

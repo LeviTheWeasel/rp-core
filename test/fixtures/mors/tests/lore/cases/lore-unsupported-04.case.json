@@ -1,0 +1,101 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-unsupported-04",
+  "description": "§6.8 and §6.9 step-3 precedence under the Keyword profile (which has no `probability`, `tag` triggers or `timing`). `rumour` is disabled and uses `probability: 0.5`; `ghost-ship` uses a `tag` trigger and is invalid (`window_range`, min 6 > max 2); `smuggler` is `manual` and uses `timing` (sticky 2); `harbour-watch` is `manual` and uses nothing the profile lacks; `customs-house` (`always`) is the control. The case makes no request for a `manual` entry. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "customs",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/unsupported-precedence.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "A cutter is tied up at the customs quay."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Anything seen on the water last night?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "customs/customs-house"
+      ]
+    },
+    "texts": {
+      "after_character": "The customs house flies a blue flag."
+    },
+    "decisions": [
+      {
+        "entry": "customs/rumour",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled"
+      },
+      {
+        "entry": "customs/ghost-ship",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "customs/smuggler",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "customs/harbour-watch",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "manual_not_requested"
+      },
+      {
+        "entry": "customs/customs-house",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "customs/ghost-ship",
+        "check": "window_range"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "customs/smuggler",
+        "feature": "timing"
+      }
+    ]
+  }
+}

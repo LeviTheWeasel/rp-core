@@ -47,8 +47,8 @@
 // `logic.limit` limit; `preset.invalid` check; `lore.unbound_anchor` slot, fallback, rev 5 P4-2), every other member being informative (§14 rev3, N-7.8-3 / W2-39); `options`, `snapshot`, `staged` and the commit-stage fields (`commit`, `state_after`,
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
 // lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
-// commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex) the listed fields of each
-// item, in document order, the lists having the same length. A field listed as null in an item means "absent". The
+// commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex; `no_match` is false for a
+// capture that matched, as the FORMAT record has it) the listed fields of each item, in document order, the lists having the same length. A field listed as null in an item means "absent". The
 // diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. A preset
 // refused at load (§7.8: not JSON, not a preset, schema errors) is a result too: the run has only the load
 // diagnostics, `expect.diagnostics` is compared with them (further `schema` diagnostics are not extra when a `schema`
@@ -725,8 +725,12 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
     if (expect[k] === undefined) continue;
     if (!run.commit) diffs.push({ path: `/${k}`, message: `${k}: the commit stage did not run${run.notRun.includes('commit') ? ' (not available in this build)' : ''}.`, expected: expect[k] });
     else if (k === 'captures') {
+      // FORMAT: a capture record is `{id, ran, no_match, matches, ranges, ops}`, and "one with no match, whether it ran
+      // or not, has `no_match: true`"; the trace keeps `no_match` only when it is true (state.ts), so a capture that
+      // matched has `no_match: false` in its record (MORS hawser-capture-idle-01 lists it).
       const got = run.commit.captures;
-      compareItems('captures', expect.captures!, Array.isArray(got) ? (got as object[]) : [], diffs);
+      const records = (Array.isArray(got) ? (got as Array<Record<string, unknown>>) : []).map((c) => ({ ...c, no_match: c.no_match === true }));
+      compareItems('captures', expect.captures!, records, diffs);
     } else if (k === 'commit' && isObj(expect.commit) && isObj(expect.commit.capture_error)) {
       // The commit by JSON equality, except `capture_error`, compared on the fields the expectation lists (its
       // `message` is the engine's prose, like a diagnostic's).

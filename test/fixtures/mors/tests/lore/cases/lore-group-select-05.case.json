@@ -1,0 +1,141 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-select-05",
+  "description": "§6.6 and §6 step 6 (Extended). `a-sign` lists the group name `café` written precomposed (U+00E9) with `select: order`; `b-sign` lists `café` written decomposed (`e` + U+0301) with `select: weight`. §6.6: \"Tag names, group names and namespaces compare by code points after NFC\". Group `watch`: `c-lookout` (title `Lookout`, invalid by `window_range`, `select: order`), `d-lookout` (title `Lookout`, valid, `select: weight`) and `e-guard` (no title, valid, `select: score`); the two titles are equal, the ids differ. No grouped entry is a candidate (their keys are not in the buffer); `landlord` is the control. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "inn",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-select-inn.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The inn by the quay is warm and loud."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the landlord in?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "inn/landlord"
+      ]
+    },
+    "texts": {
+      "after_character": "The landlord pours with a heavy hand."
+    },
+    "decisions": [
+      {
+        "entry": "inn/a-sign",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "inn/b-sign",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "inn/c-lookout",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "inn/d-lookout",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "inn/e-guard",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "inn/landlord",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "landlord"
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "inn",
+          "watch",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "inn/c-lookout",
+        "check": "window_range"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "inn/b-sign",
+        "check": "group_select"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "inn/c-lookout",
+        "check": "group_select"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "inn/e-guard",
+        "check": "group_select"
+      }
+    ]
+  }
+}

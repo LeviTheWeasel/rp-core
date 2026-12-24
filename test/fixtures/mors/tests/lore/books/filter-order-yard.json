@@ -1,0 +1,91 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Fish yard",
+    "description": "Window and secondary filters on entries that do or do not match, for lore-filter-order-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "net-loft",
+      "content": "The net loft is up a ladder nobody trusts.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "nets"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 10
+        }
+      }
+    },
+    {
+      "id": "salt-shed",
+      "content": "Salt comes in by cart and leaves in barrels.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "salt"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "and_any",
+          "keys": [
+            "barrel"
+          ]
+        },
+        "window": {
+          "max_messages": 2
+        }
+      }
+    },
+    {
+      "id": "smokehouse",
+      "content": "The smokehouse fire is never allowed to go out.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "smoke"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 10
+        }
+      }
+    },
+    {
+      "id": "cooper",
+      "content": "The cooper hoops a barrel in twenty strokes.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cooper"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 2,
+          "max_messages": 6
+        }
+      }
+    }
+  ]
+}

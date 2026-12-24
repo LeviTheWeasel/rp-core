@@ -1,0 +1,54 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Ferry landing",
+    "description": "Regex triggers that span the join between two chat messages, for lore-scan-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "reversed-join",
+      "content": "Gulls wait on the ferry rail for scraps.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "ebb\\.\\nMaren: "
+          }
+        ]
+      }
+    },
+    {
+      "id": "kept-spaces",
+      "content": "Ropes on the steps are coiled sunwise.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "rope\\. {2}\\nTobin: "
+          }
+        ]
+      }
+    },
+    {
+      "id": "trimmed-join",
+      "content": "A bell on the landing marks each crossing.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "rope\\.\\nTobin: "
+          }
+        ]
+      }
+    }
+  ]
+}

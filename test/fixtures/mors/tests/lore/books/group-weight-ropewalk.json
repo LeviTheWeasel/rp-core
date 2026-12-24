@@ -1,0 +1,97 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Rope walk",
+    "description": "A group whose valid survivors all weigh 0 beside an invalid weighted member, for lore-group-weight-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "ash",
+      "content": "Ash spins the yarn at the near end of the walk.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "ropers"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "birch",
+      "content": "Birch lays the strands at the far end of the walk.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "ropers"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "cedar",
+      "content": "Cedar tars the finished rope.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rope"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "ropers"
+          ],
+          "weight": 3
+        }
+      }
+    },
+    {
+      "id": "walk",
+      "content": "The rope walk is a quarter mile long.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "walk"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

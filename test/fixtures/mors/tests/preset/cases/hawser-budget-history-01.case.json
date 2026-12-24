@@ -1,0 +1,299 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-budget-history-01",
+  "description": "§8.3: a list over the case limit, with seven chat messages in the running history block, one examples block of three dialogues (each after a separator) and `keep_min_messages: 2`, `trim_order: [\"history\", \"examples\"]`, both written out. Exercises removing the oldest history messages one by one down to the minimum and the `removed` items `{kind: \"history\", id}` in removal order; the history block keeps messages. Every counted text has a code-point count divisible by 4 and the limit lies strictly between two reachable totals, so the case does not depend on how the `codepoints/4` counter rounds or whether it counts per message.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-history",
+      "name": "Hawser history (conformance fixture)",
+      "description": "A sequence block, an empty character lore anchor, one examples block with a separator, the history block and a closing sequence block, with a budget policy. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "samples",
+          "source": {
+            "from": "examples",
+            "separator": "[Yard scene]",
+            "names": "none"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "budget": {
+        "history": {
+          "keep_min_messages": 2
+        },
+        "trim_order": [
+          "history",
+          "examples"
+        ]
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [
+      [
+        {
+          "role": "user",
+          "content": "Is the hemp dry yet?"
+        },
+        {
+          "role": "assistant",
+          "content": "Dry enough to spin by the noon bell."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Who walks the long strand today?"
+        },
+        {
+          "role": "assistant",
+          "content": "Old Pell, if his knee holds."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Do we tar the cable tonight?"
+        },
+        {
+          "role": "assistant",
+          "content": "Not before it boils."
+        }
+      ]
+    ]
+  },
+  "persona": {
+    "name": "Edda",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Cold wind off the flats."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Then bring the lamps in before dark."
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "The hemp cart waits at the gate."
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "content": "Count every bale before you sign for it."
+    },
+    {
+      "id": "m5",
+      "role": "user",
+      "content": "I make it eleven, one short."
+    },
+    {
+      "id": "m6",
+      "role": "assistant",
+      "content": "Then sign for eleven, and not one bale more."
+    },
+    {
+      "id": "m7",
+      "role": "user",
+      "content": "Down the walk the night shift sings."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corwen",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "budget": {
+    "limit_tokens": 95,
+    "tokenizer": "codepoints/4"
+  },
+  "reply": {
+    "text": "Eleven it is. Sign and send the cart on.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "options": {},
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Is the hemp dry yet?"
+      },
+      {
+        "role": "assistant",
+        "content": "Dry enough to spin by the noon bell."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Who walks the long strand today?"
+      },
+      {
+        "role": "assistant",
+        "content": "Old Pell, if his knee holds."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Do we tar the cable tonight?"
+      },
+      {
+        "role": "assistant",
+        "content": "Not before it boils."
+      },
+      {
+        "role": "assistant",
+        "content": "Then sign for eleven, and not one bale more."
+      },
+      {
+        "role": "user",
+        "content": "Down the walk the night shift sings."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "samples",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [
+      {
+        "kind": "history",
+        "id": "m1"
+      },
+      {
+        "kind": "history",
+        "id": "m2"
+      },
+      {
+        "kind": "history",
+        "id": "m3"
+      },
+      {
+        "kind": "history",
+        "id": "m4"
+      },
+      {
+        "kind": "history",
+        "id": "m5"
+      }
+    ],
+    "diagnostics": []
+  }
+}

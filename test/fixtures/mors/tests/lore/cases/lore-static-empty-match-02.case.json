@@ -1,0 +1,92 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-empty-match-02",
+  "description": "§3.1 `regex_pattern` and §6.2 `empty_match` on one entry (Extended). `gauge` has two regex triggers: `(?<=low )tide` uses lookbehind, which §6.2 does not allow; `(?:tide)?` is allowed and matches the empty string. The check `empty_match` \"reads only `pattern` and `flags`, so it applies whether or not the trigger, another trigger or the entry fails ... another check\". `ebb` (`ebbs?`, which cannot match \"\") is the control. The buffer holds `low tide` and `ebb`. No flags. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "gauge",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/static-empty-match-gauge.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The water is falling fast."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "The low tide comes at noon, then the ebb runs out."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "gauge/ebb"
+      ]
+    },
+    "texts": {
+      "after_character": "At the ebb the gauge post stands in mud."
+    },
+    "decisions": [
+      {
+        "entry": "gauge/gauge",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "(?<=low )tide"
+        ]
+      },
+      {
+        "entry": "gauge/ebb",
+        "result": "delivered",
+        "via": "regex",
+        "pass": 0,
+        "matched_keys": [
+          "ebbs?"
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        },
+        "requires": [
+          "via.regex"
+        ]
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "gauge/gauge",
+        "check": "regex_pattern"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "gauge/gauge",
+        "check": "empty_match"
+      }
+    ]
+  }
+}

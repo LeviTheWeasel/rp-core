@@ -1,0 +1,62 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Customs quay",
+    "description": "Disabled, invalid, suppressed and manual entries under the Keyword profile, for lore-unsupported-04.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "rumour",
+      "enabled": false,
+      "content": "They say the customs boat is never on time.",
+      "activation": {
+        "mode": "always",
+        "probability": 0.5
+      }
+    },
+    {
+      "id": "ghost-ship",
+      "content": "A ship with no lights was seen off the point.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "sighting"
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 2
+        }
+      }
+    },
+    {
+      "id": "smuggler",
+      "content": "The smuggler knows every cove on this coast.",
+      "activation": {
+        "mode": "manual",
+        "timing": {
+          "sticky": 2
+        }
+      }
+    },
+    {
+      "id": "harbour-watch",
+      "content": "The harbour watch changes at midnight.",
+      "activation": {
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "customs-house",
+      "content": "The customs house flies a blue flag.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

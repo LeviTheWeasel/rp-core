@@ -1,0 +1,165 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-select-03",
+  "description": "§6 step 6 (Extended). Group `beacons` has two members, both invalid for checks other than `zero_weights`: `a-flare` (`window_range`, min 6 > max 1, `select: order`) and `b-signal` (a lookahead in its regex trigger, `regex_pattern`, `select: weight`); both keys are in the buffer. Groups `lamps` (`lantern`, default select `weight`) and `oils` (`oil-jar`, default `weight`) both contain `wick`, whose `select` is `score`; `wick` sorts after the other member of each group. `wick`'s key is in the buffer, `lantern`'s and `oil-jar`'s are not. `keeper` is the control. All members have numeric weights (default 100). The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "lamp",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-select-lamps.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The lamp room smells of soot."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light the signal lamp, fetch a flare, trim the wick and call the keeper."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "lamp/keeper",
+        "lamp/wick"
+      ]
+    },
+    "texts": {
+      "after_character": "The keeper climbs the stair twice a night.\nWicks are trimmed square at dusk."
+    },
+    "decisions": [
+      {
+        "entry": "lamp/a-flare",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "lamp/b-signal",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "regex_errors": [
+          "signal(?= lamp)"
+        ]
+      },
+      {
+        "entry": "lamp/lantern",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "lamp/oil-jar",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "lamp/wick",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "wick"
+        ],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "lamp/keeper",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "keeper"
+        ],
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "lamp",
+          "beacons",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "lgroup",
+          "lamp",
+          "lamps",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "lgroup",
+          "lamp",
+          "oils",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 20,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "lamp/a-flare",
+        "check": "window_range"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "lamp/b-signal",
+        "check": "regex_pattern"
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "lamp/wick",
+        "check": "group_select"
+      }
+    ]
+  }
+}

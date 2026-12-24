@@ -1,0 +1,224 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-switch-key-01",
+  "description": "§4.2, §5.4, §7.8, §14: a placement switch on the single choice `berth` (values `near`, `far`; default `near`) whose `cases` has two keys that are not values, `moor` and `slip`, beside `near` (depth 1) and `far` (sequence); the stored selection is `moor`. Each key that is not a value is one `placement_switch` error at `/blocks/2/placement/cases/<key>`, none for the valid `by`, and the block stays valid. The stored `moor` is not a value of `berth`: `option.invalid_selection` (`unknown`) and `berth` falls back to `near`, so `tar_note` takes the depth-1 case and sits between the greeting and the user message (a key that is not a value never matches).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-switch-key",
+      "name": "Hawser switch key (conformance fixture)",
+      "description": "A placement switch on a single choice with two case keys that are not its values. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "berth",
+          "type": "choice",
+          "label": "Berth",
+          "choices": [
+            {
+              "value": "near",
+              "label": "Near"
+            },
+            {
+              "value": "far",
+              "label": "Far"
+            }
+          ],
+          "default": "near"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "tar_note",
+          "content": "The tar kettle is heating.",
+          "placement": {
+            "by": "berth",
+            "cases": {
+              "near": {
+                "position": "depth",
+                "depth": 1
+              },
+              "far": {
+                "position": "sequence"
+              },
+              "moor": {
+                "position": "depth",
+                "depth": 0
+              },
+              "slip": {
+                "position": "sequence"
+              }
+            }
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {
+    "berth": "moor"
+  },
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ropewalk."
+      },
+      {
+        "role": "assistant",
+        "content": "Ansel coils a length of rope by the door."
+      },
+      {
+        "role": "system",
+        "content": "The tar kettle is heating."
+      },
+      {
+        "role": "user",
+        "content": "Is the long rope ready?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "tar_note",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "options": {
+      "berth": "near"
+    },
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "tar_note",
+        "path": "/blocks/2/placement/cases/moor",
+        "data": {
+          "check": "placement_switch"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "tar_note",
+        "path": "/blocks/2/placement/cases/slip",
+        "data": {
+          "check": "placement_switch"
+        }
+      },
+      {
+        "code": "option.invalid_selection",
+        "level": "warning",
+        "id": "berth",
+        "data": {
+          "reason": "unknown"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-unbound-empty-01",
+  "description": "§6.3, §14: three unplaced slots, each holding one admitted entry that gives no text: the ordinary anchors `prompt_top` (`blank-top`, content \"\") and `before_scenario` (`frayed-scene`, which the prompt transform `fray` empties) fall back to the placed `after_character`, and the entries of the named outlet `loft` (`blank-loft`, content \"\") are dropped. An entry with empty content counts, and so does one the prompt transforms empty, so `lore.unbound_anchor` is reported once for each of the three, with `fallback` `after_character` for the two anchors and `null` for `named:loft`. The fallen-back entries give \"\" and are not joined, so `lore_after` carries only `walk`.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-unbound-empty",
+      "name": "Hawser unbound empty (conformance fixture)",
+      "description": "A history block, the after_character anchor and one lore transform that deletes a whole sentence. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "transforms": [
+        {
+          "id": "fray",
+          "find": "Frayed hemp\\.",
+          "flags": "g",
+          "replace": "",
+          "inputs": [
+            "lore"
+          ],
+          "effects": [
+            "prompt"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "walk",
+          "content": "The ropewalk is four hundred paces long.",
+          "order": 100
+        }
+      ],
+      "prompt_top": [
+        {
+          "id": "blank-top",
+          "content": "",
+          "order": 100
+        }
+      ],
+      "before_scenario": [
+        {
+          "id": "frayed-scene",
+          "content": "Frayed hemp.",
+          "order": 100
+        }
+      ]
+    },
+    "named": {
+      "loft": [
+        {
+          "id": "blank-loft",
+          "content": "",
+          "order": 100
+        }
+      ]
+    },
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ropewalk."
+      },
+      {
+        "role": "assistant",
+        "content": "Ansel coils a length of rope by the door."
+      },
+      {
+        "role": "user",
+        "content": "Is the long rope ready?"
+      },
+      {
+        "role": "system",
+        "content": "The ropewalk is four hundred paces long."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "options": {},
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "data": {
+          "slot": "before_scenario",
+          "fallback": "after_character"
+        }
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "data": {
+          "slot": "prompt_top",
+          "fallback": "after_character"
+        }
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "data": {
+          "slot": "named:loft",
+          "fallback": null
+        }
+      }
+    ]
+  }
+}

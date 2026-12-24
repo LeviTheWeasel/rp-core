@@ -1,0 +1,54 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Ferry steps",
+    "description": "Regex triggers anchored at the start and the end of the scan buffer, for lore-scan-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "first-part",
+      "content": "The ferry keeps to the eastern channel.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "^Maren: "
+          }
+        ]
+      }
+    },
+    {
+      "id": "last-part",
+      "content": "The ebb leaves the lower steps bare.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "ebb\\.$"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wrong-first",
+      "content": "Gulls wait on the ferry rail for scraps.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "^Tobin: "
+          }
+        ]
+      }
+    }
+  ]
+}

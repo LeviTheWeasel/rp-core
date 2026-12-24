@@ -1,0 +1,186 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-toggle-dup-01",
+  "description": "§3, §4.4, §7.8, §14: the choice option `lamp` (values `amber`, `white`; default `amber`) and a later block `lamp` with `toggle: {default: true}`; `main` reads `opt.lamp`. A block and its own toggle count as one item, but an option declared with the same id is still a duplicate: `duplicate_id` on the later item, the block, at `/blocks/2/id`, and the block is skipped (`invalid`). `opt.lamp` is the choice value `amber`.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-toggle-dup",
+      "name": "Hawser toggle dup (conformance fixture)",
+      "description": "A choice option and a toggled block that share one id. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "lamp",
+          "type": "choice",
+          "label": "Lamp",
+          "choices": [
+            {
+              "value": "amber",
+              "label": "Amber"
+            },
+            {
+              "value": "white",
+              "label": "White"
+            }
+          ],
+          "default": "amber"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The lamp is {{ opt.lamp }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lamp",
+          "toggle": {
+            "default": true,
+            "label": "Lamp line"
+          },
+          "content": "A lamp burns over the ropewalk."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The lamp is amber."
+      },
+      {
+        "role": "assistant",
+        "content": "Ansel coils a length of rope by the door."
+      },
+      {
+        "role": "user",
+        "content": "Is the long rope ready?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lamp",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "options": {
+      "lamp": "amber"
+    },
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "lamp",
+        "path": "/blocks/2/id",
+        "data": {
+          "check": "duplicate_id"
+        }
+      }
+    ]
+  }
+}

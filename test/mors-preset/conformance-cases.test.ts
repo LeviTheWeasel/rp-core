@@ -2,8 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main c9710e5 plus the Preset 0.1 revision 5 fixtures of MORS
-// tests-rev5 004a020, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs
+// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main 08fc454 plus the Preset 0.1 revision 6 fixtures of MORS
+// tests-rev6, see test/fixtures/mors/VENDOR.md; lead's note D-277, D-280) runs
 // with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
 // expected items and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared
 // on the fields it lists (§9.4 step 3, D-274), a diagnostic's `pos` on each member it lists, and a preset refused at load is
@@ -13,7 +13,8 @@
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 5 (MORS main c9710e5, fixtures tests-rev5 004a020, 68 cases), and every case passes.
+// revision 6 (MORS main 08fc454, fixtures tests-rev6, 88 cases, the eight budget cases of §8.3 included), and every
+// case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ describe('conformance cases', () => {
     expect(FILES).toContain('lantern.case.json');
     expect(FILES).toContain('wharf-lore-slots.case.json');
     expect(FILES).toContain('wharf-note-off.case.json');
-    expect(FILES.length).toBeGreaterThanOrEqual(68);
+    expect(FILES.length).toBeGreaterThanOrEqual(88);
   });
 
   test('every KNOWN entry names a vendored case', () => {

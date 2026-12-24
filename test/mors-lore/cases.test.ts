@@ -3,8 +3,8 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (MORS main 08fc454, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1
-// revision 4 and Trace 0.2 revision 4).
+// vendored test/fixtures/mors/tests/lore (MORS main 08fc454 plus the Lore 0.1 revision 4 fixtures of MORS tests-rev6,
+// see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 4 and Trace 0.2 revision 4).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
@@ -59,10 +59,18 @@ const KNOWN: Known[] = [
   ...known('lore-boundary-latin-01', ['/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason'], 'ST-mode difference: the word boundary is ASCII-like, so U+FF3F (Pc) does not block the sluice key (Annex A "Word boundaries")'),
   ...known('lore-boundary-latin-01', ['/expect/decisions/6/result', '/expect/decisions/6/stage', '/expect/decisions/6/reason'], 'ST-mode difference: a key containing a space matches as a substring even with whole words on (Annex A "Word boundaries": a key containing whitespace matches anywhere)'),
   ...known('lore-boundary-latin-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'follows from decisions 2 and 6 (sluice, salt-store)'),
+  ...known('lore-group-select-04', ['/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll, so no roll is reported at `lgroup/ferry/crossings/0`; the winner happens to be the same'),
+  ...known('lore-group-weight-02', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order (Annex A "Ties in insertion"; portable §5: order, rank, id), so walk comes before ash. The zero-total winner ash matches (§6.7; the engine\'s gather order and (binding rank, id) agree here, U4)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
   ...known('lore-probability-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/0/reason', '/expect/decisions/0/roll', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u', '/expect/rolls/1/u'], 'not implemented: the probability roll is the next value of rp-core\'s `lore.prob` stream, not the §6.7 addressed roll, so the rolls and everything decided by them differ'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'rp-core difference: the engine stops after 3 recursion loops (deviation G-5, rp-core\'s own: Annex A "Recursion limit" maps "unlimited" to SillyTavern\'s 0 = no limit), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in reverse activation order (Annex A "Ties in insertion"), not by id'),
+  // R6-12 (adapter limit, not a reading of the text): the engine joins the scan buffer newest first (Lore §6 step 1 and
+  // §6.2: oldest first), so a regex spanning the join between two chat messages matches in the reversed buffer. An
+  // anchored pattern makes a case unsupported; an unanchored one cannot be told apart statically, so it is a KNOWN difference.
+  ...known('lore-scan-03', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0', '/expect/decisions/1'], 'R6-12 (adapter limit): the engine joins the chat newest first, so `ebb\\.\\nMaren: ` (m3 then m2) matches and `rope\\. {2}\\nTobin: ` (m2 then m3) does not; §6 step 1 and §6.2 join oldest first'),
   ...known('lore-secondary-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, which for one book in one pass is reverse book order (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
+  ...known('lore-static-reserved-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so lookout-post comes before cove (Annex A "Ties in insertion"; portable §5: order, rank, id). Which entries run and every lint match the case (Lore §3.2)'),
+  ...known('lore-static-zero-weights-02', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so fen comes before ada (Annex A "Ties in insertion"; portable §5: order, rank, id). The zero_weights findings and which entries run match the case (Lore §3.1)'),
   ...known('lore-static-parent-cycle-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so south-pier comes before north-pier (Annex A "Ties in insertion"; portable §5: order, rank, id). The parent_cycle lints and both delivered piers match the case (Lore 0.1 §3.1)'),
   ...known('lore-timers-swipe-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/1/result', '/expect/decisions/1/via', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/roll', '/expect/rolls/1/u'], 'ST-mode difference: timers count chat messages, not generations (§6.4; Annex A "Timers"; Trace §1), so bell is no longer sticky and ferry is out of cooldown; ferry then rolls with the engine\'s own RNG, not the §6.7 addressed roll'),
   // passes 1 (MORS tests-rev5 d46ba50, §6 step 7 revision 3): rp-core reports 2, because under its message-unit timers
@@ -80,6 +88,9 @@ const UNSUPPORTED: Record<string, string[]> = {
   'lore-budget-fraction-01': ['per-book budget (Lore §6 step 8)'],
   'lore-budget-merged-01': ['per-book budget (Lore §6 step 8)', 'priority with a budget', 'budget.max_entries'],
   'lore-filter-order-01': ['greetings', 'window.max_messages'],
+  // L3-7 (U2): the engine judges `window` before matching, so a window stop is reported where portable reports the key or
+  // secondary stop; the adapter refuses window.max_messages, so the case is unsupported rather than a KNOWN difference.
+  'lore-filter-order-02': ['window.max_messages'],
   'lore-greetings-01': ['greetings'],
   'lore-group-multi-01': ['group select "order"'],
   'lore-group-order-01': ['group select "order"'],
@@ -87,6 +98,9 @@ const UNSUPPORTED: Record<string, string[]> = {
   // The effective select of `watch` is its first member's, `order` (§6 step 6; was reading R4-8), which the engine lacks;
   // the group_select lint itself is checked in check.test.ts against the case's book.
   'lore-group-select-01': ['group select "order"'],
+  // `a-sign` declares `select: order` for `café`; no grouped entry is a candidate, but the adapter refuses the select
+  // statically. The group_select lints are checked in check.test.ts against the case's book.
+  'lore-group-select-05': ['group select "order"'],
   'lore-namespace-01': ['tag triggers', 'emits (tag chaining)'],
   // Was a KNOWN difference: the engine stops at the first entry that does not fit (rope admitted, ferry cut, debt never
   // tried), where portable skips it and continues (Trace §1), so the outcome itself differs.
@@ -95,6 +109,8 @@ const UNSUPPORTED: Record<string, string[]> = {
   'lore-recursion-0-tags-01': ['tag triggers', 'emits (tag chaining)'],
   'lore-recursion-2-01': ['max_recursion other than 0, 3 or "unlimited"'],
   'lore-retrieval-01': ['retrieval evidence (Lore §6.3)'],
+  // R6-12 (adapter limit): anchored regex triggers over a two-message buffer; the engine joins the chat newest first.
+  'lore-scan-02': ['a regex trigger with `^` or `$` over more than one chat message'],
   'lore-scan-01': ['scan sources other than chat and lore', 'include_names differs between entries'],
   'lore-tags-01': ['tag triggers', 'emits (tag chaining)', 'max_recursion other than 0, 3 or "unlimited"'],
   'lore-window-01': ['window.max_messages'],
@@ -105,7 +121,7 @@ const covers = (k: Known, path: string): boolean => path === k.pointer || path.s
 describe('MORS lore cases', () => {
   const ids = new Set<string>();
   test('the vendored directory holds the portable cases and the native snapshots', () => {
-    expect(FILES.length).toBeGreaterThanOrEqual(59);
+    expect(FILES.length).toBeGreaterThanOrEqual(75);
   });
   for (const f of FILES) {
     const r = runLoreCaseFile(f);

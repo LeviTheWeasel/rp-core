@@ -1,0 +1,189 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-depth-empty-03",
+  "description": "§5.2, §5.4, §6.1, §14: a preset without a history block and two blocks with a depth placement that run and contribute no message: `rope_note` reads the text option `note`, whose implicit default is \"\" (`empty`), and `scene_note` is a wrapper over the empty `card.scenario` (`source_empty`). The load form of `block.depth_without_history` is reported once per block with a depth placement, at `/blocks/<i>/placement`; the layout places no depth insertion, so the run form is not reported.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-depth-empty-3",
+      "name": "Hawser depth empty 3 (conformance fixture)",
+      "description": "No history block; two depth blocks whose output is empty. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "options": [
+        {
+          "id": "note",
+          "type": "text",
+          "label": "Rope note",
+          "multiline": true
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "rope_note",
+          "content": "{{ opt.note }}",
+          "placement": {
+            "position": "depth",
+            "depth": 1
+          }
+        },
+        {
+          "id": "scene_note",
+          "source": {
+            "from": "card.scenario"
+          },
+          "content": "Scene: {{ source }}",
+          "placement": {
+            "position": "depth",
+            "depth": 0
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "tail",
+          "content": "Answer in one line."
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ropewalk."
+      },
+      {
+        "role": "system",
+        "content": "Answer in one line."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "rope_note",
+        "ran": true,
+        "reason": "empty"
+      },
+      {
+        "id": "scene_note",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "tail",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "options": {
+      "note": ""
+    },
+    "diagnostics": [
+      {
+        "code": "block.depth_without_history",
+        "level": "warning",
+        "id": "rope_note",
+        "path": "/blocks/1/placement"
+      },
+      {
+        "code": "block.depth_without_history",
+        "level": "warning",
+        "id": "scene_note",
+        "path": "/blocks/2/placement"
+      }
+    ]
+  }
+}

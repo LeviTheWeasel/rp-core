@@ -1,0 +1,64 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Chandlery",
+    "description": "Entries in an ordinary slot and in both append slots under the Keyword profile, for lore-unsupported-05.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "shop-sign",
+      "content": "The chandlery sign is a painted anchor.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "prompt_bottom"
+      },
+      "order": 3
+    },
+    {
+      "id": "patient",
+      "content": "She is patient with new sailors.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "personality_append"
+      },
+      "order": 8
+    },
+    {
+      "id": "sharp",
+      "content": "She is sharp with late payers.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "personality_append"
+      },
+      "order": 2
+    },
+    {
+      "id": "stock-day",
+      "content": "It is stock day, and the shelves are bare.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "scenario_append"
+      },
+      "order": 1
+    },
+    {
+      "id": "chandler",
+      "content": "The chandler sells rope, tar and lamp oil.",
+      "activation": {
+        "mode": "always"
+      },
+      "order": 200
+    }
+  ]
+}

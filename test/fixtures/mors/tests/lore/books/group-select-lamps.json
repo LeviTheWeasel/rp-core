@@ -1,0 +1,136 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lamp room",
+    "description": "A group with no member valid apart from zero_weights, and an entry in two groups whose select differs from both, for lore-group-select-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "a-flare",
+      "content": "Flares are kept dry in a tin box.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "flare"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "beacons"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "b-signal",
+      "content": "The signal lamp is shuttered by hand.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "signal(?= lamp)"
+          }
+        ],
+        "group": {
+          "names": [
+            "beacons"
+          ],
+          "select": "weight"
+        }
+      }
+    },
+    {
+      "id": "lantern",
+      "content": "The storm lantern hangs by the door.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "lamps"
+          ]
+        }
+      }
+    },
+    {
+      "id": "oil-jar",
+      "content": "Lamp oil is measured out by the cup.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "oil"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "oils"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wick",
+      "content": "Wicks are trimmed square at dusk.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "wick"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "lamps",
+            "oils"
+          ],
+          "select": "score"
+        }
+      }
+    },
+    {
+      "id": "keeper",
+      "content": "The keeper climbs the stair twice a night.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "keeper"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

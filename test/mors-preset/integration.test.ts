@@ -178,9 +178,15 @@ describe('the commit stage in a case', () => {
   });
 
   test('expect.captures compares the listed fields of each capture, in order and count', async () => {
-    const good = doc({ captures: [{ id: 'num', matches: ['[N:4]'], ops: [{ op: 'set', var: 'chat.n', value: 4 }], no_match: null }] });
+    const good = doc({ captures: [{ id: 'num', ran: true, matches: ['[N:4]'], ops: [{ op: 'set', var: 'chat.n', value: 4 }], no_match: false }] });
     const r = await runCase(good);
     expect(compareCase(good.expect!, r)).toEqual([]);
+    // FORMAT: the record is `{id, ran, no_match, ...}`, so a capture that matched has `no_match: false` (the trace keeps
+    // the member only when it is true); `true` or "absent" (null) on it is a difference (MORS hawser-capture-idle-01).
+    for (const no_match of [true, null]) {
+      const wrong = doc({ captures: [{ id: 'num', no_match }] });
+      expect(compareCase(wrong.expect!, await runCase(wrong)).map((d) => d.path)).toEqual(['/captures/0/no_match']);
+    }
     const bad = doc({ captures: [{ id: 'num', matches: ['[N:5]'] }, { id: 'other' }] });
     const diffs = compareCase(bad.expect!, await runCase(bad));
     expect(diffs.map((d) => d.path)).toEqual(['/captures', '/captures/0/matches', '/captures/1/id']);

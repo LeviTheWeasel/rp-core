@@ -1,0 +1,114 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-weight-02",
+  "description": "§6.7 a weighted choice whose survivors' total weight is 0 (Extended): \"If the survivors' total weight is 0, the first survivor in (binding rank, id) order wins.\" Group `ropers` (default `select: weight`, no namespace): `ash` (weight 0) and `birch` (weight 0), both valid candidates, and `cedar` (weight 3, invalid by `window_range`). `walk` is the control. The book sets `max_recursion: 0`. Whether a roll is drawn at the group's address when the total is 0 is not said, so the case leaves that address out of `rolls`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "ropes",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-weight-ropewalk.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The rope walk is busy today."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who makes the rope here?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "ropes/ash",
+        "ropes/walk"
+      ]
+    },
+    "texts": {
+      "after_character": "Ash spins the yarn at the near end of the walk.\nThe rope walk is a quarter mile long."
+    },
+    "decisions": [
+      {
+        "entry": "ropes/ash",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "rope"
+        ],
+        "cost": {
+          "units": 12
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "ropes/birch",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "rope"
+        ],
+        "group": {
+          "name": "ropers",
+          "winner": "ropes/ash"
+        }
+      },
+      {
+        "entry": "ropes/cedar",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "ropes/walk",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "walk"
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 22,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "ropes/cedar",
+        "check": "window_range"
+      }
+    ]
+  }
+}

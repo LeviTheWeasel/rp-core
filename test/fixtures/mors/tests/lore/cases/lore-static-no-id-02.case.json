@@ -1,0 +1,165 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-no-id-02",
+  "description": "§3.1 lints on entries without a usable id (Extended): each finding about such an entry, `lore.invalid` or `lore.lint`, carries the binding and `data.index`. The book is inline because it fails the schema inside `entries`. Entry 0 `quay` has an id and names the parent `office`, which no entry has; entry 1 has no `id` and names the same missing parent; entry 2 has `id: \"\"` and one regex trigger `(?:gull)*`, an allowed pattern that matches the empty string (§6.2 `empty_match`); entry 3 `crane` is the control. Entries 0, 1 and 3 are `always`. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "office",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Harbour office",
+            "description": "Lints on entries without a usable id, for lore-static-no-id-02.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "scan": {
+            "max_recursion": 0
+          },
+          "entries": [
+            {
+              "id": "quay",
+              "content": "The quay is paved with ballast stones.",
+              "parent": "office",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "content": "A note pinned without a name.",
+              "parent": "office",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "id": "",
+              "content": "A note about gulls.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "regex",
+                    "pattern": "(?:gull)*"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "crane",
+              "content": "The crane lifts one cask at a time.",
+              "activation": {
+                "mode": "always"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The harbour office opens at eight."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Have any gulls been at the notices again?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "office/crane",
+        "office/quay"
+      ]
+    },
+    "texts": {
+      "after_character": "The crane lifts one cask at a time.\nThe quay is paved with ballast stones."
+    },
+    "decisions": [
+      {
+        "entry": "office/quay",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "office/crane",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 19,
+    "diagnostics": [
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "office/quay",
+        "check": "unknown_parent",
+        "index": null
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "office",
+        "check": "schema",
+        "index": 1
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "office",
+        "check": "unknown_parent",
+        "index": 1
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "office",
+        "check": "schema",
+        "index": 2
+      },
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "office",
+        "check": "empty_match",
+        "index": 2
+      }
+    ]
+  }
+}

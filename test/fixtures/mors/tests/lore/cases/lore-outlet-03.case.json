@@ -1,0 +1,122 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-outlet-03",
+  "description": "§5.1 unplaced slots and outlets that hold only an entry with empty content (Extended). The host places only `prompt_top` and no outlet (`placed: {slots: [\"prompt_top\"], outlets: []}`), so neither `after_character` nor `before_character` is placed. `pier-sign` (content `\"\"`) asks for `before_examples`, `cellar-key` (content `\"\"`) for the outlet `cellar`; `harbour-bell` (`prompt_top`) is the control. All three are `always`. Sentences that decide it: §5.1 \"Each unplaced slot or outlet that has admitted entries (an entry with empty content counts, 5) is reported once with `lore.unbound_anchor` ... A trace reports dropped entries at placement with `unbound_outlet` (outlets) or `unbound_slot` (slots)\", and Trace §2 (`placement.status` `unbound` on an `unbound_outlet` or `unbound_slot` stop). §5 (\"its result is `fired_empty`\") and §6.9 (\"An admitted entry with empty content has the result `fired_empty`\") are read as speaking of entries that are placed, as FORMAT says (\"an admitted, placed entry with empty content is `fired_empty`\"); neither slot nor outlet here is placed, so the two empty entries are `placement` stops. They were admitted, so their decisions list `cost` (0 units). The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "wall",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/outlet-empty.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Spray comes over the breakwater."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the bell rung yet?"
+    }
+  ],
+  "greeting": 0,
+  "placed": {
+    "slots": [
+      "prompt_top"
+    ],
+    "outlets": []
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "prompt_top": [
+        "wall/harbour-bell"
+      ],
+      "before_examples": [],
+      "named:cellar": [],
+      "after_character": [],
+      "before_character": []
+    },
+    "texts": {
+      "prompt_top": "The harbour bell is rung by hand at dusk."
+    },
+    "decisions": [
+      {
+        "entry": "wall/pier-sign",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_slot",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 0
+        },
+        "placement": {
+          "requested": {
+            "anchor": "before_examples"
+          },
+          "status": "unbound"
+        }
+      },
+      {
+        "entry": "wall/cellar-key",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_outlet",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 0
+        },
+        "placement": {
+          "requested": {
+            "anchor": "named",
+            "outlet": "cellar"
+          },
+          "status": "unbound"
+        }
+      },
+      {
+        "entry": "wall/harbour-bell",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "prompt_top"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 11,
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "before_examples",
+        "fallback": null
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "named:cellar",
+        "fallback": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-scan-03",
+  "description": "§6 step 1 and §6.2 (Extended): the scan buffer takes the last `depth` chat messages oldest first, \"each text as stored (not trimmed)\", the parts joined with `\"\\n\"`, and a regex trigger runs on the whole buffer, so a pattern can span the join between two messages. No pattern uses `^` or `$`. `reversed-join` has the trigger `ebb\\.\\nMaren: ` (the end of `m3`, then the start of `m2`), `kept-spaces` `rope\\. {2}\\nTobin: ` (the end of `m2` with its two spaces, then the start of `m3`), `trimmed-join` `rope\\.\\nTobin: ` (the same join without the spaces). Scan depth is the default 2, so the buffer is built from `m2` (Maren; its stored text ends in two spaces) and `m3` (Tobin); the greeting `m0` and `m1` are not scanned. Names are included (default). No flags. No entry's content starts with a name prefix or holds `rope.`, and the book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "landing",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/scan-join.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The ferry is late again."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the tide turning?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Coil the rope.  "
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I will be back before the ebb."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "landing/kept-spaces"
+      ]
+    },
+    "texts": {
+      "after_character": "Ropes on the steps are coiled sunwise."
+    },
+    "decisions": [
+      {
+        "entry": "landing/reversed-join",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "landing/kept-spaces",
+        "result": "delivered",
+        "via": "regex",
+        "pass": 0,
+        "matched_keys": [
+          "rope\\. {2}\\nTobin: "
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        },
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "landing/trimmed-join",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "diagnostics": []
+  }
+}

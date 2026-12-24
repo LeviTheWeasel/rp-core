@@ -1,0 +1,147 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Net loft",
+    "description": "Groups whose members' weights include invalid members, for lore-static-zero-weights-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "ada",
+      "content": "Ada mends nets by the window.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mend"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "menders"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "bram",
+      "content": "Bram mends nets by lamplight.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mend"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "menders"
+          ],
+          "weight": 5
+        }
+      }
+    },
+    {
+      "id": "cato",
+      "content": "Cato splices rope with a wooden fid.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "splice"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "splicers"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "dora",
+      "content": "Dora splices rope with her teeth.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "splice"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "splicers"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "eli",
+      "content": "Eli ties knots no one else can untie.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "knot"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "knotters"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "fen",
+      "content": "The loft is warm under the slates.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "loft"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

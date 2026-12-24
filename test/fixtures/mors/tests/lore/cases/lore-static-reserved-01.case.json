@@ -1,0 +1,138 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-reserved-01",
+  "description": "§3.2 reserved member names (Keyword). The book's `book.state` holds `{gate: {password: …}}`; `lookout-post`'s `activation.when` holds `{proxy: …}`; `courier`'s `extensions` hold `{\"x-cove\": {endpoint: …}}`. §3.2: \"Validators check the reserved member names of Preset §12 at any depth except inside `book.state` and `activation.when`; ... Inside an entry it makes that entry invalid\". `cove` is the control. All three entries are `always`; the values are in-story words, not connection data. `activation.when` is reserved for the state module (§9: \"defines nothing in them\"); an engine preserves it and never interprets it (§3), and it is not one of the conditions of §4.2, so `lookout-post` runs as an ordinary `always` entry. The book is inline because the repository's check of `tests/lore/books` refuses reserved names at any depth. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "cove",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Smugglers' cove",
+            "description": "Reserved member names inside book.state, activation.when and an entry's extensions, for lore-static-reserved-01.",
+            "language": "en",
+            "license": "CC0-1.0",
+            "state": {
+              "gate": {
+                "password": "high water"
+              }
+            }
+          },
+          "entries": [
+            {
+              "id": "cove",
+              "content": "The cove can only be reached at low water.",
+              "activation": {
+                "mode": "always"
+              }
+            },
+            {
+              "id": "lookout-post",
+              "content": "A boy on the cliff whistles when the cutter comes.",
+              "activation": {
+                "mode": "always",
+                "when": {
+                  "proxy": "the cliff boy"
+                }
+              }
+            },
+            {
+              "id": "courier",
+              "content": "The courier carries messages to the north pier.",
+              "activation": {
+                "mode": "always"
+              },
+              "extensions": {
+                "x-cove": {
+                  "endpoint": "north pier"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The cove is dark tonight."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is anyone watching from the cliff?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "cove/cove",
+        "cove/lookout-post"
+      ]
+    },
+    "texts": {
+      "after_character": "The cove can only be reached at low water.\nA boy on the cliff whistles when the cutter comes."
+    },
+    "decisions": [
+      {
+        "entry": "cove/cove",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "cove/lookout-post",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 13
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "cove/courier",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      }
+    ],
+    "passes": 1,
+    "budget_used": 24,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "cove/courier",
+        "check": "reserved_name"
+      }
+    ]
+  }
+}

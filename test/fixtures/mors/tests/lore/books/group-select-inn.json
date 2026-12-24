@@ -1,0 +1,141 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Quay inn",
+    "description": "Group names equal after NFC, and two group members with the same title, for lore-group-select-05.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "a-sign",
+      "content": "The inn sign shows a coffee pot.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "coffee"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "café"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "b-sign",
+      "content": "The back door sign shows a teacup.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "teacup"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "cafe\u0301"
+          ],
+          "select": "weight"
+        }
+      }
+    },
+    {
+      "id": "c-lookout",
+      "title": "Lookout",
+      "content": "The old lookout sleeps by the fire.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "telescope"
+            ]
+          }
+        ],
+        "window": {
+          "min_messages": 6,
+          "max_messages": 1
+        },
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "d-lookout",
+      "title": "Lookout",
+      "content": "The young lookout watches the channel.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "spyglass"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "weight"
+        }
+      }
+    },
+    {
+      "id": "e-guard",
+      "content": "The guard walks the quay with a lantern.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "halberd"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "watch"
+          ],
+          "select": "score"
+        }
+      }
+    },
+    {
+      "id": "landlord",
+      "content": "The landlord pours with a heavy hand.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "landlord"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

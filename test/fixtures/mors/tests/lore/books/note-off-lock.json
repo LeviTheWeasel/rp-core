@@ -1,0 +1,51 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lock keeper",
+    "description": "Author's Note slot entries while the host leaves its Author's Note out, for lore-note-off-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "sluice-orders",
+      "content": "Open the upper sluice slowly.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "author_note_top"
+      },
+      "order": 10
+    },
+    {
+      "id": "tide-warning",
+      "content": "Spring tide tonight.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "author_note_bottom"
+      },
+      "order": 5
+    },
+    {
+      "id": "gate-log",
+      "content": "Every barge is written in the gate log.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "before_examples"
+      }
+    },
+    {
+      "id": "lock-keeper",
+      "content": "The lock keeper lives in the round house.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

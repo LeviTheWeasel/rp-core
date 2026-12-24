@@ -1,0 +1,59 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Buoy field",
+    "description": "Regex triggers under the Keyword profile, one matching the empty string, for lore-unsupported-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "bell-buoy",
+      "content": "The bell buoy marks the sandbar.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "(?:bell)*"
+          }
+        ]
+      }
+    },
+    {
+      "id": "foghorn",
+      "content": "The foghorn sounds every half minute in fog.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "foghorn"
+            ]
+          },
+          {
+            "type": "regex",
+            "pattern": "horns?"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pilot",
+      "content": "The pilot boat waits inside the bar.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pilot"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

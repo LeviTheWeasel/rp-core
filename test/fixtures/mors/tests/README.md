@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: sixty-eight generation cases:
+- `preset/cases/*.case.json`: eighty-eight generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -63,10 +63,38 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       `replace` tags, while a literal `find` that does not match still does (§10.2, §10.3)
       (`pilings-quiet-find-01`);
     - an `at_depth` lore entry that is empty, or that a prompt transform empties, gives no message (§6.3)
-      (`pilings-empty-depth-01`).
+      (`pilings-empty-depth-01`);
+  - added for the spec revision 6 text (2026-12-24):
+    - the first cases with a preset `budget` (§8.3; the case's `budget` gives `limit_tokens` and
+      `tokenizer: "codepoints/4"`): history trimmed down to `keep_min_messages`, `removed` listing
+      `{kind: "history", id}` in removal order (`hawser-budget-history-01`); depth insertions laid out again against
+      the history that is left (`hawser-budget-relayout-01`); example dialogues removed whole, last first,
+      `{kind: "examples", index}` (`hawser-budget-examples-01`), until the examples block loses all its messages and
+      gets `trimmed` (`hawser-budget-examples-02`); a list still too long after everything allowed is removed,
+      `budget.overflow` (`hawser-budget-overflow-01`); `trim_order: ["examples", "history"]`
+      (`hawser-budget-order-01`); `keep_min_messages: 0` with the history block `trimmed` (`hawser-budget-keep0-01`);
+      a budget that nothing needs to trim, `removed: []` (`hawser-budget-none-01`). Every message's length in code
+      points is a multiple of 4, and every limit lies strictly between two totals the removals can reach;
+    - no valid history block, and only depth sources that give no message: lore `at_depth` entries that are empty or
+      that a prompt transform empties (`hawser-depth-empty-01`), a card depth prompt `""` (`hawser-depth-empty-02`),
+      depth blocks that contribute nothing (`hawser-depth-empty-03`, the load form only): no run form of
+      `block.depth_without_history` (§5.4, §6.2, §6.3); a depth prompt of one space is text and gives one
+      (`hawser-depth-space-01`);
+    - unplaced slots and an outlet whose only entries give no text, falling back and dropped: `lore.unbound_anchor`
+      with its `slot` and `fallback` (§6.3, §14) (`hawser-unbound-empty-01`);
+    - switch keys that are not values of a single-choice `by`: `placement_switch` at
+      `/blocks/<i>/placement/cases/<value>` (§5.4, §14) (`hawser-switch-key-01`);
+    - the strict root (§3, §7.8, §12): a misspelt top-level member (`gate-schema-07`) and an `extensions` key outside
+      the `<vendor>.<name>` pattern (`gate-schema-08`) give one `preset.invalid` `schema` and nothing runs; a preset
+      that carries `$schema` and a well-formed `extensions` key runs normally (`hawser-schema-01`);
+    - captures that did not run, `ran: false` and `no_match: true`, beside one that ran (FORMAT `captures`, §9.4)
+      (`hawser-capture-idle-01`);
+    - variable defaults of the wrong type: `logic.type` warnings at `/variables/<i>/default` (§9.2, §14)
+      (`hawser-default-type-01`);
+    - an option and a toggled block sharing an id: `duplicate_id` on the block (§4.4, §14) (`hawser-toggle-dup-01`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
-  `transform.not_portable` in `buoy.json`).
+  `transform.not_portable` in `buoy.json`). The cases added for revision 6 carry their presets inline.
 - `preset/logic-cases.json`: 646 MORS Logic rows (revision 4 added the product rule of `matches()` for nested braced
   quantifiers, §7.5, and end-of-expression positions with trailing whitespace, §14).
 
@@ -89,7 +117,11 @@ too: the position and operand order of the multi-select lint (`tally-multi-01` n
 reading of `tide-profiles-09`. The `lore.unbound_anchor` items now list what §14 fixes: `path` `/blocks` on the load
 form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form. Revision 6 changes no expectation;
 `pilings-switch-default-01` and `gate-invalid-03` now list the `placement_switch` path §14 fixes, and the reading of
-the former is gone.
+the former is gone. The twenty cases added for revision 6, the eight budget cases among them, were made the same way:
+inputs first, two blind derivations from the text, adjudication item by item, and an implementation run on them only
+afterwards; none carries a reading. Where the text does not decide a member, the case leaves it out and its
+description says why (`hawser-budget-overflow-01` lists no `messages`, `hawser-capture-idle-01` no `ops` for the
+captures that did not run).
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -106,7 +138,7 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 54 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 70 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
@@ -121,8 +153,29 @@ readings name; no case is held any more. Revision 3 of both (2026-12-23) changes
 step 7 pass rule and the other points the remaining readings named, so those readings are gone and no portable
 Lore case carries one (the native snapshots keep theirs). Eleven cases were added for revision 3, made the same way.
 Revision 4 of both (2026-12-24) changes no expectation either; six cases now list members it defines (`placement`,
-`by_slot`, the lore-buffer `matched_keys`).
-One case (`lore-static-no-id-01`) carries its book inline. Details: [lore/README.md](lore/README.md).
+`by_slot`, the lore-buffer `matched_keys`). Sixteen cases were added for revision 4, made the same way and carrying
+no reading:
+
+- step-4 filters that apply only to candidates: an entry that fails `window` and whose keys do not match, and one
+  that fails `secondary` and `window` (`lore-filter-order-02`);
+- regex triggers anchored with `^` / `$` on the scan buffer (`lore-scan-02`) and spanning the join of two chat
+  messages, oldest first, texts not trimmed (`lore-scan-03`);
+- group `select` (§6 step 6): a group with no member valid apart from `zero_weights`, and an entry in two groups
+  whose `select` differs from both (`lore-group-select-03`); an entry invalid only through `zero_weights` of one
+  group and first in another (`lore-group-select-04`); group names equal after NFC and two members with one title
+  (`lore-group-select-05`);
+- `zero_weights` counting every member, valid or not (§3.1) (`lore-static-zero-weights-02`), and a weighted choice
+  whose survivors weigh 0 (§6.7) (`lore-group-weight-02`);
+- lints on inline entries without a usable id, with `index` (`lore-static-no-id-02`); `regex_pattern` and
+  `empty_match` on one entry (`lore-static-empty-match-02`); reserved member names inside `book.state` and
+  `activation.when` (§3.2) (`lore-static-reserved-01`);
+- the Keyword profile (§4.2): a regex trigger that matches `""` (`lore-unsupported-03`), entries that are disabled
+  or invalid while using what it lacks (`lore-unsupported-04`), two fallen-back slots, one of them an append slot
+  (`lore-unsupported-05`), and the Author's Note left out (`lore-note-off-01`);
+- an unplaced slot and an unplaced outlet that hold only entries with empty content (§5.1) (`lore-outlet-03`).
+
+Three cases (`lore-static-no-id-01`, `-02` and `lore-static-reserved-01`) carry their books inline. Details:
+[lore/README.md](lore/README.md).
 
 ## Trace
 

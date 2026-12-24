@@ -1,0 +1,112 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-scan-02",
+  "description": "§6 step 1 and §6.2 (Extended): the scan buffer takes the last `depth` chat messages oldest first, each user and assistant message as `\"{name}: {text}\"`, the parts joined with `\"\\n\"`, and a regex trigger runs on that buffer with the pattern as written, so without the `m` flag `^` and `$` stand for the start and the end of the whole buffer. `first-part` has the trigger `^Maren: `, `last-part` `ebb\\.$`, `wrong-first` `^Tobin: `. Scan depth is the default 2, so the buffer is built from `m2` (Maren; its stored text ends in two spaces) and `m3` (Tobin); the greeting `m0` and `m1` are not scanned. Names are included (default). No flags. No entry's content starts with a name prefix or holds `rope.`, and the book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "steps",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/scan-anchors.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The ferry is late again."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the tide turning?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Coil the rope.  "
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "I will be back before the ebb."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "steps/first-part",
+        "steps/last-part"
+      ]
+    },
+    "texts": {
+      "after_character": "The ferry keeps to the eastern channel.\nThe ebb leaves the lower steps bare."
+    },
+    "decisions": [
+      {
+        "entry": "steps/first-part",
+        "result": "delivered",
+        "via": "regex",
+        "pass": 0,
+        "matched_keys": [
+          "^Maren: "
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        },
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "steps/last-part",
+        "result": "delivered",
+        "via": "regex",
+        "pass": 0,
+        "matched_keys": [
+          "ebb\\.$"
+        ],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        },
+        "requires": [
+          "via.regex"
+        ]
+      },
+      {
+        "entry": "steps/wrong-first",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      }
+    ],
+    "passes": 1,
+    "budget_used": 19,
+    "diagnostics": []
+  }
+}

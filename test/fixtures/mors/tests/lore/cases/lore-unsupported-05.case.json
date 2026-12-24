@@ -1,0 +1,157 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-unsupported-05",
+  "description": "§4.2 first exception and §5.1 order for several fallen-back slots, append slots included (Keyword). `shop-sign` asks for `prompt_bottom` (order 3); `patient` (order 8) and `sharp` (order 2) for `personality_append`; `stock-day` (order 1) for `scenario_append`; `chandler` (order 200) for the default `after_character`. All are `always`. The host places `before_character` and `after_character`. §5.1: \"Entries that fall back keep their own order and are appended after the entries of the slot they fall into; when several slots fall back, they are appended in the order of the Preset `LoreAnchor` list, then `personality_append`, then `scenario_append`.\" The orders are chosen so that a re-sort by `order` gives a different list. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "shop",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/unsupported-fallback-order.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The chandlery bell rings as you enter."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Do you have any tar?"
+    }
+  ],
+  "greeting": 0,
+  "placed": {
+    "slots": [
+      "before_character",
+      "after_character"
+    ]
+  },
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "shop/chandler",
+        "shop/shop-sign",
+        "shop/sharp",
+        "shop/patient",
+        "shop/stock-day"
+      ],
+      "before_character": [],
+      "prompt_bottom": [],
+      "personality_append": [],
+      "scenario_append": []
+    },
+    "texts": {
+      "after_character": "The chandler sells rope, tar and lamp oil.\nThe chandlery sign is a painted anchor.\nShe is sharp with late payers.\nShe is patient with new sailors.\nIt is stock day, and the shelves are bare."
+    },
+    "decisions": [
+      {
+        "entry": "shop/shop-sign",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "prompt_bottom"
+          },
+          "status": "remapped"
+        }
+      },
+      {
+        "entry": "shop/patient",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 8
+        },
+        "placement": {
+          "requested": {
+            "anchor": "personality_append"
+          },
+          "status": "remapped"
+        }
+      },
+      {
+        "entry": "shop/sharp",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 8
+        },
+        "placement": {
+          "requested": {
+            "anchor": "personality_append"
+          },
+          "status": "remapped"
+        }
+      },
+      {
+        "entry": "shop/stock-day",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "scenario_append"
+          },
+          "status": "remapped"
+        }
+      },
+      {
+        "entry": "shop/chandler",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 48,
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "prompt_bottom",
+        "fallback": "after_character"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "personality_append",
+        "fallback": "after_character"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "scenario_append",
+        "fallback": "after_character"
+      }
+    ]
+  }
+}

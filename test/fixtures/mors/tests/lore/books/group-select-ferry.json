@@ -1,0 +1,81 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Ferry crossings",
+    "description": "An entry invalid only through zero_weights of one group that is the first member of another, for lore-group-select-04.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "a-pilot",
+      "content": "The pilot reads the river by its colour.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crossing"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "moorings",
+            "crossings"
+          ],
+          "weight": 0,
+          "select": "weight"
+        }
+      }
+    },
+    {
+      "id": "b-ferryman",
+      "content": "The ferryman takes coins and nothing else.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crossing"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crossings"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "c-boatman",
+      "content": "The boatman rows standing up, facing forward.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crossing"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "crossings"
+          ],
+          "select": "weight"
+        }
+      },
+      "order": 50
+    }
+  ]
+}

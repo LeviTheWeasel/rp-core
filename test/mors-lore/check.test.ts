@@ -59,6 +59,18 @@ describe('vendored books', () => {
     'static-disabled-invalid.json': ['lore.invalid error window_range b/lantern-stall'],
     'static-empty-match.json': ['lore.lint warning empty_match b/foghorn', 'lore.invalid error regex_pattern b/echo-bell'],
     'static-lint-invalid.json': ['lore.invalid error window_range b/gangway', 'lore.lint warning unknown_parent b/gangway'],
+    // Revision 4 books (MORS tests-rev6): the findings each case lists (group-select-inn's case is unsupported, so they
+    // are checked only here). L3-10/L3-12: group-select-ferry's a-pilot is invalid only through zero_weights of
+    // `moorings` and still sets the select of `crossings`, so b-ferryman's `order` is the group_select; L3-11: static-zero-weights-loft's menders (bram has a weight) give none;
+    // L3-15: gauge fails regex_pattern on one trigger and lints empty_match on another.
+    'group-select-ferry.json': ['lore.invalid error zero_weights b/a-pilot', 'lore.lint warning group_select b/b-ferryman'],
+    'group-select-inn.json': ['lore.lint warning group_select b/b-sign', 'lore.invalid error window_range b/c-lookout', 'lore.lint warning group_select b/c-lookout', 'lore.lint warning group_select b/e-guard'],
+    'group-select-lamps.json': ['lore.invalid error window_range b/a-flare', 'lore.invalid error regex_pattern b/b-signal', 'lore.lint warning group_select b/wick'],
+    'group-weight-ropewalk.json': ['lore.invalid error window_range b/cedar'],
+    'static-empty-match-gauge.json': ['lore.invalid error regex_pattern b/gauge', 'lore.lint warning empty_match b/gauge'],
+    'static-zero-weights-loft.json': ['lore.invalid error window_range b/bram', 'lore.invalid error zero_weights b/cato', 'lore.invalid error window_range b/dora', 'lore.invalid error zero_weights b/dora', 'lore.invalid error window_range b/eli'],
+    'unsupported-precedence.json': ['lore.invalid error window_range b/ghost-ship'],
+    'unsupported-regex-buoys.json': ['lore.lint warning empty_match b/bell-buoy'],
   };
   for (const f of readdirSync(BOOKS).filter((n) => n.endsWith('.json'))) {
     test(f, () => {
