@@ -59,8 +59,8 @@ applied with a reason we accept. E: 4 corrections. F: one offer, one request, se
 
 **Commits.** rp-core branch `trace-0.3-recheck` (from `main` `38e8b3c`): `b2c9e16` (the mapper re-aimed at `aba2f60`),
 `71f4025` (checks and comparison after the revised §6 and §7; the Lantern runs), `ebe36e8` (the suite, size and privacy
-runs; the re-check scripts kept as tools), and the notes commit after them. Nothing is pushed. Nothing was sent to MORS
-or written there.
+runs; the re-check scripts kept as tools), `3cac6ac` (these notes), `78cbb05` (the fixes after three reviews of the
+branch: D-349, D-350) and the commit that names them. Nothing is pushed. Nothing was sent to MORS or written there.
 
 ## A. Problems
 
