@@ -104,8 +104,9 @@ Inputs kept outside the repository; this file is their short form.
 
 ## Open items (for the lead or the fixer)
 
-- D-334 (1) is a fixer's call under the round-6 precedent; the lead confirms or reverts it.
-- Whether to tune `DATA_KEPT` (D-333).
+- D-334 (1) was a fixer's call under the round-6 precedent; the lead kept it (adapter only, FORMAT at `08fc454`
+  decides the record, no vendored case changes).
+- `DATA_KEPT` stays as is until the text decides T3-62 (D-333).
 - Coverage the suite lacks: `when_false` (unit tests only), a key-path write over a redacted map, the probes as cases
   (they would need upstream review).
-- The full test suite is run once by the fixer at the end.
+- The full test suite was run once by the fixer at the end (8680 pass, 4 skip, 1 known unrelated failure).
