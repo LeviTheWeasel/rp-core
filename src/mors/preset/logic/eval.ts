@@ -135,6 +135,12 @@ export type LogicEnv = {
    * boundaries). The writes and picks are still logged, as not staged.
    */
   chatReadOnly?: boolean;
+  /**
+   * Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent. Called when `pick` returns the
+   * value the pick map holds (§7.7: no draw, no pick record): the key, the held value, the call's position and `after`,
+   * how many reads this evaluation had recorded at that moment.
+   */
+  onHeldPick?: (h: { key: string; value: Value; pos: MorsPos; after: number }) => void;
   /** Choice options by id, for `choice_label` / `choice_text`. */
   choices?: Readonly<Record<string, ChoiceInfo>>;
   /** Declared types of chat / turn variables (§9.2). */
@@ -343,6 +349,11 @@ class Evaluator implements FnContext {
   pickSet(key: string, value: Value, offset: number): void {
     if (!this.env.chatReadOnly) this.pickOver.set(key, value);
     this.picks.push({ pos: this.pos(offset), key, value, drawn: true });
+  }
+
+  pickHeld(key: string, value: Value, offset: number): void {
+    // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
+    this.env.onHeldPick?.({ key, value, pos: this.pos(offset), after: this.reads.length });
   }
 
   choice(id: string): ChoiceInfo | undefined {

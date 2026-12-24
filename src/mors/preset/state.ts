@@ -78,6 +78,7 @@ import { compileExpr, createRun, evalExpr, MemoryStore, type CompiledExpr } from
 import { asNumber, define, equals, fitsType, fromJson, isMap, isNumericString, mapGet, mapWith, newMap, typeName, truthy, type Value, type ValueMap, type VarType } from './logic/values.ts';
 import { jsonEqual } from './schema.ts';
 import { DEFAULT_STEP_BUDGET_MS, expandTemplate, regexRunner, runJobSafely, type JobResult, type MatchStep, type RegexJob, type RegexMatch } from './regex/runner.ts';
+import type { PresetObserver } from './observe.ts';
 import { textEffect } from './transforms.ts';
 import type { Capture, CaptureConversion, CaptureOp, GenerationType, JsonValue, OptionValues, StateLevel } from './types.ts';
 
@@ -158,6 +159,8 @@ export type TextTransformContext = {
   distance: number;
   /** Per-transform time budget in milliseconds. */
   budgetMs: number;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent. */
+  observe?: PresetObserver;
 };
 
 export type TextTransformResult = string | { text: string; diagnostics?: readonly MorsDiagnostic[]; trace?: unknown };
@@ -180,6 +183,8 @@ export type StateHooks = {
   /** The `display` effect on the stored reply, reading the state after the commit; default the preset's transforms. */
   applyDisplay?: ApplyTextTransforms;
   match?: RegexMatcher;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent (observe.ts). */
+  observe?: PresetObserver;
 };
 
 /** A case or caller input that state functions can't use (a malformed commit, a commit that does not apply). */
@@ -900,6 +905,8 @@ export type CaptureRunArgs = {
   level?: StateLevel;
   budgetMs?: number;
   match?: RegexMatcher;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: capture `when` reads. */
+  observe?: PresetObserver;
 };
 
 export type CaptureRun = {
@@ -957,6 +964,7 @@ export async function runCaptures(args: CaptureRunArgs): Promise<CaptureRun> {
     if (when) {
       const r = evalExpr(when, { ...env, id: c.id, path: `/captures/${i}/when` });
       for (const d of r.diagnostics) diags.add(d);
+      args.observe?.captureWhen?.({ capture: c.id, index: i, reads: r.reads, value: truthy(r.value) });
       if (!truthy(r.value)) {
         t.reason = 'when_false';
         t.no_match = true;
@@ -1140,6 +1148,7 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
     state,
     distance: 0,
     budgetMs: budget,
+    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}),
   });
   /** §9.4 step 5 and the display effect: the stored text, then its display text, both reading `state`. */
   const storeAndShow = async (text: string, state: Snapshot, out: CommitOutcome): Promise<void> => {
@@ -1187,7 +1196,16 @@ export async function commitReply(args: CommitReplyArgs): Promise<CommitOutcome>
   const parts: Pick<Commit, 'template' | 'picks'> = cont?.commit && level !== 'S0' ? { template: [...cont.commit.template, ...own.template], picks: mergePicks(cont.commit.picks, own.picks) } : own;
   const staged = applyCommit(before, { ...parts, captures: [] }, types, declared).state;
   const raw = args.gen.type === 'continue' && args.original !== undefined ? args.original + args.reply.text : args.reply.text;
-  const cap = await runCaptures({ loaded, text: raw, chat: staged.chat, options: ext.options, level, budgetMs: budget, ...(args.hooks?.match ? { match: args.hooks.match } : {}) });
+  const cap = await runCaptures({
+    loaded,
+    text: raw,
+    chat: staged.chat,
+    options: ext.options,
+    level,
+    budgetMs: budget,
+    ...(args.hooks?.match ? { match: args.hooks.match } : {}),
+    ...(args.hooks?.observe ? { observe: args.hooks.observe } : {}),
+  });
   for (const d of cap.diagnostics) diags.add(d);
   const commit: Commit = { ...parts, captures: cap.ok ? (level === 'S0' ? [] : cap.ops) : null };
   if (cap.error) commit.capture_error = cap.error;

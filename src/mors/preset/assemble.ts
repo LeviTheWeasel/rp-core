@@ -68,6 +68,7 @@
 import { budgetPolicy, trimToBudget, type TokenCounter, type TrimState } from './budget.ts';
 import { isPortableMatchPattern } from './check.ts';
 import { Diagnostics, type MorsDiagnostic, type MorsPos } from './diagnostics.ts';
+import type { LaidDetail, PresetObserver } from './observe.ts';
 import type { LoadedPreset } from './load.ts';
 import {
   compileExpr,
@@ -203,7 +204,11 @@ export type ApplyPromptTransforms = (targets: readonly PromptTransformTarget[], 
 /** Every text unchanged (for callers that want assembly without the prompt effect). */
 export const identityPromptTransforms: ApplyPromptTransforms = (targets) => targets.map((t) => t.text);
 
-export type AssemblyHooks = { applyPromptTransforms?: ApplyPromptTransforms };
+export type AssemblyHooks = {
+  applyPromptTransforms?: ApplyPromptTransforms;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent (observe.ts). */
+  observe?: PresetObserver;
+};
 
 export type AssemblyInput = {
   loaded: LoadedPreset;
@@ -638,15 +643,25 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // transforms. `index` is the entry's place in the full list (slots in order, then at depth), dropped entries
   // included, so `lore:<index>` refs do not shift when entries are dropped.
   const loreTexts: Array<{ entry: LoreEntry; text: string; index: number }> = [];
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the slot of each lore target.
+  const obs = input.hooks?.observe;
+  const loreSlots: string[] | undefined = obs?.loreTargets ? [] : undefined;
   let entryIndex = 0;
   for (const s of slots) {
     const drop = dropped(s);
     for (const e of s.entries) {
-      if (!drop) loreTexts.push({ entry: e, text: names(e.content), index: entryIndex });
+      if (!drop) {
+        loreTexts.push({ entry: e, text: names(e.content), index: entryIndex });
+        loreSlots?.push(s.anchor === 'named' ? `named:${s.outlet}` : s.anchor);
+      }
       entryIndex++;
     }
   }
-  for (const e of lore.at_depth ?? []) loreTexts.push({ entry: e, text: names(e.content), index: entryIndex++ });
+  for (const e of lore.at_depth ?? []) {
+    loreTexts.push({ entry: e, text: names(e.content), index: entryIndex++ });
+    loreSlots?.push('at_depth');
+  }
+  if (loreSlots) obs!.loreTargets!(loreTexts.map((l, k) => ({ index: l.index, entry: l.entry, slot: loreSlots[k]! })));
 
   // Prompt transforms on history and lore (one batch).
   // Default: transforms.ts with the assembly's snapshot for every message (createPromptTransforms takes per-message states).
@@ -684,10 +699,22 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   let li = 0;
   const slotText = new Map<string, string[]>();
   const slotKey = (anchor: string, outlet?: string): string => (anchor === 'named' ? `named:${outlet}` : anchor);
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the lore entries behind each
+  // slot text, kept beside the texts through the fallbacks below, so a block message can name the entries its source
+  // carries (Trace 0.3 §2.5 origin `{block, lore}`).
+  const ent = obs?.layout
+    ? {
+        slot: new Map<string, LoreEntry[]>(),
+        anchor: new Map<string, LoreEntry[]>(),
+        append: { personality_append: [], scenario_append: [] } as Record<LoreAppendSlot, LoreEntry[]>,
+        note: { author_note_top: [], author_note_bottom: [] } as Record<AuthorNoteSlot, LoreEntry[]>,
+      }
+    : undefined;
   for (const s of slots) {
     // A dropped slot has no texts (its entries were not transformed); the report below counts its entries.
     const texts = dropped(s) ? [] : s.entries.map(() => loreOut[li++]!);
     slotText.set(slotKey(s.anchor, s.outlet), texts);
+    ent?.slot.set(slotKey(s.anchor, s.outlet), dropped(s) ? [] : s.entries);
   }
   const depthLoreTexts = (lore.at_depth ?? []).map(() => loreOut[li++]!);
   // §6.3 (MORS 01fa16b, rewritten in rev 4). Ordinary anchors that are not placed fall back to after_character, then before_character,
@@ -704,17 +731,20 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     const texts = slotText.get(key)!;
     if (isAppendSlot(s.anchor)) {
       appendTexts[s.anchor].push(...texts);
+      ent?.append[s.anchor].push(...ent.slot.get(key)!);
       continue;
     }
     if (isNoteSlot(s.anchor)) {
       if (noteText === null) continue;
       if (!isPlaced(s)) {
         noteSlotTexts[s.anchor].push(...texts);
+        ent?.note[s.anchor].push(...ent.slot.get(key)!);
         continue;
       }
     }
     if (!isPlaced(s)) continue;
     anchorTexts.set(key, [...(anchorTexts.get(key) ?? []), ...texts]);
+    if (ent) ent.anchor.set(key, [...(ent.anchor.get(key) ?? []), ...ent.slot.get(key)!]);
   }
   for (const s of slots) {
     if (isPlaced(s) || isAppendSlot(s.anchor) || isNoteSlot(s.anchor)) continue;
@@ -746,6 +776,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       data: { slot: key, fallback: to, entries: n },
     });
     if (to !== null) anchorTexts.set(to, [...(anchorTexts.get(to) ?? []), ...texts]);
+    if (to !== null && ent) ent.anchor.set(to, [...(ent.anchor.get(to) ?? []), ...ent.slot.get(key)!]);
   }
   // §6.3 rev 5 (P4-15; the rev 4 reading R4-3 is now the text): "An entry whose text is `""` after name
   // substitution and the prompt transforms is left out, as MORS Lore §5 leaves out an entry with empty content: it is
@@ -951,6 +982,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
       const path = `/blocks/${i}/content`;
       const env = baseEnv(b.id, path);
       if (src !== undefined) env.roots = { ...roots, source: src };
+      // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: held picks, placed among the
+      // block reads (this block's reads are logged after the template, so they start at the current count).
+      if (obs?.heldPick) {
+        const at = reads.length;
+        const watch = obs.heldPick;
+        env.onHeldPick = (h) => watch({ block: b.id, key: h.key, value: toJson(h.value), pos: h.pos, readIndex: at + h.after });
+      }
       const r = evalTemplate(contentUnit(i, b)!, env);
       for (const d of r.diagnostics) diags.add(d);
       logReads(b.id, 'content', r.reads);
@@ -1024,14 +1062,27 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   const unitIdOf = new Map<string, number>(exampleUnitIndex.map((u, k) => [`${u.out}:${u.dialogue}`, k]));
   const historyRuns = historyBlock !== undefined && runs[historyBlock] === true;
 
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the dialogue and message of each
+  // laid example message (a unit's first message is the separator when the block has a non-empty one).
+  const exampleDetail = obs?.layout ? new WeakMap<Laid, LaidDetail>() : undefined;
   const render = (trim: TrimState): Laid[] => {
     const blockMessages = (o: BlockOut): Laid[] => {
       const origin: MessageOrigin = { from: 'block', block: o.block.id };
       if (o.units) {
         const msgs: Laid[] = [];
+        const src = o.block.source;
+        const sep = src?.from === 'examples' && src.separator !== undefined && src.separator !== '';
         o.units.forEach((u, d) => {
           if (trim.examplesDropped.has(unitIdOf.get(`${o.index}:${d}`)!)) return;
-          for (const m of u) msgs.push({ ...m, origin });
+          let j = 0;
+          for (const m of u) {
+            const laidMsg: Laid = { ...m, origin };
+            msgs.push(laidMsg);
+            if (exampleDetail) {
+              exampleDetail.set(laidMsg, sep && j === 0 ? { examples: o.block.id, dialogue: d, separator: true } : { examples: o.block.id, dialogue: d, message: sep ? j - 1 : j });
+            }
+            j++;
+          }
         });
         return msgs;
       }
@@ -1173,6 +1224,49 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     const had = o.isHistory ? historyRuns && historyMsgs.length > 0 : (o.units?.length ?? 0) > 0 || o.text !== undefined;
     if (had) o.record.reason = 'trimmed';
   });
+
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: per laid message, the example
+  // identity, the lore entries a block's source text carries (in text order; none when an applied override drops the
+  // source, i.e. its card field has no `{{original}}`), or the `at_depth` entry a lore message is.
+  if (obs?.layout && ent) {
+    const carried = (texts: readonly string[] | undefined, entries: readonly LoreEntry[] | undefined): LoreEntry[] =>
+      (entries ?? []).filter((_, k) => texts?.[k] !== undefined && texts[k] !== '');
+    const sourceLore = (i: number): LoreEntry[] => {
+      const b = preset.blocks[i]!;
+      const rec = records[i]!;
+      if (rec.override === 'applied') {
+        const field = b.override === 'card.system_prompt' ? card.system_prompt : card.post_history_instructions;
+        if (!(field ?? '').includes('{{original}}')) return [];
+      }
+      const s = b.source;
+      if (s === undefined) return [];
+      if (s.from === 'lore') {
+        const key = slotKey(s.anchor, s.outlet);
+        return carried(anchorTexts.get(key), ent.anchor.get(key));
+      }
+      if (s.from === 'card.personality' || s.from === 'card.scenario') {
+        const slot: LoreAppendSlot = s.from === 'card.personality' ? 'personality_append' : 'scenario_append';
+        return joinEntries(appendTexts[slot]).trim() === '' ? [] : carried(appendTexts[slot], ent.append[slot]);
+      }
+      if (s.from === 'author_note' && noteText !== null) {
+        const part = (slot: AuthorNoteSlot): LoreEntry[] => (joinEntries(noteSlotTexts[slot]).trim() === '' ? [] : carried(noteSlotTexts[slot], ent.note[slot]));
+        return [...part('author_note_top'), ...part('author_note_bottom')];
+      }
+      return [];
+    };
+    obs.layout(
+      laid.map((m): LaidDetail | undefined => {
+        const o = m.origin;
+        if (o.from === 'lore') return { lore: [lore.at_depth![o.index]!] };
+        if (o.from !== 'block') return undefined;
+        const d = exampleDetail?.get(m);
+        if (d) return d;
+        const i = preset.blocks.findIndex((b, j) => b.id === o.block && outs[j] !== undefined);
+        const carriedLore = i >= 0 ? sourceLore(i) : [];
+        return carriedLore.length > 0 ? { lore: carriedLore } : undefined;
+      }),
+    );
+  }
 
   // Staged values.
   const staged: Snapshot = { chat: {}, picks: {} };

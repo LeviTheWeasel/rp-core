@@ -51,7 +51,8 @@ import type { PromptTransformContext, PromptTransformTarget, Snapshot } from './
 import { isPortableMatchPattern } from './check.ts';
 import { Diagnostics, type MorsDiagnostic } from './diagnostics.ts';
 import type { LoadedPreset } from './load.ts';
-import { createRun, evalExpr, fromJson, MemoryStore, outputText, truthy, type ChoiceInfo, type CompiledExpr, type LogicEnv, type RootName, type Value } from './logic/index.ts';
+import { createRun, evalExpr, fromJson, MemoryStore, outputText, truthy, type ChoiceInfo, type CompiledExpr, type LogicEnv, type ReadRecord, type RootName, type Value } from './logic/index.ts';
+import type { PresetObserver, TransformObservation } from './observe.ts';
 import { OUTPUT_LIMIT_BYTES, outputBytes, TooLarge } from './logic/values.ts';
 import { choiceInfo } from './options.ts';
 import { buildFindPattern } from './regex/escape.ts';
@@ -93,6 +94,8 @@ export type TransformContext = {
   diagnostics?: Diagnostics;
   /** `stored` only: this is a re-run after the user edited the message, so only `on_edit` transforms run. */
   edit?: boolean;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent (observe.ts). */
+  observe?: PresetObserver;
 };
 
 /** What one transform did in one effect (§15; D-278 `transforms: {effect: [...]}`). */
@@ -198,9 +201,11 @@ function inDepth(t: Transform, distance: number | null | undefined, effect: Tran
 }
 
 /** Evaluates one output tag to text; a value past the output limit is reported and gives undefined. */
-function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: MorsDiagnostic[]): string | undefined {
+function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: MorsDiagnostic[], sink?: ReadRecord[]): string | undefined {
   const r = evalExpr(unit, env);
   for (const d of r.diagnostics) local.push(diags.add(d));
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the tag's reads.
+  if (sink) for (const x of r.reads) sink.push(x);
   if (r.limitHit) return undefined;
   try {
     // §7.8 (rev 4, D-5): the 1 MiB bound is the UTF-8 length of the value's output form (7.6).
@@ -223,7 +228,7 @@ function tagText(unit: CompiledExpr, env: LogicEnv, diags: Diagnostics, local: M
   }
 }
 
-type Planned = { index: number; transform: Transform; step: ReplaceStep };
+type Planned = { index: number; transform: Transform; step: ReplaceStep; reads?: TransformObservation['reads'] };
 
 /**
  * Applies one effect to a list of targets (or to one text, as an assistant message at distance 0). Every target is
@@ -257,6 +262,9 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
     candidates.push(i);
   });
 
+  // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: per target, one observation
+  // per transform that passed the filters, handed over in document order once the target is done.
+  const observe = ctx.observe?.transform;
   const texts: string[] = [];
   for (let k = 0; k < list.length; k++) {
     const target = list[k]!;
@@ -267,15 +275,32 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       texts.push(target.text);
       continue;
     }
+    const seen: TransformObservation[] | undefined = observe ? [] : undefined;
+    const note = (i: number, reads: TransformObservation['reads'], outcome: TransformObservation['outcome'], matches?: number, emptyFind?: boolean): void => {
+      const o: TransformObservation = { effect, transform: transforms[i]!.id, index: i, target, targetIndex: k, ref, input: input!, outcome, reads };
+      if (matches !== undefined) o.matches = matches;
+      if (emptyFind) o.empty_find = true;
+      seen!.push(o);
+    };
+    const flush = (): void => {
+      if (!seen) return;
+      seen.sort((a, b) => a.index - b.index);
+      for (const o of seen) observe!(o);
+    };
     const env = logicEnv(envFor(ctx, choices, target.state ?? ctx.state));
     const planned: Planned[] = [];
     for (const i of mine) {
       const t = transforms[i]!;
       const unit = compiled[i]!;
+      const reads: TransformObservation['reads'] | undefined = seen ? { when: [], find: [], replace: [] } : undefined;
       if (unit.when) {
         const r = evalExpr(unit.when, env);
         for (const d of r.diagnostics) local.push(diags.add(d));
-        if (!truthy(r.value)) continue;
+        if (reads) reads.when = r.reads;
+        if (!truthy(r.value)) {
+          if (reads) note(i, reads, 'when_false');
+          continue;
+        }
       }
       // Tags in find, once per message and effect.
       const find = unit.find!;
@@ -286,7 +311,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
           values.push('');
           continue;
         }
-        const v = tagText(e, env, diags, local);
+        const v = tagText(e, env, diags, local, reads?.find);
         if (v === undefined) {
           ok = false;
           break;
@@ -298,14 +323,20 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       // either. §10.2 rev 6 "Every other transform evaluates its `replace` tags before the pipeline runs, whether or not
       // its pattern then matches" read literally covers this transform too; rp-core takes "skipped" to mean nothing
       // further of it is evaluated (reported to the editors).
-      if (!ok) continue;
+      if (!ok) {
+        if (reads) note(i, reads, 'limit');
+        continue;
+      }
       // §10.3 rev 5 (P4-11; the old reading R4-16 is now the text): "A `find` made only of tags (output and comment
       // tags, nothing else; a `find` of comment tags only included) whose output tags all give `""` does nothing for
       // that message: its `replace` tags are not evaluated (10.2) and nothing is replaced." So no `(?:)` run and no
       // report from the replace tags; the find tags already reported their own problems ("Each of these evaluations
       // reports its own run-time problems", §10.2). The transform is not recorded as applied to that message (§15
       // records are informative). A find with any pattern text (`{{ x }}+`) still runs.
-      if (find.scan.parts.every((p) => p.t === 'tag') && find.scan.tags.every((tag, k) => tag.kind !== 'output' || values[k] === '')) continue;
+      if (find.scan.parts.every((p) => p.t === 'tag') && find.scan.tags.every((tag, k) => tag.kind !== 'output' || values[k] === '')) {
+        if (reads) note(i, reads, 'no_match', 0, true);
+        continue;
+      }
       const pattern = buildFindPattern(find.scan, values);
       const flags = t.flags ?? 'g';
       try {
@@ -325,6 +356,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
             data: { check: 'find_pattern', effect, message: ref, pattern },
           }),
         );
+        if (reads) note(i, reads, 'error');
         continue;
       }
       // Replacement parts: author template text, the whole match, literal names and tag values.
@@ -336,7 +368,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         else if (p.t === 'match') parts.push({ t: 'match' });
         else if (p.t === 'name') parts.push({ t: 'lit', s: p.which === 'char' ? ctx.char : ctx.user });
         else {
-          const v = tagText(rep.exprs[e++]!, env, diags, local);
+          const v = tagText(rep.exprs[e++]!, env, diags, local, reads?.replace);
           if (v === undefined) {
             ok = false;
             break;
@@ -344,12 +376,18 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
           parts.push({ t: 'lit', s: v });
         }
       }
-      if (!ok) continue;
+      if (!ok) {
+        if (reads) note(i, reads, 'limit');
+        continue;
+      }
       const step: ReplaceStep = { kind: 'replace', id: t.id, pattern, flags, parts };
       if (t.trim && t.trim.length > 0) step.trim = [...t.trim];
-      planned.push({ index: i, transform: t, step });
+      const p: Planned = { index: i, transform: t, step };
+      if (reads) p.reads = reads;
+      planned.push(p);
     }
     if (planned.length === 0) {
+      flush();
       texts.push(target.text);
       continue;
     }
@@ -361,6 +399,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
       if (o.status === 'ok') {
         rec.messages.push(ref);
         rec.replaced += o.replaced ?? 0;
+        if (p.reads) note(p.index, p.reads, (o.replaced ?? 0) > 0 ? 'matched' : 'no_match', o.replaced ?? 0);
         continue;
       }
       const ms = Math.round(o.ms * 10) / 10;
@@ -375,8 +414,10 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
             data: { check: 'runner', effect, message: ref, status: 'error', failure: o.failure ?? 'exception', ms },
           }),
         );
+        if (p.reads) note(p.index, p.reads, 'error');
         continue;
       }
+      if (p.reads) note(p.index, p.reads, 'timeout');
       (rec.timed_out ??= []).push(ref);
       local.push(
         diags.add({
@@ -391,6 +432,7 @@ export async function applyEffect(effect: TransformEffect, targets: readonly Tra
         }),
       );
     }
+    flush();
     texts.push(job.text);
   }
   const out = [...records.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
@@ -439,6 +481,8 @@ export type TextHookContext = {
   distance: number;
   budgetMs: number;
   id?: string;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent. */
+  observe?: PresetObserver;
 };
 
 /**
@@ -457,6 +501,7 @@ export async function textEffect(text: string, c: TextHookContext): Promise<{ te
     global: c.global,
     state: c.state,
     timeoutMs: c.budgetMs,
+    ...(c.observe ? { observe: c.observe } : {}),
   });
   return { text: r.texts[0]!, diagnostics: r.diagnostics, trace: r.transforms };
 }
@@ -478,6 +523,11 @@ export type PromptTransformOptions = {
    * An empty list when no transform applied.
    */
   onRecords?: (records: TransformRecord[], ctx: PromptTransformContext) => void;
+  /**
+   * Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: each observation also carries
+   * the assembler's target (`prompt`).
+   */
+  observe?: PresetObserver;
 };
 
 /** Builds the `applyPromptTransforms` hook of assemble.ts. */
@@ -510,6 +560,8 @@ export function createPromptTransforms(opts: PromptTransformOptions = {}): (targ
     };
     if (opts.timeoutMs !== undefined) tctx.timeoutMs = opts.timeoutMs;
     if (opts.runner !== undefined) tctx.runner = opts.runner;
+    const watch = opts.observe?.transform;
+    if (watch) tctx.observe = { ...opts.observe, transform: (o) => watch({ ...o, prompt: targets[o.targetIndex]! }) };
     const r = await applyEffect('prompt', list, tctx);
     opts.onRecords?.(r.transforms, ctx);
     return r.texts;

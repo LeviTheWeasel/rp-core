@@ -518,6 +518,8 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
       };
     }
     if (doc.engine?.transform_timeout_ms !== undefined) popts.timeoutMs = doc.engine.transform_timeout_ms;
+    // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent.
+    if (hooks.observe) popts.observe = hooks.observe;
     // N-15-2 (§15): the prompt-effect transform records go into the result.
     popts.onRecords = (records) => {
       promptRecords = records;

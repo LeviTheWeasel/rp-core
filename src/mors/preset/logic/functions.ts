@@ -109,6 +109,8 @@ export interface FnContext {
   pickGet(key: string): Value | undefined;
   /** Stages a pick. */
   pickSet(key: string, value: Value, pos: number): void;
+  /** Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the pick map answered. */
+  pickHeld?(key: string, value: Value, pos: number): void;
   /** The choice option with this id, or undefined. */
   choice(id: string): ChoiceInfo | undefined;
   /** The effective value of an option (`opt.<id>`). */
@@ -346,7 +348,10 @@ const IMPL: Record<string, Fn> = {
     if (!isList(list) || list.length === 0) return bad(ctx, pos, 'pick', 'expected a non-empty list (no draw taken)');
     if (!str(key)) return bad(ctx, pos, 'pick', 'the key must be a string (no draw taken)');
     const held = ctx.pickGet(key);
-    if (held !== undefined && list.some((x) => equals(x, held))) return held;
+    if (held !== undefined && list.some((x) => equals(x, held))) {
+      ctx.pickHeld?.(key, held, pos);
+      return held;
+    }
     const d = ctx.draw('pick', pos);
     const r = list[Math.floor(d.u * list.length)] as Value;
     d.done(r);
