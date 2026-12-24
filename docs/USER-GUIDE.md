@@ -1420,7 +1420,7 @@ Nothing in a MORS file runs except MORS Logic. Text such as `<% … %>` stays te
 
 | Part of the draft | In rp-core |
 |---|---|
-| The file (§3, §4, §12, §13, §14) | The schema, and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses (text that does not parse adds none), and a warning when a declared `requires.profiles` leaves one out; warnings for `override` on the history block (which is ignored), for `==` or `!=` between a multi-select option and a single text (a list never equals a text), for depth placement without a valid history block and for a preset that places neither character anchor; the hint fields `sampling.bias`, `reasoning_effort` (also `auto`, `min`, `max`) and `delivery` are accepted and kept as written, and change nothing in the messages, since rp-core sends no MORS preset to a model |
+| The file (§3, §4, §12, §13, §14) | The schema, which allows no member it does not define, at the top level too (a misspelt member refuses the whole file; an app's own data goes in `native` or `extensions`, whose keys look like `vendor.name`; `$schema` is allowed and ignored), and the rules it cannot express: one id namespace, choice ranges and defaults, placement switches, one history block, declared chat variables, option conditions that read only options (as `opt.<id>`) and form no cycle, no member named like connection data (`api_key`, `password`, `endpoint`, …) at any depth, except where the creator chooses the names (the keys of a placement switch's `cases`, anything inside a variable's `default`); the profiles the preset uses (text that does not parse adds none), and a warning when a declared `requires.profiles` leaves one out; warnings for `override` on the history block (which is ignored), for `==` or `!=` between a multi-select option and a single text (a list never equals a text), for depth placement without a valid history block and for a preset that places neither character anchor; the hint fields `sampling.bias`, `reasoning_effort` (also `auto`, `min`, `max`) and `delivery` are accepted and kept as written, and change nothing in the messages, since rp-core sends no MORS preset to a model |
 | MORS Logic (§7) | Every tag, operator and function, the seeded draws, the limits (10 000 loop steps, 10 000 draws, nesting 64, 1 MiB per block and per value, a list or map measured as it would print; `matches()` refuses nested counted repeats that multiply to more than 1 000), plus one of rp-core's own: functions may read at most 64 Mi characters in one generation |
 | Assembly (§5, §6, §8) | Options, the three evaluation passes, placement by sequence and depth, placement switches, card overrides with `{{original}}`, every source (card fields, persona, examples, history, lore anchors, channels), the lore append slots and the Author's Note slots (lore entries the preset drops are not transformed), name substitution, generation types, the budget |
 | State (§9) | Chat variables, `pick`, captures, the commit of each reply (none for a stopped reply, which is still stored), the state of any history replayed from its commits (swipes, `continue`, manual changes; an operation that no longer applies is skipped with `state.replay`; a `continue`'s stored and display text see the target's manual changes), `merge` with `null` on either side treated as an empty map, reprocess |
@@ -1436,13 +1436,15 @@ a second time (raw text inside `<svg>` or `<math>`, `noembed`, SVG animations); 
 marks it untrusted.
 
 Where the draft does not decide something, rp-core made a choice. These choices, and what is still unclear in the
-draft, are listed for its authors in [`feedback/preset-0.1-rev5-notes.md`](../feedback/preset-0.1-rev5-notes.md)
-(revision 5); the reports on the earlier revisions are
+draft, are listed for its authors in [`feedback/preset-0.1-rev6-notes.md`](../feedback/preset-0.1-rev6-notes.md)
+(revision 6, with how the budget section read when its first test cases were written); the reports on the earlier
+revisions are [`feedback/preset-0.1-rev5-notes.md`](../feedback/preset-0.1-rev5-notes.md) (revision 5),
 [`feedback/preset-0.1-rev4-notes.md`](../feedback/preset-0.1-rev4-notes.md) (revision 4),
 [`feedback/preset-0.1-rev3-notes.md`](../feedback/preset-0.1-rev3-notes.md) (revision 3),
 [`feedback/preset-0.1-rev2-notes.md`](../feedback/preset-0.1-rev2-notes.md) (revision 2) and
 [`feedback/preset-v0-notes.md`](../feedback/preset-v0-notes.md) (the first draft). The matching reports on MORS Lore
 and on the trace format `rp-core explain` writes are
+[`feedback/lore-0.1-rev4-notes.md`](../feedback/lore-0.1-rev4-notes.md) (Lore revision 4, Trace revision 4),
 [`feedback/lore-0.1-rev3-notes.md`](../feedback/lore-0.1-rev3-notes.md) (Lore revision 3, Trace revision 3),
 [`feedback/lore-0.1-rev2-notes.md`](../feedback/lore-0.1-rev2-notes.md) (Lore revision 2, Trace revision 2) and
 [`feedback/lore-0.1-notes.md`](../feedback/lore-0.1-notes.md) (the first Lore draft).
@@ -1533,7 +1535,7 @@ generation needs, so that anyone can run it and get the same prompt: the preset 
 the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
 history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
 and what the run must produce (`expect`). The cases rp-core tests itself with are the MORS conformance cases,
-vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and sixty-seven more.
+vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and eighty-seven more.
 
 | Field | What it holds |
 |---|---|

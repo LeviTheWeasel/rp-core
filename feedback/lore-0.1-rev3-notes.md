@@ -1,5 +1,7 @@
 # MORS Lore 0.1, revision 3, and Trace 0.2, revision 3: notes from rp-core
 
+> **Superseded in part:** Lore 0.1 revision 4 and Trace 0.2 revision 4 of 2026-12-24 (MORS 08fc454) answered this report; what rp-core did about it, and what is still open in the revised texts, is in [`lore-0.1-rev4-notes.md`](lore-0.1-rev4-notes.md). One sentence here said more than rp-core did: section F, C-1 ("a portable case in which the engine overflows is now unsupported") held only when the engine skipped a later entry after the overflow, not for the overflowing entry alone; the correction is F.1 there. This report is kept as it was written.
+
 rp-core, 23.12.2026. These notes answer the editors' second brief of 2026-12-23 for MORS Lore 0.1 revision 3 and
 Trace 0.2 revision 3, which answer rp-core's notes on revision 2 (`feedback/lore-0.1-rev2-notes.md`, which stays as
 the editors triaged it, apart from a pointer line to these notes). The Preset 0.1 revision 5 rows of the same brief

@@ -1,5 +1,7 @@
 # MORS Preset 0.1, revision 5: notes from rp-core
 
+> **Superseded in part:** revision 6 of 2026-12-24 (MORS 08fc454) answered this report; what rp-core did about it, and what is still open in the revised text, is in [`preset-0.1-rev6-notes.md`](preset-0.1-rev6-notes.md). Two lines here were wrong when written: P5-12 gave rp-core's budget records as `{kind: "history", index}` and `{kind: "examples", unit}` (the internal steps; the emitted records were `{kind: "history", index, message}` and `{kind: "examples", block, dialogue}`), and P5-8's "rp-core now: as proposed" over-claimed (the runner compared only the options a case listed); the corrections are I.1 and I.2 there. This report is kept as it was written.
+
 rp-core, 23.12.2026. These notes answer the editors' second brief of 2026-12-23 for revision 5 of MORS Preset 0.1,
 which answers rp-core's notes on revision 4 (`feedback/preset-0.1-rev4-notes.md`, which stays as the editors triaged
 it, apart from a pointer line to these notes). The Lore 0.1 revision 3 and Trace 0.2 revision 3 rows of the same

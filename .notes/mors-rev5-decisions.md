@@ -8,6 +8,8 @@ question 36. The feedback is `feedback/lore-0.1-rev3-notes.md` (Lore and Trace, 
 `feedback/preset-0.1-rev5-notes.md` (Preset, items `P5-n`); readings are labelled `R5-n` in code and tests. The
 previous round is `.notes/mors-rev4-decisions.md` (D-300…D-306, readings `R4-n`).
 
+> **Superseded in part (2026-12-24):** Lore 0.1 revision 4, Preset 0.1 revision 6 and Trace 0.2 revision 4 (MORS `08fc454`) settled most of the readings below; see `.notes/mors-rev6-decisions.md` (D-315…D-321). R5-2 and R5-10 are superseded, R5-3 is dropped, R5-13 is half text, R5-4 is kept, and the rest are text. D-314's overflow rule covered only entries the engine skipped after an overflow, not the overflowing entry itself (corrected in D-319).
+
 **Rulings note.** The rulings were written before building, from six reader maps (Lore static, Lore run, Preset,
 Trace, the whole diff, fixtures) and a critic's pass over them, whose corrections won where they disagreed (on
 `regex_errors` the Trace map was right and the diff map wrong: rp-core's native producer put the field on every
@@ -29,16 +31,18 @@ this file is their short form.
   the first "built" and keep "spec mistake" for real text problems.
 - **Readings.** R5-1 group membership (every entry whose well-formed `group.names` lists the group, valid or not;
   effective select = first valid member's; no valid member, no `group_select`). R5-2 `zero_weights` total over members
-  valid apart from the check. R5-3 portable `passes` capped at the engine's loops after a budget overflow. R5-4 a
+  valid apart from the check (*superseded by Lore rev 4 §3.1, L3-11: every member, valid or not; D-319*). R5-3 portable `passes` capped at the engine's loops after a budget overflow (*dropped at rev 6: it hid an outcome difference; replaced by an unsupported rule, D-319*). R5-4 a
   `delay`/`cooldown` stop is a candidate only when its route matched. R5-5 eligibility precedence invalid > disabled >
   unsupported_condition > manual_not_requested, one table. R5-6 lints on an id-less entry: `ref` = binding + `index`.
   R5-7 `empty_match` only for patterns that pass `regex_pattern`, flags ⊆ imsu unrepeated, run with `u` on `""`, one
   per entry, profile-agnostic. R5-8 "has entries" counts input entries, empty ones included. R5-9 `lore.unsupported`
-  only for `unsupported_condition` decisions. R5-10 Keyword + `author_note: false`: §4.2 wins. R5-11 an empty
+  only for `unsupported_condition` decisions. R5-10 Keyword + `author_note: false`: §4.2 wins (*superseded by Lore rev 4 §4.2, L3-18: dropped in every profile; D-319*). R5-11 an empty
   `at_depth` entry is not a placed depth insertion; decided before the §8.3 budget. R5-12 native `/re/flags` key in
   `regex_errors`: the text between the delimiters as written, without flags, deduplicated. R5-13 (added after the code
   review, D-314): under the max_recursion 0 mapping, `recursion_limit` at the pass that would have run even when the
   step 7 rule runs no such pass.
+  *Rev 6 (D-315…D-321):* text now: R5-1, R5-5, R5-6, R5-7 (apart from non-string flags, R6-13), R5-8 ("admitted"
+  for "input"), R5-9, R5-11, R5-12; half text: R5-13; kept: R5-4; superseded: R5-2, R5-10; dropped: R5-3.
 - **Superseded.** R4-7 (`<binding>/#<index>`, by L2-8 and R5-6), R4-19 (lints on valid entries only, by L2-39),
   `floorProduct` (the decimal snap, by L2-41), R4-16 (now text, P4-11), and the rev4 "reported only" list (each item
   now decided by the text and built, or reported again in the rev5 notes). R4-2, R4-4, R4-6, R4-8, R4-9, R4-10,
@@ -105,7 +109,9 @@ this file is their short form.
   ARCHITECTURE revision 27; USER-GUIDE counts and feedback links; superseded marks in `.notes/mors-rev4-decisions.md`
   and `.notes/explain-v02-decisions.md`. One sweep of the labels rev 5 settles (R4-n now text, "vendored at ff1831c,
   revision 4" headers).
-- **D-314. Review fixes.** Three read-only reviews (code, fixtures, notes); every finding checked first. Code: a
+- **D-314. Review fixes.** *(Rev 6, D-319: the overflow rule below covered only entries the engine skipped after the
+  overflow, not the overflowing entry itself; any budget cut while another pass could run is now unsupported too.)*
+  Three read-only reviews (code, fixtures, notes); every finding checked first. Code: a
   portable case in which the engine stops the budget walk at an overflow is unsupported (Trace §1: portable skips and
   continues; `lore-names-01` moved from KNOWN to UNSUPPORTED); the engine field became `candidate` {loop, why,
   matched}, so a decision moved to its candidate pass lists the keys matched then; any match-stage verdict of an entry
