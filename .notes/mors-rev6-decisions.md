@@ -58,7 +58,8 @@ root is a new silence). Inputs kept outside the repository; this file is their s
 ## Decisions
 
 - **D-315. The rule, the scope and the engine boundary.** As the rulings above. No change under `src/lore/**` this
-  round (D-290's two labelled fields stay the only exceptions). Built outside the table: the native producer's
+  round (D-290's two labelled fields stay the only engine exceptions; *review, D-322:* one more explain-only output of
+  the assembly in `src/prompt/assemble.ts`, `loreUnplacedEmpty`). Built outside the table: the native producer's
   `requested` without the note's depth and role (L3-26, which held only for the portable adapter), the native
   empty-unsent order (an empty entry in an unsent slot or outlet is the unbound stop, as in the portable adapter),
   `$schema` in the trace reader and `TraceDocument`, FORMAT `options` compared whole (P5-8, which over-claimed), the
@@ -72,7 +73,8 @@ root is a new silence). Inputs kept outside the repository; this file is their s
   `$schema?` and lost its stale index signature. Commit `1ca321a`.
 - **D-317. Trace and the native producer.** `requested` of an Author's Note anchor carries neither depth nor role,
   `at` keeps both (Trace §2 rev 4); the note-place plumbing that served only `requested` is removed. The native
-  mapping checks "unsent" before empty text. The trace reader accepts `$schema`. R5-12 relabelled as text. Commit
+  mapping checks "unsent" before empty text (*review, D-322:* that alone changed only a blank outlet name, since
+  `trace.lore.unsent` never lists an empty entry; the assembly now reports those apart). The trace reader accepts `$schema`. R5-12 relabelled as text. Commit
   `1ca321a`.
 - **D-318. Preset rows.** P5-4: the card depth prompt is judged after name substitution, for the layout and the run
   form of `block.depth_without_history` (before: as written, so `"{{char}}"` with an empty name gave an empty system
@@ -108,3 +110,14 @@ root is a new silence). Inputs kept outside the repository; this file is their s
   produce", G checker, H fixtures, I corrections: P5-12 and P5-8 of the rev5 notes); pointer lines on top of the
   rev3/rev5 notes. ARCHITECTURE revision 28; USER-GUIDE counts, feedback links and the strict root; superseded and
   "text" marks in `.notes/mors-rev5-decisions.md`.
+- **D-322. Review fixes (three reviews: code, fixtures, feedback).** Native producer: with explain, the assembly
+  returns `loreUnplacedEmpty`, the fired empty entries whose slot or outlet nothing took (the `unsent` rule; an
+  explain-only exception to D-290 like `room`), and the turn builder (`unplacedEmpty`) gives them the
+  `unbound_outlet` / `unbound_slot` stop; `trace.lore.unsent`, the stored record, drift and `lore_unsent` unchanged.
+  Lore adapter: R6-12 counts only enabled `triggered` entries and extends to the lore buffer (two or more feeders and a
+  pass p ≥ 1); §6 step 8 is replayed over the engine's activated set and a different admitted set is unsupported
+  (`budgetWalkDiffers`: walk order, loop by loop, the strict check). No vendored case changed status. MORS `08b60d2`:
+  five descriptions and the README fixed with no expectation changed; new `jetty-anchor-03`; re-vendored (89 Preset
+  cases). Notes: L4-2 corrected, L4-4 extended, new L4-23; P6-2, P6-4, P6-9, P6-23, P6-39, H corrected; unit tests for
+  P6-8, P6-12, P6-16 and a system history message (R6-6). Nits: anchor.ts comment, Trace rev 4 citations. Commits
+  `10a0ddf` (code, tests, vendor) and the notes commit after it; MORS `08b60d2`.

@@ -131,8 +131,16 @@ problems are in section D.
 - *Why it matters.* rp-core's two producers disagreed on one entry.
 - *Proposed.* No text change; the contradiction in the Lore text itself is L4-7.
 - *rp-core now.* `src/explain/map.ts` checks "unsent" first: such an entry is `stopped` / `placement` /
-  `unbound_outlet` (or `unbound_slot`), status `unbound`, in both producers. Test in `test/explain/map.test.ts`. The
-  native assembly never lists an empty entry as unsent today, so no native output changed.
+  `unbound_outlet` (or `unbound_slot`), status `unbound`, in both producers. The reorder alone was not enough, as a
+  review found: the native assembly's `trace.lore.unsent` never lists an entry with empty text, so it changed only an
+  empty entry whose outlet name is blank. Now the assembly also returns, with explain only, the fired empty entries
+  whose slot or outlet nothing took (`loreUnplacedEmpty`, by the same rule as `unsent`; a labelled explain-only
+  exception to D-290 like `room`), and the trace builder treats them as unsent. `trace.lore.unsent`, the stored
+  record, the drift check and the `lore_unsent` notice are unchanged. Native output changed for two kinds of entry,
+  both from `fired_empty` / `empty` to `unbound_outlet` or `unbound_slot`, status `unbound`: an empty entry whose
+  outlet name is blank, and an empty entry in a named outlet nothing names or a slot nothing holds. Tests in
+  `test/explain/map.test.ts` and `test/explain/build.test.ts` (a real assembly: a named outlet nothing names and an
+  unheld `examples_before` slot, each with an empty and a non-empty entry). Commit `10a0ddf`.
 
 **L4-3. A budget cut in a recursive portable run.** *Built (rp-core adapter defect; replaces R5-3).* See row R5-3 in
 section A and F.1. [u-lore R5-3, critic U6]
@@ -151,7 +159,31 @@ U1]
   the case unsupported when the entry's scan buffer holds more than one chat message (R6-12; `hasAnchor` in
   `case.ts`, test in `cases.test.ts`): `lore-scan-02` is unsupported. A pattern that crosses a message boundary
   without an anchor (`\n`, `\s`, `[^…]`, …) cannot be told apart statically, so it shows in the comparison:
-  `lore-scan-03` is a KNOWN difference (two decisions, `by_slot`, `texts`).
+  `lore-scan-03` is a KNOWN difference (two decisions, `by_slot`, `texts`). After review, two refinements: only an
+  enabled `triggered` entry counts (a disabled or `manual` entry never evaluates its trigger), and the lore buffer has
+  the same problem. §6 step 7 appends the lore buffer "as one more part", in "(pass, binding rank, id) order"; the
+  engine appends its recursion text in acceptance order (`order` descending within a loop). So a non-Keyword case
+  with such an entry is also unsupported when two or more activated entries that can trigger feed the buffers the
+  entry reads and a pass p ≥ 1 runs (in the engine's count or the step 7 rule's), whatever its scan depth
+  (`portableUnsupported`; tests in `cases.test.ts`). No vendored case changed status. Commit `10a0ddf`.
+
+**L4-23. The budget walk in a portable run.** *Built (rp-core adapter defect, found in review).*
+- *What.* Lore §6 step 8: "Sort the selected set: `budget_exempt` first, then `mode == "always"`, then `priority`
+  descending, then `order` ascending, then binding rank, then `id`", one walk after the last pass, and "An entry fits
+  when its cost is at most what is left". The engine walks by `order` descending, sticky first, loop by loop (Annex A
+  "Budget order"; §7 "Recursion and budget"), with a strict `total < budget` check. Neither difference was made
+  unsupported: the header named neither, and the budget-cut rule of row R5-3 covers only a cut while another pass
+  could run.
+- *Where.* Lore §6 step 8; Annex A.
+- *Why it matters.* With fixed costs in one pass, `bell` (order 10) and `mill` (order 200), budget 6, costs 5 and 5:
+  the engine admits `mill` and cuts `bell`, §6 step 8 the reverse. Across loops with nothing left to wake, likewise.
+  A silent outcome difference must not pass for agreement.
+- *Proposed.* No text change.
+- *rp-core now.* The adapter replays §6 step 8 over the engine's activated set (fired or cut at the budget; case
+  costs are fixed per entry; `priority` with a budget is already unsupported) and makes the case unsupported when the
+  admitted set differs (`budgetWalkDiffers` in `case.ts`). This also covers the overflow stop of C-1 and an exact fit
+  the engine's strict check refuses. Three unit tests were rewritten so both walks agree, and a new one covers one
+  pass, two loops and an exact fit. No vendored case changed status. Commit `10a0ddf`.
 
 ### B.2 Reported only
 
@@ -188,7 +220,7 @@ notes (C.1 and section D); they are listed here so the whole set is in one place
 | R6-1 | A transform skipped by a find-tag limit, or by a find that does not compile after interpolation, evaluates no `replace` tag (§7.8 "skipped for that message" over §10.2 "every other transform"). | `src/mors/preset/transforms.ts` | `test/mors-preset/preset-rev6.test.ts` | sidestepped | Preset P6-26 |
 | R6-2 … R6-10 | §8.3 budget: the counter, the limit, the stop, `trim_order`, `keep_min_messages`, example units, laying out again, the continue partial, `budget.overflow`. | `src/mors/preset/budget.ts`, `assemble.ts` | `preset-rev6.test.ts` | sidestepped by design | Preset section D |
 | R6-11 | A group member whose `weight` is present but not a number (a schema failure) does not "have weight 0": it counts as the default 100, so its group is not a `zero_weights` group. | `check.ts` | `check.test.ts` | sidestepped | L4-9 |
-| R6-12 | Adapter limit, not a reading of the text: an anchored portable regex trigger (an unescaped `^` or `$` outside a character class, any flags) over a scan buffer of more than one chat message makes the case unsupported (the engine joins newest first). | `case.ts` | `cases.test.ts` | `lore-scan-02` unsupported, `lore-scan-03` KNOWN | L4-4 |
+| R6-12 | Adapter limit, not a reading of the text: an anchored portable regex trigger (an unescaped `^` or `$` outside a character class, any flags) on an enabled `triggered` entry makes the case unsupported over a scan buffer of more than one chat message (the engine joins newest first), and in a non-Keyword run when two or more activated entries feed the lore buffers it reads and a later pass runs (the engine joins the lore buffer in acceptance order). | `case.ts` | `cases.test.ts` | `lore-scan-02` unsupported, `lore-scan-03` KNOWN | L4-4 |
 | R6-13 | `empty_match` reads "a regex trigger whose pattern and flags follow these rules" as one whose `pattern` is a string that passes `regex_pattern` and whose `flags` are absent or a string of allowed letters (`imsu`) with none repeated; non-string flags, or flags such as `g`, give no lint (they already fail the schema). | `check.ts` | `check.test.ts` | sidestepped | L4-8 |
 
 ### C.2 What became of the revision 3 readings (R5-n)
@@ -455,11 +487,16 @@ that case carries its book inline. Then rp-core ran them; no fixture was changed
 from `51dc54e`). Of the 16 new cases, 8 pass whole; 5 run with KNOWN pointers (`lore-scan-03`, R6-12;
 `lore-group-select-04`, the addressed roll; the engine's tie order in `lore-group-weight-02`,
 `lore-static-reserved-01`, `lore-static-zero-weights-02`); 3 are unsupported (`lore-filter-order-02`,
-`window.max_messages`; `lore-group-select-05`, a group `select` of `order`, whose four lints were compared by hand
+`window.max_messages`; `lore-group-select-05`, a group `select` of `order`, whose four findings (three `group_select` lints and one `window_range` `lore.invalid`) were compared by hand
 with the validator and are pinned in `check.test.ts`; `lore-scan-02`, R6-12). Over all 70 portable cases: 31 pass
 whole, 15 run with KNOWN pointers (73 pointers in 18 groups), 24 are unsupported. The five native snapshots: four
 pass whole, `sillybunny-wi-keys-01` differs only by G-4. `check.test.ts` pins the validator's findings on the eight
 new books that have findings.
+
+**After review (MORS `08b60d2`, re-vendored in rp-core `10a0ddf`).** Descriptions only, no expectation changed:
+`lore-static-zero-weights-02` now says that `knotters` has no `select` (§6 step 6), so §3.1 `zero_weights` does not
+reach `eli`, and that a reading without that cross-reference would add a finding (L4-12 a); `lore-scan-02` lost two
+clauses copied from `lore-scan-03`.
 
 **Not covered by a fixture.** R6-11, R6-13, R5-4, R5-13 (rp-core unit tests only); the U4 order difference (L4-6);
 a key across the buffer join (L4-18).
@@ -472,11 +509,12 @@ overflow (the engine flags only those entries); a run whose only cut was the ove
 check, and R5-3 then capped `passes`. The corrected statement: a portable case is unsupported when the engine skips
 an entry after its first overflow (C-1), and, since `1c5ab26`, also when the engine cuts any entry at the budget, the
 overflowing one included, in a non-Keyword run while the step 7 rule could still wake an entry in a later pass.
-A cut with nothing left to wake and nothing skipped after it is the same outcome in both, and stays supported.
+A cut with nothing left to wake and nothing skipped after it stays supported only when the engine's walk admits the
+same entries as §6 step 8 (L4-23, after review).
 
-**F.2. The brief's "already do" list.** Two rows held only in part, as said plainly in A: L3-26 described the portable
-adapter but not the native producer (built in `1ca321a`), and the brief's R5-3 question ("moot after C-1?") had the
-answer "no: it hid an outcome difference". The Preset rows P5-7, P5-8 and P5-12 are corrected in the Preset notes.
+**F.2. The brief's "already do" list.** One "already do" row held only in part, as said plainly in A: L3-26 described
+the portable adapter but not the native producer (built in `1ca321a`). Separately, the table's R5-3 question ("moot
+after C-1?") had the answer "no: it hid an outcome difference". The Preset rows P5-7, P5-8 and P5-12 are corrected in the Preset notes.
 
 **F.3. L3-21's fixture and the text.** The brief describes the L3-21 fixture as "`lore.unbound_anchor`, plus an
 `unbound_slot` stop", which the text's §5.1 supports and its §5 / §6.9 contradict (L4-7). The fixture follows §5.1

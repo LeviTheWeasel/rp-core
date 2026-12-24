@@ -1535,7 +1535,7 @@ generation needs, so that anyone can run it and get the same prompt: the preset 
 the preset itself inline), the stored option choices, the card, the persona, the lore anchors' contents, the
 history, the model's capabilities, the generation type, the seed and the clock, and optionally the model's reply
 and what the run must produce (`expect`). The cases rp-core tests itself with are the MORS conformance cases,
-vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and eighty-seven more.
+vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and eighty-eight more.
 
 | Field | What it holds |
 |---|---|

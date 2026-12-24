@@ -103,7 +103,7 @@ u-fixtures B, critic U3]
 - *Where.* FORMAT, `mors.preset.case`.
 - *Why it matters.* A case that leaves an option out, or an engine that reports an extra one, passed.
 - *Proposed.* No text change.
-- *rp-core now.* `case.ts` compares `expect.options` with the effective options by JSON equality, whole. All nine
+- *rp-core now.* `case.ts` compares `expect.options` with the effective options by JSON equality, whole. All eight
   older cases that list `options` already matched as a whole; test in `preset-rev6.test.ts`.
 
 **P6-3. FORMAT `captures`: `no_match: false` on a capture that matched.** *Built (rp-core runner defect, found at
@@ -186,8 +186,9 @@ messages and the budget removed all of them); the trace lists everything removed
 - *Question.* Does the engine stop as soon as the list fits, checking after every removal (also between example
   dialogues), or remove everything the policy allows? "One by one" is said of history only; "until it fits" is said
   nowhere.
-- *What the fixtures assume.* Stop as soon as the list fits: `history-01`, `relayout-01`, `examples-01`, `-02`,
-  `order-01` and `keep0-01` all end with units still removable. This is the plain sense of "if … exceeds" with "still
+- *What the fixtures assume.* Stop as soon as the list fits: `history-01`, `relayout-01`, `examples-01`, `order-01`
+  and `keep0-01` all end with units still removable (`examples-02` ends with nothing removable left, and the list
+  then fits). This is the plain sense of "if … exceeds" with "still
   too long", but it is the one budget reading the cases do not sidestep.
 - *Proposed.* "… the engine removes units, one at a time and in `trim_order`, until the list no longer exceeds the
   limit: …"
@@ -233,7 +234,7 @@ R6-2]
   `removed`?
 - *What the fixtures assume.* Nothing (no empty message).
 - *Proposed.* "A message that costs nothing is still removed and listed like any other."
-- *rp-core now.* Removed and listed.
+- *rp-core now.* Removed and listed (unit test in `preset-rev6.test.ts`, added after review).
 
 ### D.3 The limit
 
@@ -248,8 +249,11 @@ R6-2]
   hint, and `none-01` gives an explicit limit above the list (an absent budget is not tested here; the older
   `lantern-normal-01`, with `reply_tokens: 900` in the preset and no case `budget`, expects no trimming).
 - *Proposed.* "In a case, `budget.limit_tokens` is the limit for the whole list; the preset's `reply_tokens` and
-  `context_tokens` are not applied. Without a case `budget`, nothing is trimmed."
-- *rp-core now.* As proposed (R6-3); `limit_tokens: null` also means no limit, which FORMAT does not mention.
+  `context_tokens` are not applied. Without a case `budget`, nothing is trimmed, and `removed` is `[]`." (critic M4:
+  FORMAT's "one item per budget removal" gives `[]` when nothing is removed, but does not say whether a case without a
+  limit lists `removed` at all.)
+- *rp-core now.* As proposed (R6-3); `limit_tokens: null` also means no limit, which FORMAT does not mention. Without
+  a limit rp-core leaves `removed` out of its result, and the case runner compares a missing `removed` as `[]`.
 
 **P6-10. "Exceeds".** *Editorial (clear).* [B-5, R6-4]
 - *Sentence.* "If the assembled list exceeds the limit".
@@ -271,7 +275,8 @@ R6-2]
   no insertion stands in the history.
 - *Proposed.* "History messages are the messages the history block lays out from the chat (not insertions, not the
   generation target); a greeting or system message counts and is removed like any other."
-- *rp-core now.* As proposed (R6-6).
+- *rp-core now.* As proposed (R6-6; unit tests for depth insertions, the regenerate target, a greeting and, added
+  after review, a system message).
 
 **P6-12. A history message that a prompt transform empties.** *Silence.* [critic M1]
 - *Sentence.* §10.1: prompt transforms run on "a copy of the message's text while it is laid out as history"; §8.1
@@ -281,7 +286,8 @@ R6-2]
 - *What the fixtures assume.* Nothing: no transforms.
 - *Proposed.* "A history message a transform empties is still a history message: it is laid out empty, counts toward
   `keep_min_messages`, and is removed like any other."
-- *rp-core now.* As proposed: an empty laid-out message that counts and is removable (R6-6).
+- *rp-core now.* As proposed: an empty laid-out message that counts and is removable (R6-6; unit test in
+  `preset-rev6.test.ts`, added after review).
 
 ### D.5 Example dialogues
 
@@ -326,8 +332,8 @@ critic M5, adjudicate-budget 10, R6-7]
 - *Question.* Can "example dialogues whole, last first" remove units from such an insertion?
 - *What the fixtures assume.* Nothing: the examples block is in the sequence.
 - *Proposed.* "Example dialogues are removed wherever their block is placed, at depth included."
-- *rp-core now.* Its units are trimmed like any others; the P5-4 report is not re-checked (decided before the budget,
-  as §5.4 says).
+- *rp-core now.* Its units are trimmed like any others (unit test in `preset-rev6.test.ts`, added after review); the
+  P5-4 report is not re-checked (decided before the budget, as §5.4 says).
 
 ### D.6 Laying out again
 
@@ -397,13 +403,14 @@ critic M5, adjudicate-budget 10, R6-7]
   to send it."
 - *rp-core now.* The trimmed list; a warning with no id and no path; `data {tokens, limit}` informative (R6-10).
 
-**P6-23. The `trimmed` reason at its edges.** *Silence.* [B-22, adjudicate-budget 9]
+**P6-23. The `trimmed` reason at its edges.** *Silence in (b) and (c); (a) is editorial.* [B-22, adjudicate-budget 9]
 - *Sentence.* "A block that lost all its messages gets the trace reason `trimmed` (the history block included, when
   it had messages and the budget removed all of them)"; §5.2: one reason, "the first of: `limit`, `trimmed`,
   `source_empty`, `empty`, `override_applied` / `override_blocked`"; §6.1: "The history block is exempt: with no
   messages it simply lays out nothing".
-- *Question.* (a) An examples block whose reason would be `override_blocked` and that loses every unit: `trimmed`
-  (first in §5.2's order)? (b) Are the history block's "messages" its chat messages only, not insertions standing at
+- *Question.* (a) An examples block whose reason would be `override_blocked` and that loses every unit: `trimmed`?
+  §5.2's ordered list already decides it (`trimmed` comes before `override_blocked`); listed only because the §8.3
+  sentence does not point there. (b) Are the history block's "messages" its chat messages only, not insertions standing at
   its place? (c) What is the reason of a history block that ran with no messages at all: `null` is the only candidate,
   since §6.1 exempts it from `source_empty`, but the text does not name it.
 - *What the fixtures assume.* `examples-02`, `order-01`, `overflow-01`: the examples block `trimmed`; `keep0-01`: the
@@ -580,8 +587,8 @@ of a trace turn. rp-core produces every member today; these are the ones that co
 `hawser-default-type-01`; `hawser-depth-empty-03` (the load form for both blocks); `hawser-capture-idle-01`
 (`capture_var`). Run-time diagnostics (`option.invalid_selection`, the run forms, `lore.unbound_anchor` at run) are
 outside it. Points for the editors:
-1. Its message for the bad `extensions` key in `gate-schema-08` reads `"[object Object]" is not written in the expected
-   form`: a message bug.
+1. Its message for the bad `extensions` key in `gate-schema-08` prints the key as `[object Object]` (`"[object
+   Object]" is not written in the expected form`).
 2. It still runs the static checks on a preset the schema refuses, so it can list findings beside `schema` (§14 leaves
    the count of diagnostics to the validator; a case lists only the `schema` item). This is the U3 question of P6-25.
 3. It lints the default of a duplicate variable declaration; rp-core does not (P6-36).
@@ -624,8 +631,8 @@ the branch; each inline preset validates against the schema.
 | `hawser-budget-none-01` | 2, history then examples, 137 | `[]` | none |
 
 **The other new cases (12).** P5-4: `hawser-depth-empty-01`, `-02`, `-03`, `hawser-depth-space-01`. P5-5:
-`hawser-unbound-empty-01` (three unplaced slots, each with one admitted entry that gives no text, two falling back and
-one dropped). P5-6: `hawser-switch-key-01`. The strict root: `gate-schema-07` (a misspelt top-level member),
+`hawser-unbound-empty-01` (two unplaced slots and an unplaced outlet, each with one admitted entry that gives no
+text: the two slots fall back, the outlet's entry is dropped). P5-6: `hawser-switch-key-01`. The strict root: `gate-schema-07` (a misspelt top-level member),
 `gate-schema-08` (a bad `extensions` key), `hawser-schema-01` (`$schema` and a well-formed `extensions` key: runs as
 without them). P5-2: `hawser-capture-idle-01` (a capture with `ran: false` and `no_match: true`, beside one that ran
 and an invalid one). P5-9: `hawser-default-type-01`. P5-10: `hawser-toggle-dup-01` (an option reusing a toggled
@@ -633,6 +640,16 @@ block's id: `duplicate_id` on the block).
 
 **In rp-core (`5dd02e6`).** Re-vendored with per-file `--at` (the 20 cases and `tests/README.md` from `8755bc3`).
 `conformance-cases.test.ts` runs 88 cases, `logic.test.ts` 646 rows; `KNOWN` and `KNOWN_STALE` stay empty.
+
+**After review (MORS `08b60d2`, re-vendored in rp-core `10a0ddf`).** No expectation changed. Descriptions: `hawser-toggle-dup-01`
+says the block is "later" both in the file and in §3's order (P6-33); `hawser-budget-relayout-01` says what it shows
+(the insertions survive the trimming and are placed against the history left) and that both readings of "laid out
+again" give its list (P6-17); `hawser-budget-overflow-01` and `tests/README.md` say that the overflow limit lies
+below the smallest reachable total and the `none-01` limit above the list. One new case, `jetty-anchor-03`
+(`jetty-anchor-02` with its `after_character` entry emptied): with neither character anchor placed, the empty entry
+is dropped, and the run form of `lore.unbound_anchor` (`fallback: null`) comes beside the load form at `/blocks`
+(§6.3 "an entry with empty content counts"); its expectation follows from those sentences, without the two blind
+derivations of the others. Preset cases 88 → 89; rp-core passes all 89.
 
 **Not covered by a fixture.** R6-1, and of the §8.3 readings everything but "stop as soon as the list fits" (P6-4):
 R6-2's rounding, R6-3's hints, R6-5's left-out kinds, R6-6, R6-7, R6-8's ties, R6-9 and R6-10's message list (rp-core
