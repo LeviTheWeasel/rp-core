@@ -1,0 +1,36 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Pennants",
+    "description": "Ids whose UTF-16 and code point orders differ, for lore-slot-order-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "｡",
+      "content": "A white pennant means fair weather.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "blue",
+      "content": "A blue pennant means a pilot is wanted.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "😀",
+      "content": "A red pennant means a gale is coming.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

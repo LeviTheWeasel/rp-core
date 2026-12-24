@@ -1,0 +1,56 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Terrace",
+    "description": "One group name written two ways, for lore-group-weight-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "awning",
+      "content": "The café awning is striped blue and white.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "awning"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "café"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "bench",
+      "content": "A bench outside the café faces the water.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bench"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "cafe\u0301"
+          ]
+        }
+      }
+    }
+  ]
+}

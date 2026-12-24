@@ -1,0 +1,300 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-budget-order-03",
+  "description": "Preset 0.1 revision 8, §8.3 and §14: the hawser inputs of `hawser-budget-history-01` (seven chat messages; one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`), with `keep_min_messages: 2` and `trim_order: []`, and a case limit (130) one below the cost of the whole assembled list. Exercises \"`[]` removes nothing\" and \"If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports `budget.overflow`\": `removed` is `[]`, the list is whole, and the engine reports `budget.overflow`. Wording point: every history message above the minimum and every example dialogue are still there, so the case reads \"no unit is left to remove\" as no unit that the engine may remove (units of a kind that `trim_order` does not list are not counted as left); read literally, the condition is never met while they remain and the text gives no outcome. Every counted text has a code-point count divisible by 4.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-order-none",
+      "name": "Hawser order none (conformance fixture)",
+      "description": "A sequence block, an empty character lore anchor, one examples block with a separator, the history block and a closing sequence block, with a budget policy whose `trim_order` is empty. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "samples",
+          "source": {
+            "from": "examples",
+            "separator": "[Yard scene]",
+            "names": "none"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "budget": {
+        "history": {
+          "keep_min_messages": 2
+        },
+        "trim_order": []
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [
+      [
+        {
+          "role": "user",
+          "content": "Is the hemp dry yet?"
+        },
+        {
+          "role": "assistant",
+          "content": "Dry enough to spin by the noon bell."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Who walks the long strand today?"
+        },
+        {
+          "role": "assistant",
+          "content": "Old Pell, if his knee holds."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Do we tar the cable tonight?"
+        },
+        {
+          "role": "assistant",
+          "content": "Not before it boils."
+        }
+      ]
+    ]
+  },
+  "persona": {
+    "name": "Edda",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Cold wind off the flats."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Then bring the lamps in before dark."
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "The hemp cart waits at the gate."
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "content": "Count every bale before you sign for it."
+    },
+    {
+      "id": "m5",
+      "role": "user",
+      "content": "I make it eleven, one short."
+    },
+    {
+      "id": "m6",
+      "role": "assistant",
+      "content": "Then sign for eleven, and not one bale more."
+    },
+    {
+      "id": "m7",
+      "role": "user",
+      "content": "Down the walk the night shift sings."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corwen",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "budget": {
+    "limit_tokens": 130,
+    "tokenizer": "codepoints/4"
+  },
+  "reply": {
+    "text": "Eleven it is. Sign and send the cart on.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "options": {},
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Is the hemp dry yet?"
+      },
+      {
+        "role": "assistant",
+        "content": "Dry enough to spin by the noon bell."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Who walks the long strand today?"
+      },
+      {
+        "role": "assistant",
+        "content": "Old Pell, if his knee holds."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Do we tar the cable tonight?"
+      },
+      {
+        "role": "assistant",
+        "content": "Not before it boils."
+      },
+      {
+        "role": "user",
+        "content": "Cold wind off the flats."
+      },
+      {
+        "role": "assistant",
+        "content": "Then bring the lamps in before dark."
+      },
+      {
+        "role": "user",
+        "content": "The hemp cart waits at the gate."
+      },
+      {
+        "role": "assistant",
+        "content": "Count every bale before you sign for it."
+      },
+      {
+        "role": "user",
+        "content": "I make it eleven, one short."
+      },
+      {
+        "role": "assistant",
+        "content": "Then sign for eleven, and not one bale more."
+      },
+      {
+        "role": "user",
+        "content": "Down the walk the night shift sings."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "samples",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "diagnostics": [
+      {
+        "code": "budget.overflow",
+        "level": "warning"
+      }
+    ]
+  }
+}

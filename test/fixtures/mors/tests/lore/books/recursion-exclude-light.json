@@ -1,0 +1,53 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lighthouse",
+    "description": "A regex trigger across the join of the scan and lore buffers, for lore-recursion-exclude-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 1
+  },
+  "entries": [
+    {
+      "id": "beacon",
+      "content": "The beacon is lit at dusk.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "keeper",
+      "content": "The keeper trims the wick every four hours.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "regex",
+            "pattern": "lamp\\nThe beacon"
+          }
+        ],
+        "recursion": {
+          "triggerable_by_lore": false
+        }
+      }
+    },
+    {
+      "id": "gallery",
+      "content": "The gallery rail is slick with spray.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lens"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

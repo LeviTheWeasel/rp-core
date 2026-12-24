@@ -1,0 +1,158 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-schema-09",
+  "description": "Preset 0.1 revision 8 §3, §7.8, §9.2, §12, §14: a preset with a top-level member `api_key`, which the schema does not define and §12 reserves; an `extensions` entry `example.host` (a valid key) holding a member `endpoint`; a chat variable whose `default` holds a `password` key; and two blocks with the id `main`. The file fails the schema and is refused as a whole; it is still checked for reserved names and for nothing else. One `preset.invalid` `schema` item, and `reserved_name` at `/api_key` (which fails both checks) and at `/extensions/example.host/endpoint`. The key inside the variable's `default` is not checked, and the repeated block id gives no `duplicate_id` (no other static check runs on a refused file). No `id` is listed: these members are in no block, option, capture, transform or variable.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-schema-9",
+      "name": "Gate schema 9 (conformance fixture)",
+      "description": "A top-level member the schema does not define, reserved names inside and outside the exempt places, and a repeated block id. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "notes",
+          "scope": "chat",
+          "type": "map",
+          "default": {
+            "password": "swordfish"
+          }
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk. Gate word: {{ chat.notes.password }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "main",
+          "content": "A second main block."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "extensions": {
+        "example.host": {
+          "endpoint": "https://example.invalid/v1"
+        }
+      },
+      "api_key": "not-a-key"
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "schema"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "reserved_name"
+        },
+        "path": "/api_key"
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "reserved_name"
+        },
+        "path": "/extensions/example.host/endpoint"
+      }
+    ]
+  }
+}

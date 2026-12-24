@@ -1,0 +1,103 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-weight-03",
+  "description": "§6.6, §6.7 and Trace §2: one group name written two ways (Extended; the book has no namespace). `awning` lists the group `café` precomposed (U+00E9), with weight 0; `bench` lists `café` decomposed (`e` + U+0301), with the default weight 100. Neither sets `select`. Both keys match. §6.6: \"Tag names, group names and namespaces compare by code points after NFC\", so this is one group with two survivors. §6.7: \"A group's name and namespace are written after NFC\", so one value is drawn, at `lgroup ␀ terrace ␀ café ␀ 0` with the precomposed name, and none at the decomposed spelling (listed with `u` null). The weights are summed in member order (`awning`, `bench`): `awning`'s running sum 0 is never greater than `u × 100`, so `bench` wins whatever `u` is. `awning` stops with `group_lost`, and its `group.name` is the name after NFC (Trace §2: \"`name` is the group's name after NFC\"); `bench`, the winner, has no `group`. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "terrace",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-weight-terrace.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The café is open."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Sit on the bench, or under the awning?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "terrace/bench"
+      ]
+    },
+    "texts": {
+      "after_character": "A bench outside the café faces the water."
+    },
+    "decisions": [
+      {
+        "entry": "terrace/awning",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "awning"
+        ],
+        "group": {
+          "name": "café",
+          "winner": "terrace/bench"
+        }
+      },
+      {
+        "entry": "terrace/bench",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "bench"
+        ],
+        "group": null,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "terrace",
+          "café",
+          "0"
+        ],
+        "u": 0.9579364904
+      },
+      {
+        "address": [
+          "lgroup",
+          "terrace",
+          "cafe\u0301",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 11,
+    "diagnostics": []
+  }
+}

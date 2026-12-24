@@ -1,0 +1,60 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Signal flags",
+    "description": "Ids whose UTF-16 and code point orders differ, for lore-group-select-06.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "😀",
+      "content": "A red pennant means a gale is coming.",
+      "order": 200,
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pennant"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "flags"
+          ],
+          "select": "order",
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "｡",
+      "content": "A white pennant means fair weather.",
+      "order": 100,
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "pennant"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "flags"
+          ],
+          "select": "weight"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Lamp room",
+    "description": "Two groups with matched members, for lore-group-weight-04.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "cresset",
+      "content": "The cresset on the mole is fed with pitch.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "cresset"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "beacons"
+          ]
+        }
+      }
+    },
+    {
+      "id": "flare",
+      "content": "Red flares are kept for wrecks.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "flare"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "beacons"
+          ]
+        }
+      }
+    },
+    {
+      "id": "rush-light",
+      "content": "Rush lights are cheap and smoky.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rush"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "wicks"
+          ],
+          "weight": 0
+        }
+      }
+    },
+    {
+      "id": "tallow",
+      "content": "Tallow candles last the whole watch.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tallow"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "wicks"
+          ]
+        }
+      }
+    }
+  ]
+}

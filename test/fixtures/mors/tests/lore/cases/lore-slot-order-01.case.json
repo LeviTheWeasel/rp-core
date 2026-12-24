@@ -1,0 +1,99 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-slot-order-01",
+  "description": "§5 with ids whose code point and UTF-16 orders differ (Keyword): \"Within one slot, entries are sorted by `order` ascending, then binding rank (6.5), then `id` (code point order)\". Three `always` entries of one book go to `after_character` (no `placement`; §3: absent means slot `after_character`), all with the default order 100: `｡` (U+FF61), `blue` and `😀` (U+1F600), written in that array order (§3: \"order of the array has no meaning\"). In code points the order is `blue`, `｡`, `😀`; in UTF-16 code units it would be `blue`, `😀`, `｡`; the array order and its reverse differ from both. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "pennants",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/slot-order-pennants.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Three pennants hang in the locker."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What do they mean?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "pennants/blue",
+        "pennants/｡",
+        "pennants/😀"
+      ]
+    },
+    "texts": {
+      "after_character": "A blue pennant means a pilot is wanted.\nA white pennant means fair weather.\nA red pennant means a gale is coming."
+    },
+    "decisions": [
+      {
+        "entry": "pennants/｡",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "pennants/blue",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "pennants/😀",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 29,
+    "diagnostics": []
+  }
+}

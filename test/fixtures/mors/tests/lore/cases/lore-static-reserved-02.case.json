@@ -1,0 +1,121 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-reserved-02",
+  "description": "§3.2 with §3.1: a reserved member name outside the entries makes the whole book invalid (Keyword). The top-level `extensions` of the `office` book hold `{\"x-harbour\": {endpoint: …, notes: {password: …}}}`, two reserved names (the values are in-story words, not connection data); the schema's `Extensions` constrains no key, so the book passes the schema. Its entry `tide-clock` is `always` with `window` min 6 > max 2 (`window_range`), and `ledger` is `always`. §3.2: \"Inside an entry it makes that entry invalid; anywhere else it makes the whole book invalid (3.1). It is reported as 3.1 says, once for the entry or the book however many reserved names it holds\". §3.1: \"A book that fails the schema outside `entries`, or holds a reserved name outside its entries (3.2), is invalid as a whole ... and is not bound: its entries are not checked and take no part in the run, and a trace lists neither the book nor decisions for its entries\". So the case lists one `lore.invalid` with check `reserved_name` and the binding `office` as `ref`, with `index` null (FORMAT: \"a book-level item has no `index`\"), and no `window_range`. No entry of `office` has a decision; FORMAT has no way to list an absent decision, so `by_slot`, `texts`, `budget_used` and the diagnostics (no extra item allowed) carry the point (`ledger` would otherwise be delivered in `after_character` and cost 13). The `pier` book (`moorings`, `always`; kind `chat`, rank 0) is the control. `office` is inline because the repository's check of `tests/lore/books` refuses reserved names at any depth; both books set `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "office",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Harbour office",
+            "description": "A reserved member name outside the entries, for lore-static-reserved-02.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "scan": {
+            "max_recursion": 0
+          },
+          "extensions": {
+            "x-harbour": {
+              "endpoint": "the north quay",
+              "notes": {
+                "password": "salt and tar"
+              }
+            }
+          },
+          "entries": [
+            {
+              "id": "tide-clock",
+              "content": "The tide clock in the office runs ten minutes slow.",
+              "activation": {
+                "mode": "always",
+                "window": {
+                  "min_messages": 6,
+                  "max_messages": 2
+                }
+              }
+            },
+            {
+              "id": "ledger",
+              "content": "The harbour ledger lists every boat by its colours.",
+              "activation": {
+                "mode": "always"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "binding": "pier",
+      "kind": "chat",
+      "rank": 0,
+      "book": {
+        "path": "../books/reserved-pier.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The office lamp is still burning."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is on the pier tonight?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "pier/moorings"
+      ]
+    },
+    "texts": {
+      "after_character": "Boats tie up at the pier after dark."
+    },
+    "decisions": [
+      {
+        "entry": "pier/moorings",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "office",
+        "check": "reserved_name",
+        "index": null
+      }
+    ]
+  }
+}

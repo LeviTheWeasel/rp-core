@@ -1,0 +1,152 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-zero-weights-03",
+  "description": "§3.1 `zero_weights` with a `weight` that is not a number (Extended; the book has no namespace). Group `stitchers`: `awl` (weight 0) and `bodkin` (`weight: null`, which fails the schema); neither sets `select`. §3.1: \"A member whose `weight` is not a number counts as the default 100\", so not every member weighs 0 and the group is not a `zero_weights` group: `bodkin` gets one `schema` item, and `awl` stays valid. The group's `select` is `awl`'s, the default `weight` (§6 step 6: its first member \"that is valid apart from the check `zero_weights`\"). Both keys match; `bodkin` is invalid and is no candidate (an eligibility stop with `via`, `pass`, `matched_keys` and `group` null), so `awl` is the only survivor: \"a sole survivor wins without a draw\" (§6.7). The group's address is listed with `u` null, and `awl` lists `group` as null, because only a `group_lost` stop has one (Trace §2). The book is inline because it fails the schema inside `entries`; it sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "loft",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Sail loft",
+            "description": "A group weight that is not a number, for lore-static-zero-weights-03.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "scan": {
+            "max_recursion": 0
+          },
+          "entries": [
+            {
+              "id": "awl",
+              "content": "The awl is kept in the canvas roll.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "canvas"
+                    ]
+                  }
+                ],
+                "group": {
+                  "names": [
+                    "stitchers"
+                  ],
+                  "weight": 0
+                }
+              }
+            },
+            {
+              "id": "bodkin",
+              "content": "The bodkin opens holes in heavy canvas.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "canvas"
+                    ]
+                  }
+                ],
+                "group": {
+                  "names": [
+                    "stitchers"
+                  ],
+                  "weight": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The loft smells of tar."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Can you patch this canvas?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "loft/awl"
+      ]
+    },
+    "texts": {
+      "after_character": "The awl is kept in the canvas roll."
+    },
+    "decisions": [
+      {
+        "entry": "loft/awl",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "canvas"
+        ],
+        "group": null,
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "loft/bodkin",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "via": null,
+        "pass": null,
+        "matched_keys": null,
+        "group": null
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "loft",
+          "stitchers",
+          "0"
+        ],
+        "u": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "loft/bodkin",
+        "check": "schema"
+      }
+    ]
+  }
+}

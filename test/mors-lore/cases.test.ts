@@ -3,8 +3,9 @@
 //
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
-// vendored test/fixtures/mors/tests/lore (MORS main c7b9747, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1
-// revision 6 and Trace 0.2 revision 5; the Lore revision 4 fixtures of MORS tests-rev6 are on main since 1beadf3).
+// vendored test/fixtures/mors/tests/lore (MORS main c7b9747 with the Lore revision 5/6 fixtures of MORS tests-rev7
+// 283b72c, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 6 and Trace 0.2 revision 5; the Lore
+// revision 4 fixtures of MORS tests-rev6 are on main since 1beadf3).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,
@@ -62,6 +63,13 @@ const KNOWN: Known[] = [
   ...known('lore-group-select-04', ['/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll, so no roll is reported at `lgroup/ferry/crossings/0`; the winner happens to be the same'),
   ...known('lore-group-weight-02', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order (Annex A "Ties in insertion"; portable §5: order, rank, id), so walk comes before ash. The zero-total winner ash matches (§6.7; the engine\'s gather order and (binding rank, id) agree here, U4)'),
   ...known('lore-group-weight-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/group', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/stage', '/expect/decisions/2/reason', '/expect/decisions/2/group', '/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll (no group roll reported); equal-order ties are placed in the engine\'s order, not by rank (§5)'),
+  // Lore revision 5/6 cases (MORS tests-rev7 283b72c): the winners, the NFC group address and name, the effective
+  // `select` in code-point order and every decision match; only the group rolls and equal-order ties differ.
+  ...known('lore-group-weight-03', ['/expect/rolls/0'], 'not implemented: the group choice uses rp-core\'s `lore.group` stream with the engine\'s rule, not the §6.7 addressed roll, so no roll is reported at the NFC address `lgroup/terrace/café/0` (the NFD spelling\'s `u: null` compares clean); bench wins whatever is drawn (awning weighs 0), as the case says, and `group.name` is the NFC name (L4-11)'),
+  ...known('lore-group-weight-04', ['/expect/rolls/1'], 'not implemented: no §6.7 addressed roll is reported for `wicks` (`lgroup/lamps/wicks/0`); tallow wins whatever is drawn (rush-light weighs 0). The sole survivor of `beacons` draws nothing, so its `u: null` compares clean'),
+  ...known('lore-group-weight-04', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order, so tallow comes before cresset (Annex A "Ties in insertion"; portable §5: order, rank, id)'),
+  ...known('lore-group-select-06', ['/expect/rolls/0'], 'not implemented: no §6.7 addressed roll is reported at `lgroup/signal/flags/0`; the group\'s select is its first member\'s in code-point id order (`｡`, `weight`, so the case runs and the group_select lint lands on `😀`), and `｡` wins whatever is drawn (`😀` weighs 0)'),
+  ...known('lore-slot-order-01', ['/expect/by_slot/after_character', '/expect/texts/after_character'], 'ST-mode difference: equal-order entries come out in reverse activation order (the book lists `｡`, blue, `😀`, so `😀`, blue, `｡`), not by id in code points (Annex A "Ties in insertion"; portable §5: order, rank, id). The three delivered decisions match the case'),
   ...known('lore-probability-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/0/result', '/expect/decisions/0/stage', '/expect/decisions/0/reason', '/expect/decisions/0/roll', '/expect/decisions/1/result', '/expect/decisions/2/result', '/expect/decisions/2/roll', '/expect/rolls/0/u', '/expect/rolls/1/u'], 'not implemented: the probability roll is the next value of rp-core\'s `lore.prob` stream, not the §6.7 addressed roll, so the rolls and everything decided by them differ'),
   ...known('lore-recursion-unlimited-01', ['/expect/by_slot/after_character', '/expect/texts/after_character', '/expect/decisions/5/result', '/expect/decisions/5/via', '/expect/decisions/5/woken_by', '/expect/decisions/6/result', '/expect/decisions/6/via', '/expect/decisions/6/pass', '/expect/decisions/6/woken_by', '/expect/passes'], 'rp-core difference: the engine stops after 3 recursion loops (deviation G-5, rp-core\'s own: Annex A "Recursion limit" maps "unlimited" to SillyTavern\'s 0 = no limit), so wreck stops at recursion_limit and salvage never wakes; equal-order ties are placed in reverse activation order (Annex A "Ties in insertion"), not by id'),
   // R6-12 (adapter limit, not a reading of the text): the engine joins the scan buffer newest first (Lore §6 step 1 and
@@ -91,6 +99,8 @@ const UNSUPPORTED: Record<string, string[]> = {
   // L3-7 (U2): the engine judges `window` before matching, so a window stop is reported where portable reports the key or
   // secondary stop; the adapter refuses window.max_messages, so the case is unsupported rather than a KNOWN difference.
   'lore-filter-order-02': ['window.max_messages'],
+  // The greeting half of a design split in two (MORS tests-rev7); the cooldown half, lore-filter-order-03, runs and passes.
+  'lore-filter-order-04': ['greetings'],
   'lore-greetings-01': ['greetings'],
   'lore-group-multi-01': ['group select "order"'],
   'lore-group-order-01': ['group select "order"'],
@@ -121,7 +131,7 @@ const covers = (k: Known, path: string): boolean => path === k.pointer || path.s
 describe('MORS lore cases', () => {
   const ids = new Set<string>();
   test('the vendored directory holds the portable cases and the native snapshots', () => {
-    expect(FILES.length).toBeGreaterThanOrEqual(75);
+    expect(FILES.length).toBeGreaterThanOrEqual(86);
   });
   for (const f of FILES) {
     const r = runLoreCaseFile(f);

@@ -2,7 +2,8 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
-// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main c7b9747, see test/fixtures/mors/VENDOR.md; lead's note D-277,
+// `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main c7b9747 with the Preset revision 7/8 cases of MORS tests-rev7
+// eaa5c38, see test/fixtures/mors/VENDOR.md; lead's note D-277,
 // D-280) runs
 // with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
 // expected items and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared
@@ -13,8 +14,9 @@
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 8 (MORS main c7b9747, 89 cases, the eight budget cases of §8.3 included, seven of them with the history
-// removed as one range), and every case passes.
+// revision 8 (105 cases: MORS main c7b9747's 89, the eight budget cases of §8.3 included, seven of them with the
+// history removed as one range, and the 16 of tests-rev7: eleven budget cases, three duplicate-source cases, a refused
+// file and a duplicate variable), and every case passes.
 
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -41,7 +43,7 @@ describe('conformance cases', () => {
     expect(FILES).toContain('lantern.case.json');
     expect(FILES).toContain('wharf-lore-slots.case.json');
     expect(FILES).toContain('wharf-note-off.case.json');
-    expect(FILES.length).toBeGreaterThanOrEqual(89);
+    expect(FILES.length).toBeGreaterThanOrEqual(105);
   });
 
   test('every KNOWN entry names a vendored case', () => {

@@ -1,0 +1,76 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-filter-order-04",
+  "description": "Trace §2: `pass` and `matched_keys` are present iff the entry reached the match stage, and \"An eligibility stop carries neither, even one that MORS Lore decides after matching (`window`, `greeting`, `cooldown`; Lore §6 step 4)\" (Extended). The selected greeting is 0 (m0). `forge` (key `anvil`, `greetings: [1]`) matches in m1 and becomes a candidate (§6 step 3); step 4 removes it (`greetings`: \"the chat's selected greeting is listed. Greeting 0 is the card's first message; 1 and up are its alternate greetings in order\"): eligibility, `greeting`, with `via`, `pass` and `matched_keys` null (Trace §2: \"`via` is absent on eligibility and match stops\"). `well` (key `well`, no `greetings`) is the control. The greeting half of a design split in two (`lore-filter-order-03` is the cooldown half). The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "yard",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/filter-order-forge.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The yard is quiet this morning."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Bring the anvil hammer, then fetch water from the well."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "yard/well"
+      ]
+    },
+    "texts": {
+      "after_character": "The yard well is deep and cold."
+    },
+    "decisions": [
+      {
+        "entry": "yard/forge",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "greeting",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "yard/well",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "well"
+        ],
+        "cost": {
+          "units": 8
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 8,
+    "diagnostics": []
+  }
+}

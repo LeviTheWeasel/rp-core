@@ -1,0 +1,22 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Night pier",
+    "description": "A valid book bound beside the books of lore-static-reserved-02 and lore-static-reserved-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "moorings",
+      "content": "Boats tie up at the pier after dark.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

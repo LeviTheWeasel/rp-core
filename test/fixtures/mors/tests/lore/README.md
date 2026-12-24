@@ -5,7 +5,7 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
 
 ## What is here
 
-- `cases/*.case.json`: 70 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
+- `cases/*.case.json`: 81 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
   the steps of Lore §6 (scan buffer and scan depth, candidates, the step-4 filters and their order, probability,
   groups with `weight` / `order` / `score` selection, recursion by text and by tags, budgets per book (in tokens and
   as a `context_fraction`), merged and exempt, name substitution before costs),
@@ -27,15 +27,25 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
   usable id, `regex_pattern` and `empty_match` on one entry, the Keyword profile with regex triggers, with its
   Author's Note left out, with entries that are disabled, invalid or suppressed while using what it lacks, and with
   several fallen-back slots (the append slots included), unplaced slots and outlets that hold only an entry with
-  empty content, group names that are equal after NFC, two members with one title, and reserved member names inside
-  `book.state` and `activation.when`. No case has a budget with both `tokens` and `context_fraction`: the schema
+  empty content, group names that are equal after NFC, two members with one title, reserved member names inside
+  `book.state` and `activation.when`, a reserved name in a book's `extensions` beside an entry that would fail
+  `window_range` (the whole book is left unbound, with one finding), a reserved name that the schema also rejects
+  (`schema` and `reserved_name` on one book), regex flags with a letter outside `imsu` (`schema` only: no
+  `regex_pattern`, `empty_match` or `regex_errors`), a group `weight` that is not a number (it counts as 100 for
+  `zero_weights`), one group name written two ways (one draw, at the address written after NFC, and `group.name`
+  after NFC), ids whose UTF-16 and code point orders differ (in a group's `select` and draw, and within one slot),
+  `group` on winners, a loser and a match stop, `cooldown` and `greeting` stops of entries whose key matched, and a
+  regex trigger that matches only across the join of the scan buffer and the lore buffer on an entry that lore
+  cannot trigger (`exclude_recursion`). No case has a budget with both `tokens` and `context_fraction`: the schema
   refuses it, so the whole book is invalid (§3.1).
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
   wrong only in ways the schema cannot see. `lore-static-no-id-01` and `lore-static-no-id-02` carry their books inline
   instead, because entries without a usable id fail the schema (§3.1); `lore-static-reserved-01` carries its book
   inline because the repository check of this folder refuses reserved member names at any depth, the places §3.2
-  exempts included.
+  exempts included; so do `lore-static-reserved-02` and `lore-static-reserved-03` for their books with reserved names
+  outside the entries (the one of `-03` also fails the schema there), and `lore-static-regex-03` and
+  `lore-static-zero-weights-03` carry theirs inline because they fail the schema inside `entries`.
 - `roll-vectors.json` (`mors.lore.roll-cases`): addressed-roll rows for §6.7, the raw roll (`h`, `x`, `u`) and the
   weighted choice. Its `description` explains the columns.
 - `native/sillybunny/`: five native snapshots of one build of SillyBunny, a SillyTavern fork
@@ -75,7 +85,23 @@ They decide the two points that cases of revision 4 left out, so `lore-group-wei
 address in `rolls` with `u` null (no value is drawn when the survivors' total weight is 0, §6.7), and
 `lore-filter-order-02` lists `pass` and `matched_keys` as `null` on the `window` stop of `smokehouse`, an entry whose
 key matched (an eligibility stop carries neither, Trace §2). `lore-outlet-03` and `lore-static-zero-weights-02` now
-quote the revision 5 sentences that decide them (§5 and §6.9; §3.1).
+quote the revision 5 sentences that decide them (§5 and §6.9; §3.1). Lore 0.1 revision 6 changes no expectation
+either: it names the timed-out trigger of `lore.regex_timeout` in `data.trigger` (§6.8), and no case relies on a
+timeout (§6.2); and it makes a placed entry whose text is `""` after a preset's name substitution and prompt
+transforms `fired_empty` (§6.9), which no conformance format observes yet. Eleven cases were added for revisions 5
+and 6: `lore-static-reserved-02`, `lore-static-reserved-03`, `lore-static-regex-03`, `lore-static-zero-weights-03`,
+`lore-group-weight-03`, `lore-group-weight-04`, `lore-group-select-06`, `lore-slot-order-01`,
+`lore-filter-order-03`, `lore-filter-order-04` and `lore-recursion-exclude-03`. `lore-filter-order-03` (a
+`cooldown` stop) and `lore-filter-order-04` (a `greeting` stop) were designed as one case and split, so that an
+engine without `greetings` can run the cooldown half. Every one of them lists `budget_used` and the `cost` of every
+decision that reached admission, and lists as `null` the members that Trace §2 says a decision does not carry where
+the case tests them (`via`, `pass` and `matched_keys` on eligibility stops, `via` on match stops, `group` on the
+members of a group that did not lose it, `index` on a book-level finding). One of them carries a reading:
+`lore-recursion-exclude-03` reads "the first pass that ran whose lore buffer held the key" (§6.9, Trace §2) with
+§6 step 7's definition of a match in the lore buffer, where a match across the join counts (`reading` on the
+decision of `keeper`). FORMAT cannot assert that an entry has no decision, so in `lore-static-reserved-02` and
+`lore-static-reserved-03` the entries of the unbound book are shown absent by `by_slot`, `texts`, `budget_used` and
+the diagnostics, where no extra item is allowed.
 
 Two rules hold for the whole suite:
 
@@ -99,4 +125,8 @@ item; the implementation was run on them only after the adjudication, and change
 for revision 4 were derived from the text twice, independently, and the two derivations agreed. The cases added for
 revision 4 were made like those of revision 3: inputs first, two blind derivations from the text, adjudication item
 by item; the implementation was run on them only after the adjudication, and changed no expectation. The two members
-added for revision 5 follow directly from the revision 5 text (§6.7, Trace §2).
+added for revision 5 follow directly from the revision 5 text (§6.7, Trace §2). The cases added for revisions 5 and 6
+were made the same way: inputs first, two blind derivations from the text, adjudication item by item, the roll values
+computed by independent scripts; the two derivations agreed on every value and differed only in which optional
+members they listed, which the adjudication settled by the text. The implementation was run on them only after the
+adjudication, and changed no expectation.

@@ -1,0 +1,91 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-filter-order-03",
+  "description": "Trace §2: `pass` and `matched_keys` are present iff the entry reached the match stage, and \"An eligibility stop carries neither, even one that MORS Lore decides after matching (`window`, `greeting`, `cooldown`; Lore §6 step 4)\" (Extended). `kiln` (key `kiln`, `timing.cooldown: 3`, no `sticky`) was admitted by m2, the path's only generation (generation 0); the current generation is 1, and 0 < 1 − 0 ≤ 0 + 3, so it is in cooldown (§6.4: \"in cooldown when `sticky` < g − a ≤ `sticky` + `cooldown`\"). Its key matches in m3, it becomes a candidate (§6 step 3), and step 4 removes it: eligibility, `cooldown`, with `via`, `pass` and `matched_keys` null (Trace §2: \"`via` is absent on eligibility and match stops\"). `well` (key `well`, no timing) is the control. With a cooldown of 3, `kiln` is in cooldown whether a timer counts generations or chat messages, so the case does not rest on the unit (`lore-timers-swipe-01` tests it). This case and `lore-filter-order-04` were designed as one and split so that an engine without `greetings` can run the cooldown half. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "yard",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/filter-order-kiln.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The yard is quiet this morning."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the kiln still warm?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "It cooled overnight.",
+      "activated": [
+        "yard/kiln"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Then fetch water from the well and light the kiln."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "yard/well"
+      ]
+    },
+    "texts": {
+      "after_character": "The yard well is deep and cold."
+    },
+    "decisions": [
+      {
+        "entry": "yard/kiln",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "cooldown",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "yard/well",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "well"
+        ],
+        "cost": {
+          "units": 8
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 8,
+    "diagnostics": []
+  }
+}

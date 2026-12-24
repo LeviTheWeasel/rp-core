@@ -1,0 +1,133 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-weight-04",
+  "description": "Trace §2 `group`: \"only a `group_lost` stop has it; an entry is removed once, so there is one such group, and a winner has none\" (Extended; the book has no namespace). Group `beacons`: `cresset` (key `cresset`) and `flare` (key `flare`). Group `wicks`: `rush-light` (key `rush`, weight 0) and `tallow` (key `tallow`, default weight 100). No member sets `select`. The current message contains `tallow`, `rush` and `cresset`, and not `flare`. In `wicks` two survivors weigh 100 in total, so a value is drawn (§6.7), and `tallow` wins whatever `u` is (running sums 0 and 100). In `beacons` `cresset` is the only survivor and wins without a draw (its address is listed with `u` null). The two delivered winners list `group` as null; `rush-light` lists the group and its winner. `flare`, a match stop, has neither `group` nor `via`. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "lamps",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-weight-lamp-room.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The lamp room is cold."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Bring tallow or rush for the watch, and light the cresset."
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "lamps/cresset",
+        "lamps/tallow"
+      ]
+    },
+    "texts": {
+      "after_character": "The cresset on the mole is fed with pitch.\nTallow candles last the whole watch."
+    },
+    "decisions": [
+      {
+        "entry": "lamps/cresset",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "cresset"
+        ],
+        "group": null,
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "lamps/flare",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "via": null,
+        "pass": 0,
+        "matched_keys": [],
+        "group": null
+      },
+      {
+        "entry": "lamps/rush-light",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "rush"
+        ],
+        "group": {
+          "name": "wicks",
+          "winner": "lamps/tallow"
+        }
+      },
+      {
+        "entry": "lamps/tallow",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "tallow"
+        ],
+        "group": null,
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "lamps",
+          "beacons",
+          "0"
+        ],
+        "u": null
+      },
+      {
+        "address": [
+          "lgroup",
+          "lamps",
+          "wicks",
+          "0"
+        ],
+        "u": 0.9883774234
+      }
+    ],
+    "passes": 1,
+    "budget_used": 20,
+    "diagnostics": []
+  }
+}

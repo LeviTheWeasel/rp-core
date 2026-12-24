@@ -1,0 +1,203 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-source-02",
+  "description": "Preset 0.1 revision 8 §5, §5.1, §7.8, §14: two blocks with the source `card.scenario`. The earlier, `scene_imp`, lists `on: [\"impersonate\"]`; the later, `scene`, is a wrapper with no `on`, no `when` and no toggle, and the generation is `normal`. The later block is invalid \"whether or not either of them runs\": `duplicate_source` at `/blocks/1/source`, and its trace reason is `invalid` (the first of §5.1's reasons), while `scene_imp` is valid and does not run (`generation_type`). The card's scenario therefore reaches no message. No block carries a toggle.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-source-2",
+      "name": "Gate source 2 (conformance fixture)",
+      "description": "A scenario block that runs only on impersonate, then a scenario wrapper that would run on a normal generation. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "scene_imp",
+          "source": {
+            "from": "card.scenario"
+          },
+          "on": [
+            "impersonate"
+          ]
+        },
+        {
+          "id": "scene",
+          "content": "Scene: {{ source }}",
+          "source": {
+            "from": "card.scenario"
+          }
+        },
+        {
+          "id": "main",
+          "content": "The ferry crosses at dusk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "A night crossing on the salt ferry.",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Maren coils the mooring line."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "How long to the far bank?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Half a bell, if the current is kind.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The ferry crosses at dusk."
+      },
+      {
+        "role": "assistant",
+        "content": "Maren coils the mooring line."
+      },
+      {
+        "role": "user",
+        "content": "How long to the far bank?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "scene_imp",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "scene",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_source"
+        },
+        "id": "scene",
+        "path": "/blocks/1/source"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Half a bell, if the current is kind.",
+    "display": "Half a bell, if the current is kind.",
+    "captures": []
+  }
+}

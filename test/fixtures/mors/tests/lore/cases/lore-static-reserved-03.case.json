@@ -1,0 +1,110 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-reserved-03",
+  "description": "§3.1 and §3.2: a reserved member name that the schema also rejects (Keyword). The `station` book has `api_key` at the top level of the file, beside `book` (the value is in-story words, not connection data). The file allows no other members (§3: \"Members not defined here are not allowed\"), so the book fails the schema outside `entries` and holds a reserved name outside its entries. §3.2: \"a reserved name that the schema also rejects fails both checks\"; §6.8: \"a finding about the whole book carries the binding and is reported once per book and check\". So the case lists two `lore.invalid` items with `ref` `station`, checks `schema` and `reserved_name`, each with `index` null (FORMAT: \"a book-level item has no `index`\"). The book is not bound (§3.1), so `station/mast` (valid, `always`) is not delivered and has no decision; `by_slot`, `texts`, `budget_used` and the diagnostics carry the point. The `pier` book (`moorings`, `always`; kind `chat`, rank 0) is the control. `station` is inline because it fails the schema and the repository's check of `tests/lore/books` refuses reserved names; both books set `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "station",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Signal station",
+            "description": "A reserved member name at the top level of the file, for lore-static-reserved-03.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "api_key": "three short flags",
+          "scan": {
+            "max_recursion": 0
+          },
+          "entries": [
+            {
+              "id": "mast",
+              "content": "The signal mast flies one flag for each ship in sight.",
+              "activation": {
+                "mode": "always"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "binding": "pier",
+      "kind": "chat",
+      "rank": 0,
+      "book": {
+        "path": "../books/reserved-pier.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The station keeper waves from the mast."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is on the pier tonight?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "pier/moorings"
+      ]
+    },
+    "texts": {
+      "after_character": "Boats tie up at the pier after dark."
+    },
+    "decisions": [
+      {
+        "entry": "pier/moorings",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "station",
+        "check": "schema",
+        "index": null
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "station",
+        "check": "reserved_name",
+        "index": null
+      }
+    ]
+  }
+}

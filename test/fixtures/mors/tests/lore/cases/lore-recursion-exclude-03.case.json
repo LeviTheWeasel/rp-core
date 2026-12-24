@@ -1,0 +1,86 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-recursion-exclude-03",
+  "description": "§6 step 7 and §6.9: a regex trigger that matches only across the `\"\\n\"` that joins the scan buffer and the lore buffer, on an entry whose `triggerable_by_lore` is false (Extended). The book scans one message (`scan.depth: 1`, other scan settings default), so the scan buffer is `Tobin: Go up and trim the lamp`, with no final full stop. `beacon` is `always`; its content `The beacon is lit at dusk.` is the lore buffer of pass 1. `keeper`'s only trigger is the pattern `lamp\\nThe beacon` (no flags), with `triggerable_by_lore: false`; it matches neither buffer alone, only the scan buffer, `\"\\n\"` and the lore buffer together. Step 7: \"A key or pattern matches **in the lore buffer** when it matches the entry's buffer with the lore buffer appended but not without it; a match across the `\"\\n\"` that joins them counts.\" §6.9: \"when a key of it matches only there, in a pass that ran, and no tag wakes it, it stops with `exclude_recursion` whatever its `max_recursion`\". Trace §2: on `exclude_recursion` the keys \"are the keys that match in that pass's lore buffer as MORS Lore §6 step 7 defines it (a match across the join counts\", and \"a matched regex trigger adds its pattern\". Pass 1 runs because `gallery` (key `lens`, never present; `triggerable_by_lore` true by default; the book sets no `max_recursion`) could be woken in it; it activates nothing, so `passes` is 2. `keeper`: match, `exclude_recursion`, `matched_keys` its pattern, and `pass` 1, which rests on a reading (`reading` on the item): §6.9 and Trace §2 give \"the first pass that ran whose lore buffer held the key\", and here the lore buffer holds the pattern only with the join, as step 7 defines a match in the lore buffer. Scanning one message keeps the joins between chat messages out of the case (`lore-scan-02` and `lore-scan-03` test them). Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "light",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/recursion-exclude-light.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Fog again tonight."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Go up and trim the lamp"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "light/beacon"
+      ]
+    },
+    "texts": {
+      "after_character": "The beacon is lit at dusk."
+    },
+    "decisions": [
+      {
+        "entry": "light/beacon",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 7
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      },
+      {
+        "entry": "light/keeper",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "exclude_recursion",
+        "via": null,
+        "pass": 1,
+        "matched_keys": [
+          "lamp\\nThe beacon"
+        ],
+        "reading": "`pass`: \"the first pass that ran whose lore buffer held the key\" (Lore §6.9, Trace §2) is read with Lore §6 step 7's definition of a match in the lore buffer, where a match across the join counts: pass 1, the only pass that ran with a lore buffer."
+      },
+      {
+        "entry": "light/gallery",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "via": null,
+        "pass": 0,
+        "matched_keys": []
+      }
+    ],
+    "passes": 2,
+    "budget_used": 7,
+    "diagnostics": []
+  }
+}

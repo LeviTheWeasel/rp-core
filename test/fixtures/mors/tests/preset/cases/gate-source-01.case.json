@@ -1,0 +1,295 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-source-01",
+  "description": "Preset 0.1 revision 8 §5, §5.1, §6.3, §7.8, §14: one block per source. Blocks 0 and 1 both take `card.description` (block 1 as a wrapper; `content` is not part of the source), blocks 2 and 3 both name the lore anchor `after_character`, and blocks 4 and 6 both name the `named` outlet `harbour`, with block 5 naming the outlet `quay` between them. A block whose source is the same as an earlier block's is invalid and skipped: one `preset.invalid` `duplicate_source` for each of blocks 1, 3 and 6, with the later block's id and its `/blocks/<i>/source`, and trace reason `invalid`; the wrapper's text is never sent. The outlet is part of a lore source, so `quay_notes` is valid and runs. Each anchor and outlet is placed by a valid block, so every admitted entry appears once and nothing is reported unbound.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-source-1",
+      "name": "Gate source 1 (conformance fixture)",
+      "description": "Blocks that name the same card field, the same lore anchor and the same named outlet, beside a named outlet of their own. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "about",
+          "source": {
+            "from": "card.description"
+          }
+        },
+        {
+          "id": "about_again",
+          "content": "About:\n{{ source }}",
+          "source": {
+            "from": "card.description"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "lore_after_again",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "harbour_notes",
+          "source": {
+            "from": "lore",
+            "anchor": "named",
+            "outlet": "harbour"
+          }
+        },
+        {
+          "id": "quay_notes",
+          "source": {
+            "from": "lore",
+            "anchor": "named",
+            "outlet": "quay"
+          }
+        },
+        {
+          "id": "harbour_again",
+          "source": {
+            "from": "lore",
+            "anchor": "named",
+            "outlet": "harbour"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "Hallam keeps the harbour gate and its ledger.",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "gate-ledger",
+          "content": "The gate ledger is bound in sailcloth.",
+          "order": 100
+        }
+      ]
+    },
+    "named": {
+      "harbour": [
+        {
+          "id": "harbour-bell",
+          "content": "The harbour bell is cracked.",
+          "order": 100
+        }
+      ],
+      "quay": [
+        {
+          "id": "quay-crane",
+          "content": "The quay crane is idle.",
+          "order": 100
+        }
+      ]
+    },
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-24T09:15:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Sign the ledger first.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Hallam keeps the harbour gate and its ledger."
+      },
+      {
+        "role": "system",
+        "content": "The gate ledger is bound in sailcloth."
+      },
+      {
+        "role": "system",
+        "content": "The harbour bell is cracked."
+      },
+      {
+        "role": "system",
+        "content": "The quay crane is idle."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "about",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "about_again",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after_again",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "harbour_notes",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "quay_notes",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "harbour_again",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_source"
+        },
+        "id": "about_again",
+        "path": "/blocks/1/source"
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_source"
+        },
+        "id": "lore_after_again",
+        "path": "/blocks/3/source"
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "duplicate_source"
+        },
+        "id": "harbour_again",
+        "path": "/blocks/6/source"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Sign the ledger first.",
+    "display": "Sign the ledger first.",
+    "captures": []
+  }
+}

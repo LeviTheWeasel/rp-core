@@ -1,0 +1,101 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-group-select-06",
+  "description": "§6 step 6 with ids whose code point and UTF-16 orders differ (Extended; the book has no namespace). §6: \"Wherever this section orders by `id`, binding id or name, it compares code points, as section 5 does.\" Group `flags`: `｡` (U+FF61; `select: weight`, default weight 100, order 100) and `😀` (U+1F600; `select: order`, weight 0, order 200), both candidates through the key `pennant`. In code points `｡` comes first; in UTF-16 code units `😀` (D83D DE00) would come first. The group uses \"the `select` of its first member in (binding rank, id) order that is valid apart from the check `zero_weights`\", here `weight`: `😀` gets the `group_select` lint, and a value is drawn at `lgroup ␀ signal ␀ flags ␀ 0`. The weights are summed in member order (`｡` 100, `😀` 0), so `｡` wins whatever `u` is, and lists `group` as null. In UTF-16 order the group would use `order`, `😀` (order 200) would win without a draw, and the lint would go to `｡`. Both ids are unchanged by NFC. The book sets `max_recursion: 0`. Expectations derived by hand from the Lore 0.1 revision 6 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "signal",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books/group-select-signal.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The mast is bare."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which pennant should I run up?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "signal/｡"
+      ]
+    },
+    "texts": {
+      "after_character": "A white pennant means fair weather."
+    },
+    "decisions": [
+      {
+        "entry": "signal/😀",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "pennant"
+        ],
+        "group": {
+          "name": "flags",
+          "winner": "signal/｡"
+        }
+      },
+      {
+        "entry": "signal/｡",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "pennant"
+        ],
+        "group": null,
+        "cost": {
+          "units": 9
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "signal",
+          "flags",
+          "0"
+        ],
+        "u": 0.4504793555
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "diagnostics": [
+      {
+        "code": "lore.lint",
+        "level": "warning",
+        "ref": "signal/😀",
+        "check": "group_select"
+      }
+    ]
+  }
+}

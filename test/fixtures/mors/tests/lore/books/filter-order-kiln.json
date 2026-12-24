@@ -1,0 +1,48 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Brick yard",
+    "description": "A cooldown entry whose key is in the scan buffer, for lore-filter-order-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "kiln",
+      "content": "The kiln takes a day to cool.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "kiln"
+            ]
+          }
+        ],
+        "timing": {
+          "cooldown": 3
+        }
+      }
+    },
+    {
+      "id": "well",
+      "content": "The yard well is deep and cold.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "well"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

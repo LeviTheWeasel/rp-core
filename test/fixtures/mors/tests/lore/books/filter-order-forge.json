@@ -1,0 +1,48 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Forge yard",
+    "description": "An entry for another greeting whose key is in the scan buffer, for lore-filter-order-04.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "forge",
+      "content": "The forge anvil rings from dawn.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "anvil"
+            ]
+          }
+        ],
+        "greetings": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "well",
+      "content": "The yard well is deep and cold.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "well"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

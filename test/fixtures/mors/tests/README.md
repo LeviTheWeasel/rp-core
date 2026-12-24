@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: eighty-nine generation cases:
+- `preset/cases/*.case.json`: one hundred and five generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -96,10 +96,35 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       (`hawser-capture-idle-01`);
     - variable defaults of the wrong type: `logic.type` warnings at `/variables/<i>/default` (§9.2, §14)
       (`hawser-default-type-01`);
-    - an option and a toggled block sharing an id: `duplicate_id` on the block (§4.4, §14) (`hawser-toggle-dup-01`).
+    - an option and a toggled block sharing an id: `duplicate_id` on the block (§4.4, §14) (`hawser-toggle-dup-01`);
+  - added for the spec revision 7 and 8 text (2026-12-24):
+    - budget cases that §8.3 now decides: a list exactly at the limit fits (`hawser-budget-exact-01`);
+      `trim_order: ["history"]` and `trim_order: []` (`hawser-budget-order-02`, `-03`); a greeting as the oldest
+      history message, removed like any other (`hawser-budget-greeting-01`); a depth insertion standing between the
+      history messages when `keep_min_messages` binds, not counted toward it (`hawser-budget-depth-min-01`), and,
+      after trimming, insertions whose depth equals or exceeds the number of history messages left, at the top,
+      deepest first (`hawser-budget-depth-top-01`); a wrapper over examples and an examples block that an override
+      replaces, one message each and never trimmed (`hawser-budget-wrapper-01`, `hawser-budget-override-01`); a
+      history message that a prompt transform empties, which stays, counts toward `keep_min_messages` and is removed
+      at cost 0 (`hawser-budget-emptied-01`); texts whose code-point counts are not multiples of 4, where rounding
+      per message and rounding the whole list would remove different messages (`hawser-budget-rounding-01`); a
+      continue under a budget with `names: "always"`, whose partial text is rendered as the history would render it,
+      costed and never removed (§8.2) (`hawser-budget-continue-01`). `hawser-budget-order-02`, `-03` and
+      `hawser-budget-override-01` end with `budget.overflow` while units the budget may not remove are left; their
+      descriptions name the wording point of §8.3 ("when no unit is left to remove") they read;
+    - one block per source (§5): a later block with the same card field, the same lore anchor or the same outlet is
+      `duplicate_source` and skipped, while a different outlet is another source (`gate-source-01`); a later
+      duplicate that would run while the earlier does not (`gate-source-02`); a second examples block whose
+      `separator` and `names` differ, under a budget that removes a dialogue of the one examples block
+      (`hawser-source-01`);
+    - a file the schema refuses, still checked for reserved names and nothing else: `schema` and `reserved_name`
+      for a top-level `api_key`, `reserved_name` inside `extensions`, nothing for a `default` or a repeated id
+      (§12) (`gate-schema-09`);
+    - two declarations of one variable: the first default counts, and the later, whose default has the wrong type,
+      is `duplicate_variable` with no `logic.type` (§9.2) (`hawser-variable-dup-01`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
-  `transform.not_portable` in `buoy.json`). The cases added for revision 6 carry their presets inline.
+  `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7 and 8 carry their presets inline.
 - `preset/logic-cases.json`: 646 MORS Logic rows (revision 4 added the product rule of `matches()` for nested braced
   quantifiers, §7.5, and end-of-expression positions with trailing whitespace, §14).
 
@@ -128,7 +153,9 @@ form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form.
 the former is gone. The twenty cases added for revision 6, the eight budget cases among them, were made the same way:
 inputs first, two blind derivations from the text, adjudication item by item, and an implementation run on them only
 afterwards; none carries a reading. A twenty-first, `jetty-anchor-03`, added after review, is `jetty-anchor-02` with
-its entry emptied; its expectation follows from the §6.3 sentences its description quotes. Where the text does not decide a member, the case leaves it out and its
+its entry emptied; its expectation follows from the §6.3 sentences its description quotes. The sixteen cases added for revisions 7 and 8 were made the same way, and an implementation run on them
+afterwards changed no expectation; none carries a `reading`, and the three budget cases that end in
+`budget.overflow` name in their descriptions how they read §8.3 where its wording does not decide. Where the text does not decide a member, the case leaves it out and its
 description says why (`hawser-budget-overflow-01` lists no `messages`, `hawser-capture-idle-01` no `ops` for the
 captures that did not run).
 
@@ -147,7 +174,7 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 70 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 81 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
@@ -185,8 +212,28 @@ no reading:
 
 Revision 5 of both (2026-12-24) changes no expectation: `lore-group-weight-02` now lists its zero-total group
 address with `u` null, and `lore-filter-order-02` lists `pass` and `matched_keys` as `null` on an eligibility stop.
+Lore revision 6 changes no expectation either. Eleven cases were added for revisions 5 and 6, made the same way (an
+implementation run on them afterwards changed no expectation):
 
-Three cases (`lore-static-no-id-01`, `-02` and `lore-static-reserved-01`) carry their books inline. Details:
+- books that fail only outside their entries: a reserved name in a book's `extensions` beside an entry that would
+  fail `window_range`, one `reserved_name` and no entry finding (`lore-static-reserved-02`), and a top-level
+  `api_key` beside `book`, `schema` and `reserved_name` (`lore-static-reserved-03`);
+- regex flags outside `imsu`: `schema` only, no `regex_pattern`, `empty_match` or `regex_errors`
+  (`lore-static-regex-03`); a group `weight` that is not a number, which counts as 100 for `zero_weights`
+  (`lore-static-zero-weights-03`);
+- groups: one group name written two ways, one draw at the address after NFC and `group.name` after NFC
+  (`lore-group-weight-03`); `group` as `null` on delivered winners and a match stop (`lore-group-weight-04`); ids
+  whose UTF-16 and code-point orders differ, in a group's `select` and draw (`lore-group-select-06`) and within one
+  slot (`lore-slot-order-01`);
+- eligibility stops of entries whose key matched, with `pass` and `matched_keys` listed as `null`: `cooldown`
+  (`lore-filter-order-03`) and `greeting` (`lore-filter-order-04`), one design split in two so that an engine
+  without greetings can run the first;
+- a regex trigger that matches only across the `"\n"` between the scan buffer and the lore buffer, on an entry lore
+  cannot trigger (`exclude_recursion`) (`lore-recursion-exclude-03`). It is the one portable Lore case that carries a
+  reading: the pass it reports (`reading` on its decision; see [lore/README.md](lore/README.md)).
+
+Seven cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-03`, `lore-static-regex-03` and
+`lore-static-zero-weights-03`) carry their books inline. Details:
 [lore/README.md](lore/README.md).
 
 ## Trace
