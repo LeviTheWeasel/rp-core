@@ -21,7 +21,8 @@
 // entry has an `id`, unique among the case's entries of one `binding` (an entry without `binding` is in the binding
 // "input", so with no `binding` anywhere the ids are unique among all entries), and `binding`, when given, is a
 // non-empty string carried to the assembly with the entry; `reply.id`, when given, is a string (it names the produced
-// message in a trace, and nothing here compares it). `expect.turn` (a part of a MORS Trace 0.3 turn) is not compared
+// message in a trace, and nothing here compares it; a continue with a target gives no other id than the target's,
+// reading R7-12). `expect.turn` (a part of a MORS Trace 0.3 turn) is not compared
 // by this runner: runCase records `turn` in `notRun`, runCaseFile reports the case as skipped and never compares it,
 // and compareCase returns a `/turn` difference, so such a case is never counted as passed; a member listed both flat
 // and under `turn` (Trace 0.3 Annex A: `turn.assembly.<m>` or `turn.commit.<m>`, `diagnostics` at any level of the
@@ -62,8 +63,8 @@
 // commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex; `no_match` is false for a
 // capture that matched, as the FORMAT record has it) the listed fields of each item, in document order, the lists having the same length. The null rule
 // (FORMAT at MORS c7b9747): a field listed as null in an expected item means "absent", except where the specification
-// defines null as a value of that field (`lore.unbound_anchor`'s `data.fallback`, an operation's `value`, a block's
-// `reason`): there null is that value and compares by JSON equality (an engine that omits the member differs; a block
+// defines null as a value of that field (`lore.unbound_anchor`'s `data.fallback`, an operation's `value` (a capture
+// op's inside `ops`, and a listed `writes[].value`), a block's `reason`): there null is that value and compares by JSON equality (an engine that omits the member differs; a block
 // without a reason is read as `reason: null`, Trace 0.3 §2.5 "a `null` reason means no reason"). Blocks that share an
 // id (an invalid repeat) match in document order: the k-th expected item with an id compares with the k-th block
 // with that id. The
@@ -390,6 +391,10 @@ export function validateCase(doc: unknown): CaseError[] {
     else {
       if (reply.status !== undefined && !['completed', 'stopped', 'failed'].includes(reply.status as string)) err('/reply/status', 'reply.status must be completed, stopped or failed.');
       if (reply.id !== undefined && !(isStr(reply.id) && reply.id !== '')) err('/reply/id', 'reply.id must be a non-empty string.');
+      // FORMAT: for a continue with a target the produced message is the target, and "such a case gives no other
+      // `reply.id`". FORMAT does not name the outcome; a different id is read as a case error (reading R7-12).
+      const g = doc.gen;
+      if (isStr(reply.id) && reply.id !== '' && isObj(g) && g.type === 'continue' && isStr(g.target) && g.target !== '' && reply.id !== g.target) err('/reply/id', 'a continue with a target gives no other reply.id than the target\'s id (FORMAT; reading R7-12).');
     }
   }
   if (doc.expect !== undefined && !isObj(doc.expect)) err('/expect', 'expect must be an object.');
@@ -666,6 +671,8 @@ export async function runCaseFile(
   const r = readCaseFile(file);
   if (!r.doc) return r.id !== undefined ? { id: r.id, errors: r.errors } : { errors: r.errors };
   const run = await runCase(r.doc, { baseDir: dirname(file), ...(hooks ? { hooks } : {}) });
+  // A case that could not run reports why, turn or not (a refused preset is a result, below).
+  if (!run.ran && !run.refused) return { doc: r.doc, run, errors: run.errors };
   // FORMAT: a case whose expect lists `turn` is skipped, never compared and never counted as passed.
   if (r.doc.expect?.turn !== undefined) return { doc: r.doc, run, errors: [], skipped: 'turn' };
   // A refused preset is a result too (§7.8): a case expecting it compares the load diagnostics.
@@ -700,11 +707,17 @@ const sameValue = (a: unknown, b: unknown): boolean => b !== undefined && canoni
 
 /** Compares the fields an expected item lists with the actual item; returns the differing field names. The
  * annotation field `reading` (why the case author expects this item) is never compared. */
-function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, unknown> | undefined): string[] {
+function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, unknown> | undefined, valueFields: readonly string[] = []): string[] {
   const out: string[] = [];
-  for (const k of Object.keys(expected)) if (k !== READING && !same(expected[k], actual?.[k])) out.push(k);
+  for (const k of Object.keys(expected)) {
+    if (k === READING) continue;
+    if (valueFields.includes(k) ? !sameValue(expected[k], actual?.[k]) : !same(expected[k], actual?.[k])) out.push(k);
+  }
   return out;
 }
+
+/** Members of a listed record whose null is a value (FORMAT null rule: "an operation's value"): a write's `value`. */
+const VALUE_FIELDS: Readonly<Record<string, readonly string[]>> = { writes: ['value'] };
 
 /**
  * fieldDiffs for a diagnostic: a listed `data` is compared only on the §14 normative members of the code
@@ -734,7 +747,7 @@ function compareItems(name: string, expected: Array<Record<string, unknown>>, ac
   if (expected.length !== actual.length) diffs.push({ path: `/${name}`, message: `${actual.length} ${name}, expected ${expected.length}.`, expected: expected.length, actual: actual.length });
   expected.forEach((e, i) => {
     const a = actual[i] as Record<string, unknown> | undefined;
-    for (const k of fieldDiffs(e, a)) diffs.push({ path: `/${name}/${i}/${k}`, message: `${name}[${i}].${k} differs.`, expected: e[k], actual: a?.[k] });
+    for (const k of fieldDiffs(e, a, VALUE_FIELDS[name])) diffs.push({ path: `/${name}/${i}/${k}`, message: `${name}[${i}].${k} differs.`, expected: e[k], actual: a?.[k] });
   });
 }
 

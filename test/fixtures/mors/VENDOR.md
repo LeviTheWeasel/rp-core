@@ -7,11 +7,12 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `c7b9747653bdf362a324608f1c9066ce9f4d3df9` (the default source commit)
-- Note: spec, schemas and tests from main c7b9747 (Lore 0.1 revision 6, Preset 0.1 revision 8, Trace 0.2 revision 5; merge of the Trace 0.3 review, PR #10); the new and changed test files from MORS tests-rev7 (283b72c Lore revision 5 and 6 fixtures, eaa5c38 Preset revision 7 and 8 fixtures)
+- Note: spec, schemas and tests from main c7b9747 (Lore 0.1 revision 6, Preset 0.1 revision 8, Trace 0.2 revision 5; merge of the Trace 0.3 review, PR #10); the new and changed test files from MORS tests-rev7 (283b72c Lore revision 5 and 6 fixtures, eaa5c38 Preset revision 7 and 8 fixtures, f33fd64 review fixes)
 
 Source commits:
 
 - `c7b9747` = `c7b9747653bdf362a324608f1c9066ce9f4d3df9` (Merge pull request #10 from MORS-RP/trace-0.3), committed 2026-12-24T17:59:38+02:00; every file not listed with another commit
+- `f33fd64` = `f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73` (Tests: review fixes for the revision 5-8 fixtures), committed 2026-12-24T20:41:29+02:00
 - `283b72c` = `283b72c1f25b43ca5fc0014efd317f0a5d0b61e3` (Tests: Lore 0.1 revision 5 and 6 fixtures), committed 2026-12-24T19:52:34+02:00
 - `eaa5c38` = `eaa5c38b5b435f21691b12fd73bde94a52be7b7a` (Tests: Preset 0.1 revision 7 and 8 fixtures (budget, duplicate sources, refused files)), committed 2026-12-24T19:52:43+02:00
 
@@ -49,8 +50,8 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `c7b9747` | `41defc00f6b693c6d4e9561ff0fe42ae0734206e60a12302a5e3b261750c9229` |
 | `spec/trace/0.2/spec.md` | CC BY 4.0 | `c7b9747` | `4c20f81fe5b6b5560ce5492e3eac37c8b6aec4bb9df8160b3aef28f2f0ab7c94` |
 | `tests/FORMAT.md` | CC0 1.0 | `c7b9747` | `ec28e3d376fd0711ca2fab907811bd4b2e5634aea952bfe5ed6d885c03a3cf1d` |
-| `tests/README.md` | CC0 1.0 | `eaa5c38` | `0472807c8f1ed1b25940042b02ab04c439ce4ce449bf28f8b3fa2d154f72e117` |
-| `tests/lore/README.md` | CC0 1.0 | `283b72c` | `aa1cbab06f6670eb7ea01994ad23ac702edc7ffe5f23f80b5011ad05d134d07a` |
+| `tests/README.md` | CC0 1.0 | `f33fd64` | `6bd07c1c55e634d11f724205731c41dfd5e8a7369e4a7de833b477bb50c84e0c` |
+| `tests/lore/README.md` | CC0 1.0 | `f33fd64` | `7c219592d423758ba35be59a21373e245897ac61f3862aa25fb3305425b67ddb` |
 | `tests/lore/books/bell-tower.json` | CC0 1.0 | `c7b9747` | `0c75d390ca5ec644ff63a585d447110e2eb94533b888507251e9b7e385d3fd6a` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `c7b9747` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
 | `tests/lore/books/bindings-chat.json` | CC0 1.0 | `c7b9747` | `4a825a8099d4478bf658872b2a35cfc64ec2b08804fd406b3b14773bdf8deaf1` |
@@ -195,7 +196,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-static-parent-cycle-01.case.json` | CC0 1.0 | `c7b9747` | `362cafab665ddb413e9dd085d6425bd59532020ea791ced990c91091f5c542a4` |
 | `tests/lore/cases/lore-static-regex-01.case.json` | CC0 1.0 | `c7b9747` | `aa04aa2e7ab118588fa54d432746d59f7062aee30dafddb6615807d4881e63a6` |
 | `tests/lore/cases/lore-static-regex-02.case.json` | CC0 1.0 | `c7b9747` | `94ca26302a6cd8fc867204472cddb6dae38282a2e8b41120db978b763573ef25` |
-| `tests/lore/cases/lore-static-regex-03.case.json` | CC0 1.0 | `283b72c` | `77ad9c3609afff5263c96a332fb8883d932548e0f9f3ce77d1d77ed8d534b3de` |
+| `tests/lore/cases/lore-static-regex-03.case.json` | CC0 1.0 | `f33fd64` | `97e6daca55b7c59e961a35f95113a8aac09fd81c82b5b256e817f679c91a483f` |
 | `tests/lore/cases/lore-static-reserved-01.case.json` | CC0 1.0 | `c7b9747` | `adb9b4bf570105591ae8397b52e862c1c06880f51733371ad2ac0aba08b70f4f` |
 | `tests/lore/cases/lore-static-reserved-02.case.json` | CC0 1.0 | `283b72c` | `afbdb52340ce74a4ca318209a5862ca2bf51f7838b9804921980b65924311c63` |
 | `tests/lore/cases/lore-static-reserved-03.case.json` | CC0 1.0 | `283b72c` | `f20f9b899689b925c3413b89e6c62844827106ed57dfea6d38016b5ada8c795f` |
@@ -266,10 +267,10 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/hawser-budget-keep0-01.case.json` | CC0 1.0 | `c7b9747` | `841297447e76825f1b0f4f6928a5bc3978f8497d26955ddf94391ad5feb90ec5` |
 | `tests/preset/cases/hawser-budget-none-01.case.json` | CC0 1.0 | `c7b9747` | `65b2f9f65beb834a9c9a2e4fafed06649c2fb344d4b3fcaae0e095ee0cfcd4eb` |
 | `tests/preset/cases/hawser-budget-order-01.case.json` | CC0 1.0 | `c7b9747` | `c0014a06c9554b3a555d38ef08a906ac457a6eeb657adfebc06893278e17e0fd` |
-| `tests/preset/cases/hawser-budget-order-02.case.json` | CC0 1.0 | `eaa5c38` | `54642b5beaa3e1aa86229070703b5d4103272b5b086509ce9b45adefa0c3e352` |
-| `tests/preset/cases/hawser-budget-order-03.case.json` | CC0 1.0 | `eaa5c38` | `169bbe389ef2b2c5207a9aa319bb7bae26cedc1e12c976830332e75fba68c1f3` |
+| `tests/preset/cases/hawser-budget-order-02.case.json` | CC0 1.0 | `f33fd64` | `3968eb7fb750c99650bf7b4b40831aa29f6989e2cbabd060427c204d12b4b333` |
+| `tests/preset/cases/hawser-budget-order-03.case.json` | CC0 1.0 | `f33fd64` | `2a0218b51be9c73c6c93965443dc21da7eda4f15b5a6cc2d0973feaf632fb130` |
 | `tests/preset/cases/hawser-budget-overflow-01.case.json` | CC0 1.0 | `c7b9747` | `dad9f8a2db5c44c9aa7f57cb4b69cfd3be55c94b1539ae8d6818aab94f46658b` |
-| `tests/preset/cases/hawser-budget-override-01.case.json` | CC0 1.0 | `eaa5c38` | `60d8dd18970e0a3674dec0925c145427b561cc6460e5aee0901501f9a0feda76` |
+| `tests/preset/cases/hawser-budget-override-01.case.json` | CC0 1.0 | `f33fd64` | `af4fb056606bb38cca1163c2de0a10df45a56c1bf9ba8958b4ecb3b2e1fd7953` |
 | `tests/preset/cases/hawser-budget-relayout-01.case.json` | CC0 1.0 | `c7b9747` | `f38fb4c928282058ba2418e873f94c502c0d229f66ce7769e01cfa1750379997` |
 | `tests/preset/cases/hawser-budget-rounding-01.case.json` | CC0 1.0 | `eaa5c38` | `54bca03d735d265ab31832a470f59216eb9963e7ffcb41703066beabb7705eed` |
 | `tests/preset/cases/hawser-budget-wrapper-01.case.json` | CC0 1.0 | `eaa5c38` | `8405f4896010c4e19f798ddf3c75569587c97bf214035c813efc578f3bdbe887` |
@@ -351,8 +352,9 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 
 None. Three notes on this set:
 
-- The vendored Lore and Preset specs link to `../../trace/0.3/spec.md` (MORS Trace 0.3). Trace 0.3 is not vendored
-  (rp-core does not produce it, and the briefs do not list it), so that link dangles here; it resolves upstream.
+- The vendored Lore and Preset specs link to `../../trace/0.3/spec.md` and the vendored Trace 0.2 spec to
+  `../0.3/spec.md` (MORS Trace 0.3). Trace 0.3 is not vendored (rp-core does not produce it, and the briefs do not
+  list it), so those links dangle here; they resolve upstream.
 - The round-4 brief of 2026-12-24 gives the hashes of MORS `d2088bd`. The brief asks to vendor from `main`, which
   is now `c7b9747` (Lore 0.1 revision 6, Preset 0.1 revision 8, Trace 0.2 revision 5), so this set and the pins in
   test/mors-preset/vendor.test.ts are `c7b9747`'s. Four files differ from the brief's table: `spec/lore/0.1/spec.md`
@@ -361,8 +363,9 @@ None. Three notes on this set:
   (`4c20f81fe5b6b5560ce5492e3eac37c8b6aec4bb9df8160b3aef28f2f0ab7c94`) and `tests/FORMAT.md`
   (`ec28e3d376fd0711ca2fab907811bd4b2e5634aea952bfe5ed6d885c03a3cf1d`); the three schemas are the brief's bytes.
 - The new and changed test files (the Lore revision 5 and 6 cases and books, the Preset revision 7 and 8 cases, and
-  the two READMEs that count them) come from MORS branch `tests-rev7` (`283b72c`, `eaa5c38`, on top of `c7b9747`),
-  which is not on `main` yet. No spec, schema or FORMAT file changes there, so the pins stay `c7b9747`'s.
+  the two READMEs that count them) come from MORS branch `tests-rev7` (`283b72c`, `eaa5c38`, and `f33fd64` with the
+  review fixes, on top of `c7b9747`), which is not on `main` yet; once it merges (a squash gives other commits),
+  re-vendor from `main`. No spec, schema or FORMAT file changes there, so the pins stay `c7b9747`'s.
 
 ## Re-vendoring
 
@@ -370,7 +373,8 @@ From the rp-core root, with a MORS checkout that has the commits. This set was m
 
 ```sh
 bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c7b9747653bdf362a324608f1c9066ce9f4d3df9 \
-  --at tests/lore/README.md@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
+  --at tests/README.md@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
+  --at tests/lore/README.md@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
   --at tests/lore/books/filter-order-forge.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/books/filter-order-kiln.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/books/group-select-signal.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
@@ -386,11 +390,10 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c7b9747653b
   --at tests/lore/cases/lore-group-weight-04.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/cases/lore-recursion-exclude-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/cases/lore-slot-order-01.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/lore/cases/lore-static-regex-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
+  --at tests/lore/cases/lore-static-regex-03.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
   --at tests/lore/cases/lore-static-reserved-02.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/cases/lore-static-reserved-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
   --at tests/lore/cases/lore-static-zero-weights-03.case.json@283b72c1f25b43ca5fc0014efd317f0a5d0b61e3 \
-  --at tests/README.md@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/gate-schema-09.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/gate-source-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/gate-source-02.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
@@ -400,9 +403,9 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit c7b9747653b
   --at tests/preset/cases/hawser-budget-emptied-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/hawser-budget-exact-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/hawser-budget-greeting-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-order-02.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-order-03.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
-  --at tests/preset/cases/hawser-budget-override-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
+  --at tests/preset/cases/hawser-budget-order-02.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
+  --at tests/preset/cases/hawser-budget-order-03.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
+  --at tests/preset/cases/hawser-budget-override-01.case.json@f33fd64b8bb5ace3c6ee49d2ecee2447aa16aa73 \
   --at tests/preset/cases/hawser-budget-rounding-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/hawser-budget-wrapper-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \
   --at tests/preset/cases/hawser-source-01.case.json@eaa5c38b5b435f21691b12fd73bde94a52be7b7a \

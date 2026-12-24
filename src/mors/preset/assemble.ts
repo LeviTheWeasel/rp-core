@@ -196,6 +196,8 @@ export type PromptTransformTarget = {
    */
   index: number;
   id?: string;
+  /** Lore: the entry's `binding` when it has one (FORMAT: one id may stand in two bindings). */
+  binding?: string;
 };
 
 export type PromptTransformContext = {
@@ -739,6 +741,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   loreTexts.forEach((l) => {
     const t: PromptTransformTarget = { kind: 'lore', input: 'lore', text: l.text, distance: null, index: l.index };
     if (l.entry.id !== undefined) t.id = l.entry.id;
+    if (l.entry.binding !== undefined) t.binding = l.entry.binding;
     targets.push(t);
   });
   const transformed = await transform(targets, {

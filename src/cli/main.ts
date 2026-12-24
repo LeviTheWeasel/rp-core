@@ -396,7 +396,8 @@ compares each run with the case's "expect": only the fields expect lists. One li
 FAIL with the first difference (its JSON pointer, then the expected and actual values) or SKIP for a
 case without expect, or one whose expect lists "turn" (a MORS Trace 0.3 part, which this runner does
 not compare; never counted as passed). A case that cannot be read or run is a FAIL. The counts go to stderr.
-  --json  print one JSON array: {file, case, status, errors?, differences?} per case
+  --json  print one JSON array: {file, case, status, reason?, errors?, differences?} per case
+          (reason "turn" on a skipped turn case)
 Exit 0 when every compared case passed, 1 when any failed, 5 when a path cannot be read, a directory
 holds no case file or no case has expect, 64 for a flag mistake.`,
   },

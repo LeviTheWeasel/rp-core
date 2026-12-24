@@ -136,28 +136,30 @@ then compared with that implementation and with an earlier sketch), and released
 The fixtures follow the spec revision 8 text of 2026-12-24 (Preset spec sha256 `41defc00…`, Preset schema
 `9ea1709c…`, with the strict root; with Lore spec `2a2dcbae…` (revision 6) and schema `e269468a…`, Trace 0.2 spec
 `4c20f81f…` and schema `f81debe6…`, and FORMAT.md `ec28e3d3…`). Preset revision 8 and Lore revision 6 add the
-sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01` now
-lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The seven
-budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The rows and cases added for revisions 3, 4 and 5 were derived by hand from
-the text of their revision, independently twice, and the two derivations were adjudicated against the text before
-they were compared with any implementation; readings that revision 4 now settles were removed from the older
-fixtures (among them the `reason` `not_bool` of a failed `as: "bool"`, now listed, and the `path` members §14 now
-fixes in `gate-invalid-01` and `quay-capture-escapes-01`). Revision 5 settles more of them, and they were removed
-too: the position and operand order of the multi-select lint (`tally-multi-01` now lists `pos`), the load-only
-`block.override_ignored` (`crane-override-01`), the `state.replay` path of a manual commit skipped whole
-(`ledger-continue-manual-04`, `-05` now list it), which commit a continue's `commit` names (the six continue cases),
-`staged` of a stopped reply (`lock-stopped-01`), the two `matches()` rows of revision 4, and the undeclared-read
-reading of `tide-profiles-09`. The `lore.unbound_anchor` items now list what §14 fixes: `path` `/blocks` on the load
-form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form. Revision 6 changes no expectation;
-`pilings-switch-default-01` and `gate-invalid-03` now list the `placement_switch` path §14 fixes, and the reading of
-the former is gone. The twenty cases added for revision 6, the eight budget cases among them, were made the same way:
-inputs first, two blind derivations from the text, adjudication item by item, and an implementation run on them only
-afterwards; none carries a reading. A twenty-first, `jetty-anchor-03`, added after review, is `jetty-anchor-02` with
-its entry emptied; its expectation follows from the §6.3 sentences its description quotes. The sixteen cases added for revisions 7 and 8 were made the same way, and an implementation run on them
-afterwards changed no expectation; none carries a `reading`, and the three budget cases that end in
-`budget.overflow` name in their descriptions how they read §8.3 where its wording does not decide. Where the text does not decide a member, the case leaves it out and its
-description says why (`hawser-budget-overflow-01` lists no `messages`, `hawser-capture-idle-01` no `ops` for the
-captures that did not run).
+sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01`
+now lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The
+seven budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The
+rows and cases added for revisions 3, 4 and 5 were derived by hand from the text of their revision, independently
+twice, and the two derivations were adjudicated against the text before they were compared with any implementation;
+readings that revision 4 now settles were removed from the older fixtures (among them the `reason` `not_bool` of a
+failed `as: "bool"`, now listed, and the `path` members §14 now fixes in `gate-invalid-01` and
+`quay-capture-escapes-01`). Revision 5 settles more of them, and they were removed too: the position and operand
+order of the multi-select lint (`tally-multi-01` now lists `pos`), the load-only `block.override_ignored`
+(`crane-override-01`), the `state.replay` path of a manual commit skipped whole (`ledger-continue-manual-04`, `-05`
+now list it), which commit a continue's `commit` names (the six continue cases), `staged` of a stopped reply
+(`lock-stopped-01`), the two `matches()` rows of revision 4, and the undeclared-read reading of `tide-profiles-09`.
+The `lore.unbound_anchor` items now list what §14 fixes: `path` `/blocks` on the load form (`jetty-anchor-*`), and
+the normative `data` and no `path` on the run form. Revision 6 changes no expectation; `pilings-switch-default-01`
+and `gate-invalid-03` now list the `placement_switch` path §14 fixes, and the reading of the former is gone. The
+twenty cases added for revision 6, the eight budget cases among them, were made the same way: inputs first, two
+blind derivations from the text, adjudication item by item, and an implementation run on them only afterwards; none
+carries a reading. A twenty-first, `jetty-anchor-03`, added after review, is `jetty-anchor-02` with its entry
+emptied; its expectation follows from the §6.3 sentences its description quotes. The sixteen cases added for
+revisions 7 and 8 were made the same way, and an implementation run on them afterwards changed no expectation. Three
+of them, the budget cases that end in `budget.overflow` (`hawser-budget-order-02`, `-order-03`,
+`hawser-budget-override-01`), carry a `reading` on that diagnostic: how they read §8.3's "when no unit is left to
+remove", which their descriptions explain. Where the text does not decide a member, the case leaves it out and its
+description says why.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -185,12 +187,12 @@ means").
 First written by the first independent implementation from the Lore 0.1 text, and released here under CC0.
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
 convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
-readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
-step 7 pass rule and the other points the remaining readings named, so those readings are gone and no portable
-Lore case carries one (the native snapshots keep theirs). Eleven cases were added for revision 3, made the same way.
-Revision 4 of both (2026-12-24) changes no expectation either; six cases now list members it defines (`placement`,
-`by_slot`, the lore-buffer `matched_keys`). Sixteen cases were added for revision 4, made the same way and carrying
-no reading:
+readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the step
+7 pass rule and the other points the remaining readings named, so those readings are gone and, until the revision
+5/6 cases, no portable Lore case carried one (the native snapshots keep theirs). Eleven cases were added for
+revision 3, made the same way. Revision 4 of both (2026-12-24) changes no expectation either; six cases now list
+members it defines (`placement`, `by_slot`, the lore-buffer `matched_keys`). Sixteen cases were added for revision
+4, made the same way and carrying no reading:
 
 - step-4 filters that apply only to candidates: an entry that fails `window` and whose keys do not match, and one
   that fails `secondary` and `window` (`lore-filter-order-02`);

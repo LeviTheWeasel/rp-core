@@ -160,7 +160,7 @@ describe('P6-13: each source is placed by at most one block (§5, Preset rev 7/8
     expect(lines(await run(t, { card: { name: 'Mara', description: 'A lamplighter.' } }))).toEqual([]);
   });
 
-  test('R7-3 for lore: an invalid owner leaves the anchor unplaced (§6.3 "a valid block"), so the load lint fires and entries fall back', async () => {
+  test('R7-3 for lore: an invalid owner leaves the anchor unplaced (§6.3 "a valid block"), so entries fall back at run time', async () => {
     const l = load([
       { id: 'x', content: 'X' },
       { id: 'x', source: { from: 'lore', anchor: 'after_character' } },

@@ -924,4 +924,18 @@ describe('tools/trace03 §7 checks and §6 comparison (aba2f60)', () => {
     const m = measure(w, ['m0', 'm1', 'm2', 'm3']);
     expect(m.members['assembly transform records/reads/when_false on removed messages']).toBeGreaterThan(0);
   });
+  test('promptKindOrder: lore first, then history and the continue partial by index, antisymmetric for any input order', async () => {
+    const { promptKindOrder } = await import('../../tools/trace03/map.ts');
+    const h = (i: number) => ({ kind: 'history' as const, index: i });
+    const partial = { kind: 'continue' as const, index: 4 };
+    const lore = { kind: 'lore' as const, index: 0 };
+    expect(Math.sign(promptKindOrder(h(0), partial)!)).toBe(-1);
+    expect(Math.sign(promptKindOrder(partial, h(0))!)).toBe(1);
+    expect(promptKindOrder(lore, partial)).toBe(-1);
+    expect(promptKindOrder(partial, lore)).toBe(1);
+    expect(promptKindOrder(lore, { kind: 'lore', index: 3 })).toBeUndefined();
+    // Unsorted input (the partial first) still sorts the partial after the history.
+    const obs = [partial, h(2), h(0), lore];
+    expect(obs.sort((a, b) => promptKindOrder(a, b) ?? 0).map((o) => `${o.kind}:${o.index}`)).toEqual(['lore:0', 'history:0', 'history:2', 'continue:4']);
+  });
 });

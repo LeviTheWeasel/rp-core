@@ -8,9 +8,11 @@
 //   defaults to S2).
 // - `card.examples` is "a list of dialogues …, never one text": a string is a case error (reading R7-10); the
 //   assembly API still splits a host's string (assemble.test.ts §6.2).
+// - A continue with a target "gives no other `reply.id`": another id is a case error (reading R7-12).
 // - Lore entries: every entry has an `id`, unique among the entries of one `binding` (absent: "input"); `binding`, when
 //   given, is a non-empty string and stays on the entry.
-// - `expect.turn`: the case still runs, `turn` is in `notRun`, runCaseFile reports it skipped and never compares it,
+// - `expect.turn`: the case still runs, `turn` is in `notRun`, runCaseFile reports it skipped and never compares it
+//   (a case that could not run reports its errors instead),
 //   compareCase gives a `/turn` difference (never counted as passed), the CLI prints SKIP; a member listed both flat
 //   and under `turn` (Trace 0.3 Annex A) is a case error.
 // - Blocks that share an id (an invalid repeat) match in document order.
@@ -109,6 +111,20 @@ describe('card.examples is never one text (FORMAT; reading R7-10)', () => {
   });
 });
 
+describe('reply.id for a continue with a target (FORMAT; reading R7-12)', () => {
+  const history = [{ id: 'm0', role: 'user', content: 'hi' }, { id: 'm1', role: 'assistant', content: 'Ho' }];
+  const cont = (reply: Doc, target: unknown = 'm1'): Doc => caseDoc({ history, gen: { type: 'continue', target }, reply: { text: ' and on.', ...reply } });
+
+  test('another id than the target\'s is a case error; the target\'s own id, or none, is fine', () => {
+    expect(paths(cont({ id: 'm2' }))).toEqual(['/reply/id']);
+    expect(paths(cont({ id: 'm1' }))).toEqual([]);
+    expect(paths(cont({}))).toEqual([]);
+    // No target, or not a continue: any id.
+    expect(paths(cont({ id: 'm2' }, null))).toEqual([]);
+    expect(paths(caseDoc({ reply: { text: 'Ho', id: 'm9' } }))).toEqual([]);
+  });
+});
+
 describe('lore entries: ids required and unique per binding (FORMAT)', () => {
   const lore = (anchors: Doc, at_depth?: unknown[]): Doc => ({ lore: { anchors, ...(at_depth ? { at_depth } : {}) } });
 
@@ -158,6 +174,15 @@ describe('expect.turn: skipped, never counted as passed (FORMAT)', () => {
     expect(f.errors).toEqual([]);
     expect(f.skipped).toBe('turn');
     expect(f.differences).toBeUndefined();
+  });
+
+  test('a turn case that could not run reports its error, not a skip', async () => {
+    const plain = await runCaseFile(file('p.case.json', JSON.stringify(caseDoc({ preset: { path: 'missing.json' }, expect: { messages: [] } }))));
+    const turn = await runCaseFile(file('t.case.json', JSON.stringify(caseDoc({ preset: { path: 'missing.json' }, expect: { turn: { assembly: { reads: [] } } } }))));
+    expect(plain.errors.length).toBeGreaterThan(0);
+    expect(turn.errors.map((e) => e.path)).toEqual(plain.errors.map((e) => e.path));
+    expect(turn.errors[0]!.message).toContain('cannot read the preset');
+    expect(turn.skipped).toBeUndefined();
   });
 
   test('a member listed both flat and under turn is a case error (Trace 0.3 Annex A)', () => {
@@ -227,6 +252,19 @@ describe('the null rule (FORMAT at MORS c7b9747)', () => {
     const noId = { ...r, diagnostics: [unbound({ slot: 'named:quay', fallback: null })] };
     expect(compareCase({ diagnostics: [{ code: 'lore.unbound_anchor', id: null }] }, noId)).toEqual([]);
     expect(compareCase({ diagnostics: [{ code: 'lore.unbound_anchor', id: null }] }, { ...r, diagnostics: [{ ...unbound({}), id: 'x' }] }).map((d) => d.path)).toEqual(['/diagnostics', '/diagnostics']);
+  });
+});
+
+describe('the null rule for a write\'s value (FORMAT: "an operation\'s value")', () => {
+  test('a listed value: null needs a write whose value is null; another listed null still means absent', async () => {
+    const r = await runCase(caseDoc() as unknown as CaseDocument);
+    const withWrites = (writes: Doc[]) => ({ ...r, assembly: { ...r.assembly!, extensions: { ...r.assembly!.extensions, 'rp-core': { ...r.assembly!.extensions['rp-core'], writes } } } }) as typeof r;
+    const expected = { writes: [{ target: 'chat.mood', value: null }] };
+    expect(compareCase(expected, withWrites([{ block: 'b', target: 'chat.mood', value: null, staged: true }]))).toEqual([]);
+    expect(compareCase(expected, withWrites([{ block: 'b', target: 'chat.mood', staged: true }])).map((d) => d.path)).toEqual(['/writes/0/value']);
+    expect(compareCase(expected, withWrites([{ block: 'b', target: 'chat.mood', value: 'calm', staged: true }])).map((d) => d.path)).toEqual(['/writes/0/value']);
+    // `pos` is no null-as-value member: a listed null means the engine gives none.
+    expect(compareCase({ writes: [{ target: 'chat.mood', pos: null }] }, withWrites([{ block: 'b', target: 'chat.mood', value: 1, staged: true }]))).toEqual([]);
   });
 });
 

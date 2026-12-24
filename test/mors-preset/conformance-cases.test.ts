@@ -3,7 +3,7 @@
 //
 // Every conformance case of the vendored MORS tests (test/fixtures/mors/tests/preset/cases, format
 // `mors.preset.case` 0.1 per tests/FORMAT.md; MORS main c7b9747 with the Preset revision 7/8 cases of MORS tests-rev7
-// eaa5c38, see test/fixtures/mors/VENDOR.md; lead's note D-277,
+// eaa5c38 and its review fixes f33fd64, see test/fixtures/mors/VENDOR.md; lead's note D-277,
 // D-280) runs
 // with rp-core's default hooks and matches its `expect`. The comparison rules these cases rely on are pinned here too: `reading` annotations on
 // expected items and the top-level `readings` map are never compared, an expected `commit.capture_error` is compared

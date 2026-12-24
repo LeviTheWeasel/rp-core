@@ -545,6 +545,9 @@ export function createPromptTransforms(opts: PromptTransformOptions = {}): (targ
       // Records name a target by its own list: `#<history index>`, `lore:<lore index>` when it has no id (a continue's
       // partial text is `#<its index in the branch>`, just after the history).
       if (t.id === undefined) x.ref = t.kind === 'lore' ? `lore:${t.index}` : `#${t.index}`;
+      // An entry of a binding other than "input" is `lore:<binding>:<id>`: FORMAT lets one id stand in two bindings,
+      // and `lore:<id>` alone would name both.
+      else if (t.kind === 'lore' && t.binding !== undefined && t.binding !== 'input') x.ref = `lore:${t.binding}:${t.id}`;
       // Reading R7-7: the partial text of a continue reads the state a history message reads (§10.3).
       if ((t.kind === 'history' || t.kind === 'continue') && opts.stateFor) {
         const s = await opts.stateFor(t, ctx);

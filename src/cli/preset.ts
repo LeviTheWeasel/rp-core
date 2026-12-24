@@ -27,8 +27,8 @@
 // Control and bidirectional-override characters in those lines are shown escaped (`\n`, `\u001b`), since ids,
 // values and messages come from the file. --json prints the diagnostics as one JSON array on stdout (the
 // `MorsDiagnostic` shape: code, level, message, id?, path?, pos?, data?).
-// A file that fails the schema gets only its schema errors (the other checks need a valid shape), and a stderr line
-// says so.
+// A file that fails the schema gets its schema errors, then any reserved names (Preset §12, the one static check that
+// runs on a refused file), and no other check (the others need a valid shape); a stderr line says so.
 // Exit 0 with no error-level diagnostic, 1 with any (schema violations included), 5 when the file can't be read or
 // is not a `mors.preset` document (not UTF-8, not JSON, or no `"format": "mors.preset"`; --json still prints the
 // one diagnostic saying why), 64 for a flag mistake (main.ts).
@@ -37,9 +37,10 @@
 // under each directory named (recursively, in code-point order of the relative path; dot entries skipped), and
 // compare each run with the case's `expect` (case.ts compareCase). Text mode prints one line per case on stdout,
 // `PASS <file> <id>`, `FAIL <file> <id>: <path>: <message>` with the first difference's expected and actual values
-// (JSON, cut at 300 characters) and how many more differences there are, or `SKIP <file> <id>: no expect`; a case
+// (JSON, cut at 300 characters) and how many more differences there are, or `SKIP <file> <id>: no expect`
+// (`SKIP <file> <id>: expect lists turn, …` for a case whose expect lists `turn`, FORMAT: never compared); a case
 // that can't be read, is not a valid case or can't run is a FAIL with its first error. The counts go to stderr.
-// --json prints one array: {file, case, status: pass | fail | skip, errors?, differences?} per case, every
+// --json prints one array: {file, case, status: pass | fail | skip, reason?, errors?, differences?} per case, every
 // difference included. Exit 0 when every compared case passed, 1 when any case failed, 5 when a path can't be read,
 // a directory holds no case file or no case has `expect`, 64 for a flag mistake.
 

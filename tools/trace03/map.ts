@@ -20,7 +20,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { canonicalJson, scrubStrings, wellFormed } from '../../src/explain/canonical.ts';
-import type { LoreEntry, MessageOrigin } from '../../src/mors/preset/assemble.ts';
+import type { LoreEntry, MessageOrigin, PromptTransformTarget } from '../../src/mors/preset/assemble.ts';
 import { defaultCaseHooks, readCaseFile, runCase, type CaseDocument, type CaseRun } from '../../src/mors/preset/case.ts';
 import { NORMATIVE_DATA, type MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import type { LoadedPreset } from '../../src/mors/preset/load.ts';
@@ -223,6 +223,19 @@ export function transformPart(obs: TransformObservation[], targetOf: (o: Transfo
 }
 
 /** The lore slots in §2.5's record order: the `LoreAnchor` list with `named` outlets at its place, then the append slots, then `at_depth`. */
+/**
+ * The order of two prompt-transform targets that is not lore against lore: lore targets first, then the history and
+ * the continue's partial (index history.length) by index, so the partial sorts after the history whatever order the
+ * observations arrive in. Undefined when both are lore (the caller orders them by slot). Antisymmetric.
+ */
+export function promptKindOrder(pa: Pick<PromptTransformTarget, 'kind' | 'index'>, pb: Pick<PromptTransformTarget, 'kind' | 'index'>): number | undefined {
+  const la = pa.kind === 'lore';
+  const lb = pb.kind === 'lore';
+  if (la && lb) return undefined;
+  if (la !== lb) return la ? -1 : 1;
+  return pa.index - pb.index;
+}
+
 function slotRank(slot: string): number {
   if (slot.startsWith('named:')) return LORE_ANCHORS.indexOf('named');
   const a = (LORE_ANCHORS as readonly string[]).indexOf(slot);
@@ -513,8 +526,8 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   const promptCmp = (a: TransformObservation, b: TransformObservation): number => {
     const pa = a.prompt!;
     const pb = b.prompt!;
-    if (pa.kind !== pb.kind) return pa.kind === 'lore' ? -1 : 1;
-    if (pa.kind !== 'lore') return pa.index - pb.index;
+    const k = promptKindOrder(pa, pb);
+    if (k !== undefined) return k;
     const ka = loreKey(pa.index);
     const kb = loreKey(pb.index);
     return ka[0] - kb[0] || compareCodePoints(ka[1], kb[1]) || ka[2] - kb[2] || ka[3] - kb[3];

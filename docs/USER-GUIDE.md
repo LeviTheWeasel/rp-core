@@ -1552,7 +1552,7 @@ vendored in `test/fixtures/mors/tests/preset/cases/`: Lantern and one hundred an
 | `model`, `gen` | the model's capabilities (`prefill`, `system_role`, …); the generation `type` and the `target` message of a regenerate, swipe or continue |
 | `seed`, `clock` | a decimal or `0x` string; `{instant, zone}`, the instant with its offset (`2026-12-22T19:30:00Z`), so a case gives the same time on every machine |
 | `budget` | `{limit_tokens, tokenizer: "codepoints/4"}` (optional) |
-| `reply` | `{text, includes_prefill, status, id?}`: the model's reply (`id` names the message it becomes in a trace, and is not compared), for the commit stage; `status` is `completed`, `stopped` (kept by the host: stored, but no captures and no commit) or `failed`; with `includes_prefill` the prefill is taken off the start of the text before the captures read it |
+| `reply` | `{text, includes_prefill, status, id?}`: the model's reply (`id` names the message it becomes in a trace, and is not compared; on a continue with a target it may only be the target's id), for the commit stage; `status` is `completed`, `stopped` (kept by the host: stored, but no captures and no commit) or `failed`; with `includes_prefill` the prefill is taken off the start of the text before the captures read it |
 | `expect` | what the run must produce: `messages`, `blocks`, `draws`, `writes`, `picks`, `removed`, `options`, `snapshot`, `staged`, `diagnostics`, `commit`, `state_after`, `stored`, `display`, `captures`; a case whose `expect` lists `turn` (a part of a MORS Trace 0.3 turn) is reported as skipped and never counts as passed |
 
 Only the fields `expect` lists are compared. Messages compare as a whole list, role and content; blocks by id,
@@ -1734,7 +1734,8 @@ assembled. One schema mistake may give more than one `schema` error (a summary a
 allowed when the case lists a `schema` error. A diagnostic position is compared on line and column.
 
 A case without `expect` is a `SKIP`; a case that cannot be read or run is a `FAIL` with its first error. `--json`
-prints one array of `{file, case, status, errors?, differences?}`. Exit 0 when every compared case passed, 1 when
+prints one array of `{file, case, status, reason?, errors?, differences?}` (`reason` is `"turn"` on a skipped case
+whose `expect` lists `turn`). Exit 0 when every compared case passed, 1 when
 any failed, 5 when a path cannot be read, a folder holds no case file, or no case has `expect` (so an empty suite
 never looks green), 64 for a flag mistake.
 

@@ -21,7 +21,8 @@ repository; this file is their short form.
 - **Target.** MORS `main` `c7b9747`. The brief's seven hashes are `d2088bd`'s (checked equal there); the brief asks for
   `main`, and `main`'s `tests/README.md` already pins the four new hashes. The notes say so and give the four new
   hashes in full. New case descriptions cite "Preset 0.1 revision 8" / "Lore 0.1 revision 6". Trace 0.3 is not
-  vendored; the vendored Lore and Preset specs' link to it dangles, and `VENDOR.md` says so.
+  vendored; the vendored Lore and Preset specs' link to it (`../../trace/0.3/spec.md`) and the vendored Trace 0.2
+  spec's (`../0.3/spec.md`) dangle, and `VENDOR.md` says so.
 - **Repos and identities (unchanged).** rp-core commits as in earlier rounds (`-s`, the Co-Authored-By line); MORS
   commits with its own contributor identity and never name an engine or present one as the source of a rule.
   Explicit-path staging, no pushes, one full suite at a time with `TMPDIR` under the home cache; the disk is nearly
@@ -60,7 +61,9 @@ repository; this file is their short form.
   the rest text), with no behaviour change.
 - **Lore rows.** L4-11: the case adapter NFC-normalises namespaces and group names before the engine, deduped per
   entry; the reported `group.name` comes out NFC. R7-9 (adapter limit): a group name with trailing whitespace makes
-  the case unsupported (the engine trims). The native producer stays raw, documented (report Trace §2's NFC `name`
+  the case unsupported (the engine trims). The rulings said leading or trailing; the step kept only trailing, since
+  the engine trims a key that starts with its scope (`ns:` or `b:`), so a leading space survives and cannot merge two
+  groups. The native producer stays raw, documented (report Trace §2's NFC `name`
   under a native policy). L4-16, L4-8, L4-9 confirmed with tests; R6-11, R6-13 and R5-13 → text. L4-10: the comparison
   matches; the engine's zero-total pick follows its gather order (U4, KNOWN-class); confirmed with a test. `iiv`: keep
   rp-core (R7-1: a repeated letter fails `regex_pattern` with `regex_errors`, a letter outside `imsu` the schema;
@@ -86,25 +89,26 @@ repository; this file is their short form.
   (Preset rev 8 §5.1, §7.7, §7.8, §8.2 distance 0, §9.4; Lore rev 6 `regex_timeout` `data.trigger`, `fired_empty` after
   transforms; the Trace 0.2 header) needed no engine change beyond the brief's table and the removed range.
 - **D-352. Vendoring, the removed range and the FORMAT runner rules.** `tools/vendor-mors.ts --commit c7b9747` in one
-  run; four new pins, schema hashes re-checked (unchanged), the byte copy of the Lore schema (its description changed);
-  `VENDOR.md` notes the dangling Trace 0.3 link. Removal items in FORMAT's range shape, R6-7's numbering gone,
-  `removed: []` without a limit (R7-11); the CLI and `tools/trace03` follow. The FORMAT runner rules as the rulings
-  (R7-10). No vendored case changed status. Commit `6ccf245`.
+  run; four new pins, schema hashes re-checked (unchanged), the byte copy of the Lore schema (its description
+  changed); `VENDOR.md` notes the dangling Trace 0.3 link. Removal items in FORMAT's range shape, R6-7's numbering
+  gone, `removed: []` without a limit (FORMAT); R7-11 for `count` over a hidden message; the CLI and `tools/trace03`
+  follow. The FORMAT runner rules as the rulings (R7-10). No vendored case changed status. Commit `6ccf245`.
 - **D-353. Preset rows.** `duplicate_source` (R7-3, R7-4; channel names by code points); reserved names on a refused
   file (R7-5); the continue partial rendered and costed (R7-6, R7-7; R6-9 superseded); P6-36 and P6-9 confirmed; R7-8;
   R6 labels. New `preset-rev7.test.ts` (27 tests), `format-rev7.test.ts` (16). Commit `6914eed`.
 - **D-354. Lore rows.** L4-11 in the case adapter (R7-9); native producer documented; confirmation tests for L4-16,
   L4-8, L4-9, L4-10, R7-1, R7-2; labels (R6-11, R6-13, R5-13 text; revision 6 headers). Commit `07d66cf`.
-- **D-355. Fixtures and the reconcile.** MORS `tests-rev7`: `283b72c` (Lore: 11 cases, 8 books, `tests/lore/README.md`,
-  the Lore part of `tests/README.md`; 70 → 81 cases), `eaa5c38` (Preset: 16 cases, 11 with `budget`, the Preset part of
-  `tests/README.md`; 89 → 105 cases); in every domain the two blind derivations agreed on every value; no merged case
-  edited; no FORMAT proposal; `tools/validate.py` and the checker test (81) pass; the checker agrees with every new
-  load-time finding. Re-vendored with per-file `--at` (pins stay `c7b9747`'s). Reconcile: every Preset case passes
-  (105; `KNOWN` and `KNOWN_STALE` empty; 646 Logic rows). Lore: six new cases pass whole; `lore-filter-order-04`
-  UNSUPPORTED (greetings); KNOWN `lore-group-weight-03`, `-04`, `lore-group-select-06` (no addressed group roll;
-  `-04` also the tie order) and `lore-slot-order-01` (tie order). Lore totals: 81 portable cases, 37 whole, 19 with
-  KNOWN (80 pointers in 23 groups), 25 unsupported; 5 native snapshots, 4 whole, 1 with G-4. No rp-core bug found, no
-  fixture changed. Commit `ce543f4`.
+- **D-355. Fixtures and the reconcile.** MORS `tests-rev7`: `283b72c` (Lore: 11 cases, 8 books,
+  `tests/lore/README.md`, the Lore part of `tests/README.md`; 70 → 81 cases), `eaa5c38` (Preset: 16 cases, the 11
+  `hawser-budget-*` and 12 with a `budget`, `hawser-source-01` included, the Preset part of `tests/README.md`; 89 →
+  105 cases); in every domain the two blind derivations agreed on every value; no merged case edited; no FORMAT
+  proposal; `tools/validate.py` and the checker test (81) pass; the checker agrees with every new load-time finding.
+  Re-vendored with per-file `--at` (pins stay `c7b9747`'s). Reconcile: every Preset case passes (105; `KNOWN` and
+  `KNOWN_STALE` empty; 646 Logic rows). Lore: six new cases pass whole; `lore-filter-order-04` UNSUPPORTED
+  (greetings); KNOWN `lore-group-weight-03`, `-04`, `lore-group-select-06` (no addressed group roll; `-04` also the
+  tie order) and `lore-slot-order-01` (tie order). Lore totals: 81 portable cases, 37 whole, 19 with KNOWN (80
+  pointers in 23 groups), 25 unsupported; 5 native snapshots, 4 whole, 1 with G-4. No rp-core bug found, no fixture
+  changed. Commit `ce543f4`.
 - **D-356. Feedback and docs.** `feedback/preset-0.1-rev7-notes.md` (A table rows and the fate of the P6-n items; B
   out-of-table built: the removed range, the FORMAT runner rules, the other revision 7/8 sentences; C readings `R7-n`
   and the fate of `R6-n`; D 24 problems `P7-n`; E the checker; F fixtures; G notes on the brief) and
@@ -115,3 +119,16 @@ repository; this file is their short form.
   `examples` as dialogues, lore ids and `binding`, `reply.id`, `expect.turn`), the feedback links, the case count
   (105), the suite example and the Lore counts (both stale since earlier revisions). Pointer lines in
   `.notes/mors-rev6-decisions.md`. Commit "mors rev7: feedback notes and docs".
+- **D-357. Review fixes.** Four reviews (code, fixtures, notes, rulings): no high-severity defect. rp-core:
+  `runCaseFile` reports a run error before the `turn` skip; R7-12 (a continue with a target and another `reply.id` is a
+  case error); a listed `writes[].value` compares by JSON equality (FORMAT "an operation's value"); prompt-transform
+  records name a lore entry of a binding other than `"input"` as `lore:<binding>:<id>`; `tools/trace03`: the
+  prompt-target order is antisymmetric (`promptKindOrder`), the suite checks flat-and-`turn` collisions with case.ts
+  `turnCollisions` and reports them as not run with a case error; stale comments, the CLI help, the trace03 README
+  and one test title fixed. MORS `f33fd64`: `reading` on the `budget.overflow` item of order-02, order-03 and
+  override-01; README fixes (stale example, revision 5/6 note, rewrap; the Lore `budget_used` rule);
+  `lore-static-regex-03` description. Re-vendored (`VENDOR.md` names `f33fd64`; the dangling-link note covers Trace
+  0.2). Notes: the counts (12 with a `budget`, three "other" bullets, nine Lore bullets, three Lore table rows), the
+  L5-18 proposed sentence, R7-4's code location, "Open questions, Q11", two trimmed quotes; ARCHITECTURE pointers
+  under D-336 and D-342. Not acted on: a stray scratch folder another agent left in the home cache (left to its owner) and the
+  push and post-merge re-vendoring notes (no push by agents).

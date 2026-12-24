@@ -482,6 +482,16 @@ describe('P63-12: dropped lore entries are not transformed (§6.3); entries empt
     expect(records).toEqual([[expect.objectContaining({ id: 'mark', messages: ['lore:3'], replaced: 1 })]]);
   });
 
+  test('records name an entry of another binding as lore:<binding>:<id> (FORMAT: one id in two bindings)', async () => {
+    const d: Doc = { ...base(), blocks: [{ id: 'main', content: 'M' }, { id: 'history', source: { from: 'history' } }] };
+    d.transforms = [{ id: 'mark', find: 'x', replace: 'y', inputs: ['lore'], effects: ['prompt'] }];
+    const records: TransformRecord[][] = [];
+    const hook = createPromptTransforms({ onRecords: (r) => void records.push(r) });
+    const entries = { at_depth: [{ depth: 0, id: 'e1', content: 'x' }, { depth: 0, id: 'e1', binding: 'harbour', content: 'x' }, { depth: 0, id: 'e2', binding: 'input', content: 'x' }] };
+    await assembleWith(load(d), { author_note: null, lore: entries, hooks: { applyPromptTransforms: hook } });
+    expect(records).toEqual([[expect.objectContaining({ id: 'mark', messages: ['lore:e1', 'lore:harbour:e1', 'lore:e2'] })]]);
+  });
+
   test('§6.3 rev 5 (was R4-3): an entry whose text is "" at join time is not joined (no stray joiner); whitespace is text', async () => {
     const l = load(base());
     const r = await assembleWith(l, { lore: { joiner: '|', anchors: { after_character: [{ content: 'A' }, { content: '' }, { content: 'B' }] } } });

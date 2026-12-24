@@ -25,8 +25,9 @@ tests/FORMAT.md          d2088bd afaebe78e2c74ac3cdae0f8d372a71851cab47891042533
 ```
 
 Lore revision 6 adds two sentences for Trace 0.3 (B, L5-1); the new Lore cases cite "Lore 0.1 revision 6". Trace
-0.3 is not vendored (not on the brief's list; rp-core does not produce it), so the vendored Lore spec's link to
-`../../trace/0.3/spec.md` dangles under `test/fixtures/mors/` (`VENDOR.md` says so).
+0.3 is not vendored (not on the brief's list; rp-core does not produce it), so the vendored Lore and Preset specs'
+link to `../../trace/0.3/spec.md` and the vendored Trace 0.2 spec's link to `../0.3/spec.md` dangle under
+`test/fixtures/mors/` (`VENDOR.md` says so).
 
 The work was done in the same order as the last rounds: readers over the whole diff (Lore, Trace with FORMAT, the
 editors' checker, the editors' edits to the merged fixtures with a probe run), a critic over their claims against
@@ -48,21 +49,22 @@ engine wherever that engine can represent the case, and reports the rest as unsu
 **Ids.** `L4-n` and `R6-n` are the ids of the revision 4 notes, which the brief's table uses. `L5-n` is an item of
 these notes: an out-of-table point (B), a problem in the revision 5/6 texts or in FORMAT (D), or the editors' tools
 (D.4). `R7-n` is a reading rp-core takes for these revisions, labelled in code and tests; the list is shared with the
-Preset notes, and section C lists all eleven.
+Preset notes, and section C lists all twelve (R7-12 came with the review fixes, Preset notes H).
 
 **Sections.** A. The brief's table (the Lore and Trace rows), the open `iiv` rule, and what became of the revision 4
 items. B. Out-of-table sentences. C. The readings. D. Problems in the texts, and the editors' tools. E. The fixtures.
 
-**Counts.** A: 5 table rows, all done (1 with a code change, 4 confirmed with tests), and the `iiv` answer. B: 2
-items (1 matched, 1 reported). C: 11 readings `R7-n` (2 in the Lore validator, 1 adapter limit, 8 in the Preset code
-and its case runner); of the revision 4 readings in the Lore code, R6-11 and R6-13 are text now and R6-12 (an adapter
+**Counts.** A: 3 table rows (5 items), all done (1 with a code change, 4 confirmed with tests), and the `iiv`
+answer. B: 2 items (1 matched, 1 reported). C: 12 readings `R7-n` (2 in the Lore validator, 1 adapter limit, 9 in
+the Preset code and its case runner); of the revision 4 readings in the Lore code, R6-11 and R6-13 are text now and R6-12 (an adapter
 limit) stays; R5-13 is text now. D: 15 problems (2 contradictions, 11 silences, 2 editorial) and 1 item on the
 editors' tools. E: 11 new Lore cases and 8 new books, no merged case edited, no FORMAT proposal.
 
 **Commits.** rp-core branch `mors-rev7` (from `main` `84092f7`): `6ccf245` (vendor `c7b9747`; the Lore schema copy;
 the FORMAT runner rules), `6914eed` (the Preset rows), `07d66cf` (the Lore rows), `ce543f4` (vendor the new
 fixtures), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (from `c7b9747`): `283b72c`
-(Lore fixtures), `eaa5c38` (Preset fixtures). Neither branch is pushed or merged yet.
+(Lore fixtures), `eaa5c38` (Preset fixtures), `f33fd64` (review fixes: the Lore README's `budget_used` rule, the
+`lore-static-regex-03` description). Neither branch is pushed or merged yet.
 
 ## A. The brief's table (Lore and Trace rows)
 
@@ -112,7 +114,7 @@ observes this yet"). Still open: L4-14 (D, L5-15). L4-1 … L4-6 and L4-23 asked
 
 **L5-1. The other changed sentences of Lore revisions 5 and 6 and Trace 0.2 revision 5.** *Matched (or nothing to
 observe).* [u-lore §3]
-Checked one by one: §4.2 `activation.when` "is not a condition in this version: an engine preserves it and evaluates
+Checked one by one: §4.2 `activation.when` "is not a condition in this version (section 9): an engine preserves it and evaluates
 the entry as if it were absent" (the adapter never reads it; the reserved walk skips it); §5 empty content ("If it
 is placed, its result is `fired_empty`; if its slot or outlet is dropped (5.1), or the Author's Note is left out, it
 stops at placement"); "Wherever this section orders by `id`, binding id or name, it compares code points" (the
@@ -139,7 +141,7 @@ rp-core bug was found, and no fixture changed. R7-9 is the one new adapter limit
 
 ### C.1 The readings rp-core takes (R7-n)
 
-The Preset readings (R7-3 … R7-8, R7-10, R7-11) are explained in the Preset notes, C.1 and D; they are listed here so
+The Preset readings (R7-3 … R7-8, R7-10 … R7-12) are explained in the Preset notes, C.1 and D; they are listed here so
 the whole set is in one place. No new Lore case rests on a reading of rp-core's; one case carries a reading of the
 text that the derivers and rp-core share (E).
 
@@ -150,6 +152,7 @@ text that the derivers and rp-core share (E).
 | R7-3 … R7-8 | Preset: an invalid earlier block owns its source; a duplicate-source block keeps its toggle; a non-`mors.preset` document is schema-only; the partial's `names`; the partial's state; overflow when no removable unit is left. | `src/mors/preset/` | `test/mors-preset/preset-rev7.test.ts` | R7-8 in three budget cases | Preset P7-4, P7-5, P7-9, P7-12, P7-13, P7-18 |
 | R7-9 | Adapter limit, not a reading of the text: a portable group name ending in whitespace makes the case unsupported (the engine trims group strings). | `case.ts` | `cases.test.ts` | none | L5-2 |
 | R7-10, R7-11 | Preset case runner: `card.examples` as one string is a case error; the removed range's `count` over a hidden message. | `src/mors/preset/` | `format-rev7.test.ts`, `preset-rev6.test.ts` | none | Preset P7-23, P7-22 |
+| R7-12 | Preset case runner: a continue with a target and another `reply.id` is a case error (added with the review fixes). | `src/mors/preset/case.ts` | `format-rev7.test.ts` | none | Preset P7-26 |
 
 ### C.2 What became of the revision 4 readings in the Lore code
 
@@ -308,10 +311,13 @@ not the spec).* [reconcile §2, u-checker 1.5, 1.10, u-lore §4]
   `entries`, or a book-level reserved name) the checker still reports each entry's `reserved_name` (its own test says
   so, citing Lore §3.2 "fails both checks"), while §3.1 says the unbound book's "entries are not checked" and "fails
   both checks" speaks of a name the schema itself rejects; rp-core gives only the book-level finding, as the brief's
-  planned case asked. (2) `iiv` and `gg`: schema only (L5-3). (3) A bad pattern under bad flags: the checker drops the
+  planned case asked. *Sentences.* §3.1: an unbound book "is not bound: its entries are not checked"; §3.2: "a
+  reserved name that the schema also rejects fails both checks". *Proposed* (§3.2): "… once for the entry or the book
+  however many reserved names it holds; the entries of a book that is not bound (3.1) are not checked for reserved
+  names either; a reserved name that the schema also rejects fails both checks". (2) `iiv` and `gg`: schema only (L5-3). (3) A bad pattern under bad flags: the checker drops the
   whole trigger (L5-4).
 - Two nits: the checker's comment for the flags rule cites "Lore §6.9" (the sentence is §3.1); the schema's
-  description still says "Draft schema (revision 5)" while the spec is revision 6.
+  description names revision 5 (the schema is unchanged in revision 6; fine if intended).
 
 ## E. The fixtures
 
@@ -320,7 +326,9 @@ under `tests/lore/books/`, with `tests/lore/README.md` (70 → 81 cases; the cov
 listing the eleven cases, the split, the listing rule, the one reading and the absent-decision note) and the Lore part
 of `tests/README.md`. No merged case was edited; no FORMAT proposal. Seven cases now carry their books inline (the four
 new ones whose books fail the schema or hold a reserved name outside the entries among them). Not pushed; no pull
-request yet. The tree holds 81 portable cases and 81 books.
+request yet. The tree holds 81 portable cases and 81 books. Commit `f33fd64` (review fixes) corrects the Lore
+README's `budget_used` rule (the cases of revisions 4, 5 and 6 list it without a merged budget) and drops a compile
+reason from the `lore-static-regex-03` description; no expectation changed.
 
 **How.** Inputs first (the ten designs of the lorefix reader, with `filter-order-03` split into a cooldown case and a
 greeting case, so that an engine without greetings can run the cooldown half), every expectation stripped. Two blind
@@ -348,7 +356,7 @@ and the critic agree on every value; the rolls were recomputed by four independe
 | `lore-filter-order-04` | a `greeting` stop of an entry whose key matched, likewise | unsupported: greetings |
 | `lore-recursion-exclude-03` | a regex trigger that matches only across the `"\n"` between the scan buffer and the lore buffer, on a `triggerable_by_lore: false` entry: `exclude_recursion`, pass 1, the pattern in `matched_keys` (carries the L5-6 reading) | passes |
 
-All ten Lore bullets of the brief's §3 are covered. No case holds `iiv` (the open rule).
+All nine Lore bullets of the brief's §3 (ten designs, eleven cases after the split) are covered. No case holds `iiv` (the open rule).
 
 **In rp-core (`ce543f4`).** Re-vendored with per-file `--at` (the 11 cases, 8 books and both READMEs from `283b72c`;
 the pins stay `c7b9747`'s). `test/mors-lore/cases.test.ts`: 81 portable cases, 37 whole, 19 with `KNOWN` (80 pointers

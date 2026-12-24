@@ -17,7 +17,7 @@
 //   rp-core's replay (Preset §9.6), so on rp-core's own trace the check is a self-check;
 // - the Annex A round trip: the case's `expect` compared against the trace's members by §6.5 (Annex A's mapping, the
 //   case format's conventions; `null` in an item compares by JSON equality where the member's type allows `null`,
-//   reading N-1), which must reproduce the folded `compareCase` verdict; and a sensitivity check (each listed member
+//   reading N-1), which must reproduce the `compareCase` verdict; and a sensitivity check (each listed member
 //   of the trace altered once must give a difference), so that an empty comparison is not one that looks at nothing.
 // A case whose preset is refused: §3.2 "A refused preset" (the trace claims neither `assembly` nor `commit`, load
 // diagnostics in `run.diagnostics`, no `run.preset`, `run.inputs.preset` the file's digest). The suite writes that
@@ -40,7 +40,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { canonicalJson } from '../../src/explain/canonical.ts';
-import { compareCase, validateCase, type CaseDocument, type CaseExpect, type CaseRun } from '../../src/mors/preset/case.ts';
+import { compareCase, turnCollisions, validateCase, type CaseDocument, type CaseExpect, type CaseRun } from '../../src/mors/preset/case.ts';
 import { normativeDataDiffs } from '../../src/mors/preset/diagnostics.ts';
 import type { LoadedPreset } from '../../src/mors/preset/load.ts';
 import { parseSeed } from '../../src/mors/preset/logic/index.ts';
@@ -428,11 +428,14 @@ function probes(base: CaseDocument): CaseDocument[] {
   return [keypath, two, cont, quiet];
 }
 
-/** FORMAT `expect.turn`: "A member listed both flat and under `turn` is a case error." */
+/**
+ * FORMAT `expect.turn`: "A member listed both flat and under `turn` is a case error." The collision is Annex A's
+ * (`turn.assembly.<m>`, `turn.commit.<m>`, `diagnostics` under either), case.ts `turnCollisions`, the rule
+ * `validateCase` applies; the loop checks it on the file before running, since a case that fails validation does not run.
+ */
 function turnExpect(expect: CaseExpect): { notRun?: string; caseError?: string } {
   if (expect.turn === undefined) return {};
-  const t = expect.turn;
-  const both = isObj(t) ? Object.keys(t).filter((k) => k !== READING && expect[k] !== undefined) : [];
+  const both = turnCollisions(expect);
   if (both.length > 0) return { caseError: `expect lists ${both.join(', ')} both flat and under turn (FORMAT: a case error)`, notRun: 'case error' };
   return { notRun: 'expect.turn (FORMAT, Trace §6.5): this runner has no comparator for a trace part, so the case is not run (never counted as passed)' };
 }
@@ -458,6 +461,21 @@ for (const f of files) {
       id = undefined;
     }
     if (id !== undefined && id !== only) continue;
+  }
+  // A member listed both flat and under `turn`: a case error, reported as not run (validateCase would refuse the file).
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    raw = undefined;
+  }
+  if (isObj(raw) && isObj(raw.expect)) {
+    const t = turnExpect(raw.expect as CaseExpect);
+    if (t.caseError !== undefined) {
+      const gen = isObj(raw.gen) && typeof raw.gen.type === 'string' ? raw.gen.type : 'normal';
+      reports.push({ id: typeof raw.id === 'string' ? raw.id : f, file: f, generation: gen, budget: raw.budget !== undefined, reply: raw.reply !== undefined, refused: false, ...t, caseDiffs: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 });
+      continue;
+    }
   }
   try {
     const { caseDoc, run, observed, presetValue } = await runObserved(file);
@@ -577,7 +595,7 @@ if (only === undefined || only.startsWith('probe-')) {
 
 // ---------------------------------------------------------------------------------------------------- summary
 
-const ran = reports.filter((r) => !r.refused && r.error === undefined);
+const ran = reports.filter((r) => !r.refused && r.error === undefined && r.caseError === undefined);
 const counted = reports.filter((r) => r.notRun === undefined && r.error === undefined);
 const findingsBy = (pick: (r: CaseReport) => CheckSummary | undefined) => {
   const by = new Map<string, Array<{ id: string; at: string; severity: string; message: string; reading?: string }>>();

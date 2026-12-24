@@ -108,7 +108,7 @@ Two rules hold for the whole suite:
 - `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only), as
   Trace 0.2 and Lore §6 step 7 say. Passes are numbered from 0, the direct scan.
 - `budget_used` is Trace `budget.used`, defined with or without a merged budget; `lore-empty-depth-01` and the
-  cases added for revision 4 list it without one, the other cases only where they have one.
+  cases added for revisions 4, 5 and 6 list it without one, the other cases only where they have one.
 
 A member a case leaves out of `expect` is not compared. Optional members are left out where their value would rest
 on an open point that the case does not test.

@@ -4,8 +4,8 @@
 // MORS Lore 0.1 conformance cases (`mors.lore.case`) through rp-core's SillyTavern-mode lore engine
 // (src/mors/lore/case.ts, test tooling; lead's ruling "Portable mode", option D). The cases are read from the
 // vendored test/fixtures/mors/tests/lore (MORS main c7b9747 with the Lore revision 5/6 fixtures of MORS tests-rev7
-// 283b72c, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 6 and Trace 0.2 revision 5; the Lore
-// revision 4 fixtures of MORS tests-rev6 are on main since 1beadf3).
+// 283b72c and the review fixes f33fd64, see test/fixtures/mors/VENDOR.md; the specs are Lore 0.1 revision 6 and
+// Trace 0.2 revision 5; the Lore revision 4 fixtures of MORS tests-rev6 are on main since 1beadf3).
 //
 // - native:sillybunny@3021edcae cases (tests/lore/native/sillybunny/) are snapshots of the engine rp-core follows:
 //   they must pass, except the pointers in KNOWN (rp-core's named deviations from that engine,

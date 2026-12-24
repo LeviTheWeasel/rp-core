@@ -18,7 +18,7 @@ comparison rules (§6)?
 | `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict, §7 findings (with `state_drift` from the case history) and warnings on stderr. |
 | `recompute.ts` | An independent recomputation of the draft's Lantern examples from the spec text (its own RFC 8785 writer and §3.7 redaction): the `run.inputs` digests and the redacted example under the published test key. |
 | `compare.ts` | Command line for `compare` and `checks`: one JSON report for two documents. |
-| `suite.ts` | Every Preset case of a cases directory through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history, one rule for continues), `compareCase` on the engine's own result (since rp-core rev7 the engine writes the history removals as the draft's one range itself), the Annex A round trip, a sensitivity check, refused presets written as §3.2 says, an optional shareable pass, and four synthetic probes for rules no case reaches. A case with `expect.turn` is listed as not run, never as passed. |
+| `suite.ts` | Every Preset case of a cases directory through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history, one rule for continues), `compareCase` on the engine's own result (since rp-core rev7 the engine writes the history removals as the draft's one range itself), the Annex A round trip, a sensitivity check, refused presets written as §3.2 says, an optional shareable pass, and four synthetic probes for rules no case reaches. A case with `expect.turn` is listed as not run, never as passed; one that lists a member both flat and under `turn` (Annex A's stages) is listed as not run with a case error. A continue's partial text is a prompt-transform target (Preset rev 8 §8.2): its records name the target message and sort after the history. |
 | `schema-probes.ts` | The re-check's schema probes: single-member mutations of the published examples, single records against one `$defs` entry, every case `expect` item against the schema's record definition (and every `null` in one), and the Lantern case's `expect` against the full example. |
 | `privacy-scan.ts` | The re-check's privacy scan over case files: leaks (a plain string equal to a replaced text), known-plaintext pairs, plain members by path, plain diagnostic `data`, `extensions` strings, and `run.inputs` digests of trivial values. |
 | `synth-chat.ts`, `size.ts`, `lore-size.ts` | The size measurement (below). |
@@ -106,7 +106,6 @@ produced from what the tool wrote.
 
 - Read values are the evaluator's: above 1024 units rp-core records a summary instead of the value (noted per read),
   so two reads of different large values can merge into one record.
-- A continue's partial text gets no prompt transform (engine reading R6-9 from Preset rev 6), so no record names it.
 - `checks.ts` does not run `accounting`, `delivery_mismatch` and `lore_origin` (rp-core's case traces claim no lore),
   the wrapper half of `read_root`, or the lore-slot part of the transform record order (it needs the lore input);
   `state_drift` runs when the caller gives the input files as a state callback (`CheckOptions.inputs`; map.ts

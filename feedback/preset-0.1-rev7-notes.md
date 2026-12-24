@@ -30,7 +30,8 @@ unchanged: schemas/lore/0.1/schema.json e269468a…, schemas/preset/0.1/schema.j
 
 New case descriptions cite "Preset 0.1 revision 8" and "Lore 0.1 revision 6" where they cite a revision. Trace 0.3 is
 not vendored (it is not on the brief's list, and rp-core does not produce it); the vendored Lore and Preset specs
-link to `../../trace/0.3/spec.md`, which dangles under `test/fixtures/mors/` (`VENDOR.md` says so). What `d2088bd` →
+link to `../../trace/0.3/spec.md` and the vendored Trace 0.2 spec to `../0.3/spec.md`; both dangle under
+`test/fixtures/mors/` (`VENDOR.md` says so). What `d2088bd` →
 `c7b9747` adds cost no engine change beyond the brief's table and the removed range (B).
 
 The work was done in the same order as the last rounds. The whole diff of the specs, schemas, FORMAT, the CHANGELOG,
@@ -53,23 +54,26 @@ presets (draft standard)"). Every "rp-core now" below was checked against rp-cor
 **Ids.** `P6-n` and `R6-n` are the ids of the revision 6 notes, which the brief's table uses. `P7-n` is an item of
 these notes: an out-of-table sentence rp-core built (B), a problem in the revision 7/8 text or in FORMAT (D), the
 editors' checker (E) or a note on the brief (G). `R7-n` is a reading rp-core takes for these revisions, labelled in
-code and tests; the list is shared with the Lore notes (C lists all eleven; R7-1, R7-2 and R7-9 are explained in the
-Lore notes). `A1`…`A5` are the working ids of the §8.3 reader, kept in brackets.
+code and tests; the list is shared with the Lore notes (C lists all twelve; R7-1, R7-2 and R7-9 are explained in the
+Lore notes; R7-12 came with the review fixes, H). `A1`…`A5` are the working ids of the §8.3 reader, kept in brackets.
 
-**Sections.** A. The brief's table, row by row, and what became of the revision 6 items. B. Out-of-table sentences. C. The readings. D. Problems in the revision 7/8 text and in FORMAT. E. The editors' checker. F. The fixtures.
-G. Notes on the brief.
+**Sections.** A. The brief's table, row by row, and what became of the revision 6 items. B. Out-of-table sentences.
+C. The readings. D. Problems in the revision 7/8 text and in FORMAT. E. The editors' checker. F. The fixtures.
+G. Notes on the brief. H. Review fixes.
 
-**Counts.** A: 5 table rows, all done (3 with a code change, 2 confirmed with tests). B: 3 items (2 built, 1 matched with its labels refreshed). C: 11
-readings `R7-n` (8 in the Preset code and the Preset case runner, 2 in the Lore validator, 1 Lore adapter limit); of
+**Counts.** A: 5 table rows, all done (3 with a code change, 2 confirmed with tests). B: 3 items (2 built, 1 matched with its labels refreshed). C: 12
+readings `R7-n` (9 in the Preset code and the Preset case runner, 2 in the Lore validator, 1 Lore adapter limit); of
 the 10 revision 6 readings in the Preset code, 8 are text now, 1 is moot (R6-7) and 1 superseded (R6-9). D: 24
 problems (1 contradiction, 15 silences, 8 editorial; one of them about two merged fixture descriptions). E: 1 item (no
-disagreement with any new case). F: 16 new cases (11 with `budget`), no merged case edited, no FORMAT proposal. G: 1
+disagreement with any new case). F: 16 new cases (the 11 `hawser-budget-*` cases; 12 with a `budget`, `hawser-source-01` included), no merged case
+edited, no FORMAT proposal. G: 1
 item.
 
 **Commits.** rp-core branch `mors-rev7` (from `main` `84092f7`): `6ccf245` (vendor `c7b9747`; the removed range; the
 FORMAT runner rules), `6914eed` (the Preset rows), `07d66cf` (the Lore rows), `ce543f4` (vendor the new fixtures from
 MORS `tests-rev7`), and the commit that adds these notes and the docs. MORS branch `tests-rev7` (from `c7b9747`):
-`283b72c` (Lore fixtures), `eaa5c38` (Preset fixtures). Neither branch is pushed or merged yet.
+`283b72c` (Lore fixtures), `eaa5c38` (Preset fixtures), `f33fd64` (review fixes, H). Neither branch is pushed or
+merged yet.
 
 ## A. The brief's table
 
@@ -90,7 +94,7 @@ The brief's other parts:
   `test/explain/schema.test.ts` (unchanged values, re-checked), the byte copy `src/mors/lore/schema-0.1.json` (its
   description changed; the Preset copy did not change). §8.3 was read whole by its own reader, sentence by sentence
   (C.2, D.4). Then the new fixtures from MORS `tests-rev7` with per-file `--at` (`ce543f4`).
-- **§3 Fixtures.** Done on MORS `tests-rev7` (F): all eight budget bullets (11 cases) and all four bullets of "other
+- **§3 Fixtures.** Done on MORS `tests-rev7` (F): all eight budget bullets (11 cases) and all three bullets of "other
   cases" (5 cases).
 - **§4 Feedback.** This file and the Lore notes.
 
@@ -146,7 +150,7 @@ code: §3 "later" in the order options, blocks, captures, transforms, and no tog
 later of two sharing an id; §5.1 the reason order (`invalid`, `generation_type`, `toggle_off`, `when_false`) with the
 later conditions not decided; §5.4 insertions at the top of the history (depth equal to the count included) deepest
 first, then by order; §7.7 a held pick stages nothing; §7.8 undone writes and picks not listed, reads and draws kept;
-§7.8 "writes to undeclared `chat` variables (in a template; a capture that writes one is `capture_var`)"; §9.2 a
+§7.8 "writes to undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4)"; §9.2 a
 wrong-typed default is still the starting value; §9.4 a capture that did not run has `no_match: true`; §10.2 a
 transform its `find` already skipped evaluates no `replace` tag (R6-1, now text); §14 the new ids and paths. §9.7 and
 §15 (trace contents) are Trace 0.3 shapes, which rp-core does not produce. The comment and test labels name
@@ -158,14 +162,15 @@ revision 7 or 8 (`load.ts`, `budget.ts`, `assemble.ts`, `transforms.ts`, `case.t
 ### C.1 The readings rp-core takes (R7-n)
 
 Each reading is labelled `R7-n` in the code and its tests. No new fixture rests on one except R7-8, which three budget
-cases need and name in their descriptions (without the label); the rest are sidestepped by the inputs.
+cases need: they explain it in their descriptions and, since `f33fd64`, mark it with a `reading` on their
+`budget.overflow` item (without the label); the rest are sidestepped by the inputs.
 
 | Reading | What rp-core does | Code | Tests | Item |
 |---|---|---|---|---|
 | R7-1 | Lore: flags that repeat a letter and hold one outside `imsu` (`iiv`, also `gg`) fail both `schema` and `regex_pattern`, with the pattern in `regex_errors`. | `src/mors/lore/check.ts` | `test/mors-lore/check.test.ts`, `cases.test.ts` | Lore L5-3 |
 | R7-2 | Lore: a disallowed pattern whose flags fail the schema still fails `regex_pattern` (`(` with flags `g`: `schema` and `regex_pattern`, `regex_errors ["("]`). | `src/mors/lore/check.ts` | same | Lore L5-4 |
 | R7-3 | The earliest block with a source owns it even when that block is invalid for another reason (a repeated id, a template error); the later block is `duplicate_source` and no block places the source. | `load.ts` | `preset-rev7.test.ts` | P7-4 |
-| R7-4 | A block skipped for a repeated source keeps its toggle option (§3 drops only the toggle of a block skipped as a repeated id). | `load.ts`, `options.ts` | same | P7-5 |
+| R7-4 | A block skipped for a repeated source keeps its toggle option (§3 drops only the toggle of a block skipped as a repeated id). | `load.ts` (the comment points at `options.ts` `optionDecls`, unchanged: it drops only a repeated id's toggle) | same | P7-5 |
 | R7-5 | A JSON document that is not a `mors.preset` (no object, or no `"format": "mors.preset"`) stays schema-only: no reserved names. | `load.ts` | same | P7-9 |
 | R7-6 | The continue partial takes the valid history block's `names`, whether or not that block runs for this generation; with no valid history block, the default `"group"`. | `assemble.ts` | same | P7-12 |
 | R7-7 | The partial's prompt transforms read the state a history message at its place reads: the state through the target, its whole commit (template and capture parts) and its manual commits included. | `assemble.ts`, `transforms.ts`, `case.ts` | same | P7-13 |
@@ -173,6 +178,7 @@ cases need and name in their descriptions (without the label); the rest are side
 | R7-9 | Lore adapter limit: a portable group name ending in whitespace makes the case unsupported (the engine trims group names). | `src/mors/lore/case.ts` | `test/mors-lore/cases.test.ts` | Lore L5-2 |
 | R7-10 | A case whose `card.examples` is one string is a case error. | `case.ts` | `format-rev7.test.ts` | P7-23 |
 | R7-11 | `count` of the removed range counts the messages the history laid out, so with a hidden message between `from` and `to` it is less than the id span. | `assemble.ts` | `preset-rev6.test.ts` | P7-22 |
+| R7-12 | A case whose continue has a target and whose `reply.id` is another id than the target's is a case error (the target's own id, or none, is fine). | `case.ts` | `format-rev7.test.ts` | P7-26 |
 
 R7-6 differs from the default the lead first proposed (no prefix without a running history block): the step reading
 §8.2 and §6 found that "would render" is a counterfactual (the target is never in the history), that `names` defaults
@@ -316,7 +322,7 @@ the critic's list, the three fixture adjudications and the reconcile, merged; th
 - *rp-core now.* Emitted: `""`, or `"<name>: "` under a prefix.
 
 **P7-16. Q11 and `includes_prefill` on a continue.** *Silence (Q11 is open).* [u-preset 4(e)]
-- *Sentence.* §17 Q11: "Which of them is 'the prefill' that `R` leaves out (9.4) and that a case's `includes_prefill`
+- *Sentence.* Open questions, Q11: "Which of them is 'the prefill' that `R` leaves out (9.4) and that a case's `includes_prefill`
   means?"
 - *Question.* P6-20 makes it sharper: the list's trailing assistant message on a continue is now the rendered partial
   (prefix and transforms applied), which is not text a model would echo.
@@ -348,7 +354,9 @@ the critic's list, the three fixture adjudications and the reconcile, merged; th
   `trim_order` does not list is never removed").
 - *Proposed.* "… when no unit it may remove is left".
 - *rp-core now.* As proposed (R7-8). `hawser-budget-order-02`, `-order-03` and `-override-01` rest on it and say so in
-  their descriptions.
+  their descriptions and in a `reading` on their `budget.overflow` item (`f33fd64`). For `-override-01` the text comes
+  close to deciding it ("each until it has no unit left" with "never below `keep_min_messages`"); it keeps the reading
+  so that the three cases say the same.
 
 **P7-19. An emptied history message under a name prefix.** *Editorial (determinate).* [u-budget A4]
 - *Sentence.* §8.3 "a message that a prompt transform left empty count[s] and [is] removed like any other"; §6.2 the
@@ -397,7 +405,8 @@ the critic's list, the three fixture adjudications and the reconcile, merged; th
 - *Question.* The parenthesis reads as the full list; Trace 0.3 §6.5 widens it to any member whose type allows null.
   No flat case member is affected today (other nullable members sit inside wholes compared by JSON equality).
 - *Proposed.* "(for example …)", or say that the list is complete for `mors.preset.case`.
-- *rp-core now.* The three members of the list compare by JSON equality; elsewhere a listed `null` means absent.
+- *rp-core now.* The three members of the list compare by JSON equality (an operation's `value` both inside a
+  capture's `ops` and as a listed `writes[].value`, since the review fixes); elsewhere a listed `null` means absent.
 
 **P7-25. A member listed both flat and under `turn`.** *Silence (FORMAT).* [u-traceformat §11]
 - *Sentence.* FORMAT: "A member listed both flat and under `turn` is a case error."
@@ -411,7 +420,8 @@ the critic's list, the three fixture adjudications and the reconcile, merged; th
   `reply.id`".
 - *Question.* May such a case list the target's own id as `reply.id`, or must it leave the member out?
 - *Proposed.* "… gives no `reply.id`".
-- *rp-core now.* Accepts any string and compares nothing; `hawser-budget-continue-01` lists none.
+- *rp-core now.* Since the review fixes, another id than the target's is a case error (R7-12); the target's own id,
+  or none, is accepted, and nothing compares it. `hawser-budget-continue-01` lists none.
 
 **P7-27. Two merged fixture texts behind §14 revision 7.** *Editorial (fixtures, not the spec).* [adjudicate-preset
 4.5, reconcile §6]
@@ -446,6 +456,8 @@ On MORS branch `tests-rev7` (from `c7b9747`), commit `eaa5c38`: 16 new cases und
 inline presets and `engine.state_level`, and the Preset part of `tests/README.md` (89 → 105 cases, a list "added for
 the spec revision 7 and 8 text", the status sentence). No merged case and no Logic row was edited (646 rows); the
 hashes in `tests/README.md` are unchanged (`c7b9747`'s). No FORMAT proposal. Not pushed; no pull request yet.
+Commit `f33fd64` (review fixes, H) adds a `reading` to the `budget.overflow` item of `hawser-budget-order-02`,
+`-order-03` and `-override-01` and corrects the README; no expectation changed.
 
 **How.** Budget: the eleven designs of the §8.3 reader, stripped of their expectations; two blind derivations from the
 revision 8 text gave identical `expect` members in all eleven files (they differed only in annotations); the reader's
@@ -495,5 +507,26 @@ failed, 0 skipped.
 **P7-29. Two editorial points.** (1) The hash table is `d2088bd`'s while the brief asks for `main`; see the target
 paragraph at the top. (2) "Six cases list more members": by our count of the editors' edits (`08b60d2` → `c7b9747`),
 four cases list new expected members (`lore-filter-order-02`, `lore-group-weight-02`, `hawser-budget-overflow-01`,
-`hawser-capture-idle-01`), and `lantern` gained an input member (`reply.id`); the other cases the edits touch changed
-descriptions only. No listed value of a merged case changed, as the brief says.
+`hawser-capture-idle-01`), and `lantern` gained an input member (`reply.id`); the other budget cases had `removed`
+converted to the range (same outcomes, as the brief says), and `lore-outlet-03` and `lore-static-zero-weights-02`
+changed descriptions only. No listed value of a merged case changed, as the brief says.
+
+## H. Review fixes
+
+Four reviews of both branches (code, fixtures, these notes, the rulings) found no high-severity defect. What changed:
+
+- **rp-core code.** `runCaseFile` reports the errors of a case that could not run even when its `expect` lists `turn`
+  (it used to report a skip with no error). A continue with a target and another `reply.id` is a case error (R7-12,
+  P7-26). A listed `writes[].value` compares by JSON equality, so a listed `null` needs a write whose value is `null`
+  (P7-24). Prompt-transform records name a lore entry of a binding other than `"input"` as `lore:<binding>:<id>`, since
+  FORMAT lets one id stand in two bindings (an rp-core extension record, not compared by any case). In
+  `tools/trace03`, the prompt-target order is antisymmetric (the partial sorts after the history whatever order the
+  observations arrive in), and the suite checks a member listed both flat and under `turn` with the runner's own
+  Annex A rule, reporting it as not run with a case error. Comments, the CLI help and the trace03 README were brought
+  up to date. Tests in `format-rev7.test.ts`, `preset-rev4.test.ts`, `trace03-observers.test.ts`.
+- **MORS fixtures (`f33fd64`).** The three overflow cases mark their R7-8 reading with `reading`, as the README's
+  convention asks; the README drops a stale example and is rewrapped; the Lore README's `budget_used` rule names
+  revisions 5 and 6; `lore-static-regex-03` gives no compile reason for `v`. Re-vendored into rp-core.
+- **These notes, the Lore notes, the decisions file and ARCHITECTURE.** Counts (12 new cases with a `budget`, three
+  bullets of "other cases", nine Lore bullets, three Lore table rows), the dangling Trace 0.3 link of the Trace 0.2
+  spec, the R7-4 code location, the §8.3 open-questions name, two trimmed quotes, and pointers from D-336 and D-342.

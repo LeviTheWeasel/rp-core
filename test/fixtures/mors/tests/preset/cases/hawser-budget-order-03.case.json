@@ -293,7 +293,8 @@
     "diagnostics": [
       {
         "code": "budget.overflow",
-        "level": "warning"
+        "level": "warning",
+        "reading": "§8.3 \"when no unit is left to remove\" is read as no unit that the engine may remove: units of kinds that `trim_order` does not list (here every kind) are not counted as left (see the description)."
       }
     ]
   }
