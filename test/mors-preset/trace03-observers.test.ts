@@ -349,23 +349,51 @@ describe('the vendored Lantern case with and without observers', () => {
 
 describe('tools/trace03 on the Lantern case (the mapper uses every observer that has data)', () => {
   const file = join(import.meta.dir, '../fixtures/mors/tests/preset/cases/lantern.case.json');
+  const casesDir = join(import.meta.dir, '../fixtures/mors/tests/preset/cases');
+  const pos0 = { line: 1, col: 1, offset: 0 };
 
-  test('the mapped turn passes the cheap §7 checks except ref_unresolved on the "input" binding (§2.9 vs §7)', async () => {
+  test('the mapped turn: inputs by Annex A, no placeholders but turn.id, cheap §7 checks', async () => {
     const { traceCaseFile } = await import('../../tools/trace03/map.ts');
     const { checks } = await import('../../tools/trace03/checks.ts');
     const r = await traceCaseFile(file);
     const doc = r.doc as Record<string, any>;
-    const a = doc.turns[0].assembly;
+    const t = doc.turns[0];
+    const a = t.assembly;
     expect(a.messages[3].origin).toEqual({ block: 'lore_before', lore: [{ binding: 'input', entry: 'sallow_point' }] });
     expect(a.messages[8].origin).toEqual({ examples: 'examples', dialogue: 0, separator: true });
     expect(a.messages[13].origin).toEqual({ lore: { binding: 'input', entry: 'fog' } });
     expect(a.transforms).toEqual([{ transform: 'sign_prompt_trim', effect: 'prompt', input: 'assistant', on: { message: 'm0' }, result: 'matched', matches: 1 }]);
-    expect(doc.turns[0].commit.reads.map((x: { unit: string; path: string }) => `${x.unit}:${x.path}`)).toEqual(['when:opt.signboard', 'replace:chat.mood']);
+    expect(t.commit.reads.map((x: { unit: string; path: string }) => `${x.unit}:${x.path}`)).toEqual(['when:opt.signboard', 'replace:chat.mood']);
+    // aba2f60: requested_target, reasoning, reply id "reply" (the vendored case has no reply.id), no message_count,
+    // replayed, no transform_timeout_ms placeholder, no producer.policy, nine input digests.
+    expect([t.index, t.chat_length, t.target, t.requested_target, 'message_count' in t]).toEqual([4, 4, null, null, false]);
+    expect(t.reply).toEqual({ message_id: 'reply' });
+    expect(t.commit.reasoning).toBeNull();
+    expect(doc.run.mode).toBe('replayed');
+    expect(doc.run.settings).toEqual({ state_level: 'S2', allow_overrides: true, context_limit: null });
+    expect('policy' in doc.producer).toBe(false);
+    expect(Object.keys(doc.run.inputs).sort()).toEqual(['author_note', 'card', 'channels', 'chat', 'global', 'group', 'lore', 'memory', 'persona']);
+    const ext = doc.extensions['rp-core.trace03'];
+    expect(Object.keys(ext.placeholders)).toEqual(['/turns/0/id']);
+    expect(ext.readings.map((x: { ref: string }) => x.ref)).toEqual(['N-31']);
     const c = checks(r.doc, r.presetValue as Record<string, any>);
     expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
   });
 
-  test('a Lantern variant: when_false grouped over targets, unmatched per stage, both schema-free check sets clean', async () => {
+  test('an absent case member is digested as null (reading N-31)', async () => {
+    const { runObservedDoc, mapRun } = await import('../../tools/trace03/map.ts');
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+    delete doc.author_note;
+    delete doc.memory;
+    delete doc.expect;
+    const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dirname(file));
+    const m = mapRun(caseDoc, run, observed, presetValue).doc as Record<string, any>;
+    const sha = (v: unknown) => `sha256:${new Bun.CryptoHasher('sha256').update(JSON.stringify(v)).digest('hex')}`;
+    expect([m.run.inputs.author_note, m.run.inputs.memory]).toEqual([sha(null), sha(null)]);
+    expect(m.extensions['rp-core.trace03'].readings[0].reading).toContain('absent in this case: author_note, memory');
+  });
+
+  test('a Lantern variant: when_false grouped over targets, unmatched per transform and effect, both check sets clean', async () => {
     const { runObservedDoc, mapRun } = await import('../../tools/trace03/map.ts');
     const { checks } = await import('../../tools/trace03/checks.ts');
     const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
@@ -375,7 +403,7 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
       ...(preset.transforms ?? []),
       // A `when` that is false on every target, in all three effects; a pattern that never matches.
       { id: 'wf', find: 'the', replace: 'THE', inputs: ['assistant', 'user'], effects: ['prompt', 'stored', 'display'], when: "chat.mood == 'zzz'" },
-      { id: 'never', find: 'qqqzzz', replace: 'x', inputs: ['assistant', 'user'], effects: ['prompt', 'display'] },
+      { id: 'never', find: 'qqqzzz', replace: 'x', inputs: ['assistant', 'user'], effects: ['prompt', 'stored', 'display'] },
     ];
     doc.preset = { inline: preset };
     delete doc.expect;
@@ -383,12 +411,17 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     const mapped = mapRun(caseDoc, run, observed, presetValue).doc as Record<string, any>;
     const t = mapped.turns[0];
     expect(t.assembly.when_false).toEqual([{ transform: 'wf', effect: 'prompt', on: [{ message: 'm0' }, { message: 'm1' }, { message: 'm2' }, { message: 'm3' }] }]);
-    expect(t.assembly.unmatched).toEqual(['never']);
+    expect(t.assembly.unmatched).toEqual([{ transform: 'never', effect: 'prompt' }]);
     expect(t.commit.when_false).toEqual([
       { transform: 'wf', effect: 'stored', on: [{ reply: true }] },
       { transform: 'wf', effect: 'display', on: [{ reply: true }] },
     ]);
-    expect(t.commit.unmatched).toEqual(['never']);
+    // One transform listed for both effects: stored before display (reading N-38).
+    expect(t.commit.unmatched).toEqual([
+      { transform: 'never', effect: 'stored' },
+      { transform: 'never', effect: 'display' },
+    ]);
+    expect(mapped.extensions['rp-core.trace03'].readings.map((x: { ref: string }) => x.ref)).toEqual(['N-31', 'N-38']);
     // The `when` reads of `wf` are identical per effect but differ in `on`, so they are not merged.
     expect(t.assembly.reads.filter((x: { transform?: string }) => x.transform === 'wf').map((x: { on: unknown; count?: number }) => [x.on, x.count ?? 1])).toEqual([
       [{ message: 'm0' }, 1],
@@ -400,14 +433,88 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     expect([...new Set(c.findings.map((f) => f.check))]).toEqual(['ref_unresolved']);
   });
 
-  test('mergeReads gives identical reads one record with count; writeTarget parses key segments', async () => {
-    const { mergeReads } = await import('../../tools/trace03/map.ts');
+  test('transformPart: unmatched coexists with when_false; a when_false target alone is not unmatched', async () => {
+    const { transformPart } = await import('../../tools/trace03/map.ts');
+    const o = (transform: string, index: number, id: string, outcome: TransformObservation['outcome']): TransformObservation =>
+      ({ effect: 'prompt', transform, index, target: { input: 'user', text: '' }, targetIndex: 0, ref: id, input: 'user', outcome, reads: { when: [], find: [], replace: [] }, prompt: { kind: 'history', input: 'user', text: '', distance: 0, index: Number(id.slice(1)), id } }) as TransformObservation;
+    const p = transformPart(
+      [o('half', 0, 'm0', 'when_false'), o('half', 0, 'm1', 'no_match'), o('off', 1, 'm0', 'when_false'), o('hit', 2, 'm1', 'matched')],
+      (x) => ({ message: x.prompt!.id! }),
+      (a, b) => a.prompt!.index - b.prompt!.index,
+      ['prompt'],
+    );
+    expect(p.unmatched).toEqual([{ transform: 'half', effect: 'prompt' }]);
+    expect(p.when_false.map((w) => w.transform)).toEqual(['half', 'off']);
+    expect(p.records.map((r) => r.transform)).toEqual(['hit']);
+  });
+
+  test('budget removals: one history range; no transform record or read on a removed message (§2.5)', async () => {
+    const { runObservedDoc, mapRun } = await import('../../tools/trace03/map.ts');
+    const f = join(casesDir, 'hawser-budget-history-01.case.json');
+    const doc = JSON.parse(readFileSync(f, 'utf8')) as Record<string, any>;
+    doc.preset.inline.transforms = [...(doc.preset.inline.transforms ?? []), { id: 'all', find: '^(\\S)', replace: '$1', inputs: ['assistant', 'user'], effects: ['prompt'], when: 'true' }];
+    delete doc.expect;
+    const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dirname(f));
+    const a = (mapRun(caseDoc, run, observed, presetValue).doc as Record<string, any>).turns[0].assembly;
+    expect(a.removed).toEqual([{ kind: 'history', from: 'm1', to: 'm5', count: 5 }]);
+    const kept = new Set(a.messages.filter((m: any) => 'history' in m.origin).map((m: any) => m.origin.history));
+    const named = [...a.transforms.map((r: any) => r.on.message), ...a.reads.filter((r: any) => r.transform).map((r: any) => r.on.message)].filter((x) => x !== undefined);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.every((id: string) => kept.has(id))).toBe(true);
+    expect(observed.transforms.some((x) => x.prompt?.kind === 'history' && !kept.has(x.prompt.id))).toBe(true);
+  });
+
+  test('mergeReads gives identical reads one record with count; splitStringKeys and writeTarget parse key segments', async () => {
+    const { mergeReads, splitStringKeys } = await import('../../tools/trace03/map.ts');
     const { writeTarget } = await import('../../tools/trace03/checks.ts');
-    const r = (path: string, value: number) => ({ block: 'b', unit: 'content', path, value, pos: { line: 1, col: 1, offset: 0 } });
+    const r = (path: string, value: number) => ({ block: 'b', unit: 'content', path, value, pos: pos0 });
     expect(mergeReads([r('chat.n', 1), r('chat.n', 1), r('chat.n', 2), r('chat.n', 1)])).toEqual([{ ...r('chat.n', 1), count: 3 }, r('chat.n', 2)]);
+    expect(splitStringKeys('chat.inv["lamp"][2]["a\\"]b"].x')).toEqual({ path: 'chat.inv[?][2][?].x', keys: ['lamp', 'a"]b'] });
+    expect(splitStringKeys('opt.muses')).toEqual({ path: 'opt.muses', keys: [] });
     expect(writeTarget('chat.m.k')).toEqual({ name: 'm', keys: ['k'] });
     expect(writeTarget('chat.m["a.b"]')).toEqual({ name: 'm', keys: ['a.b'] });
     expect(writeTarget('chat.list[2].x')).toEqual({ name: 'list', keys: ['2', 'x'] });
+  });
+
+  test('the shareable form: includes_keys false, input-root reads plain, normative diagnostic data only, test key id', async () => {
+    const { traceCaseFile, TEST_KEY_ID } = await import('../../tools/trace03/map.ts');
+    const r = await traceCaseFile(file, { redactKey: 'mors-trace-0.3-test-key-not-secret' });
+    const doc = r.doc as Record<string, any>;
+    expect([doc.run.includes_text, doc.run.includes_titles, doc.run.includes_keys, doc.run.narrator, doc.run.replayable]).toEqual([false, false, false, 'omitted', false]);
+    expect(doc.run.redaction).toEqual({ method: 'hmac-sha256', key_id: TEST_KEY_ID });
+    const genType = doc.turns[0].assembly.reads.find((x: { path?: string }) => x.path === 'gen.type');
+    expect(genType.value).toBe('normal');
+    expect(doc.turns[0].commit.reasoning).toBeNull();
+    const readings = doc.extensions['rp-core.trace03'].readings.map((x: { ref: string }) => x.ref);
+    expect(readings).toEqual(['N-31', 'N-40', 'N-41']);
+    // No read path is quoted in the extensions under redaction.
+    expect(JSON.stringify(doc.extensions)).not.toContain('chat.');
+  });
+
+  test('summarise_above: a large state value is one redaction object, measured before redaction (reading N-18)', async () => {
+    const { traceCaseFile } = await import('../../tools/trace03/map.ts');
+    const plain = (await traceCaseFile(file, { summariseAbove: 20 })).doc as Record<string, any>;
+    expect(plain.run.summarise_above).toBe(20);
+    const rumours = plain.run.start_state.chat.rumours;
+    expect(Object.keys(rumours)).toEqual(['$redacted']);
+    expect(rumours.$redacted).toEqual({ length: JSON.stringify(['the harbourmaster owes money']).length });
+    expect(plain.run.start_state.chat.visits).toBe(2);
+    const red = (await traceCaseFile(file, { summariseAbove: 20, redactKey: 'mors-trace-0.3-test-key-not-secret' })).doc as Record<string, any>;
+    expect(red.run.start_state.chat.rumours.$redacted.length).toBe(rumours.$redacted.length);
+    expect(typeof red.run.start_state.chat.rumours.$redacted.digest).toBe('string');
+    expect(red.extensions['rp-core.trace03'].readings.map((x: { ref: string }) => x.ref)).toEqual(['N-31', 'N-18', 'N-40', 'N-41']);
+  });
+
+  test('a recorded $redacted map is written as a redaction object, also in the full form (reading N-39)', async () => {
+    const { runObservedDoc, mapRun } = await import('../../tools/trace03/map.ts');
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+    doc.state.chat.rumours = [{ $redacted: { length: 3 } }];
+    delete doc.expect;
+    const { caseDoc, run, observed, presetValue } = await runObservedDoc(doc as never, dirname(file));
+    const m = mapRun(caseDoc, run, observed, presetValue).doc as Record<string, any>;
+    const text = JSON.stringify({ $redacted: { length: 3 } });
+    expect(m.run.start_state.chat.rumours).toEqual([{ $redacted: { length: text.length } }]);
+    expect(m.extensions['rp-core.trace03'].readings.map((x: { ref: string }) => x.ref)).toContain('N-39');
   });
 
   test('compare: run.cost is an input only on a turn with a removal (§6.1 "The counter")', async () => {
@@ -419,22 +526,22 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     const quiet = compare(a, b);
     expect(quiet.run_inputs_differ).toEqual([]);
     expect(quiet.turns[0]!.inputs_differ).toEqual([]);
-    b.turns[0].assembly.removed = [{ kind: 'history', id: 'm1' }];
+    b.turns[0].assembly.removed = [{ kind: 'history', from: 'm1', to: 'm1', count: 1 }];
     const trimmed = compare(a, b);
     expect(trimmed.turns[0]!.inputs_differ.map((d) => d.member)).toEqual(['/run/cost/tokenizer']);
   });
 
-  test('--align copies only what the case lacks: settings the case gives stay', async () => {
-    const { traceCaseFile } = await import('../../tools/trace03/map.ts');
-    const example = {
-      run: { mode: 'recorded', seed: '7', cost: { method: 'tokenizer', tokenizer: 'x/1' }, settings: { state_level: 'S0', allow_overrides: false } },
-      turns: [{ reply: { message_id: 'm4' } }],
-    };
-    const r = await traceCaseFile(file, { align: example });
-    const run = r.doc.run as Record<string, any>;
-    expect([run.mode, run.seed, run.cost]).toEqual(['recorded', '7', { method: 'tokenizer', tokenizer: 'x/1' }]);
-    // state_level and allow_overrides come from the case; the two members the case lacks follow the example (absent).
-    expect(run.settings).toEqual({ state_level: 'S2', allow_overrides: true });
-    expect((r.doc.turns as Array<Record<string, any>>)[0]!.reply.message_id).toBe('m4');
+  test('--align copies nothing: the aligned run is the strict run, and the report lists input differences', async () => {
+    const { traceCaseFile, alignmentReport } = await import('../../tools/trace03/map.ts');
+    const strict = (await traceCaseFile(file)).doc as Record<string, any>;
+    const example = JSON.parse(JSON.stringify(strict)) as Record<string, any>;
+    const aligned = (await traceCaseFile(file, { align: example })).doc as Record<string, any>;
+    const { extensions: _a, ...alignedBody } = aligned;
+    const { extensions: _s, ...strictBody } = strict;
+    expect(canonicalJson(alignedBody)).toBe(canonicalJson(strictBody));
+    expect(alignmentReport(strict, example)).toMatchObject({ aligned: [], input_differences: [] });
+    example.run.seed = '7';
+    example.turns[0].reply = { message_id: 'm4' };
+    expect(alignmentReport(strict, example).input_differences.map((d) => d.member)).toEqual(['/run/seed', '/turns/0/reply']);
   });
 });

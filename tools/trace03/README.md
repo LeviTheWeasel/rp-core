@@ -1,7 +1,8 @@
 # tools/trace03
 
-Experiment against the MORS Trace 0.3 draft of 2026-12-24 (MORS PR #10, commit `f9995f5`); not a producer; will change
-or go when the text settles.
+Experiment against the MORS Trace 0.3 revised draft (MORS PR #10, commit `aba2f60`; the first draft was `f9995f5`); not
+a producer; will change or go when the text settles. `map.ts`, `preset-case-trace.ts` and `recompute.ts` follow
+`aba2f60`; `checks.ts`, `compare.ts`, `suite.ts` and `size.ts` are being moved to it.
 
 rp-core does not produce Trace 0.3. Its Trace 0.2 output, the native producer, the CLI and every conformance result are
 unchanged. These scripts answer the draft's first review question: can rp-core's MORS Preset case runner write a
@@ -14,37 +15,41 @@ comparison rules (§6)?
 |---|---|
 | `map.ts` | Runs one `mors.preset.case` through `src/mors/preset/case.ts` with the opt-in observers and maps the run to a Trace 0.3 document. Also the §3.7 redaction (HMAC-SHA256). |
 | `checks.ts` | The draft schema verdict (ajv, 2020 dialect), the cheap §7 checks on one document, and the §6.2 comparison of two documents. |
-| `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict and §7 findings on stderr. |
+| `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict, §7 findings and warnings on stderr. |
+| `recompute.ts` | An independent recomputation of the draft's Lantern examples from the spec text (its own RFC 8785 writer and §3.7 redaction): the `run.inputs` digests and the redacted example under the published test key. |
 | `compare.ts` | Command line for `compare` and `checks`: one JSON report for two documents. |
 | `suite.ts` | Every vendored Preset case through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history), the Annex A round trip against `compareCase`, a sensitivity check, an optional redacted pass, and four synthetic probes for rules no vendored case reaches. |
 
 The draft schema and examples are not vendored. Extract them from a MORS clone and pass the paths:
 
 ```sh
-D=~/.cache/trace03-draft
-mkdir -p $D/schemas/trace/0.3 $D/examples/trace
-git -C <mors> show origin/pr-10:schemas/trace/0.3/schema.json > $D/schemas/trace/0.3/schema.json
-git -C <mors> show origin/pr-10:examples/trace/lantern-turn.json > $D/examples/trace/lantern-turn.json
-git -C <mors> show origin/pr-10:examples/trace/lantern-turn.redacted.json > $D/examples/trace/lantern-turn.redacted.json
+D=~/.cache/trace03-draft-r2
+mkdir -p $D && git -C <mors> archive aba2f60 spec schemas examples tests tools | tar -x -C $D
 ```
+
+The draft's own cases (`$D/tests/preset/cases`) are the ones to run: the vendored 08fc454 cases list one budget
+removal per history message, and the Lantern case there has no `reply.id`.
 
 ## Usage
 
 ```sh
-C=test/fixtures/mors/tests/preset/cases/lantern.case.json
+C=$D/tests/preset/cases
 S=$D/schemas/trace/0.3/schema.json
 
-# strict: only what the case and §3.4 give, placeholders listed in the document's extensions
-bun tools/trace03/preset-case-trace.ts $C --schema $S --preset-checks --out $D/strict.json
+# strict: only what the case gives under Annex A; readings and the one placeholder (turn.id) in the extensions
+bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --preset-checks --out $D/strict.json
 
-# inputs-aligned: copy from the example the inputs a case lacks (run.mode, run.seed, message_count; run.cost, the
-# run.settings members transform_timeout_ms / context_limit and reply.message_id only where the strict run wrote a
-# placeholder)
-bun tools/trace03/preset-case-trace.ts $C --schema $S --align $D/examples/trace/lantern-turn.json --out $D/aligned.json
+# inputs-aligned: under aba2f60 every input the example holds is mapped from the case, so nothing is copied and the
+# aligned run is the strict run; --align reports the §6.1 inputs that still differ from the example (none for Lantern)
+bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --align $D/examples/trace/lantern-turn.json --out $D/aligned.json
 
-# the shareable form of §3.7 under the draft's published test key
-bun tools/trace03/preset-case-trace.ts $C --schema $S --redact mors-trace-0.3-test-key-not-secret \
-  --align $D/examples/trace/lantern-turn.redacted.json --out $D/redacted.json
+# the shareable form of §3.7 under the draft's published test key (--key-hex <hex> for a key in bytes;
+# --summarise-above 256 for the recommended summarising)
+bun tools/trace03/preset-case-trace.ts lantern --cases $C --schema $S --redact mors-trace-0.3-test-key-not-secret \
+  --out $D/redacted.json
+
+# the independent recomputation of the examples
+bun tools/trace03/recompute.ts --draft $D
 
 # §6.2 comparison and §7 checks on both documents
 bun tools/trace03/compare.ts $D/strict.json $D/examples/trace/lantern-turn.json --schema $S \
@@ -53,7 +58,7 @@ bun tools/trace03/compare.ts $D/strict.json $D/examples/trace/lantern-turn.json 
 
 ```sh
 # every vendored preset case (prints a summary; --json writes the per-case report, a few hundred KB)
-bun tools/trace03/suite.ts --schema $S [--json $D/suite.json] [--redact mors-trace-0.3-test-key-not-secret] [--only <case id>]
+bun tools/trace03/suite.ts --schema $S --cases $C [--json $D/suite.json] [--redact mors-trace-0.3-test-key-not-secret] [--only <case id>]
 ```
 
 Documents are written in canonical form (RFC 8785). Use `TMPDIR` on a disk with room if `/tmp` is small.
@@ -69,33 +74,33 @@ produced from what the tool wrote.
   and used to drop: transform `when` reads, tag reads and per-target outcomes (records, `when_false`, `unmatched`);
   capture `when` reads; picks the pick map answers; the lore entries a block message carries and the example dialogue
   and message indexes. With no observer the engine behaves exactly as before.
-- **Mapped.** Inputs copied from the case under the draft's Annex A (`seed`, `gen`, `clock`, `model`, `selections`,
-  `run.start_state`, the input digests), renamed shapes (origins, diagnostics `level` → `severity`), the `count`
-  merge of identical reads, the binding `"input"` for case lore entries without one (§2.9), `R` with the prefill
-  removed.
+- **Mapped.** Inputs copied from the case under the draft's Annex A (`seed`, `gen`, `requested_target`, `clock`,
+  `model`, `selections`, `run.mode: "replayed"`, `run.cost`, `run.settings`, `run.start_state`, the nine input
+  digests, `reply.message_id` from `reply.id` or `"reply"`, `reasoning.R`), renamed shapes (origins, diagnostics
+  `level` → `severity`), the history removals folded into one `{kind, from, to, count}` (an examples removal carries
+  rp-core's examples block in `info.block`), the `count` merge of identical reads, the binding `"input"` for case lore
+  entries without one (§2.9), `R` with the prefill removed.
 - **Tool-derived.** The resolved `placement` of a block that ran but laid out no message: the engine resolves it and
-  keeps it only for blocks with messages.
-- **Placeholders.** What no input gives: `run.mode`, `run.seed`, `run.cost` without a case budget, the reply's message
-  id, `transform_timeout_ms` when the case leaves it out (100, rp-core's own default: MORS defines none) and
-  `context_limit` without a budget (`null`).
+  keeps it only for blocks with messages; the slot a lore entry fell back to, for the order of lore transform targets;
+  `reasoning.stored`/`display` (the case runner runs no reasoning transform).
+- **Placeholders.** Only `turn.id` (the case id).
+- **Readings.** Where the text does not decide, with the review's working id: an absent case member is digested as
+  `null` (N-31); a quiet or impersonate case is still `replayed` (N-3); summarising scope and string form (N-18); bare
+  `gen`/`model`/`time` reads stay plain (N-40); only normative diagnostic `data` stays plain (N-41); `unmatched` with
+  both effects lists `stored` first (N-38); the `$redacted` escape at any depth, length-only without a key (N-39).
 
 ## Known limits
 
-- `message_count` is written as rp-core's 0.2 producer writes it (the length of its own list); the draft does not
-  define it.
-- Read values are the evaluator's: above 1024 units rp-core records a summary instead of the value (noted per read).
-- Lore transform targets follow the assembler's slot order (named outlets after the append slots).
+- Read values are the evaluator's: above 1024 units rp-core records a summary instead of the value (noted per read),
+  so two reads of different large values can merge into one record.
+- A continue's partial text gets no prompt transform (engine reading R6-9 from Preset rev 6), so no record names it.
 - The §7 checks `state_drift`, `accounting`, `delivery_mismatch` and `lore_origin` are not run by `checks.ts` (one
   turn, no lore); `suite.ts` runs `state_drift` from the case history, which `run.inputs.chat` fingerprints.
-- Diagnostic `message` is dropped and non-id `data` strings are redacted under `--redact` (rp-core's reading).
-- The `{block, lore}` origin comes from the source slot texts: a block whose `content` reads `source` but does not
-  output it still lists the entries (a block whose `content` never reads `source`, or whose message is `""`, lists
-  none).
-- `compare.ts` follows §6.2's steps, with these gaps: events are compared only by their count (alignment), not member
-  by member; `first_divergence` is the first input difference, else the first decision difference, not the first in
-  document order; diagnostics compare the normative `data` of Preset §14 only (not Lore §6.8's or the trace's own
-  codes'), which matters only once a trace has a lore part. `checks.ts` lists the §7 checks it does not run in
-  `skipped` (among them `read_root`'s "source outside a wrapper" and the target order of `transform_mismatch`).
+- Under `--redact`, diagnostic `message` is dropped and `data` members that are not normative are redacted.
+- `compare.ts` follows §6.2's steps of the first draft, with these gaps: events are compared only by their count, not
+  member by member; `first_divergence` is the first input difference, else the first decision difference, not the
+  first in document order; diagnostics compare the normative `data` of Preset §14 only. `checks.ts` lists the §7
+  checks it does not run in `skipped`.
 
 ## Size measurement (`synth-chat.ts`, `size.ts`)
 

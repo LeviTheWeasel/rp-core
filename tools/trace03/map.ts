@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the rp-core authors
 //
-// Experiment against the MORS Trace 0.3 draft of 2026-12-24 (PR #10, f9995f5); not a producer; will change or go when
-// the text settles (lead's note D-323). It runs one `mors.preset.case` through rp-core's case runner
+// Experiment against the MORS Trace 0.3 revised draft (PR #10, aba2f60); not a producer; will change or go when the
+// text settles (lead's note D-323). It runs one `mors.preset.case` through rp-core's case runner
 // (src/mors/preset/case.ts) with the opt-in observers (src/mors/preset/observe.ts) and maps the run to a Trace 0.3
 // document: one turn with `assembly` and, when the case has a reply, `commit`. Nothing here is used by src/.
 //
@@ -10,29 +10,33 @@
 // - `engine`: members the engine produces (the CaseRun, or an observer);
 // - `mapped`: members copied or renamed from the case's inputs (Annex A of the draft) or from the CaseRun's shapes;
 // - `tool_derived`: members the tool computes because the engine drops them outside the five observer sites;
-// - `placeholders`: values that nothing gives (D2 of the review rulings), with what the tool wrote;
-// - `aligned`: with `align`, the members copied from the example instead.
+// - `placeholders`: values that nothing gives, with what the tool wrote;
+// - `readings`: where the text does not decide and the tool picked a reading, each with the review's working id;
+// - `notes`: engine remainders and other remarks.
 //
 // Spec sections cited are the draft's (Trace 0.3) unless said otherwise.
 
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { canonicalJson, wellFormed } from '../../src/explain/canonical.ts';
+import { canonicalJson, scrubStrings, wellFormed } from '../../src/explain/canonical.ts';
 import type { LoreEntry, MessageOrigin } from '../../src/mors/preset/assemble.ts';
 import { defaultCaseHooks, readCaseFile, runCase, type CaseDocument, type CaseRun } from '../../src/mors/preset/case.ts';
-import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
+import { NORMATIVE_DATA, type MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import type { LoadedPreset } from '../../src/mors/preset/load.ts';
 import { parseSeed } from '../../src/mors/preset/logic/index.ts';
+import { compareCodePoints } from '../../src/mors/preset/logic/values.ts';
 import type { LaidDetail, PresetObserver, TransformObservation } from '../../src/mors/preset/observe.ts';
 import { activeSwipeIndex, caseStartState, initialSnapshot, type CaptureTrace } from '../../src/mors/preset/state.ts';
-import type { Placement, PlacementSwitch } from '../../src/mors/preset/types.ts';
+import { AUTHOR_NOTE_SLOTS, LORE_ANCHORS, LORE_APPEND_SLOTS, loreFallbackSlot, type Placement, type PlacementSwitch } from '../../src/mors/preset/types.ts';
 
 // ---------------------------------------------------------------------------------------------------- types
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
 export type Ref = { binding: string; entry: string };
+/** A redaction key: a string is taken as its UTF-8 bytes (the published test key is ASCII), or raw bytes. */
+export type Key = string | Uint8Array;
 
 /** What the observers collected during one case run. */
 export type Observed = {
@@ -43,28 +47,41 @@ export type Observed = {
   layout: ReadonlyArray<LaidDetail | undefined>;
 };
 
+/** A reading the tool takes where the text does not decide: `ref` is the review's working id (N-n). */
+export type Reading = { ref: string; at: string; reading: string };
+
 export type Provenance = {
   engine: string[];
   mapped: string[];
   tool_derived: Record<string, string>;
   placeholders: Record<string, string>;
-  aligned?: string[];
+  readings: Reading[];
   notes: string[];
+  /** Notes that quote read paths: dropped under redaction (§3.7: no texts in `extensions`; computed keys are texts). */
+  pathNotes: string[];
 };
 
 export type MapResult = { doc: Obj; run: CaseRun; caseDoc: CaseDocument; loaded?: LoadedPreset; observed: Observed; provenance: Provenance; presetValue?: unknown };
 
 export type MapOptions = {
-  /** The example to copy the inputs the case lacks from (D2: reply.message_id, run.seed, run.mode, run.cost, the run.settings members the case lacks, message_count). */
+  /**
+   * Accepted for the brief's "inputs-aligned" run and ignored: every input the example holds is mapped from the case
+   * under Annex A of aba2f60, so the aligned run equals the strict run by construction (see `alignmentReport`).
+   */
   align?: Obj;
-  /** The HMAC key: write the `includes_text: false` form (§3.7) with `hmac-sha256` digests. */
-  redactKey?: string;
+  /** The HMAC key: write the shareable form of §3.7 ("What a bug report can carry") with `hmac-sha256` digests. */
+  redactKey?: Key;
+  /** `run.summarise_above` (§3.6): values whose RFC 8785 form is longer than this many UTF-8 bytes become one redaction object. */
+  summariseAbove?: number;
 };
 
 const EXT = 'rp-core.trace03';
+export const TARGET = 'MORS Trace 0.3 revised draft (PR #10, aba2f60)';
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
-const sha256 = (v: unknown): string => `sha256:${createHash('sha256').update(canonicalJson(v), 'utf8').digest('hex')}`;
+const sha256 = (v: unknown): string => `sha256:${createHash('sha256').update(canonicalJson(scrubStrings(v)), 'utf8').digest('hex')}`;
+/** A redaction object (§3.7 "a map with the single member `$redacted`"). */
+export const isRedaction = (v: unknown): boolean => isObj(v) && Object.keys(v).length === 1 && isObj(v.$redacted);
 
 // ---------------------------------------------------------------------------------------------------- running
 
@@ -100,9 +117,11 @@ export async function runObservedDoc(doc: CaseDocument, baseDir: string): Promis
 
 // ---------------------------------------------------------------------------------------------------- pieces
 
-function ref(entry: LoreEntry | undefined, fallback: string): Ref {
-  const b = (entry as { binding?: unknown } | undefined)?.binding;
-  return { binding: typeof b === 'string' && b !== '' ? b : 'input', entry: entry?.id ?? fallback };
+/** A lore ref (§2.9): a case entry without `binding` is named with the binding "input"; entry ids are required (FORMAT). */
+function ref(entry: LoreEntry | undefined, where: string): Ref {
+  if (entry?.id === undefined || entry.id === '') throw new Error(`${where}: a lore entry without an id (tests/FORMAT.md requires one; §2.9)`);
+  const b = (entry as { binding?: unknown }).binding;
+  return { binding: typeof b === 'string' && b !== '' ? b : 'input', entry: entry.id };
 }
 
 function diag(d: MorsDiagnostic): Obj {
@@ -133,7 +152,7 @@ function placementOut(p: Placement): Obj {
   return p.position === 'depth' ? { position: 'depth', depth: p.depth ?? 0, order: p.order ?? 100 } : { position: 'sequence' };
 }
 
-const SUMMARY = (v: unknown): boolean => isObj(v) && v.truncated === true && typeof v.type === 'string' && typeof v.length === 'number';
+export const SUMMARY = (v: unknown): boolean => isObj(v) && v.truncated === true && typeof v.type === 'string' && typeof v.length === 'number';
 
 /** Merges identical reads (same item, unit, target, path or pick, value and pos) into the first, with `count` (§2.5). */
 export function mergeReads(list: Obj[]): Obj[] {
@@ -152,31 +171,36 @@ export function mergeReads(list: Obj[]): Obj[] {
   return out;
 }
 
-/** The transform part of one stage (§2.5 "Transform records"): records, reads, when_false, unmatched. */
-function transformPart(obs: TransformObservation[], targetOf: (o: TransformObservation) => Obj, order: (o: TransformObservation) => number, effects: string[]): { records: Obj[]; reads: Obj[]; when_false: Obj[]; unmatched: string[] } {
-  const byEffect = effects.map((e) => obs.filter((o) => o.effect === e).sort((a, b) => order(a) - order(b) || a.index - b.index));
+/**
+ * The transform part of one stage (§2.5 "Transform records"): records, reads, `when_false`, `unmatched`. Targets are
+ * ordered by `cmp` (then by transform in document order); effects in the order given. `unmatched` is per transform
+ * and effect: the `when` was truthy (or absent) on at least one target and no target has a record for that effect.
+ * It coexists with a `when_false` item of the same transform and effect.
+ */
+export function transformPart(obs: TransformObservation[], targetOf: (o: TransformObservation) => Obj, cmp: (a: TransformObservation, b: TransformObservation) => number, effects: string[]): { records: Obj[]; reads: Obj[]; when_false: Obj[]; unmatched: Obj[] } {
   const records: Obj[] = [];
   const reads: Obj[] = [];
   const when_false: Obj[] = [];
-  const seen = new Map<number, string>();
-  const hasOutcome = new Set<number>();
-  for (const list of byEffect) {
-    const wf = new Map<number, Obj[]>();
+  const truthy = new Map<string, { index: number; transform: string; effect: number }>();
+  const recorded = new Set<string>();
+  effects.forEach((effect, ei) => {
+    const list = obs.filter((o) => o.effect === effect).sort((a, b) => cmp(a, b) || a.index - b.index);
+    const wf = new Map<number, { transform: string; on: Obj[] }>();
     for (const o of list) {
-      seen.set(o.index, o.transform);
       const on = targetOf(o);
       for (const unit of ['when', 'find', 'replace'] as const) {
         for (const r of o.reads[unit]) reads.push({ transform: o.transform, effect: o.effect, on, unit, path: r.path, value: clone(r.value) as Json, pos: r.pos as unknown as Obj });
       }
+      const k = `${o.index}|${effect}`;
       if (o.outcome === 'when_false') {
-        const l = wf.get(o.index) ?? [];
-        if (!l.some((t) => canonicalJson(t) === canonicalJson(on))) l.push(on);
-        wf.set(o.index, l);
-        hasOutcome.add(o.index);
+        const w = wf.get(o.index) ?? { transform: o.transform, on: [] };
+        if (!w.on.some((t) => canonicalJson(t) === canonicalJson(on))) w.on.push(on);
+        wf.set(o.index, w);
         continue;
       }
+      if (!truthy.has(k)) truthy.set(k, { index: o.index, transform: o.transform, effect: ei });
       if (o.outcome === 'no_match') continue;
-      hasOutcome.add(o.index);
+      recorded.add(k);
       const rec: Obj = { transform: o.transform, effect: o.effect, input: o.input, on };
       if (o.outcome === 'matched') {
         rec.result = 'matched';
@@ -187,17 +211,57 @@ function transformPart(obs: TransformObservation[], targetOf: (o: TransformObser
       }
       records.push(rec);
     }
-    for (const [i, on] of [...wf.entries()].sort((a, b) => a[0] - b[0])) when_false.push({ transform: seen.get(i)!, effect: list[0]!.effect, on });
-  }
-  const unmatched = [...seen.entries()].sort((a, b) => a[0] - b[0]).filter(([i]) => !hasOutcome.has(i)).map(([, id]) => id);
+    for (const [, w] of [...wf.entries()].sort((a, b) => a[0] - b[0])) when_false.push({ transform: w.transform, effect, on: w.on });
+  });
+  // Document order; a transform listed for two effects (commit stage) gives `stored` before `display` (reading N-38).
+  const unmatched = [...truthy.entries()]
+    .filter(([k]) => !recorded.has(k))
+    .map(([, x]) => x)
+    .sort((a, b) => a.index - b.index || a.effect - b.effect)
+    .map((x): Obj => ({ transform: x.transform, effect: effects[x.effect]! }));
   return { records, reads, when_false, unmatched };
+}
+
+/** The lore slots in §2.5's record order: the `LoreAnchor` list with `named` outlets at its place, then the append slots, then `at_depth`. */
+function slotRank(slot: string): number {
+  if (slot.startsWith('named:')) return LORE_ANCHORS.indexOf('named');
+  const a = (LORE_ANCHORS as readonly string[]).indexOf(slot);
+  if (a >= 0) return a;
+  const p = (LORE_APPEND_SLOTS as readonly string[]).indexOf(slot);
+  if (p >= 0) return LORE_ANCHORS.length + p;
+  return LORE_ANCHORS.length + LORE_APPEND_SLOTS.length; // at_depth
+}
+
+/**
+ * Splits a read path's computed string keys out (§2.5, §3.7): `chat.inv["lamp"]` → `chat.inv[?]` with keys ["lamp"].
+ * Numeric keys stay. A string key is the JSON string the engine writes (src/mors/preset/logic/eval.ts).
+ */
+export function splitStringKeys(path: string): { path: string; keys: string[] } {
+  let out = '';
+  const keys: string[] = [];
+  let i = 0;
+  while (i < path.length) {
+    if (path[i] === '[' && path[i + 1] === '"') {
+      let j = i + 2;
+      while (j < path.length && path[j] !== '"') j += path[j] === '\\' ? 2 : 1;
+      if (path[j + 1] === ']') {
+        keys.push(JSON.parse(path.slice(i + 1, j + 1)) as string);
+        out += '[?]';
+        i = j + 2;
+        continue;
+      }
+    }
+    out += path[i];
+    i++;
+  }
+  return { path: out, keys };
 }
 
 // ---------------------------------------------------------------------------------------------------- mapping
 
 /** Maps an observed case run to a Trace 0.3 document. */
 export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, presetValue: unknown, opts: MapOptions = {}): MapResult {
-  const prov: Provenance = { engine: [], mapped: [], tool_derived: {}, placeholders: {}, notes: [] };
+  const prov: Provenance = { engine: [], mapped: [], tool_derived: {}, placeholders: {}, readings: [], notes: [], pathNotes: [] };
   const loaded = run.loaded;
   if (!run.ran || !loaded || !run.assembly) throw new Error(`the case did not run: ${JSON.stringify(run.errors)}`);
   const ext = run.assembly.extensions['rp-core'];
@@ -205,8 +269,9 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   const gen = caseDoc.gen ?? { type: 'normal' as const };
   const level = caseDoc.engine?.state_level ?? 'S2';
   const hasCommit = run.commit !== undefined;
+  const redacting = opts.redactKey !== undefined;
 
-  // ---- producer
+  // ---- producer (no `policy`: §2.1 "MAY be absent" without lore)
   const records = ['assembly', 'assembly.reads', 'assembly.transforms', ...(hasCommit ? ['commit', 'commit.reads', 'commit.transforms'] : [])];
   let version = '0.1.0';
   try {
@@ -217,12 +282,11 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   const producer: Obj = {
     name: 'rp-core',
     version,
-    policy: 'portable',
     implements: { preset: { profiles: ['core', 'logic', 'state', 'transforms'], state: 'S2', library_only: true, transforms: 'portable' } },
     records,
   };
 
-  // ---- diagnostics by place
+  // ---- diagnostics by place (§2.8: state.replay of the snapshot and assembly.prefill_unsupported in assembly.diagnostics)
   const all = run.diagnostics;
   const loadN = loaded.diagnostics.length;
   const asmD = run.assembly.diagnostics;
@@ -230,69 +294,105 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   const middle = all.slice(loadN, all.length - comD.length);
   const replayD = middle.slice(0, middle.length - asmD.length - (middle.some((d) => d.code === 'assembly.prefill_unsupported') ? 1 : 0));
   const prefillD = middle.filter((d) => d.code === 'assembly.prefill_unsupported');
-  if (replayD.length > 0) prov.notes.push('state.replay diagnostics (the snapshot, Preset §8.1 step 2) are written in assembly.diagnostics.');
-  if (prefillD.length > 0) prov.notes.push('assembly.prefill_unsupported (case runner) is written in assembly.diagnostics.');
 
   // ---- run
-  const seedDec = parseSeed(caseDoc.seed)?.toString() ?? caseDoc.seed;
+  const seed = parseSeed(caseDoc.seed);
+  if (seed === undefined) throw new Error(`the case seed ${JSON.stringify(caseDoc.seed)} is not a 64-bit seed (§3.3)`);
+  const seedDec = seed.toString();
   const startState = caseStartState(loaded, caseDoc) ?? initialSnapshot(loaded);
+  const settings: Obj = {
+    state_level: level,
+    allow_overrides: caseDoc.engine?.allow_overrides !== false,
+    context_limit: caseDoc.budget?.limit_tokens ?? null,
+  };
+  if (caseDoc.engine?.transform_timeout_ms !== undefined) settings.transform_timeout_ms = caseDoc.engine.transform_timeout_ms;
+  // §2.2 / Annex A: each input is the digest of the case member; an absent member is digested as null (reading N-31).
+  const INPUTS: Array<[string, string]> = [
+    ['card', 'card'],
+    ['persona', 'persona'],
+    ['chat', 'history'],
+    ['lore', 'lore'],
+    ['global', 'global'],
+    ['author_note', 'author_note'],
+    ['memory', 'memory'],
+    ['channels', 'channels'],
+    ['group', 'group'],
+  ];
+  const inputs: Obj = {};
+  const absent: string[] = [];
+  for (const [name, member] of INPUTS) {
+    const v = (caseDoc as Record<string, unknown>)[member];
+    if (v === undefined) absent.push(member);
+    inputs[name] = sha256(v ?? null);
+  }
+  prov.readings.push({
+    ref: 'N-31',
+    at: '/run/inputs',
+    reading: `an absent case member is digested as the JSON value null (tests/FORMAT.md "Absent: null" for author_note, extended to every input name); absent in this case: ${absent.length > 0 ? absent.join(', ') : 'none'}`,
+  });
   const runObj: Obj = {
-    mode: hasCommit ? 'replayed' : 'preview',
+    mode: 'replayed',
     seed: seedDec,
     books: [],
-    cost: { method: 'tokenizer', tokenizer: 'codepoints/4' },
-    settings: {
-      state_level: level,
-      allow_overrides: caseDoc.engine?.allow_overrides !== false,
-      transform_timeout_ms: caseDoc.engine?.transform_timeout_ms ?? 100,
-      context_limit: caseDoc.budget?.limit_tokens ?? null,
-    },
+    cost: { method: 'tokenizer', tokenizer: caseDoc.budget?.tokenizer ?? 'codepoints/4' },
+    settings,
     includes_text: true,
     includes_titles: true,
     diagnostics: all.slice(0, loadN).map(diag),
     preset: { id: loaded.preset.id, ...(loaded.preset.preset_version !== undefined ? { preset_version: loaded.preset.preset_version } : {}), digest: sha256(presetValue) },
-    inputs: {
-      card: sha256(caseDoc.card),
-      persona: sha256(caseDoc.persona),
-      chat: sha256(history),
-      lore: sha256(caseDoc.lore ?? {}),
-      global: sha256(caseDoc.global ?? {}),
-    },
+    inputs,
     start_state: clone(startState) as unknown as Obj,
     replayable: true,
     narrator: 'marked',
   };
-  prov.placeholders['/run/mode'] = `${String(runObj.mode)}: §3.3 has no mode for one generation from a case's given inputs`;
-  prov.placeholders['/run/seed'] = 'the case seed (decimal): a case gives only the turn seed';
-  if (caseDoc.budget?.tokenizer === undefined) prov.placeholders['/run/cost'] = "codepoints/4, rp-core's counter: the case has no budget, so nothing names a counter (Annex A: budget → run.cost)";
-  if (caseDoc.engine?.transform_timeout_ms === undefined) prov.placeholders['/run/settings/transform_timeout_ms'] = "100, rp-core's own default (FORMAT `engine.transform_timeout_ms` absent; MORS defines no default, Preset §10.4 says only \"at least 50 ms\"); §3.4 asks for it";
-  else prov.mapped.push('/run/settings/transform_timeout_ms (engine.transform_timeout_ms)');
-  if (caseDoc.budget?.limit_tokens == null) prov.placeholders['/run/settings/context_limit'] = 'null: the case has no budget; §3.4 asks for it';
-  else prov.mapped.push('/run/settings/context_limit (budget.limit_tokens)');
-  prov.notes.push('§3.4 "run.settings MUST hold the context window and the lore budget": no member names are given and a preset case runs no lore; not written.');
-  prov.mapped.push('/run/preset', '/run/inputs', '/run/start_state', '/run/settings/state_level', '/run/settings/allow_overrides', '/run/diagnostics');
+  if (gen.type === 'quiet' || gen.type === 'impersonate') {
+    prov.readings.push({ ref: 'N-3', at: '/run/mode', reading: `"replayed" as Annex A says ("A case runner writes run.mode: \\"replayed\\""), although §3.2 says a replay holds no impersonate or quiet turns; this turn is ${gen.type}` });
+  }
+  prov.mapped.push(
+    '/run/mode (Annex A: "replayed")',
+    '/run/seed (seed, decimal: §3.3)',
+    '/run/cost (budget.tokenizer, else codepoints/4: Annex A)',
+    '/run/settings/context_limit (budget.limit_tokens, else null: Annex A)',
+    '/run/settings/state_level, /run/settings/allow_overrides (engine: Annex A)',
+    '/run/preset',
+    '/run/inputs',
+    '/run/start_state',
+    '/run/diagnostics',
+  );
+  if (settings.transform_timeout_ms !== undefined) prov.mapped.push('/run/settings/transform_timeout_ms (engine.transform_timeout_ms)');
 
   // ---- turn
   const target = ext.target;
   const targetId = target ? (history[target.index]?.id ?? null) : null;
+  if (target && targetId === null) throw new Error('the target has no id (§2.9 "Every chat message a trace names has an id")');
   const index = target ? target.index : history.length;
   const turn: Obj = {
     id: caseDoc.id,
     seq: 1,
     index,
-    chat_length: history.length,
+    chat_length: index,
     generation: gen.type,
     seed: seedDec,
-    message_count: run.assembly.messages.length,
     target: targetId,
+    requested_target: gen.target ?? null,
   };
-  prov.notes.push("turn.message_count: rp-core's 0.2 producer writes the length of its own list (src/explain/types.ts); the draft defines the member nowhere (critic N1).");
+  prov.placeholders['/turns/0/id'] = 'the case id: a label the producer chooses';
   const model = caseDoc.model ?? {};
   turn.gen = { group: gen.group === true, speaker: gen.speaker ?? caseDoc.card.name };
   turn.clock = caseDoc.clock ? { instant: caseDoc.clock.instant, zone: caseDoc.clock.zone } : null;
   turn.model = { id: model.id ?? null, context: model.context ?? null, prefill: model.prefill === true, system_role: model.system_role !== false, reasoning: model.reasoning === true };
   turn.selections = clone((caseDoc.options ?? {}) as Obj);
-  prov.mapped.push('/turns/0/seed', '/turns/0/target', '/turns/0/gen', '/turns/0/clock', '/turns/0/model', '/turns/0/selections', '/turns/0/index', '/turns/0/chat_length', '/turns/0/generation');
+  prov.mapped.push(
+    '/turns/0/seed',
+    '/turns/0/requested_target (gen.target: Annex A)',
+    '/turns/0/gen',
+    '/turns/0/clock',
+    '/turns/0/model',
+    '/turns/0/selections',
+    '/turns/0/generation',
+    '/turns/0/index, /turns/0/chat_length (the target\'s position when there is a target, else the history length: §2.3, Preset §8.2)',
+  );
+  prov.engine.push('/turns/0/target (the engine\'s resolution, Preset §8.2)');
 
   // ---- assembly
   const blocks = ext.blocks.map((b, i): Obj => {
@@ -308,12 +408,12 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     return o;
   });
   let inputBinding = false;
-  const loreRefOf = (entry: LoreEntry | undefined, fallback: string): Ref => {
-    const r = ref(entry, fallback);
+  const loreRefOf = (entry: LoreEntry | undefined, where: string): Ref => {
+    const r = ref(entry, where);
     if (r.binding === 'input') inputBinding = true;
-    if (entry?.id === undefined) prov.notes.push(`a lore entry without an id is named "${fallback}"`);
     return r;
   };
+  const kept = new Set<string>();
   const messages = run.assembly.messages.map((m, k): Obj => {
     const o = ext.origins[k]! as MessageOrigin;
     const d = observed.layout[k];
@@ -321,14 +421,15 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     switch (o.from) {
       case 'block':
         if (d && 'examples' in d) origin = 'separator' in d ? { examples: d.examples, dialogue: d.dialogue, separator: true } : { examples: d.examples, dialogue: d.dialogue, message: d.message };
-        else if (d && 'lore' in d) origin = { block: o.block, lore: d.lore.map((e, j) => loreRefOf(e, `#${j}`)) as unknown as Json[] };
+        else if (d && 'lore' in d) origin = { block: o.block, lore: d.lore.map((e) => loreRefOf(e, `message ${k}`)) as unknown as Json[] };
         else origin = { block: o.block };
         break;
       case 'history': {
         const h = history[o.index];
-        origin = { history: o.message ?? `#${o.index}` };
+        if (o.message === undefined) throw new Error(`message ${k}: a history message without an id (§2.9)`);
+        origin = { history: o.message };
+        kept.add(o.message);
         if (h?.swipes !== undefined) origin.swipe = activeSwipeIndex(h);
-        if (o.message === undefined) prov.notes.push(`message ${k}: a history message without an id`);
         break;
       }
       case 'card.depth_prompt':
@@ -336,12 +437,16 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
         break;
       case 'lore': {
         const e = d && 'lore' in d ? d.lore[0] : caseDoc.lore?.at_depth?.[o.index];
-        origin = { lore: loreRefOf(e, `#${o.index}`) as unknown as Json };
+        origin = { lore: loreRefOf(e, `message ${k}`) as unknown as Json };
         break;
       }
-      case 'continue':
-        origin = { continue: o.message ?? String(targetId) };
+      case 'continue': {
+        const id = o.message ?? targetId;
+        if (id === null || id === undefined) throw new Error(`message ${k}: a continue origin without an id (§2.9)`);
+        origin = { continue: id };
+        kept.add(id);
         break;
+      }
     }
     return { index: k, role: m.role, content: m.content, origin };
   });
@@ -358,38 +463,101 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   };
   ext.reads.forEach((r, i) => {
     pushHeld(i);
-    if (SUMMARY(r.value)) prov.notes.push(`assembly read ${i} (${r.path}) holds rp-core's traceValue summary, not the raw value`);
+    if (SUMMARY(r.value)) {
+      prov.notes.push(`assembly block read ${i} holds rp-core's traceValue summary, not the raw value (known limit)`);
+      prov.pathNotes.push(`assembly block read ${i} is ${r.path}`);
+    }
     blockReads.push({ block: r.block, unit: r.unit, path: r.path, value: clone(r.value) as Json, pos: r.pos as unknown as Obj });
   });
   pushHeld(Number.POSITIVE_INFINITY);
 
-  // Prompt transforms: targets lore first (rp-core's lore index: the assembler's slot order, then at_depth), then
-  // history in path order.
-  const loreByIndex = new Map(observed.loreTargets.map((t) => [t.index, t]));
-  const promptObs = observed.transforms.filter((o) => o.effect === 'prompt');
+  // Prompt transforms (§2.5): only on targets in `messages` (lore entries; chat messages that are a {history} or
+  // {continue} origin). Order: lore by slot (LoreAnchor list with named outlets at its place, by code point; then the
+  // append slots; then at_depth; fallen-back entries under the slot they fell back to, after its own), within a slot
+  // the case's order; then chat messages in path order.
+  const placedAnchors = new Set<string>();
+  loaded.preset.blocks.forEach((b, i) => {
+    const src = b.source as { from?: string; anchor?: string } | undefined;
+    if (!loaded.invalid.blocks.has(i) && src?.from === 'lore' && src.anchor !== undefined && src.anchor !== 'named') placedAnchors.add(src.anchor);
+  });
+  const fallbackSlot = loreFallbackSlot((s) => placedAnchors.has(s));
+  const placeOf = (slot: string): { slot: string; fell: boolean } => {
+    if (slot.startsWith('named:') || slot === 'at_depth' || (LORE_APPEND_SLOTS as readonly string[]).includes(slot) || (AUTHOR_NOTE_SLOTS as readonly string[]).includes(slot)) return { slot, fell: false };
+    if (placedAnchors.has(slot) || fallbackSlot === null) return { slot, fell: false };
+    return { slot: fallbackSlot, fell: true };
+  };
+  const loreByIndex = new Map(observed.loreTargets.map((t) => [t.index, { ...t, place: placeOf(t.slot) }]));
+  if ([...loreByIndex.values()].some((t) => t.place.fell)) prov.tool_derived['/turns/0/assembly/transforms (lore target order)'] = 'the slot an entry fell back to (Preset §6.3), from the valid blocks that place lore anchors; the observer reports the slot the entry was given';
+  const loreKey = (i: number): [number, string, number, number] => {
+    const t = loreByIndex.get(i);
+    if (!t) return [Number.MAX_SAFE_INTEGER, '', 0, i];
+    return [slotRank(t.place.slot), t.place.slot.startsWith('named:') ? t.place.slot.slice(6) : '', t.place.fell ? 1 : 0, i];
+  };
+  const promptObs = observed.transforms.filter((o) => {
+    if (o.effect !== 'prompt') return false;
+    const p = o.prompt!;
+    if (p.kind === 'lore') return true;
+    if (p.id === undefined) throw new Error(`prompt transform ${o.transform}: a history target without an id (§2.9)`);
+    return kept.has(p.id);
+  });
+  const dropped = observed.transforms.filter((o) => o.effect === 'prompt' && o.prompt!.kind !== 'lore').length - promptObs.filter((o) => o.prompt!.kind !== 'lore').length;
+  if (dropped > 0) prov.notes.push(`${dropped} prompt-transform observations on chat messages the budget removed are not recorded (§2.5: no record, no read, no when_false target)`);
   const promptTarget = (o: TransformObservation): Obj => {
     const p = o.prompt!;
-    if (p.kind === 'lore') return { lore: loreRefOf(loreByIndex.get(p.index)?.entry, `#${p.index}`) as unknown as Json };
-    const hm = history.find((x) => x.id === p.id) ?? undefined;
-    const on: Obj = { message: p.id ?? `#${p.index}` };
+    if (p.kind === 'lore') return { lore: loreRefOf(loreByIndex.get(p.index)?.entry, `prompt transform ${o.transform}`) as unknown as Json };
+    const hm = history.find((x) => x.id === p.id);
+    const on: Obj = { message: p.id! };
     if (hm?.swipes !== undefined) on.swipe = activeSwipeIndex(hm);
     return on;
   };
-  const promptOrder = (o: TransformObservation): number => (o.prompt!.kind === 'lore' ? o.prompt!.index : 1e9 + o.prompt!.index);
-  const ap = transformPart(promptObs, promptTarget, promptOrder, ['prompt']);
-  if (observed.loreTargets.some((t) => t.slot.startsWith('named:'))) prov.notes.push('lore transform targets: named outlets are ordered after the append slots (rp-core LORE_SLOT_ORDER); §2.5 does not place them (A-24).');
+  const promptCmp = (a: TransformObservation, b: TransformObservation): number => {
+    const pa = a.prompt!;
+    const pb = b.prompt!;
+    if (pa.kind !== pb.kind) return pa.kind === 'lore' ? -1 : 1;
+    if (pa.kind !== 'lore') return pa.index - pb.index;
+    const ka = loreKey(pa.index);
+    const kb = loreKey(pb.index);
+    return ka[0] - kb[0] || compareCodePoints(ka[1], kb[1]) || ka[2] - kb[2] || ka[3] - kb[3];
+  };
+  const ap = transformPart(promptObs, promptTarget, promptCmp, ['prompt']);
+  if (gen.type === 'continue' && targetId !== null) {
+    prov.notes.push("continue with a target: rp-core renders the partial text as stored, without prompt transforms (engine reading R6-9, Preset rev 6); §2.5 and Preset rev 8 §8.2 transform it, so no record names it here (engine remainder)");
+  }
+  if (inputBinding) prov.mapped.push('lore refs: binding "input" for a case lore entry without one (§2.9)');
 
-  if (inputBinding) prov.notes.push('lore refs: a case lore entry without `binding` is named with the binding "input" (§2.9).');
-  const removed = (ext.removed ?? []).map((r): Obj => (r.kind === 'history' ? { kind: 'history', id: r.id ?? '' } : { kind: 'examples', index: r.index }));
-  if ((ext.removed ?? []).some((r) => r.kind === 'history' && r.id === undefined)) prov.notes.push('a removal of a history message without an id cannot be written (the schema requires id)');
+  // Removals (§2.5): the history messages are one range item at the place of the first; examples items as they are,
+  // with rp-core's informative examples block in `info`.
+  const removed: Obj[] = [];
+  let range: Obj | undefined;
+  let interleaved = false;
+  let lastHistory = -2;
+  (ext.removed ?? []).forEach((r, i) => {
+    if (r.kind === 'history') {
+      if (r.id === undefined) throw new Error('a removed history message without an id (§2.9)');
+      if (!range) {
+        range = { kind: 'history', from: r.id, to: r.id, count: 1 };
+        removed.push(range);
+      } else {
+        if (lastHistory !== i - 1) interleaved = true;
+        range.to = r.id;
+        range.count = (range.count as number) + 1;
+      }
+      lastHistory = i;
+    } else removed.push({ kind: 'examples', index: r.index, info: { block: r.block } });
+  });
+  if (interleaved) prov.notes.push('removed: the engine removed history messages that are not consecutive in its removal order; they are written as one range at the first one (§2.5 says they always are)');
+  if (removed.length > 0) prov.mapped.push('/turns/0/assembly/removed (history removals folded into one {kind, from, to, count}; an examples item carries rp-core\'s examples block in info.block)');
   if (level === 'S0' && ext.picks.length > 0) prov.notes.push('S0: rp-core lists the picks it ignored (logic/eval.ts pickSet); §2.5 says an S0 engine stages nothing, so picks is written [].');
 
+  const assemblyReads = mergeReads(scrubStrings([...blockReads, ...ap.reads]));
+  const summaryMerged = assemblyReads.filter((r) => r.count !== undefined && SUMMARY(r.value)).length;
+  if (summaryMerged > 0) prov.notes.push(`${summaryMerged} merged assembly reads hold rp-core's summary: reads of different raw values may have merged (§2.5 "the same value before summarising"; known limit)`);
   const assembly: Obj = {
     options: clone(ext.options) as Obj,
     snapshot: clone(ext.snapshot) as unknown as Obj,
     blocks,
     messages,
-    reads: mergeReads([...blockReads, ...ap.reads]),
+    reads: assemblyReads,
     writes: ext.writes.map((w) => ({ block: w.block, target: w.target, value: clone(w.value) as Json, staged: w.staged, pos: w.pos as unknown as Obj })),
     draws: ext.draws.map((d) => ({ index: d.index, fn: d.fn, block: d.block, u: d.u, result: clone(d.result) as Json, pos: d.pos as unknown as Obj })),
     picks: level === 'S0' ? [] : ext.picks.map((p) => ({ block: p.block, key: p.key, value: clone(p.value) as Json, pos: p.pos as unknown as Obj })),
@@ -415,16 +583,21 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     '/turns/0/assembly/transforms, unmatched, when_false (transform observer)',
     '/turns/0/assembly/diagnostics',
   );
-  prov.mapped.push('/turns/0/assembly/reads/*/count (post-pass merge, §2.5)', '/turns/0/assembly/messages/*/origin lore refs: binding "input" when the case entry has none (§2.9)');
+  prov.mapped.push('/turns/0/assembly/reads/*/count (post-pass merge, §2.5)');
 
   // ---- commit
   if (run.commit) {
     const c = run.commit;
     const reply = caseDoc.reply!;
     const lastMsg = run.assembly.messages[run.assembly.messages.length - 1];
-    const R = reply.status === 'failed' ? null : reply.includes_prefill === true && lastMsg?.role === 'assistant' && reply.text.startsWith(lastMsg.content) ? reply.text.slice(lastMsg.content.length) : reply.text;
-    const kept = c.status === 'discarded' && c.discarded === 'stopped' && c.stored !== undefined;
-    const status = c.status === 'committed' ? 'committed' : kept ? 'kept_stopped' : 'discarded';
+    const text = reply.includes_prefill === true && lastMsg?.role === 'assistant' && reply.text.startsWith(lastMsg.content) ? reply.text.slice(lastMsg.content.length) : reply.text;
+    // §2.6: for a failed or stopped generation, the text received before it ended; null when no text came back.
+    const R = reply.status === 'failed' && text === '' ? null : text;
+    if (reply.status === 'failed') prov.mapped.push(`/turns/0/commit/R (a failed reply: the text received${R === null ? ', "" read as no text, so null' : ''})`);
+    const quietType = gen.type === 'quiet' || gen.type === 'impersonate' ? gen.type : undefined;
+    const keptStopped = quietType === undefined && c.status === 'discarded' && c.discarded === 'stopped' && c.stored !== undefined;
+    const status = quietType === undefined && c.status === 'committed' ? 'committed' : keptStopped ? 'kept_stopped' : 'discarded';
+    if (quietType !== undefined && c.status === 'committed') prov.notes.push(`the engine committed a ${quietType} reply; written discarded (§1.4)`);
     const commitObj = (c.commit ?? null) as Obj | null;
     const failed = commitObj !== null && commitObj.captures === null;
     const captures = status === 'committed'
@@ -433,36 +606,52 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     if (failed && ((c.captures ?? []) as CaptureTrace[]).some((t) => t.ops.length > 0)) prov.notes.push('captures: step 3 failed; rp-core keeps the ops resolved up to the failing one per capture (state.ts runCaptures), §2.6 says []; written [].');
     if (((c.captures ?? []) as CaptureTrace[]).some((t) => t.matches.length === 0 && t.no_match !== true)) prov.notes.push('captures: a capture with no matches and no no_match (matching failed before it): written no_match true (§2.6).');
     const cobs = observed.transforms.filter((o) => o.effect === 'stored' || o.effect === 'display');
-    const cp = transformPart(cobs, () => ({ reply: true }), () => 0, ['stored', 'display']);
+    const INPUT_ORDER = ['assistant', 'reasoning'];
+    const cp = transformPart(cobs, () => ({ reply: true }), (a, b) => INPUT_ORDER.indexOf(a.input as string) - INPUT_ORDER.indexOf(b.input as string), ['stored', 'display']);
+    if (cp.unmatched.length > 0) prov.readings.push({ ref: 'N-38', at: '/turns/0/commit/unmatched', reading: 'document order of the transforms; a transform listed for both effects gives its stored item before its display item, as when_false does' });
     const captureReads: Obj[] = [];
     for (const w of [...observed.captureWhen].sort((a, b) => a.index - b.index)) {
       for (const r of w.reads) captureReads.push({ capture: w.capture, unit: 'when', path: r.path, value: clone(r.value) as Json, pos: r.pos });
     }
+    let reasoning: Json = null;
+    if (typeof reply.reasoning === 'string') {
+      reasoning = { R: reply.reasoning, stored: reply.reasoning, display: reply.reasoning };
+      prov.mapped.push('/turns/0/commit/reasoning/R (reply.reasoning: Annex A)');
+      prov.tool_derived['/turns/0/commit/reasoning/stored, display'] = "R unchanged: rp-core's case runner runs no transform with input reasoning (a preset that has one would change them)";
+    } else prov.mapped.push('/turns/0/commit/reasoning (null: the reply has no reasoning, Annex A)');
     const stage: Obj = {
       status,
-      ...(status === 'discarded' ? { reason: (c.discarded as string | undefined) ?? 'failed' } : {}),
+      ...(status === 'discarded' ? { reason: quietType ?? (c.discarded as string | undefined) ?? 'failed' } : {}),
       R,
+      reasoning,
       captures,
       stripped: ((c.stripped as Array<[number, number]> | undefined) ?? []).map((r) => [r[0], r[1]]),
       commit: clone(commitObj),
       state_after: clone((c.state_after ?? null) as Obj),
       stored: c.stored ?? null,
       display: c.display ?? null,
-      reads: mergeReads([...captureReads, ...cp.reads]),
+      reads: mergeReads(scrubStrings([...captureReads, ...cp.reads])),
       transforms: cp.records,
       unmatched: cp.unmatched,
       when_false: cp.when_false,
       diagnostics: comD.map(diag),
     };
-    turn.reply = status === 'discarded' ? null : { message_id: gen.type === 'continue' && targetId !== null ? targetId : 'new-reply' };
-    if (status !== 'discarded' && gen.type !== 'continue') prov.placeholders['/turns/0/reply/message_id'] = '"new-reply": the case names no id for the new message (FORMAT has no member for it)';
+    // §2.3 / §2.9: a continue with a target whose stage is not discarded names the target; else the case's reply.id,
+    // else "reply". (CaseReply in src has no `id` yet; FORMAT 0.1 at aba2f60 does.)
+    const replyId = (reply as { id?: unknown }).id;
+    const messageId = gen.type === 'continue' && targetId !== null ? targetId : typeof replyId === 'string' && replyId !== '' ? replyId : 'reply';
+    turn.reply = status === 'discarded' ? null : { message_id: messageId };
     turn.commit = stage;
     prov.engine.push('/turns/0/commit (status, captures, stripped, commit, state_after, stored, display, transforms; capture when reads via the captureWhen observer)');
-    prov.mapped.push('/turns/0/commit/R (reply.text, prefill removed when includes_prefill: Annex A)', '/turns/0/commit/status (kept_stopped from a stopped reply the runner keeps)', '/turns/0/reply');
+    prov.mapped.push(
+      '/turns/0/commit/R (reply.text, prefill removed when includes_prefill: Annex A)',
+      '/turns/0/commit/status, reason (Annex A; quiet and impersonate give discarded with that reason, §1.4)',
+      `/turns/0/reply (${gen.type === 'continue' && targetId !== null ? 'the target: §2.3' : typeof replyId === 'string' ? 'reply.id: Annex A' : '"reply": §2.9, the case has no reply.id'})`,
+    );
   }
 
   // ---- document
-  const doc: Obj = {
+  let doc: Obj = {
     $schema: 'https://mors-rp.org/schemas/trace/0.3/schema.json',
     format: 'mors.trace',
     version: '0.3',
@@ -470,18 +659,42 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
     run: runObj,
     turns: [turn],
   };
-
-  if (opts.align) alignInputs(doc, opts.align, prov);
-  if (opts.redactKey !== undefined) redact(doc, loaded, opts.redactKey);
+  // §3.7: strings are valid Unicode (lone surrogates → U+FFFD) before any length or digest is computed.
+  doc = scrubStrings(doc);
+  const escaped = escapeRecorded(doc, opts.redactKey);
+  if (escaped > 0) {
+    prov.readings.push({
+      ref: 'N-39',
+      at: 'recorded values',
+      reading: `${escaped} recorded map(s) with the single member $redacted written as a redaction object of their RFC 8785 form, at any depth inside a value, ${redacting ? 'with an HMAC digest under the redaction key' : 'with length only (no key: the value is lost)'}`,
+    });
+  }
+  if (opts.summariseAbove !== undefined) {
+    const full = clone(doc);
+    const { values } = summarise(doc, full, opts.summariseAbove, redacting ? 'hmac-sha256' : 'length', opts.redactKey ?? '');
+    prov.readings.push({
+      ref: 'N-18',
+      at: '/run/summarise_above',
+      reading: `summarised (${values} value(s)): a value of a read, a turn write or a state's chat variable whose RFC 8785 form is longer than ${opts.summariseAbove} UTF-8 bytes, measured on the full value (strings in their RFC 8785 form, quotes included), before per-string redaction; pick values in states are not variables and stay`,
+    });
+  }
+  if (opts.redactKey !== undefined) {
+    redact(doc, loaded, opts.redactKey);
+    prov.readings.push(
+      { ref: 'N-40', at: 'reads', reading: 'a bare gen, model or time read stays plain, like gen.type, gen.group, model.* and time.* (§3.7)' },
+      { ref: 'N-41', at: 'diagnostics data', reading: 'only the normative data members of the code stay plain (Preset §14 via rp-core, and §2.8 for this spec\'s codes); every other data string is a redaction object' },
+    );
+  }
+  if (opts.align !== undefined) prov.notes.push('--align: nothing copied; every input the example holds is mapped from the case (Annex A), so the aligned run equals the strict run by construction');
   const extObj: Obj = {
     engine: prov.engine,
     mapped: prov.mapped,
     tool_derived: prov.tool_derived,
     placeholders: prov.placeholders,
-    notes: prov.notes,
-    note: 'Experiment against the MORS Trace 0.3 draft of 2026-12-24 (PR #10, f9995f5); not a producer.',
+    readings: prov.readings as unknown as Json[],
+    notes: redacting ? prov.notes : [...prov.notes, ...prov.pathNotes],
+    note: `Experiment against the ${TARGET}; not a producer.`,
   };
-  if (prov.aligned) extObj.aligned = prov.aligned;
   doc.extensions = { [EXT]: extObj };
   const out: MapResult = { doc, run, caseDoc, loaded, observed, provenance: prov };
   if (presetValue !== undefined) out.presetValue = presetValue;
@@ -489,105 +702,207 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
 }
 
 /**
- * D2: the inputs-aligned run copies from the example exactly the inputs a case lacks: `run.mode`, `run.seed`,
- * `turn.message_count`, and, only where the strict run wrote a placeholder, `run.cost`, the `run.settings` members
- * `transform_timeout_ms` and `context_limit`, and `reply.message_id`. Settings the case gives stay as mapped; a
- * settings member the example leaves out is left out too (copying its absence).
+ * The brief's "inputs-aligned" comparison. Under aba2f60 every input of the example is mapped from the case, so
+ * nothing is copied (`aligned` is empty) and the aligned run is the strict run. This lists the §6.1 input members
+ * where the strict run and the example still differ, so that "nothing to copy" is checked, not assumed.
  */
-export function alignInputs(doc: Obj, example: Obj, prov: Provenance): void {
-  const run = doc.run as Obj;
-  const exRun = example.run as Obj;
-  const turn = (doc.turns as Obj[])[0]!;
-  const exTurn = ((example.turns as Obj[]) ?? [])[0] ?? {};
-  const aligned: string[] = [];
-  const copy = (to: Obj, from: Obj, key: string, path: string): void => {
-    if (from[key] === undefined) delete to[key];
-    else to[key] = clone(from[key]!);
-    aligned.push(path);
-    delete prov.placeholders[path];
+export function alignmentReport(doc: Obj, example: Obj): { aligned: string[]; note: string; input_differences: Array<{ member: string; ours: Json | null; example: Json | null }> } {
+  const diffs: Array<{ member: string; ours: Json | null; example: Json | null }> = [];
+  const cmp = (a: unknown, b: unknown, member: string): void => {
+    if (a === undefined && b === undefined) return;
+    if (a === undefined || b === undefined || canonicalJson(a) !== canonicalJson(b)) diffs.push({ member, ours: (a ?? null) as Json, example: (b ?? null) as Json });
   };
-  const lacks = (path: string): boolean => prov.placeholders[path] !== undefined;
-  copy(run, exRun, 'mode', '/run/mode');
-  copy(run, exRun, 'seed', '/run/seed');
-  if (lacks('/run/cost')) copy(run, exRun, 'cost', '/run/cost');
-  const settings = (run.settings ?? {}) as Obj;
-  const exSettings = (isObj(exRun.settings) ? exRun.settings : {}) as Obj;
-  for (const k of ['transform_timeout_ms', 'context_limit']) if (lacks(`/run/settings/${k}`)) copy(settings, exSettings, k, `/run/settings/${k}`);
-  run.settings = settings;
-  copy(turn, exTurn as Obj, 'message_count', '/turns/0/message_count');
-  if (isObj(turn.reply) && isObj((exTurn as Obj).reply) && lacks('/turns/0/reply/message_id')) {
-    copy(turn.reply as Obj, (exTurn as Obj).reply as Obj, 'message_id', '/turns/0/reply/message_id');
-  }
-  prov.aligned = aligned;
+  const run = (doc.run ?? {}) as Obj;
+  const exRun = (example.run ?? {}) as Obj;
+  for (const k of ['preset', 'books', 'inputs', 'start_state', 'seed', 'cost']) cmp(run[k], exRun[k], `/run/${k}`);
+  const s = (run.settings ?? {}) as Obj;
+  const es = (exRun.settings ?? {}) as Obj;
+  for (const k of ['state_level', 'allow_overrides', 'context_limit', 'window', 'budget']) cmp(s[k], es[k], `/run/settings/${k}`);
+  const turns = (doc.turns ?? []) as Obj[];
+  const exTurns = (example.turns ?? []) as Obj[];
+  turns.forEach((t, i) => {
+    const e = exTurns[i] ?? {};
+    for (const k of ['index', 'chat_length', 'generation', 'greeting_index', 'message_id', 'seed', 'requested_target', 'reply', 'preset', 'gen', 'clock', 'model', 'selections']) cmp(t[k], e[k], `/turns/${i}/${k}`);
+    const c = (t.commit ?? {}) as Obj;
+    const ec = (e.commit ?? {}) as Obj;
+    for (const k of ['status', 'reason', 'R']) cmp(c[k], ec[k], `/turns/${i}/commit/${k}`);
+    cmp((c.reasoning as Obj | null | undefined)?.R, (ec.reasoning as Obj | null | undefined)?.R, `/turns/${i}/commit/reasoning/R`);
+  });
+  return { aligned: [], note: 'nothing to copy: every input the example holds is mapped from the case under Annex A of aba2f60, so the aligned run equals the strict run by construction', input_differences: diffs };
 }
 
 // ---------------------------------------------------------------------------------------------------- redaction (§3.7)
 
-export function hmacHex(key: string, text: string): string {
-  return createHmac('sha256', Buffer.from(key, 'utf8')).update(text, 'utf8').digest('hex');
+const keyBytes = (key: Key): Buffer => (typeof key === 'string' ? Buffer.from(key, 'utf8') : Buffer.from(key));
+
+export function hmacHex(key: Key, text: string): string {
+  return createHmac('sha256', keyBytes(key)).update(text, 'utf8').digest('hex');
 }
 
 /** §3.7: `run.redaction.key_id`, the first 16 hex digits of HMAC-SHA256 of "mors.trace.key_id" under the key. */
-export function keyId(key: string): string {
+export function keyId(key: Key): string {
   return hmacHex(key, 'mors.trace.key_id').slice(0, 16);
 }
 
+/** The `key_id` of the published test key `mors-trace-0.3-test-key-not-secret` (§3.7: a validator warns on it). */
+export const TEST_KEY_ID = '1a7d6d4517c9b9fa';
+
 /** One redaction object: length in UTF-16 code units, digest over the UTF-8 bytes (lone surrogates as U+FFFD). */
-export function redactText(text: string, key: string): Obj {
+export function redactText(text: string, key: Key): Obj {
   const t = wellFormed(text);
   return { $redacted: { length: t.length, digest: `hmac-sha256:${hmacHex(key, t)}` } };
 }
 
-/** A recorded value under §3.7: strings redacted, numbers/booleans/null kept, list items each, a map whole as its JCS text. */
-export function redactValue(v: Json, key: string, keep: (s: string) => boolean = () => false): Json {
+function redactionObject(text: string, method: 'hmac-sha256' | 'length', key: Key): Obj {
+  const t = wellFormed(text);
+  return { $redacted: method === 'hmac-sha256' ? { length: t.length, digest: `hmac-sha256:${hmacHex(key, t)}` } : { length: t.length } };
+}
+
+/**
+ * A recorded value under §3.7: strings redacted, numbers/booleans/null kept, list items each, a map whole as its
+ * RFC 8785 text. A redaction object already in place (a summarised or escaped value) stays.
+ */
+export function redactValue(v: Json, key: Key, keep: (s: string) => boolean = () => false): Json {
+  if (isRedaction(v)) return v;
   if (typeof v === 'string') return keep(v) ? v : redactText(v, key);
   if (Array.isArray(v)) return v.map((x) => redactValue(x, key, keep));
   if (isObj(v)) return redactText(canonicalJson(v), key);
   return v;
 }
 
+/**
+ * §3.7 "A recorded value that is a map with the single member `$redacted` is always written as a redaction object of
+ * its RFC 8785 form": over every recorded value (reads, writes, draws, picks, states, options, selections,
+ * operations), at any depth. Returns how many were written.
+ */
+function escapeRecorded(doc: Obj, key: Key | undefined): number {
+  let n = 0;
+  const esc = (v: Json): Json => {
+    if (Array.isArray(v)) return v.map(esc);
+    if (isObj(v)) {
+      if (isRedaction(v)) {
+        n++;
+        return redactionObject(canonicalJson(v), key !== undefined ? 'hmac-sha256' : 'length', key ?? '');
+      }
+      const o: Obj = {};
+      for (const [k, x] of Object.entries(v)) o[k] = esc(x as Json);
+      return o;
+    }
+    return v;
+  };
+  const members = (m: Json | undefined): void => {
+    if (isObj(m)) for (const k of Object.keys(m)) m[k] = esc(m[k] as Json);
+  };
+  const state = (s: Json | undefined): void => {
+    if (!isObj(s)) return;
+    members(s.chat as Json);
+    members(s.picks as Json);
+  };
+  const ops = (l: Json | undefined): void => {
+    if (Array.isArray(l)) for (const op of l) if (isObj(op) && op.value !== undefined) op.value = esc(op.value as Json);
+  };
+  const field = (l: Json | undefined, k: string): void => {
+    if (Array.isArray(l)) for (const r of l) if (isObj(r) && r[k] !== undefined) r[k] = esc(r[k] as Json);
+  };
+  const run = doc.run as Obj;
+  state(run.start_state as Json);
+  for (const t of doc.turns as Obj[]) {
+    members(t.selections as Json);
+    const a = t.assembly as Obj | undefined;
+    if (a) {
+      members(a.options as Json);
+      state(a.snapshot as Json);
+      state(a.staged as Json);
+      field(a.reads as Json, 'value');
+      field(a.writes as Json, 'value');
+      field(a.draws as Json, 'result');
+      field(a.picks as Json, 'value');
+    }
+    const c = t.commit as Obj | undefined;
+    if (c) {
+      for (const cap of (c.captures as Obj[] | undefined) ?? []) ops(cap.ops as Json);
+      if (isObj(c.commit)) {
+        ops(c.commit.template as Json);
+        ops(c.commit.captures as Json);
+        members(c.commit.picks as Json);
+      }
+      state(c.state_after as Json);
+      field(c.reads as Json, 'value');
+    }
+  }
+  return n;
+}
+
 /** Each member's value of a map of ids (state chat, pick maps, options). */
-function redactMembers(m: Json | undefined, key: string, keepFor: (name: string) => (s: string) => boolean = () => () => false): void {
+function redactMembers(m: Json | undefined, key: Key, keepFor: (name: string) => (s: string) => boolean = () => () => false): void {
   if (!isObj(m)) return;
   for (const k of Object.keys(m)) m[k] = redactValue(m[k] as Json, key, keepFor(k));
 }
 
-function redactState(s: Json | undefined, key: string): void {
+function redactState(s: Json | undefined, key: Key): void {
   if (!isObj(s)) return;
   redactMembers(s.chat as Json, key);
   redactMembers(s.picks as Json, key);
 }
 
-function redactOps(ops: Json | undefined, key: string): void {
+function redactOps(ops: Json | undefined, key: Key): void {
   if (!Array.isArray(ops)) return;
   for (const op of ops) if (isObj(op) && op.value !== undefined) op.value = redactValue(op.value as Json, key);
 }
 
-/** Diagnostic data members kept under redaction (ids, codes and enums; Preset §14's normative members among them). */
-const DATA_KEPT = new Set(['check', 'reason', 'limit', 'slot', 'fallback', 'capture', 'effect', 'status', 'failure', 'keyword', 'schemaPath', 'field', 'binding', 'required', 'engine', 'channel', 'match', 'op']);
+/** The normative `data` members of this spec's codes (§2.8); Preset §14's come from rp-core's NORMATIVE_DATA. */
+const TRACE_NORMATIVE: Readonly<Record<string, readonly string[]>> = {
+  'trace.inputs_changed': ['cause'],
+  'accounting.book_shadowed': ['binding'],
+  'import.book_setting_ignored': ['binding', 'field'],
+  'trace.invalid': ['check'],
+};
+const normativeData = (code: unknown): readonly string[] => {
+  const c = typeof code === 'string' ? code : '';
+  return NORMATIVE_DATA[c] ?? TRACE_NORMATIVE[c] ?? (c.startsWith('import.') ? ['binding'] : []);
+};
 
-function redactDiagnostics(list: Json | undefined, key: string): void {
+/** §2.8 with `includes_text: false`: no `message`; normative `data` stays; every other data string is a text (reading N-41). */
+function redactDiagnostics(list: Json | undefined, key: Key): void {
   if (!Array.isArray(list)) return;
   for (const d of list) {
     if (!isObj(d)) continue;
     delete d.message;
-    if (isObj(d.data)) for (const k of Object.keys(d.data)) if (!DATA_KEPT.has(k)) d.data[k] = redactValue(d.data[k] as Json, key);
+    const kept = normativeData(d.code);
+    if (isObj(d.data)) for (const k of Object.keys(d.data)) if (!kept.includes(k)) d.data[k] = redactValue(d.data[k] as Json, key);
+  }
+}
+
+/** A read under §3.7: plain input-root reads, kept choice values, `[?]` with `keys` for computed string keys. */
+function redactRead(r: Obj, key: Key, keepChoice: (id: string) => (s: string) => boolean): void {
+  const path = typeof r.path === 'string' ? r.path : '';
+  // §3.7: gen.type, gen.group, model.* and time.* stay plain; bare gen, model and time too (reading N-40).
+  const plain = /^(gen|gen\.type|gen\.group)$|^(model|time)([.[]|$)/.test(path);
+  const opt = /^opt\.([^.[\]]+)/.exec(path)?.[1];
+  if (!plain) r.value = redactValue(r.value as Json, key, opt !== undefined ? keepChoice(opt) : () => false);
+  if (typeof r.path === 'string') {
+    const s = splitStringKeys(r.path);
+    if (s.keys.length > 0) {
+      r.path = s.path;
+      r.keys = s.keys.map((k) => redactText(k, key));
+    }
   }
 }
 
 /**
  * Writes the shareable form of §3.7 ("What a bug report can carry"): `includes_text: false`, `includes_titles: false`,
- * `narrator: "omitted"`, `replayable: false`, HMAC digests. Ids stay, and the values of choice options stay in
- * `options`, in `selections` and in the values of reads whose path is `opt.<choice option>…`, when they are among the
- * option's declared values (a member-based reading of "the values of choice options").
+ * `includes_keys: false`, `narrator: "omitted"`, `replayable: false`, HMAC digests (`summarise_above` is the caller's
+ * option, applied before this). Ids stay, and the values of choice options stay in `options`, in `selections` and in
+ * the values of reads whose path is `opt.<choice option>…`, when they are among the option's declared values.
  */
-export function redact(doc: Obj, loaded: LoadedPreset, key: string): void {
+export function redact(doc: Obj, loaded: LoadedPreset, key: Key): void {
   const choices = new Map<string, Set<string>>();
   for (const d of loaded.options) if (d.option.type === 'choice') choices.set(d.id, new Set(d.option.choices.map((c) => c.value)));
   const keepChoice = (id: string) => (s: string) => choices.get(id)?.has(s) === true;
   const run = doc.run as Obj;
   run.includes_text = false;
   run.includes_titles = false;
+  run.includes_keys = false;
   run.replayable = false;
   run.narrator = 'omitted';
   run.redaction = { method: 'hmac-sha256', key_id: keyId(key) };
@@ -603,11 +918,7 @@ export function redact(doc: Obj, loaded: LoadedPreset, key: string): void {
       redactState(a.snapshot as Json, key);
       redactState(a.staged as Json, key);
       for (const m of a.messages as Obj[]) m.content = redactText(m.content as string, key);
-      for (const r of (a.reads as Obj[] | undefined) ?? []) {
-        const path = typeof r.path === 'string' ? r.path : '';
-        const opt = /^opt\.([^.[\]]+)/.exec(path)?.[1];
-        r.value = redactValue(r.value as Json, key, opt !== undefined ? keepChoice(opt) : () => false);
-      }
+      for (const r of (a.reads as Obj[] | undefined) ?? []) redactRead(r, key, keepChoice);
       for (const w of a.writes as Obj[]) w.value = redactValue(w.value as Json, key);
       for (const d of a.draws as Obj[]) d.result = redactValue(d.result as Json, key);
       for (const p of a.picks as Obj[]) p.value = redactValue(p.value as Json, key);
@@ -616,6 +927,7 @@ export function redact(doc: Obj, loaded: LoadedPreset, key: string): void {
     const c = turn.commit as Obj | undefined;
     if (c) {
       for (const k of ['R', 'stored', 'display'] as const) if (typeof c[k] === 'string') c[k] = redactText(c[k] as string, key);
+      if (isObj(c.reasoning)) for (const k of ['R', 'stored', 'display'] as const) if (typeof c.reasoning[k] === 'string') c.reasoning[k] = redactText(c.reasoning[k] as string, key);
       for (const cap of c.captures as Obj[]) {
         cap.matches = (cap.matches as string[]).map((s) => redactText(s, key));
         redactOps(cap.ops as Json, key);
@@ -627,13 +939,65 @@ export function redact(doc: Obj, loaded: LoadedPreset, key: string): void {
         if (isObj(c.commit.capture_error) && typeof c.commit.capture_error.message === 'string') c.commit.capture_error.message = redactText(c.commit.capture_error.message, key);
       }
       redactState(c.state_after as Json, key);
-      for (const r of (c.reads as Obj[] | undefined) ?? []) {
-        const opt = /^opt\.([^.[\]]+)/.exec(typeof r.path === 'string' ? r.path : '')?.[1];
-        r.value = redactValue(r.value as Json, key, opt !== undefined ? keepChoice(opt) : () => false);
-      }
+      for (const r of (c.reads as Obj[] | undefined) ?? []) redactRead(r, key, keepChoice);
       redactDiagnostics(c.diagnostics as Json, key);
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------------- summarising (§3.6)
+
+/**
+ * §3.6 "Large values": with `summarise_above: n`, the values of reads, `turn` writes and the variable values of states
+ * whose RFC 8785 form (taken in the full document `full`) is longer than n UTF-8 bytes become one redaction object
+ * over that form, "whatever its type: a summarised list does not keep the places of its items". `chat` writes and
+ * operations stay whole. Pick values in states are not variables and stay (reading N-18). A trace without
+ * `run.redaction` gets `{method}` set from `method` (`hmac-sha256` under `key`, or `length`).
+ */
+export function summarise(target: Obj, full: Obj, n: number, method: 'hmac-sha256' | 'length', key: Key): { values: number } {
+  let values = 0;
+  const run = target.run as Obj;
+  run.summarise_above = n;
+  if (run.redaction === undefined) run.redaction = method === 'hmac-sha256' ? { method, key_id: keyId(key) } : { method };
+  const one = (fullV: unknown, set: (v: Json) => void): void => {
+    if (fullV === undefined) return;
+    const text = canonicalJson(fullV);
+    if (Buffer.byteLength(text, 'utf8') > n) {
+      set(redactionObject(text, method, key));
+      values++;
+    }
+  };
+  const state = (t: unknown, f: unknown): void => {
+    if (!isObj(t) || !isObj(f) || !isObj(t.chat) || !isObj(f.chat)) return;
+    const tc = t.chat as Obj;
+    for (const k of Object.keys(f.chat)) one((f.chat as Obj)[k], (v) => (tc[k] = v));
+  };
+  const reads = (t: unknown, f: unknown): void => {
+    if (!Array.isArray(t) || !Array.isArray(f)) return;
+    t.forEach((r, i) => one((f[i] as Obj | undefined)?.value, (v) => ((r as Obj).value = v)));
+  };
+  state(run.start_state, (full.run as Obj).start_state);
+  (target.turns as Obj[]).forEach((turn, i) => {
+    const ft = (full.turns as Obj[])[i]!;
+    const a = turn.assembly as Obj | undefined;
+    const fa = ft.assembly as Obj | undefined;
+    if (a && fa) {
+      state(a.snapshot, fa.snapshot);
+      state(a.staged, fa.staged);
+      reads(a.reads, fa.reads);
+      (a.writes as Obj[]).forEach((w, j) => {
+        const fw = (fa.writes as Obj[])[j]!;
+        if (typeof fw.target === 'string' && fw.target.startsWith('turn.')) one(fw.value, (v) => (w.value = v));
+      });
+    }
+    const c = turn.commit as Obj | undefined;
+    const fc = ft.commit as Obj | undefined;
+    if (c && fc) {
+      state(c.state_after, fc.state_after);
+      reads(c.reads, fc.reads);
+    }
+  });
+  return { values };
 }
 
 /** Runs and maps one case file. */

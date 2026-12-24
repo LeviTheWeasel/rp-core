@@ -29,7 +29,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { canonicalJson, wellFormed } from '../../src/explain/canonical.ts';
+import { canonicalJson } from '../../src/explain/canonical.ts';
 import { defaultCaseHooks, runCase, type CaseDocument, type CaseHistoryMessage, type CaseHooks } from '../../src/mors/preset/case.ts';
 import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import type { LoadedPreset } from '../../src/mors/preset/load.ts';
@@ -37,7 +37,7 @@ import type { PresetObserver } from '../../src/mors/preset/observe.ts';
 import type { Snapshot } from '../../src/mors/preset/assemble.ts';
 import { caseStartState, initialSnapshot, replaySnapshot, StateInputError, type StateMessage } from '../../src/mors/preset/state.ts';
 import { validateSchema } from './checks.ts';
-import { hmacHex, keyId, mapRun, redact, type Json, type Obj, type Observed } from './map.ts';
+import { mapRun, redact, summarise, type Json, type Obj, type Observed } from './map.ts';
 import { caseFor, synthChat, type SynthChat } from './synth-chat.ts';
 
 export const TEST_KEY = 'mors-trace-0.3-test-key-not-secret';
@@ -133,11 +133,6 @@ export function withTidy(preset: unknown): unknown {
 
 // ---------------------------------------------------------------------------------------------------- variants
 
-function redactionObject(text: string, method: 'hmac-sha256' | 'length', key: string): Obj {
-  const t = wellFormed(text);
-  return { $redacted: method === 'hmac-sha256' ? { length: t.length, digest: `hmac-sha256:${hmacHex(key, t)}` } : { length: t.length } };
-}
-
 /** `method: "length"`: every redaction object loses its digest; `run.redaction` names the method only. */
 export function toLengthMethod(doc: Obj): void {
   const walk = (v: unknown): void => {
@@ -151,59 +146,6 @@ export function toLengthMethod(doc: Obj): void {
   walk((doc.run as Obj).start_state);
   walk((doc.run as Obj).diagnostics);
   (doc.run as Obj).redaction = { method: 'length' };
-}
-
-/**
- * §3.6 "Large values": with `summarise_above: n`, the values of reads, `turn` writes and the variable values of states
- * whose RFC 8785 form (taken in the full document `full`) is longer than n UTF-8 bytes become one redaction object
- * over that form. The draft does not say what a summarised list becomes (one object, or its places kept) nor what
- * method a full trace uses; this takes one object, and the trace's own method (`hmac-sha256` under the test key for a
- * full trace, which then states `run.redaction`).
- */
-export function summarise(target: Obj, full: Obj, n: number, method: 'hmac-sha256' | 'length', key: string): { values: number } {
-  let values = 0;
-  const run = target.run as Obj;
-  run.summarise_above = n;
-  if (run.redaction === undefined) run.redaction = method === 'hmac-sha256' ? { method, key_id: keyId(key) } : { method };
-  const one = (fullV: unknown, set: (v: Json) => void): void => {
-    if (fullV === undefined) return;
-    const text = canonicalJson(fullV);
-    if (Buffer.byteLength(text, 'utf8') > n) {
-      set(redactionObject(text, method, key));
-      values++;
-    }
-  };
-  const state = (t: unknown, f: unknown): void => {
-    if (!isObj(t) || !isObj(f) || !isObj(t.chat) || !isObj(f.chat)) return;
-    const tc = t.chat as Obj;
-    for (const k of Object.keys(f.chat)) one((f.chat as Obj)[k], (v) => (tc[k] = v));
-  };
-  const reads = (t: unknown, f: unknown): void => {
-    if (!Array.isArray(t) || !Array.isArray(f)) return;
-    t.forEach((r, i) => one((f[i] as Obj | undefined)?.value, (v) => ((r as Obj).value = v)));
-  };
-  state(run.start_state, (full.run as Obj).start_state);
-  (target.turns as Obj[]).forEach((turn, i) => {
-    const ft = (full.turns as Obj[])[i]!;
-    const a = turn.assembly as Obj | undefined;
-    const fa = ft.assembly as Obj | undefined;
-    if (a && fa) {
-      state(a.snapshot, fa.snapshot);
-      state(a.staged, fa.staged);
-      reads(a.reads, fa.reads);
-      (a.writes as Obj[]).forEach((w, j) => {
-        const fw = (fa.writes as Obj[])[j]!;
-        if (typeof fw.target === 'string' && fw.target.startsWith('turn.')) one(fw.value, (v) => (w.value = v));
-      });
-    }
-    const c = turn.commit as Obj | undefined;
-    const fc = ft.commit as Obj | undefined;
-    if (c && fc) {
-      state(c.state_after, fc.state_after);
-      reads(c.reads, fc.reads);
-    }
-  });
-  return { values };
 }
 
 // ---------------------------------------------------------------------------------------------------- measuring
