@@ -51,6 +51,7 @@ const caseDoc = (extra: Record<string, unknown> = {}): CaseDocument =>
     version: '0.1',
     id: 'integration',
     preset: { inline: preset({ transforms: [STAMP] }) },
+    engine: { state_level: 'S2' },
     card: { name: 'Mara' },
     persona: { name: 'Ilya' },
     history: [

@@ -4,10 +4,9 @@
 // Experiment against the MORS Trace 0.3 revised draft (PR #10, aba2f60); not a producer; will change or go when the
 // text settles (lead's note D-323). Runs every `mors.preset.case` of a cases directory (the draft's own, with
 // `--cases`: the r2 tree pins the cases by commit) through the mapper (map.ts) and, for each case, in memory:
-// - `compareCase` (src/mors/preset/case.ts), the engine's case verdict. The draft's history removal is one range
-//   `{kind: "history", from, to, count}` (§2.5, FORMAT); the rev 6 engine lists one item per message, so the suite
-//   folds the engine's list in memory before it compares (tools only, no engine change), and also reports the
-//   unfolded verdict; a case that still lists one history item per message (the 08fc454 tree) is compared unfolded.
+// - `compareCase` (src/mors/preset/case.ts), the engine's case verdict. The history removal is one range
+//   `{kind: "history", from, to, count}` (§2.5, FORMAT); since rp-core rev7 the engine writes it so itself, and the
+//   suite compares the engine's own result (the in-memory fold of the rev 6 engine's per-message list is gone).
 //   A case with `expect.turn` (FORMAT) is reported as not run, never as passed: neither `compareCase` nor this suite
 //   compares a trace part there; a member listed both flat and under `turn` is a case error (FORMAT);
 // - the draft schema verdict (ajv 2020, strict false, as checks.ts);
@@ -312,31 +311,6 @@ function refusedDoc(caseDoc: CaseDocument, run: CaseRun, presetValue: unknown): 
   };
 }
 
-/** The engine's `removed` with the history removals folded into one range (§2.5, FORMAT), for `compareCase`. */
-function foldedRun(run: CaseRun): { run: CaseRun; interleaved: boolean } {
-  const ext = run.assembly?.extensions['rp-core'];
-  if (!run.assembly || !ext?.removed) return { run, interleaved: false };
-  const removed: Array<Record<string, unknown>> = [];
-  let range: Record<string, unknown> | undefined;
-  let interleaved = false;
-  let lastHistory = -2;
-  (ext.removed as Array<Record<string, unknown>>).forEach((r, i) => {
-    if (r.kind !== 'history') {
-      removed.push(r);
-      return;
-    }
-    if (!range) removed.push((range = { kind: 'history', from: r.id, to: r.id, count: 1 }));
-    else {
-      if (lastHistory !== i - 1) interleaved = true;
-      range.to = r.id;
-      range.count = (range.count as number) + 1;
-    }
-    lastHistory = i;
-  });
-  return { run: { ...run, assembly: { ...run.assembly, extensions: { ...run.assembly.extensions, 'rp-core': { ...ext, removed: removed as typeof ext.removed } } } }, interleaved };
-}
-const FOLD_NOTE = 'compareCase fold: the engine removed history messages that are not consecutive in its removal order; folded into one range at the first one (as map.ts writes the trace)';
-
 /** How many items of each member kind a document holds (what the suite exercised). */
 function coverage(doc: Obj): Record<string, number> {
   const turn = (doc.turns as Obj[])[0]!;
@@ -397,9 +371,8 @@ type CaseReport = {
   refusedTrace?: { valid: boolean; errors: string[]; checks?: CheckSummary; annexA: Diff[] };
   checks?: CheckSummary;
   stateDrift?: { rule: string; equal: boolean; why?: string };
-  /** compareCase on the engine's own result, history removals folded (§2.5); and unfolded, for the record. */
+  /** compareCase on the engine's own result. */
   caseDiffs: string[];
-  caseDiffsUnfolded: string[];
   traceDiffs: string[];
   sameVerdict: boolean;
   samePaths: boolean;
@@ -489,15 +462,10 @@ for (const f of files) {
   try {
     const { caseDoc, run, observed, presetValue } = await runObserved(file);
     if (only !== undefined && caseDoc.id !== only && f !== only && f !== `${only}.case.json`) continue;
-    rep = { id: caseDoc.id, file: f, generation: caseDoc.gen?.type ?? 'normal', budget: caseDoc.budget !== undefined, reply: caseDoc.reply !== undefined, refused: run.refused === true, caseDiffs: [], caseDiffsUnfolded: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
+    rep = { id: caseDoc.id, file: f, generation: caseDoc.gen?.type ?? 'normal', budget: caseDoc.budget !== undefined, reply: caseDoc.reply !== undefined, refused: run.refused === true, caseDiffs: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
     const expect = caseDoc.expect ?? {};
     Object.assign(rep, turnExpect(expect));
-    rep.caseDiffsUnfolded = compareCase(expect, run).map((d) => d.path);
-    // The fold follows the case's shape: a tree whose cases still list one history item per message (08fc454) is
-    // compared unfolded.
-    const perMessage = (expect.removed ?? []).some((r) => r.kind === 'history' && r.id !== undefined);
-    const folded = foldedRun(run);
-    rep.caseDiffs = perMessage ? rep.caseDiffsUnfolded : compareCase(expect, folded.run).map((d) => d.path);
+    rep.caseDiffs = compareCase(expect, run).map((d) => d.path);
     if (run.refused) {
       const doc = refusedDoc(caseDoc, run, presetValue);
       const v = schemaVerdict(doc);
@@ -506,7 +474,7 @@ for (const f of files) {
       rep.traceDiffs = annexA.map((d) => d.path);
     } else {
       const m = mapRun(caseDoc, run, observed, presetValue);
-      rep.notes = [...m.provenance.notes, ...(folded.interleaved && !perMessage ? [FOLD_NOTE] : [])];
+      rep.notes = [...m.provenance.notes];
       rep.readings = m.provenance.readings.map((r) => r.ref);
       rep.toolDerived = Object.keys(m.provenance.tool_derived).length;
       rep.coverage = coverage(m.doc);
@@ -532,7 +500,7 @@ for (const f of files) {
     rep.sameVerdict = (rep.caseDiffs.length === 0) === (rep.traceDiffs.length === 0);
     rep.samePaths = same([...rep.caseDiffs].sort(), [...rep.traceDiffs].sort());
   } catch (e) {
-    rep ??= { id: f, file: f, generation: '?', budget: false, reply: false, refused: false, caseDiffs: [], caseDiffsUnfolded: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
+    rep ??= { id: f, file: f, generation: '?', budget: false, reply: false, refused: false, caseDiffs: [], traceDiffs: [], sameVerdict: false, samePaths: false, insensitive: [], notes: [], readings: [], toolDerived: 0 };
     rep.error = (e as Error).stack ?? String(e);
   }
   reports.push(rep);
@@ -635,11 +603,9 @@ const summary = {
   not_run: reports.filter((r) => r.notRun !== undefined).map((r) => ({ id: r.id, why: r.notRun, ...(r.caseError ? { case_error: r.caseError } : {}) })),
   errors: reports.filter((r) => r.error !== undefined).map((r) => ({ id: r.id, error: r.error!.split('\n')[0] })),
   compare_case: {
-    note: 'compareCase on the engine result; folded = history removals as one {kind:"history", from, to, count} (§2.5, FORMAT), in memory',
-    pass_folded: counted.filter((r) => r.caseDiffs.length === 0).length,
-    pass_unfolded: counted.filter((r) => r.caseDiffsUnfolded.length === 0).length,
-    fail_folded: counted.filter((r) => r.caseDiffs.length > 0).map((r) => ({ id: r.id, diffs: r.caseDiffs })),
-    fold_changed: counted.filter((r) => !same(r.caseDiffs, r.caseDiffsUnfolded)).map((r) => r.id),
+    note: 'compareCase on the engine result (the engine writes the history removals as one {kind:"history", from, to, count} itself, §2.5, FORMAT)',
+    pass: counted.filter((r) => r.caseDiffs.length === 0).length,
+    fail: counted.filter((r) => r.caseDiffs.length > 0).map((r) => ({ id: r.id, diffs: r.caseDiffs })),
   },
   schema: {
     strict_true: strictCompile,

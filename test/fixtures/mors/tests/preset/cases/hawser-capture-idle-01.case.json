@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-capture-idle-01",
-  "description": "§7.8, §9.4, FORMAT `captures`: three captures whose patterns all match the reply. `coil` runs; `knot` has `when: \"opt.count_knots\"` and the toggle is off; `splice` writes the undeclared `chat.splices`, so it is invalid (`capture_var`) and disabled. The two that did not run have records with `ran: false`, `no_match: true` and no matches or ranges; a capture whose `when` is false finds nothing and strips nothing, so both tags stay in the stored text. `coil` adds 3 to `chat.coils`; only `[COIL +3]` is stripped, and the tidy removes the space it leaves at the end of the line. FORMAT does not say what `ops` holds for a capture that did not run, so it is not listed.",
+  "description": "§7.8, §9.4, FORMAT `captures`: three captures whose patterns all match the reply. `coil` runs; `knot` has `when: \"opt.count_knots\"` and the toggle is off; `splice` writes the undeclared `chat.splices`, so it is invalid (`capture_var`) and disabled. The two that did not run have records with `ran: false`, `no_match: true` and no matches, ranges or operations; a capture whose `when` is false finds nothing and strips nothing, so both tags stay in the stored text. `coil` adds 3 to `chat.coils`; only `[COIL +3]` is stripped, and the tidy removes the space it leaves at the end of the line.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -239,14 +239,16 @@
         "ran": false,
         "no_match": true,
         "matches": [],
-        "ranges": []
+        "ranges": [],
+        "ops": []
       },
       {
         "id": "splice",
         "ran": false,
         "no_match": true,
         "matches": [],
-        "ranges": []
+        "ranges": [],
+        "ops": []
       }
     ],
     "commit": {

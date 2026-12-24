@@ -382,7 +382,8 @@ UTF-8, not JSON, or no "format": "mors.preset"), 64 for a flag mistake.
 run reads a conformance case ("format": "mors.preset.case": a preset path or inline preset, options,
 state, card, persona, lore, history, model, generation type, seed and clock) and assembles the prompt:
 the message list with where each message came from, then every block's decision (ran or skipped, and
-why), then the diagnostics. Nothing is sent to a model; display text, when a case produces it, is
+why), then what the budget removed (the oldest history messages as one range, and each example
+dialogue), then the diagnostics. Nothing is sent to a model; display text, when a case produces it, is
 shown sanitised.
 When the case has a reply, the commit stage follows: each capture (how many matches and ops, or why
 it did not run), the state after the reply (or why it was discarded), the stored text and the display
@@ -393,7 +394,8 @@ run, 64 for a flag mistake.
 test runs every case named and every *.case.json under each directory named (recursively), and
 compares each run with the case's "expect": only the fields expect lists. One line per case: PASS,
 FAIL with the first difference (its JSON pointer, then the expected and actual values) or SKIP for a
-case without expect. A case that cannot be read or run is a FAIL. The counts go to stderr.
+case without expect, or one whose expect lists "turn" (a MORS Trace 0.3 part, which this runner does
+not compare; never counted as passed). A case that cannot be read or run is a FAIL. The counts go to stderr.
   --json  print one JSON array: {file, case, status, errors?, differences?} per case
 Exit 0 when every compared case passed, 1 when any failed, 5 when a path cannot be read, a directory
 holds no case file or no case has expect, 64 for a flag mistake.`,

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Preset 0.1 schema (spec §3; lead's note D-270; item N-schema-flags): the vendored file
-// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS 08fc454, revision 6: strict root, `$schema`) is the upstream one byte for byte,
+// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS c7b9747, byte-identical since revision 6: strict root, `$schema`) is the upstream one byte for byte,
 // the src copy src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
 // src/mors/preset/schema.ts handles exactly the keywords the Preset and Lore 0.1 schemas use (the shared interpreter:
 // revision 4 brings `maximum`, the Lore schema also `default`), and it agrees with ajv (draft 2020-12,

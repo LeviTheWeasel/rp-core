@@ -41,6 +41,7 @@ const caseDoc = (extra: Record<string, unknown> = {}): Record<string, unknown> =
   version: '0.1',
   id: 'small',
   preset: { inline: preset([{ id: 'main', content: 'Hello {{ user }}.' }, { id: 'history', source: { from: 'history' } }]) },
+  engine: { state_level: 'S2' },
   card: { name: 'Mara' },
   persona: { name: 'Ilya' },
   history: [{ id: 'm0', role: 'user', content: 'hi' }],
@@ -85,6 +86,7 @@ describe('mors.preset.case', () => {
       '/preset',
       '/engine/state_level',
       '/lore/anchors/bottom',
+      '/lore/at_depth/0/id',
       '/lore/at_depth/0/depth',
       '/history/0/role',
       '/history/0',
@@ -100,7 +102,7 @@ describe('mors.preset.case', () => {
   test('validateCase: append slots under lore.anchors and author_note null are accepted (§6.3, MORS 01fa16b; P63-5, FORMAT `author_note` since ff1831c)', () => {
     const ok = caseDoc({
       author_note: null,
-      lore: { anchors: { personality_append: [{ content: 'P' }], scenario_append: [], author_note_top: [{ content: 'T' }] } },
+      lore: { anchors: { personality_append: [{ id: 'p', content: 'P' }], scenario_append: [], author_note_top: [{ id: 't', content: 'T' }] } },
     });
     expect(validateCase(ok)).toEqual([]);
     expect(validateCase(caseDoc({ author_note: 3, memory: null, lore: { anchors: { at_depth: [], named: [] } } })).map((e) => e.path)).toEqual([
@@ -304,7 +306,7 @@ describe('rp-core preset run', () => {
     const doc = caseDoc({
       preset: { inline: preset([{ id: 'main', override: 'card.system_prompt', content: 'Hello.' }, { id: 'history', source: { from: 'history' } }]) },
       card: { name: 'Mara', system_prompt: 'Keep watch.' },
-      engine: { allow_overrides: false },
+      engine: { state_level: 'S2', allow_overrides: false },
     });
     const io = memIo();
     expect(await cmdPresetRun({ io, file: file('o.case.json', JSON.stringify(doc)), json: false })).toBe(0);

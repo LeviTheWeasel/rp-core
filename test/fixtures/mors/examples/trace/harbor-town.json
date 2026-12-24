@@ -30,6 +30,7 @@
       "tokenizer": "o200k"
     },
     "settings": {
+      "window": 8192,
       "scan_depth": 2,
       "include_names": true,
       "budget": 120,

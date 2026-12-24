@@ -853,11 +853,10 @@ describe('§8.3 budget', () => {
     expect(full.messages.length).toBe(10);
     const r = await run(l, { history: HIST, card, budget: { limit_tokens: 7, count: countCodepointsQuarter } });
     expect(lines(r)).toEqual(['system:xxxxxxxx', 'system:SEP', 'user:e1', 'system:D1', 'assistant:a2']);
+    // FORMAT at MORS c7b9747: the history removals as one range at the place of the first, examples by index.
     expect(r.extensions['rp-core'].removed).toEqual([
-      { kind: 'history', id: 'a' },
-      { kind: 'history', id: 'b' },
-      { kind: 'history', id: 'c' },
-      { kind: 'examples', index: 1, block: 'ex' },
+      { kind: 'history', from: 'a', to: 'c', count: 3 },
+      { kind: 'examples', index: 1 },
     ]);
     expect(r.extensions['rp-core'].tokens).toBe(6);
     expect(r.diagnostics).toEqual([]);
@@ -875,7 +874,7 @@ describe('§8.3 budget', () => {
     const r = await run(l0, { history: HIST, budget: { limit_tokens: 2, count: countCodepointsQuarter } });
     expect(lines(r)).toEqual(['system:xxxxxxxx']);
     expect(block(r, 'history')).toMatchObject({ ran: true, reason: 'trimmed', messages: [] });
-    expect(r.extensions['rp-core'].removed).toHaveLength(4);
+    expect(r.extensions['rp-core'].removed).toEqual([{ kind: 'history', from: 'a', to: 'd', count: 4 }]);
     const kept = await run(l0, { history: HIST, budget: { limit_tokens: 3, count: countCodepointsQuarter } });
     expect(block(kept, 'history')).toMatchObject({ ran: true, messages: [1] });
     expect(block(kept, 'history').reason).toBeUndefined();

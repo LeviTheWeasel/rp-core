@@ -259,15 +259,9 @@
       },
       {
         "kind": "history",
-        "id": "m1"
-      },
-      {
-        "kind": "history",
-        "id": "m2"
-      },
-      {
-        "kind": "history",
-        "id": "m3"
+        "from": "m1",
+        "to": "m3",
+        "count": 3
       }
     ],
     "diagnostics": []

@@ -2,13 +2,15 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 4 of 2026-12-24. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 6 of 2026-12-24. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
-revision 2; revision 4 of 2026-12-24 answers its notes on revision 3 (see the changelog).
+revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
+revision 4; revision 6 of 2026-12-24 adds the sentences that MORS Trace 0.3 needs (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
-[MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes).
+[MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes), and the
+[MORS Trace 0.3](../../trace/0.3/spec.md) draft (6.9).
 
 Key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -174,10 +176,13 @@ Rules the schema can't express are static checks. A violation makes entries inva
 with the check named:
 
 - `duplicate_id`: two or more entries share an id; every entry that shares it is invalid.
-- `regex_pattern`: a regex trigger doesn't compile, isn't allowed or repeats a flag (6.2); the entry is invalid.
+- `regex_pattern`: a regex trigger's pattern doesn't compile or isn't allowed, or its flags repeat a letter (6.2);
+  the entry is invalid. Flags that are not a string, or hold a letter outside `imsu`, fail the schema only.
 - `zero_weights`: in a book without a namespace, a group whose `select` is `weight` (step 6) and whose members,
-  valid or not, all have weight 0, a group of one member included: all its members are invalid. Groups of a
-  namespace can span books, so a zero total there is left to the run-time rule of 6.7.
+  valid or not, all have weight 0, a group of one member included: all its members are invalid. A member whose
+  `weight` is not a number counts as the default 100. A group with no `select` (step 6: none of its members is valid
+  apart from this check) is not checked. Groups of a namespace can span books, so a zero total there is left to the
+  run-time rule of 6.7.
 - `window_range`: `window.min_messages > max_messages`; the entry is invalid.
 - `reserved_name`: a reserved member name (3.2).
 
@@ -186,14 +191,14 @@ that names no entry (`unknown_parent`, reported for the entry that names it) or 
 reported for every entry on the cycle) is a `lore.lint` warning with the check named, and the engine ignores that
 entry's `parent`.
 
-A book that fails the schema outside `entries` is invalid as a whole (`lore.invalid`, check `schema`) and is not
-bound: its entries are not checked and take no part in the run, and a trace lists neither the book nor decisions for
-its entries. An entry that fails the schema or a check of this section is invalid: the engine skips it, reports it,
-and uses the rest of the book. An entry without a usable id (missing, not a string or empty) has no ref: each finding
-about it (`lore.invalid` or `lore.lint`) carries the binding and `data.index`, the entry's position in `entries`
-counted from 0, and a trace has no decision for it. An invalid entry is never activated. A validator reports one
-`lore.invalid` per invalid entry and check, with the entry's ref (for an entry without a usable id, the binding and
-`data.index`).
+A book that fails the schema outside `entries`, or holds a reserved name outside its entries (3.2), is invalid as a
+whole (`lore.invalid`, check `schema` or `reserved_name`, or both) and is not bound: its entries are not checked and
+take no part in the run, and a trace lists neither the book nor decisions for its entries. An entry that fails the
+schema or a check of this section is invalid: the engine skips it, reports it, and uses the rest of the book. An
+entry without a usable id (missing, not a string or empty) has no ref: each finding about it (`lore.invalid` or
+`lore.lint`) carries the binding and `data.index`, the entry's position in `entries` counted from 0, and a trace
+has no decision for it. An invalid entry is never activated. A validator reports one `lore.invalid` per invalid
+entry and check, with the entry's ref (for an entry without a usable id, the binding and `data.index`).
 
 ### 3.2 Connection data
 
@@ -230,7 +235,8 @@ suppresses the entry and reports `lore.unsupported` with the entry and the featu
 the member is present with a value that can change the outcome: `secondary`; `window` with `min_messages` above 0 or
 any `max_messages`; a non-empty `greetings`; `probability` below 1; `group`; `timing` with `sticky` or `cooldown`
 above 0; a `regex` or `tag` trigger; a slot the engine doesn't support. An empty `greetings` list is the same as
-none.
+none. `activation.when` is not a condition in this version (section 9): an engine preserves it and evaluates the
+entry as if it were absent.
 
 Two exceptions keep books usable. First, an engine that doesn't support a slot other than `at_depth` and `named`
 treats it as an unplaced ordinary slot (5.1): its entries go to `after_character` if it is placed, else to
@@ -259,8 +265,9 @@ slot, entries are sorted by `order` ascending, then binding rank (6.5), then `id
 between two entries the joiner of the later entry's book is used (default `"\n"`). `at_depth` entries are not
 joined: each is its own message, placed as Preset §5.4 says. An entry whose content is empty goes through every step
 like any other (it costs what the cost function gives for empty text and counts toward `max_entries`); it is not
-joined into its slot's text, and an `at_depth` entry with empty content gives no message; its result is
-`fired_empty`.
+joined into its slot's text, and an `at_depth` entry with empty content gives no message. If it is placed, its result
+is `fired_empty`; if its slot or outlet is dropped (5.1), or the Author's Note is left out, it stops at placement
+like any other entry.
 
 `at_depth` with depth `d` inserts the content as a message `d` messages above the end of chat history
 (0 = after the last message), with the given role (default `system`). `personality_append` and `scenario_append`
@@ -310,7 +317,8 @@ the generation's activation history (6.4).
 
 **Terms.** Passes are numbered from 0: the direct scan is pass 0 (step 7). An entry is **activated** when it passes
 steps 3–6 in some pass; the activated entries of a run are its **selected set**. An activated entry that passes the
-budget (step 8) is **admitted**.
+budget (step 8) is **admitted**. Wherever this section orders by `id`, binding id or name, it compares code points,
+as section 5 does.
 
 1. **Scan buffer.** Each entry uses its effective scan settings (3). If `sources` lists `chat`, take the last
    `depth` chat messages (`"all"`: the whole chat; 0: none), oldest first, each text as stored (not trimmed). If
@@ -358,20 +366,23 @@ budget (step 8) is **admitted**.
      choice decides (6.7), drawn only when more than one is tied.
 
    Groups are resolved in name order (code points) within each scope, a namespace or a book without one; groups of
-   different scopes share no members. An entry that loses a group stops (`group_lost`) and leaves every group not
-   yet resolved; an entry that wins a group leaves the groups not yet resolved. Sticky entries (6.4) are not subject
-   to group selection: a group with sticky members keeps all of them, and its other candidates stop with
-   `group_lost`; Trace `group.winner` is the first sticky member in (binding rank, id) order. Apart from sticky
-   members, a group has at most one activated member per run: in a later pass, a group that already has one takes
-   no new member, its new candidates stop with `group_lost`, and the earlier member is the winner.
+   different scopes share no members. An entry that loses a group stops (`group_lost`) and is taken out of every
+   group not yet resolved; an entry that wins a group is taken out of the groups not yet resolved too, so it never
+   loses another. Sticky entries (6.4) are not subject to group selection: a group with sticky members keeps all of
+   them, and its other candidates stop with `group_lost`; Trace `group.winner` is the first sticky member in
+   (binding rank, id) order. Apart from sticky members, a group has at most one activated member per run: in a later
+   pass, a group that already has one takes no new member, its new candidates stop with `group_lost`, and the
+   earlier member is the winner.
 7. **Chaining and recursion** (Extended). In a pass p ≥ 1, two routes make new candidates of entries that have not
    been candidates yet:
    - **tags**: an entry with a `tag` trigger that matches an `emits` of an activated entry becomes a candidate in
      the pass after the one in which that entry was activated;
    - **text recursion**: an entry whose `recursion.triggerable_by_lore` is true also matches its keys and regex
      triggers against the *lore buffer*, appended to its buffer as one more part (step 1), whatever its
-     `scan.sources` say. The lore buffer of pass p is the content, after name substitution, of the entries activated
-     in passes before p whose `recursion.can_trigger` is true, in (pass, binding rank, id) order, joined with `"\n"`.
+     `scan.sources` say. A key or pattern matches **in the lore buffer** when it matches the entry's buffer with the
+     lore buffer appended but not without it; a match across the `"\n"` that joins them counts. The lore buffer of
+     pass p is the content, after name substitution, of the entries activated in passes before p whose
+     `recursion.can_trigger` is true, in (pass, binding rank, id) order, joined with `"\n"`.
 
    `recursion.triggerable_by_lore` and `recursion.can_trigger` govern only text matching against the lore buffer;
    tag triggers and `emits` are not affected. Each pass repeats steps 3–6 for the new candidates. Each entry goes
@@ -381,12 +392,12 @@ budget (step 8) is **admitted**.
 
    An entry may become a candidate in pass p ≥ 1 only if p is at most its effective `max_recursion` (the entry's,
    else the book's, else 3; `"unlimited"` has no bound); otherwise it stops at match with `recursion_limit`, `pass`
-   p. Tag chaining and text recursion share these passes: with `max_recursion: 0`, neither tags nor lore text wake
-   further entries. After a pass that activated at least one entry, another pass runs if some entry could be woken
-   in it, whether or not the lore buffer changed: a `triggered` entry that has not been a candidate, is enabled,
-   valid and not suppressed, has a `tag` trigger, or a keyword or regex trigger while its
-   `recursion.triggerable_by_lore` is true, and whose effective `max_recursion` allows the pass. That pass counts
-   even when it activates nothing. A Keyword engine runs only pass 0.
+   p, whether or not pass p runs. Tag chaining and text recursion share these passes: with `max_recursion: 0`,
+   neither tags nor lore text wake further entries. After a pass that activated at least one entry, another pass
+   runs if some entry could be woken in it, whether or not the lore buffer changed: a `triggered` entry that has not
+   been a candidate, is enabled, valid and not suppressed, has a `tag` trigger, or a keyword or regex trigger while
+   its `recursion.triggerable_by_lore` is true, and whose effective `max_recursion` allows the pass. That pass
+   counts even when it activates nothing. A Keyword engine runs only pass 0.
 8. **Budget.** Sort the selected set: `budget_exempt` first, then `mode == "always"`, then `priority` descending,
    then `order` ascending, then binding rank, then `id`. First walk each book's entries, in this order, against that
    book's own `budget` (tokens or fraction, and `max_entries`); then walk the entries that passed their book's
@@ -437,14 +448,15 @@ check `regex_pattern` (3.1): its entry is invalid and never activated, and the t
 Regex triggers run on the NFC buffer, with the pattern as written; `i` uses ECMAScript's case-insensitive matching
 under `u`, which can differ from the folding of keys (6.1). A regex trigger matches when the pattern finds a match
 in the buffer, as `matches()` does; an empty match counts. A regex trigger whose pattern and flags follow these rules
-and whose pattern finds a match in the empty string (run on `""` with its flags; `u` always applies) is a `lore.lint`
-warning, check `empty_match`; the entry stays valid. Only `""` is tried. The check reads only `pattern` and `flags`,
-so it applies whether or not the trigger, another trigger or the entry fails the schema or another check, and an
-entry gets one `empty_match` however many of its triggers match `""` (6.8).
+(flags that fail the schema don't) and whose pattern finds a match in the empty string (run on `""` with its flags;
+`u` always applies) is a `lore.lint` warning, check `empty_match`; the entry stays valid. Only `""` is tried. The
+check reads only `pattern` and `flags`, so it applies whether or not the trigger, another trigger or the entry fails
+the schema or another check, and an entry gets one `empty_match` however many of its triggers match `""` (6.8).
 
 Allowed patterns can be matched in linear time by an automaton-based matcher. An engine that uses a backtracking
 matcher MUST run each regex trigger under a time budget (as Preset §10.4); a trigger that runs over it doesn't
-match and is reported with `lore.regex_timeout` (warning). Conformance cases never rely on a timeout.
+match and is reported with `lore.regex_timeout` (warning) on the entry, naming the trigger. Conformance cases never
+rely on a timeout.
 
 ### 6.3 Retrieval evidence
 
@@ -497,8 +509,8 @@ Every random decision has an **address** (`␀` is U+0000, the whole string UTF-
 - a weighted choice in a group of a book without a namespace: `"lgroup" ␀ binding ␀ name ␀ pass`.
 
 `pass` is the pass number (step 7), written in decimal ASCII digits without sign or leading zeros; Trace `pass` uses
-the same numbering. The seed is the generation's 64-bit seed (Preset §7.7). In JSON it is a decimal string up to
-2^64−1, or `0x` with up to 16 hex digits.
+the same numbering. A group's name and namespace are written after NFC (6.6). The seed is the generation's 64-bit
+seed (Preset §7.7). In JSON it is a decimal string up to 2^64−1, or `0x` with up to 16 hex digits.
 
 Let `h` be the 64-bit FNV-1a hash of the address: start from the offset basis `0xcbf29ce484222325` and, for each
 byte, set `h = (h ⊕ byte) × 0x100000001b3`. The roll is `u = (x >> 11) / 2^53` with
@@ -509,8 +521,9 @@ byte, set `h = (h ⊕ byte) × 0x100000001b3`. The roll is `u = (x >> 11) / 2^53
 
 A weighted choice is drawn only among two or more members; a sole survivor wins without a draw. Weights are summed
 as IEEE-754 doubles in member order, (binding rank, id), and the first member whose running sum is greater than
-`u × total` wins. If the survivors' total weight is 0, the first survivor in (binding rank, id) order wins. Rolls
-don't depend on the order in which candidates are visited, and a roll for one entry never shifts another's.
+`u × total` wins. If the survivors' total weight is 0, no value is drawn, and the first survivor in (binding rank,
+id) order wins. Rolls don't depend on the order in which candidates are visited, and a roll for one entry never
+shifts another's.
 
 ### 6.8 Diagnostics
 
@@ -520,7 +533,7 @@ don't depend on the order in which candidates are visited, and a roll for one en
 | `lore.lint` | warning | a finding that leaves the entry valid (3.1, 6.2, step 6) | `check`: `unknown_parent`, `parent_cycle`, `group_select`, `empty_match`; `index` for an entry without a usable id (3.1) |
 | `lore.unsupported` | warning | 4.2 | `feature`: `secondary`, `window`, `greetings`, `probability`, `group`, `timing`, `regex`, `tag`, `slot` |
 | `lore.unbound_anchor` | warning | 5.1; also an unsupported slot (4.2) | `slot` (a slot name, or `named:<outlet>`), `fallback` (the slot used, or `null` when dropped) |
-| `lore.regex_timeout` | warning | 6.2 | — |
+| `lore.regex_timeout` | warning | 6.2 | `trigger` (the 0-based index of the trigger in the entry), with the entry's `ref` |
 | `import.connection_dropped` | info | 3.2 | — |
 
 `lore.invalid` is reported once per invalid entry and check, with the entry's ref; a finding about the whole book
@@ -565,17 +578,19 @@ candidate; an eligible entry that never became one is reported at match. For an 
 `regex_errors` lists the pattern of each failing trigger as written (without its flags), in trigger order, each
 pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter. The portable
 policy reports both bounds of `window` with `window`; `delay` is for native policies. An admitted entry with empty
-content has the result `fired_empty` (5).
+content has the result `fired_empty` when it is placed, and so has a placed entry whose text is `""` after the
+preset's name substitution and prompt transforms (Preset §6.3, MORS Trace 0.3 §2.4; no conformance format observes
+this yet); an entry whose slot or outlet is dropped stops at placement, whatever its content (5, 5.1).
 
-- `pass`: on `recursion_limit`, the pass that would have run; on `exclude_recursion`, the first pass that ran whose
-  lore buffer held the key; on `no_key_match`, 0.
+- `pass`: on `recursion_limit`, the pass in which a route would make it a candidate (step 7), whether or not that
+  pass runs; on `exclude_recursion`, the first pass that ran whose lore buffer held the key; on `no_key_match`, 0.
 - `via`: `constant` (an `always` entry), `sticky`, `manual` (a request), `semantic` (evidence), `tag`, or
   `recursion` (a key or pattern matched in the lore buffer). A keyword or regex match in the scan buffer is
   `secondary` when the entry has a `secondary` filter and passed it, else `key` or `regex`.
 - `matched_keys` lists the `text` of each matched primary key as written, in book order (trigger, then key), each
   once; keys count in the pass that `pass` names (Trace §2); a matched regex trigger adds its pattern. Tag,
   `always`, sticky, evidence and requested candidates list none.
-- `group.name` is the group's name as written; its scope follows from the entry's binding (local group) or its
+- `group.name` is the group's name after NFC (6.6); its scope follows from the entry's binding (local group) or its
   book's namespace (shared group).
 - `budget.used` is the total cost of the entries admitted at step 8, exempt ones included, whether or not a merged
   budget is set (`budget.limit` is the merged budget's limit in cost units, a `context_fraction` budget as
@@ -749,7 +764,15 @@ is the IEEE-754 double product, rounded down (step 8). Revision 4 decided: `zero
 group, valid or not (3.1); while the host leaves its Author's Note out, the Author's Note slots' entries are dropped
 in every profile, with no fallback (4.2); `lore.unsupported` is reported only for an entry the engine suppresses,
 not for an invalid or disabled one (6.8); a conformance case's `by_slot` lists only delivered entries, so a
-`fired_empty` entry is listed under no slot (`tests/FORMAT.md`).
+`fired_empty` entry is listed under no slot (`tests/FORMAT.md`). Revision 5 decided: a group's name is written after
+NFC, in a roll address (with its namespace) and in Trace `group.name` (6.7, 6.9); an eligibility stop carries no
+`pass` or `matched_keys`, even one decided after matching (step 4; MORS Trace 0.2 §2); flags that hold a letter
+outside `imsu` fail the schema only, with no `regex_pattern` and no `empty_match` (3.1, 6.2); no value is drawn when
+the survivors' total weight is 0 (6.7); a `weight` that is not a number counts as the default 100 for `zero_weights`
+(3.1); an admitted entry with empty content whose slot or outlet is dropped stops at placement (5, 6.9). Revision 6
+decided: a placed entry whose text is `""` after a preset's name substitution and prompt transforms is `fired_empty`
+(6.9; MORS Trace 0.3 §2.4); `lore.regex_timeout` names the timed-out trigger in `data.trigger`, with the entry's `ref`
+(6.2, 6.8), so that a trace can record it as an input (MORS Trace 0.3 §6.1).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?
@@ -775,8 +798,9 @@ pinned. A row moves to a note of its own only when a fork is shown to differ fro
 | Recursion limit | `max_recursion` N = passes after the direct scan; 0 = off | a step limit counting the direct scan (N steps = Lore N − 1); 0 = no limit; recursion off is a separate setting; converters map N → N − 1, 0 → `"unlimited"`, off → 0 | — |
 | Recursion and budget | the budget once, after the last pass; the lore buffer holds every activated entry that may trigger, admitted or not | the budget in each pass; only admitted entries feed the next pass; an overflow ends recursion | — |
 | Groups across books | local unless books share a namespace | group names are shared by all books | — |
-| Entries in several groups | a winner leaves the groups not yet resolved, so it never loses another; name order within each scope (step 6) | the order groups are met; a loser of any group leaves all; a group can end empty | — |
+| Entries in several groups | a winner is taken out of the groups not yet resolved, so it never loses another; name order within each scope (step 6) | the order groups are met; a loser of any group leaves all; a group can end empty | — |
 | Group losers in later passes | not examined again (step 7) | can become candidates again in a later pass | — |
+| Zero total weight in a group | no value is drawn; the first survivor in (binding rank, id) order wins (6.7) | a value is still drawn, and the first member in scan order wins (`order` descending: chat books, then persona books, then the others as the insertion strategy merges them); the entry editor keeps weights at 1 or more, so only imported books reach this | — |
 | Timers | `sticky`, `cooldown` in generations, derived from the path (6.4) | `sticky`, `cooldown`, `delay` in chat messages; sticky and cooldown state stored in chat metadata | — |
 | Name prefix in the scan buffer | `"Name: "` | a `\x01` marker before each name | — |
 | Min Activations | — | scans back past the depth until enough entries activate | — |

@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-budget-overflow-01",
-  "description": "§8.3 and §14: as `hawser-budget-examples-02` with a case limit below the size of the list once everything the policy allows has been removed (history at `keep_min_messages: 3`, every example dialogue gone). Exercises \"If the list is still too long, the engine reports `budget.overflow` and the host decides.\" Code-point counts divisible by 4; the limit lies strictly below the smallest reachable total. The emitted message list is not listed: §8.3 says only that the engine reports `budget.overflow` and \"the host decides\", not which list the engine then emits; `removed` and the block reasons record what the budget removed.",
+  "description": "§8.3 and §14: as `hawser-budget-examples-02` with a case limit below the size of the list once everything the policy allows has been removed (history at `keep_min_messages: 3`, every example dialogue gone). Exercises \"If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports `budget.overflow`\": `messages` is the trimmed list (the list of `hawser-budget-examples-02`), and `removed` and the block reasons record what the budget removed. Code-point counts divisible by 4; the limit lies strictly below the smallest reachable total.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -188,6 +188,28 @@
   },
   "expect": {
     "options": {},
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "user",
+        "content": "I make it eleven, one short."
+      },
+      {
+        "role": "assistant",
+        "content": "Then sign for eleven, and not one bale more."
+      },
+      {
+        "role": "user",
+        "content": "Down the walk the night shift sings."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
     "blocks": [
       {
         "id": "yard",
@@ -221,19 +243,9 @@
     "removed": [
       {
         "kind": "history",
-        "id": "m1"
-      },
-      {
-        "kind": "history",
-        "id": "m2"
-      },
-      {
-        "kind": "history",
-        "id": "m3"
-      },
-      {
-        "kind": "history",
-        "id": "m4"
+        "from": "m1",
+        "to": "m4",
+        "count": 4
       },
       {
         "kind": "examples",

@@ -15,6 +15,18 @@
 // manual?, raw?}], model, gen {type, group, speaker, target?}, seed ("<decimal>" or "0x…"), clock {instant, zone},
 // budget? {limit_tokens, tokenizer: "codepoints/4"}, reply? {text, includes_prefill, status, reasoning?}, expect?.
 //
+// FORMAT runner rules at MORS c7b9747 (validateCase, rulings rev7): `engine.state_level` is REQUIRED (a case without it
+// is a case error; runCase on a document given directly still defaults to S2); `card.examples` is a list of dialogues,
+// "never one text" (a string is a case error, reading R7-10; the assembly API keeps accepting a string); every lore
+// entry has an `id`, unique among the case's entries of one `binding` (an entry without `binding` is in the binding
+// "input", so with no `binding` anywhere the ids are unique among all entries), and `binding`, when given, is a
+// non-empty string carried to the assembly with the entry; `reply.id`, when given, is a string (it names the produced
+// message in a trace, and nothing here compares it). `expect.turn` (a part of a MORS Trace 0.3 turn) is not compared
+// by this runner: runCase records `turn` in `notRun`, runCaseFile reports the case as skipped and never compares it,
+// and compareCase returns a `/turn` difference, so such a case is never counted as passed; a member listed both flat
+// and under `turn` (Trace 0.3 Annex A: `turn.assembly.<m>` or `turn.commit.<m>`, `diagnostics` at any level of the
+// turn) is a case error.
+//
 // The snapshot comes from the `replay` hook (state.ts, §9.6) over the history up to the baseline (§8.2): the case's
 // `state` when it has one (IN1; a partial `state.chat` is completed from the declared defaults), else the declared
 // defaults, then each message's commit (the active swipe's, for swipes) and manual commits in order. A malformed
@@ -48,7 +60,13 @@
 // `stored`, `display`) by JSON equality (an expected `commit.capture_error` object is compared on the fields it
 // lists, so its prose `message` may be left out; without it, the run's commit must carry none), and `captures` (the
 // commit stage's capture trace, D-278: id, ran, matches, ranges, ops, no_match, regex; `no_match` is false for a
-// capture that matched, as the FORMAT record has it) the listed fields of each item, in document order, the lists having the same length. A field listed as null in an item means "absent". The
+// capture that matched, as the FORMAT record has it) the listed fields of each item, in document order, the lists having the same length. The null rule
+// (FORMAT at MORS c7b9747): a field listed as null in an expected item means "absent", except where the specification
+// defines null as a value of that field (`lore.unbound_anchor`'s `data.fallback`, an operation's `value`, a block's
+// `reason`): there null is that value and compares by JSON equality (an engine that omits the member differs; a block
+// without a reason is read as `reason: null`, Trace 0.3 §2.5 "a `null` reason means no reason"). Blocks that share an
+// id (an invalid repeat) match in document order: the k-th expected item with an id compares with the k-th block
+// with that id. The
 // diagnostics of a run are the load's, then the replay's, then the assembly's, then the commit stage's. A preset
 // refused at load (§7.8: not JSON, not a preset, schema errors) is a result too: the run has only the load
 // diagnostics, `expect.diagnostics` is compared with them (further `schema` diagnostics are not extra when a `schema`
@@ -104,7 +122,7 @@ export type CaseHistoryMessage = {
   [k: string]: unknown;
 };
 
-export type CaseReply = { text: string; includes_prefill?: boolean; status?: 'completed' | 'stopped' | 'failed'; reasoning?: string | null };
+export type CaseReply = { text: string; includes_prefill?: boolean; status?: 'completed' | 'stopped' | 'failed'; reasoning?: string | null; id?: string };
 
 export type CaseExpect = {
   messages?: Array<{ role: Role; content: string }>;
@@ -122,6 +140,8 @@ export type CaseExpect = {
   stored?: string;
   display?: string;
   captures?: Array<Record<string, unknown>>;
+  /** A part of a MORS Trace 0.3 turn (FORMAT): never compared here; a case listing it is skipped. */
+  turn?: JsonValue;
   [k: string]: unknown;
 };
 
@@ -210,7 +230,7 @@ export type CaseRun = {
   commit?: CommitStage;
   /** Load, replay (`state.replay`), assembly and commit-stage diagnostics, plus `assembly.prefill_unsupported` for a model without prefill. */
   diagnostics: MorsDiagnostic[];
-  /** Stages the case asked for that this build can't run. */
+  /** Stages the case asked for that this build can't run (`turn`: the case's `expect.turn`, which is not compared). */
   notRun: string[];
   /** The preset was refused at load (not JSON, not a preset, or schema errors; §7.8): `ran` is false and nothing
    * was assembled, but the load diagnostics are the run's result and `expect.diagnostics` is compared with them. */
@@ -235,11 +255,14 @@ export function validateCase(doc: unknown): CaseError[] {
   if (doc.description !== undefined && !isStr(doc.description)) err('/description', 'description must be a string.');
   const p = doc.preset;
   if (!isObj(p) || (isStr(p.path) ? 'inline' in p : !('inline' in p))) err('/preset', 'preset must be {"path": "<file>"} or {"inline": {…}}.');
+  // FORMAT (MORS c7b9747): "`state_level` (REQUIRED: the level to run at)".
   const engine = doc.engine;
-  if (engine !== undefined) {
+  if (engine === undefined) err('/engine', 'engine is missing; it must give state_level (S0, S1 or S2).');
+  else {
     if (!isObj(engine)) err('/engine', 'engine must be an object.');
     else {
-      if (engine.state_level !== undefined && !['S0', 'S1', 'S2'].includes(engine.state_level as string)) err('/engine/state_level', 'state_level must be S0, S1 or S2.');
+      if (engine.state_level === undefined) err('/engine/state_level', 'state_level is missing; it must be S0, S1 or S2.');
+      else if (!['S0', 'S1', 'S2'].includes(engine.state_level as string)) err('/engine/state_level', 'state_level must be S0, S1 or S2.');
       if (engine.allow_overrides !== undefined && typeof engine.allow_overrides !== 'boolean') err('/engine/allow_overrides', 'allow_overrides must be a boolean.');
       if (engine.transform_timeout_ms !== undefined && !(typeof engine.transform_timeout_ms === 'number' && engine.transform_timeout_ms > 0 && engine.transform_timeout_ms <= MAX_TIMEOUT_MS)) {
         err('/engine/transform_timeout_ms', `transform_timeout_ms must be a positive number of at most ${MAX_TIMEOUT_MS}.`);
@@ -265,9 +288,11 @@ export function validateCase(doc: unknown): CaseError[] {
     if (dp !== undefined && !(isObj(dp) && Number.isInteger(dp.depth) && (dp.depth as number) >= 0 && isStr(dp.prompt) && (dp.role === undefined || ROLES.includes(dp.role as Role)) && (dp.order === undefined || typeof dp.order === 'number'))) {
       err('/card/depth_prompt', 'card.depth_prompt must be {depth: integer ≥ 0, prompt: string, role?, order?}.');
     }
+    // FORMAT: "`card.examples` is a list of dialogues … never one text" (reading R7-10: a string is a case error, as a
+    // missing `state_level` is; the assembly API still splits a host's example string, assemble.ts splitExamples).
     const ex = card.examples;
-    if (ex !== undefined && !isStr(ex)) {
-      if (!Array.isArray(ex)) err('/card/examples', 'card.examples must be a string or a list of dialogues.');
+    if (ex !== undefined) {
+      if (!Array.isArray(ex)) err('/card/examples', isStr(ex) ? 'card.examples must be a list of dialogues, never one text.' : 'card.examples must be a list of dialogues.');
       else ex.forEach((d, i) => checkMessages(d, `/card/examples/${i}`, err));
     }
   }
@@ -288,12 +313,15 @@ export function validateCase(doc: unknown): CaseError[] {
   if (lore !== undefined) {
     if (!isObj(lore)) err('/lore', 'lore must be an object.');
     else {
+      // FORMAT (MORS c7b9747): "Each entry has an `id`, unique among the case's entries of one binding (among all of
+      // them, when no entry carries `binding`)", and "a runner uses `"input"` when it is absent".
+      const seen = new Map<string, string>();
       if (lore.joiner !== undefined && !isStr(lore.joiner)) err('/lore/joiner', 'lore.joiner must be a string.');
       for (const k of ['anchors', 'named'] as const) {
         const v = lore[k];
         if (v === undefined) continue;
         if (!isObj(v)) err(`/lore/${k}`, `lore.${k} must be an object of entry lists.`);
-        else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${pointerToken(name)}`, err, false);
+        else for (const [name, list] of Object.entries(v)) checkEntries(list, `/lore/${k}/${pointerToken(name)}`, err, false, seen);
         if (k === 'anchors' && isObj(v)) {
           for (const name of Object.keys(v)) {
             if (name === 'named' || !(LORE_ANCHORS.includes(name as LoreAnchor) || LORE_APPEND_SLOTS.includes(name as LoreAppendSlot))) {
@@ -302,7 +330,7 @@ export function validateCase(doc: unknown): CaseError[] {
           }
         }
       }
-      if (lore.at_depth !== undefined) checkEntries(lore.at_depth, '/lore/at_depth', err, true);
+      if (lore.at_depth !== undefined) checkEntries(lore.at_depth, '/lore/at_depth', err, true, seen);
     }
   }
   // history
@@ -358,10 +386,17 @@ export function validateCase(doc: unknown): CaseError[] {
   }
   const reply = doc.reply;
   if (reply !== undefined) {
-    if (!isObj(reply) || !isStr(reply.text)) err('/reply', 'reply must be {text, includes_prefill?, status?, reasoning?}.');
-    else if (reply.status !== undefined && !['completed', 'stopped', 'failed'].includes(reply.status as string)) err('/reply/status', 'reply.status must be completed, stopped or failed.');
+    if (!isObj(reply) || !isStr(reply.text)) err('/reply', 'reply must be {text, includes_prefill?, status?, reasoning?, id?}.');
+    else {
+      if (reply.status !== undefined && !['completed', 'stopped', 'failed'].includes(reply.status as string)) err('/reply/status', 'reply.status must be completed, stopped or failed.');
+      if (reply.id !== undefined && !(isStr(reply.id) && reply.id !== '')) err('/reply/id', 'reply.id must be a non-empty string.');
+    }
   }
   if (doc.expect !== undefined && !isObj(doc.expect)) err('/expect', 'expect must be an object.');
+  else if (isObj(doc.expect) && doc.expect.turn !== undefined) {
+    if (!isObj(doc.expect.turn)) err('/expect/turn', 'expect.turn must be an object (a part of a MORS Trace 0.3 turn).');
+    else for (const m of turnCollisions(doc.expect as CaseExpect)) err(`/expect/${m}`, `${m} is listed both flat and under expect.turn (FORMAT: a case error).`);
+  }
   if (doc.readings !== undefined && !(isObj(doc.readings) && Object.values(doc.readings).every(isStr))) err('/readings', 'readings must be an object of strings (JSON pointer into expect → reading).');
   return errs;
 }
@@ -370,12 +405,42 @@ function checkMessages(v: unknown, at: string, err: (p: string, m: string) => vo
   if (!Array.isArray(v) || !v.every((m) => isObj(m) && ROLES.includes(m.role as Role) && isStr(m.content))) err(at, 'a dialogue must be a list of {role, content}.');
 }
 
-function checkEntries(v: unknown, at: string, err: (p: string, m: string) => void, depth: boolean): void {
+/** The binding a case lore entry belongs to (FORMAT: `"input"` when it carries none). */
+export function caseEntryBinding(e: { binding?: unknown }): string {
+  return typeof e.binding === 'string' && e.binding !== '' ? e.binding : 'input';
+}
+
+/**
+ * The flat `expect` members also listed under `expect.turn`, by Trace 0.3 Annex A: the assembly members under
+ * `turn.assembly`, the commit-stage members under `turn.commit`, and `diagnostics` under the turn or either stage
+ * (the flat member is their union).
+ */
+export function turnCollisions(expect: CaseExpect): string[] {
+  const t = expect.turn;
+  if (!isObj(t)) return [];
+  const under = (stage: string, m: string): boolean => isObj(t[stage]) && (t[stage] as Record<string, unknown>)[m] !== undefined;
+  const out: string[] = [];
+  for (const m of TURN_ASSEMBLY) if (expect[m] !== undefined && under('assembly', m)) out.push(m);
+  for (const m of TURN_COMMIT) if (expect[m] !== undefined && under('commit', m)) out.push(m);
+  if (expect.diagnostics !== undefined && (t.diagnostics !== undefined || under('assembly', 'diagnostics') || under('commit', 'diagnostics'))) out.push('diagnostics');
+  return out;
+}
+const TURN_ASSEMBLY = ['options', 'snapshot', 'blocks', 'messages', 'draws', 'writes', 'picks', 'staged', 'removed'] as const;
+const TURN_COMMIT = ['captures', 'commit', 'state_after', 'stored', 'display'] as const;
+
+function checkEntries(v: unknown, at: string, err: (p: string, m: string) => void, depth: boolean, seen: Map<string, string>): void {
   if (!Array.isArray(v)) return err(at, 'must be a list of lore entries.');
   v.forEach((e, i) => {
     const p = `${at}/${i}`;
     if (!isObj(e) || !isStr(e.content)) return err(p, 'a lore entry needs content (a string).');
-    if (e.id !== undefined && !isStr(e.id)) err(`${p}/id`, 'id must be a string.');
+    if (e.binding !== undefined && !(isStr(e.binding) && e.binding !== '')) err(`${p}/binding`, 'binding must be a non-empty string (the id of the book the entry came from).');
+    if (!isStr(e.id) || e.id === '') err(`${p}/id`, e.id === undefined ? 'a lore entry needs an id (FORMAT).' : 'id must be a non-empty string.');
+    else {
+      const key = `${caseEntryBinding(e)}\u0000${e.id}`;
+      const first = seen.get(key);
+      if (first !== undefined) err(`${p}/id`, `duplicate lore entry id "${e.id}" in the binding "${caseEntryBinding(e)}" (first at ${first}).`);
+      else seen.set(key, p);
+    }
     if (e.order !== undefined && typeof e.order !== 'number') err(`${p}/order`, 'order must be a number.');
     if (depth) {
       if (!(Number.isInteger(e.depth) && (e.depth as number) >= 0)) err(`${p}/depth`, 'depth must be an integer ≥ 0.');
@@ -436,6 +501,9 @@ function carriesState(m: CaseHistoryMessage): boolean {
 export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks?: CaseHooks } = {}): Promise<CaseRun> {
   const hooks = opts.hooks ?? defaultCaseHooks();
   const out: CaseRun = { ran: false, errors: [], diagnostics: [], notRun: [] };
+  // FORMAT: "A runner that cannot compare `turn` reports a case that lists it as skipped": the case still runs (the
+  // run shows what the engine does), and its `turn` is recorded as a stage this build does not have.
+  if (isObj(doc.expect) && doc.expect.turn !== undefined) out.notRun.push('turn');
   // The preset.
   let load;
   if ('path' in doc.preset) {
@@ -497,6 +565,7 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
     return out;
   }
   const limit = doc.budget?.limit_tokens;
+  // REQUIRED in a case file (validateCase); S2 for a document given directly without one.
   const level = doc.engine?.state_level ?? 'S2';
   // The prompt effect (§10, D-276): per-message states at S2 when the state is replayed (from the case's `state`,
   // IN1), else the snapshot. Their replay diagnostics repeat the snapshot's and are dropped.
@@ -590,10 +659,12 @@ export async function runCase(doc: CaseDocument, opts: { baseDir?: string; hooks
 export async function runCaseFile(
   file: string,
   hooks?: CaseHooks,
-): Promise<{ doc?: CaseDocument; id?: string; run?: CaseRun; errors: CaseError[]; differences?: CaseDifference[] }> {
+): Promise<{ doc?: CaseDocument; id?: string; run?: CaseRun; errors: CaseError[]; differences?: CaseDifference[]; skipped?: 'turn' }> {
   const r = readCaseFile(file);
   if (!r.doc) return r.id !== undefined ? { id: r.id, errors: r.errors } : { errors: r.errors };
   const run = await runCase(r.doc, { baseDir: dirname(file), ...(hooks ? { hooks } : {}) });
+  // FORMAT: a case whose expect lists `turn` is skipped, never compared and never counted as passed.
+  if (r.doc.expect?.turn !== undefined) return { doc: r.doc, run, errors: [], skipped: 'turn' };
   // A refused preset is a result too (§7.8): a case expecting it compares the load diagnostics.
   if (run.refused && r.doc.expect) return { doc: r.doc, run, errors: [], differences: compareCase(r.doc.expect, run) };
   if (!run.ran) return { doc: r.doc, run, errors: run.errors };
@@ -621,6 +692,9 @@ const READING = 'reading';
 
 const same = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
+/** JSON equality for a member whose null is a value (FORMAT null rule): the actual member must be present. */
+const sameValue = (a: unknown, b: unknown): boolean => b !== undefined && canonicalJson(a) === canonicalJson(b);
+
 /** Compares the fields an expected item lists with the actual item; returns the differing field names. The
  * annotation field `reading` (why the case author expects this item) is never compared. */
 function fieldDiffs(expected: Record<string, unknown>, actual: Record<string, unknown> | undefined): string[] {
@@ -637,7 +711,7 @@ function diagnosticDiffs(expected: Record<string, unknown>, actual: Record<strin
   const { data, pos, ...rest } = expected;
   const out = fieldDiffs(rest, actual);
   if (pos !== undefined && posDiffers(pos, actual.pos)) out.push('pos');
-  if (data !== undefined && normativeDataDiffs(expected.code ?? actual.code, data, actual.data, same).length > 0) out.push('data');
+  if (data !== undefined && normativeDataDiffs(expected.code ?? actual.code, data, actual.data, same, sameValue).length > 0) out.push('data');
   return out;
 }
 
@@ -684,6 +758,8 @@ function compareDiagnostics(expect: CaseExpect, run: CaseRun, diffs: CaseDiffere
 /** Compares a run with `expect` (see the header); an empty list means the case passes. */
 export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] {
   const diffs: CaseDifference[] = [];
+  // FORMAT: a runner that cannot compare `turn` "must not count it as passed".
+  if (expect.turn !== undefined) diffs.push({ path: '/turn', message: 'expect.turn (a MORS Trace 0.3 part) is not compared by this runner, so the case cannot pass here.' });
   const a = run.assembly;
   if (!a && run.refused) {
     // A refused preset: only its load diagnostics exist; any other listed expectation is a difference.
@@ -704,13 +780,25 @@ export function compareCase(expect: CaseExpect, run: CaseRun): CaseDifference[] 
     });
   }
   if (expect.blocks) {
+    // FORMAT: "blocks that share an id (an invalid repeat) match in document order": the k-th expected item with an id
+    // is the k-th block record with it (a later one is named `/blocks/<id>#<k+1>`). `reason` is a member whose null is a
+    // value (Trace 0.3 §2.5: always present, null for no reason): the record's absent reason reads as null, and the
+    // member compares by JSON equality.
+    const nth = new Map<string, number>();
     for (const e of expect.blocks) {
-      const got = ext.blocks.find((b) => b.id === e.id);
-      if (!got) {
-        diffs.push({ path: `/blocks/${e.id}`, message: `no block "${e.id}".` });
+      const k = nth.get(e.id) ?? 0;
+      nth.set(e.id, k + 1);
+      const at = k === 0 ? `/blocks/${e.id}` : `/blocks/${e.id}#${k + 1}`;
+      const rec = ext.blocks.filter((b) => b.id === e.id)[k];
+      if (!rec) {
+        diffs.push({ path: at, message: k === 0 ? `no block "${e.id}".` : `no block number ${k + 1} with the id "${e.id}".` });
         continue;
       }
-      for (const k of fieldDiffs(e, got as unknown as Record<string, unknown>)) diffs.push({ path: `/blocks/${e.id}/${k}`, message: `block ${e.id}: ${k} differs.`, expected: e[k], actual: (got as unknown as Record<string, unknown>)[k] });
+      const got = { ...rec, reason: rec.reason ?? null } as unknown as Record<string, unknown>;
+      const { reason, ...rest } = e;
+      const fields = fieldDiffs(rest, got);
+      if (Object.hasOwn(e, 'reason') && !sameValue(reason, got.reason)) fields.push('reason');
+      for (const f of fields) diffs.push({ path: `${at}/${f}`, message: `block ${e.id}${k === 0 ? '' : ` (number ${k + 1})`}: ${f} differs.`, expected: e[f], actual: got[f] });
     }
   }
   if (expect.draws) compareItems('draws', expect.draws, ext.draws, diffs);

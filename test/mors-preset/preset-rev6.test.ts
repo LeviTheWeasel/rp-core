@@ -6,8 +6,10 @@
 //
 // - P5-4 (§6.2, §5.4): a card depth prompt is judged after name substitution, for the layout and for the run form
 //   of `block.depth_without_history`: `""` gives no message and places nothing; whitespace is text.
-// - P5-12 (FORMAT `removed`): `{kind: "history", id}` and `{kind: "examples", index}` (+ rp-core's informative `block`),
-//   in removal order.
+// - P5-12 (FORMAT `removed`), as FORMAT has it since MORS c7b9747 (rp-core rev7): the history removals as one
+//   `{kind: "history", from, to, count}` at the place of the first, and `{kind: "examples", index}`, in removal order;
+//   `count` counts the history the host gave (a hidden message between `from` and `to` is not in it, reading R7-11);
+//   `[]` without a limit.
 // - FORMAT `options`: the whole object by JSON equality.
 // - P5-9 (§14): `logic.type` at `/variables/<i>/default` (load) and `/captures/<i>/ops/<j>` (commit).
 // - §4.4 toggle ids and §5.4 `placement_switch` keys: confirmed.
@@ -86,31 +88,59 @@ describe('P5-4: the card depth prompt after name substitution (§6.2, §5.4 rev 
 
 // ---------------------------------------------------------------------------------------------------- P5-12
 
-describe('P5-12: budget removals in the FORMAT shape (FORMAT `removed`, MORS 08fc454)', () => {
+describe('P5-12 / R7-11: budget removals in the FORMAT shape (FORMAT `removed`, MORS c7b9747)', () => {
   const l = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { history: { keep_min_messages: 2 } } });
 
-  test('history by id, examples by index in card.examples (block informative), in removal order', async () => {
+  test('the history as one range at the place of the first removal, examples by index in card.examples, in removal order', async () => {
     // 2 example units + 4 history messages = 6 tokens; limit 1 leaves 2 history messages (overflow).
     const r = await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(1) });
     expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 'h0' },
-      { kind: 'history', id: 'h1' },
-      { kind: 'examples', index: 1, block: 'ex' },
-      { kind: 'examples', index: 0, block: 'ex' },
+      { kind: 'history', from: 'h0', to: 'h1', count: 2 },
+      { kind: 'examples', index: 1 },
+      { kind: 'examples', index: 0 },
+    ]);
+    // Examples first: the range comes after them, at its kind's turn.
+    const exFirst = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { history: { keep_min_messages: 2 }, trim_order: ['examples', 'history'] } });
+    const r2 = await run(exFirst, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(1) });
+    expect(ext(r2).removed).toEqual([
+      { kind: 'examples', index: 1 },
+      { kind: 'examples', index: 0 },
+      { kind: 'history', from: 'h0', to: 'h1', count: 2 },
     ]);
   });
 
-  test('a host history message without an id gives {kind: "history"} with no id and no position', async () => {
-    const r = await run(l, { history: [{ role: 'user', content: 'u0' }, ...HIST4.slice(1)], budget: limit(2) });
-    expect(ext(r).removed).toEqual([{ kind: 'history' }, { kind: 'history', id: 'h1' }]);
+  test('one removed message: from and to are the same id, count 1', async () => {
+    const r = await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(5) });
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h0', count: 1 }]);
   });
 
-  test('a case lists the FORMAT items and passes; the old members are not produced', async () => {
+  test('a host history message without an id leaves that end of the range without an id', async () => {
+    const r = await run(l, { history: [{ role: 'user', content: 'u0' }, ...HIST4.slice(1)], budget: limit(2) });
+    expect(ext(r).removed).toEqual([{ kind: 'history', to: 'h1', count: 2 }]);
+  });
+
+  test('R7-11: a message the host hides is not in the history, so count is less than the id span', async () => {
+    // The host's chat is h0 h1 h2 h3 h4 with h1 hidden (§6.2 "A message the host excludes from the prompt (hidden) is
+    // not laid out"): the assembler gets h0 h2 h3 h4. Two removals give from h0 to h2, count 2, over three ids.
+    const hist = [msg('h0', 'user', 'u0'), msg('h2', 'user', 'u2'), msg('h3', 'assistant', 'a3'), msg('h4', 'user', 'u4')];
+    const r = await run(l, { history: hist, budget: limit(2) });
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h2', count: 2 }]);
+    expect(lines(r)).toEqual(['assistant:a3', 'user:u4']);
+  });
+
+  test('no limit, or nothing to remove: removed is [] (FORMAT)', async () => {
+    expect(ext(await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES } })).removed).toEqual([]);
+    expect(ext(await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(null) })).removed).toEqual([]);
+    expect(ext(await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(100) })).removed).toEqual([]);
+  });
+
+  test('a case lists the FORMAT items and passes; the per-message shape and an examples `block` are not produced', async () => {
     const doc = {
       format: 'mors.preset.case',
       version: '0.1',
-      id: 'rev6-removed',
+      id: 'rev7-removed',
       preset: { inline: base([{ id: 'lore_after', source: { from: 'lore', anchor: 'after_character' } }, { id: 'ex', source: { from: 'examples' } }, H]) },
+      engine: { state_level: 'S2' },
       card: { name: 'Mara', examples: EXAMPLES },
       persona: { name: 'Ilya' },
       history: HIST4,
@@ -121,14 +151,14 @@ describe('P5-12: budget removals in the FORMAT shape (FORMAT `removed`, MORS 08f
     } as unknown as CaseDocument;
     const r = await runCase(doc);
     expect(r.errors).toEqual([]);
-    const removed = [
-      { kind: 'history', id: 'h0' },
-      { kind: 'history', id: 'h1' },
-      { kind: 'examples', index: 1 },
-    ];
+    const removed = [{ kind: 'history', from: 'h0', to: 'h1', count: 2 }, { kind: 'examples', index: 1 }];
     expect(compareCase({ removed }, r)).toEqual([]);
-    expect(compareCase({ removed: [{ kind: 'history', index: 0 }, ...removed.slice(1)] }, r).map((d) => d.path)).toEqual(['/removed/0/index']);
-    expect(compareCase({ removed: [...removed.slice(0, 2), { kind: 'examples', dialogue: 1 }] }, r).map((d) => d.path)).toEqual(['/removed/2/dialogue']);
+    // The rev 6 per-message shape no longer matches: three items against two, and no `id` member.
+    const old = compareCase({ removed: [{ kind: 'history', id: 'h0' }, { kind: 'history', id: 'h1' }, removed[1]!] }, r).map((d) => d.path);
+    expect(old[0]).toBe('/removed');
+    expect(old).toContain('/removed/0/id');
+    expect(compareCase({ removed: [{ ...removed[0]!, count: 3 }, removed[1]!] }, r).map((d) => d.path)).toEqual(['/removed/0/count']);
+    expect(compareCase({ removed: [removed[0]!, { kind: 'examples', index: 1, block: 'ex' }] }, r).map((d) => d.path)).toEqual(['/removed/1/block']);
   });
 });
 
@@ -296,7 +326,7 @@ describe('R6-3: the limit is the host limit_tokens only', () => {
     for (const budget of [undefined, limit(null)]) {
       const r = await run(l, { history: HIST4, card, model: { prefill: true, context: 1 }, ...(budget ? { budget } : {}) });
       expect(r.messages).toHaveLength(6);
-      expect(ext(r).removed).toBeUndefined();
+      expect(ext(r).removed).toEqual([]);
       expect(r.diagnostics).toEqual([]);
     }
   });
@@ -310,7 +340,7 @@ describe('R6-4: "exceeds" is strictly greater, and trimming stops as soon as the
     const at = await run(l, { history: HIST4, card, budget: limit(6) });
     expect(ext(at).removed).toEqual([]);
     const under = await run(l, { history: HIST4, card, budget: limit(5) });
-    expect(ext(under).removed).toEqual([{ kind: 'history', id: 'h0' }]);
+    expect(ext(under).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h0', count: 1 }]);
     expect(ext(under).tokens).toBe(5);
   });
 });
@@ -321,7 +351,7 @@ describe('R6-5: a kind left out of trim_order is never trimmed', () => {
   test('["history"] never removes examples; [] removes nothing and overflows', async () => {
     const h = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { history: { keep_min_messages: 0 }, trim_order: ['history'] } });
     const r = await run(h, { history: HIST4, card, budget: limit(1) });
-    expect(ext(r).removed!.map((x) => x.kind)).toEqual(['history', 'history', 'history', 'history']);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h3', count: 4 }]);
     expect(lines(r)).toEqual(['user:e0', 'user:e1']);
     expect(r.diagnostics.map((d) => d.code)).toEqual(['budget.overflow']);
     const none = load([{ id: 'ex', source: { from: 'examples' } }, H], { budget: { trim_order: [] } });
@@ -336,17 +366,14 @@ describe('R6-6: keep_min_messages counts the running history block\'s chat messa
   test('depth insertions standing in the history do not count', async () => {
     const l = load([H, { id: 'd', content: 'D', placement: { position: 'depth', depth: 1 } }], { budget: { history: { keep_min_messages: 2 } } });
     const r = await run(l, { history: HIST4, budget: limit(1) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 'h0' },
-      { kind: 'history', id: 'h1' },
-    ]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h1', count: 2 }]);
     expect(lines(r)).toEqual(['user:u2', 'system:D', 'assistant:a3']);
   });
 
   test('the generation target is not a history message (regenerate)', async () => {
     const l = load([H], { budget: { history: { keep_min_messages: 2 } } });
     const r = await run(l, { history: HIST4, gen: { type: 'regenerate' }, budget: limit(0) });
-    expect(ext(r).removed).toEqual([{ kind: 'history', id: 'h0' }]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h0', count: 1 }]);
     expect(lines(r)).toEqual(['assistant:a1', 'user:u2']);
   });
 
@@ -354,10 +381,7 @@ describe('R6-6: keep_min_messages counts the running history block\'s chat messa
     const l = load([H], { budget: { history: { keep_min_messages: 1 } } });
     const hist = [msg('g', 'assistant', 'hi', 'greeting'), ...HIST4.slice(2)];
     const r = await run(l, { history: hist, budget: limit(1) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 'g' },
-      { kind: 'history', id: 'h2' },
-    ]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'g', to: 'h2', count: 2 }]);
   });
 });
 
@@ -366,10 +390,7 @@ describe('R6-6 corners and the §8.3 notes P6-8, P6-12, P6-16', () => {
     const l = load([H], { budget: { history: { keep_min_messages: 1 } } });
     const hist: HistoryMessage[] = [{ id: 's', role: 'system', content: 's0' }, ...HIST4.slice(2)];
     const r = await run(l, { history: hist, budget: limit(1) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 's' },
-      { kind: 'history', id: 'h2' },
-    ]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 's', to: 'h2', count: 2 }]);
     expect(lines(r)).toEqual(['assistant:a3']);
   });
 
@@ -378,10 +399,7 @@ describe('R6-6 corners and the §8.3 notes P6-8, P6-12, P6-16', () => {
     const hist = [msg('h0', 'user', ''), ...HIST4.slice(1, 3)];
     // 0 + 1 + 1 = 2 over a limit of 1: h0 goes (still 2), then h1.
     const r = await run(l, { history: hist, budget: limit(1) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 'h0' },
-      { kind: 'history', id: 'h1' },
-    ]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h1', count: 2 }]);
     expect(lines(r)).toEqual(['user:u2']);
   });
 
@@ -391,7 +409,7 @@ describe('R6-6 corners and the §8.3 notes P6-8, P6-12, P6-16', () => {
     expect(lines(await run(l, { history: HIST4 }))).toEqual(['user:', 'assistant:a1', 'user:u2', 'assistant:a3']);
     // 0 + 1 + 1 + 1 = 3 over a limit of 2: h0 is removed (cost 0), then the minimum of 3 stops the budget.
     const r = await run(l, { history: HIST4, budget: limit(2) });
-    expect(ext(r).removed).toEqual([{ kind: 'history', id: 'h0' }]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h0', count: 1 }]);
     expect(lines(r)).toEqual(['assistant:a1', 'user:u2', 'assistant:a3']);
     expect(r.diagnostics.map((d) => d.code)).toEqual(['budget.overflow']);
   });
@@ -402,26 +420,28 @@ describe('R6-6 corners and the §8.3 notes P6-8, P6-12, P6-16', () => {
     const all = await run(l, { history: HIST4, card });
     expect(lines(all)).toContain('user:e1');
     const r = await run(l, { history: HIST4, card, budget: limit(5) });
-    expect(ext(r).removed).toEqual([{ kind: 'examples', index: 1, block: 'ex' }]);
+    expect(ext(r).removed).toEqual([{ kind: 'examples', index: 1 }]);
     expect(lines(r)).not.toContain('user:e1');
     expect(lines(r)).toContain('user:e0');
   });
 });
 
-describe('R6-7: example units over all examples blocks in document order; wrappers and one-message blocks are not trimmed', () => {
+describe('§8.3 example units (Preset rev 7/8, P6-13; R6-7 moot): a dialogue of the one examples block; wrappers and one-message blocks are not trimmed', () => {
   const card = { name: 'Mara', examples: EXAMPLES };
 
-  test('two examples blocks: the last block\'s last dialogue goes first; block tells them apart', async () => {
-    const l = load([{ id: 'ex1', source: { from: 'examples' } }, { id: 'ex2', source: { from: 'examples' } }], { budget: { trim_order: ['examples'] } });
-    const r = await run(l, { card, budget: limit(1) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'examples', index: 1, block: 'ex2' },
-      { kind: 'examples', index: 0, block: 'ex2' },
-      { kind: 'examples', index: 1, block: 'ex1' },
+  test('the last dialogue goes first; an item names the dialogue by its index in card.examples alone', async () => {
+    const l = load([{ id: 'sys', content: 'abcd' }, { id: 'ex', source: { from: 'examples', separator: '[Ex]' } }], { budget: { trim_order: ['examples'] } });
+    // sys 1 + two units of (separator 2 + dialogue 1) = 7; limit 4 removes dialogue 1, then dialogue 0.
+    const r = await run(l, { card, budget: limit(4) });
+    expect(ext(r).removed).toEqual([{ kind: 'examples', index: 1 }]);
+    expect(lines(r)).toEqual(['system:abcd', 'system:[Ex]', 'user:e0']);
+    const r2 = await run(l, { card, budget: limit(1) });
+    expect(ext(r2).removed).toEqual([
+      { kind: 'examples', index: 1 },
+      { kind: 'examples', index: 0 },
     ]);
-    expect(lines(r)).toEqual(['user:e0']);
-    expect(block(r, 'ex2').reason).toBe('trimmed');
-    expect(block(r, 'ex1').reason).toBeUndefined();
+    expect(lines(r2)).toEqual(['system:abcd']);
+    expect(block(r2, 'ex').reason).toBe('trimmed');
   });
 
   test('a wrapper over examples and an overridden examples block are one message each: nothing to remove', async () => {
@@ -460,7 +480,7 @@ describe('R6-8: laid out again from scratch after each removal; ties at the top 
     // 7 tokens, limit 4: h0, h1, h2 go; with one message left far (depth 3) is clamped to the top and the two depth-1
     // insertions meet it there: far first (deepest), then lore (order 50) before the card prompt (order 100).
     const r = await run(l, { ...input, budget: limit(4) });
-    expect(ext(r).removed!.map((x) => (x as { id?: string }).id)).toEqual(['h0', 'h1', 'h2']);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'h0', to: 'h2', count: 3 }]);
     expect(lines(r)).toEqual(['system:F', 'system:L', 'system:C', 'assistant:a3']);
   });
 });
@@ -472,10 +492,7 @@ describe('R6-9: the continue partial is counted, never removed, as its stored te
   test('counted: one more history message goes than without it; stored text, no name prefix', async () => {
     // Laid-out history: "Ilya: a" (2), "Mara: b" (2), "Ilya: c" (2); the partial "abcdefgh" costs 2.
     const r = await run(l, { history: hist, gen: { type: 'continue' }, budget: limit(5) });
-    expect(ext(r).removed).toEqual([
-      { kind: 'history', id: 'u0' },
-      { kind: 'history', id: 'a1' },
-    ]);
+    expect(ext(r).removed).toEqual([{ kind: 'history', from: 'u0', to: 'a1', count: 2 }]);
     expect(lines(r)).toEqual(['user:Ilya: c', 'assistant:abcdefgh']);
     expect(ext(r).tokens).toBe(4);
   });
@@ -493,7 +510,11 @@ describe('R6-10: budget.overflow is a warning with no id and no path; the trimme
     const r = await run(l, { history: HIST4, card: { name: 'Mara', examples: EXAMPLES }, budget: limit(3) });
     expect(r.diagnostics).toEqual([{ code: 'budget.overflow', level: 'warning', message: expect.any(String), data: { tokens: 4, limit: 3 } }]);
     expect(lines(r)).toEqual(['system:abcdefgh', 'user:u2', 'assistant:a3']);
-    expect(ext(r).removed).toHaveLength(4);
+    expect(ext(r).removed).toEqual([
+      { kind: 'history', from: 'h0', to: 'h1', count: 2 },
+      { kind: 'examples', index: 1 },
+      { kind: 'examples', index: 0 },
+    ]);
     expect(block(r, 'ex').reason).toBe('trimmed');
     expect(block(r, 'history').reason).toBeUndefined();
   });

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/lore/0.1/schema.json",
   "title": "MORS Lore 0.1 (draft)",
-  "description": "Draft schema (revision 4). See spec/lore/0.1/spec.md for semantics; the schema checks shape only. Members not defined here are not allowed (spec 3); vendor data goes in extensions.",
+  "description": "Draft schema (revision 5). See spec/lore/0.1/spec.md for semantics; the schema checks shape only. Members not defined here are not allowed (spec 3); vendor data goes in extensions.",
   "type": "object",
   "required": [
     "format",
@@ -315,7 +315,7 @@
             "flags": {
               "type": "string",
               "pattern": "^[imsu]*$",
-              "description": "A subset of imsu, each flag at most once; a repeated flag fails the static check regex_pattern (spec 6.2). u always applies."
+              "description": "A subset of imsu, each flag at most once; a repeated flag fails the static check regex_pattern (spec 6.2); any other letter fails only this schema. u always applies."
             }
           },
           "additionalProperties": false

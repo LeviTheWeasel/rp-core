@@ -3,8 +3,8 @@
 //
 // The vendored MORS Trace 0.2 schema (D-254, D-257): it is the upstream file byte for byte, the
 // worked example validates against it, hand-made broken documents do not (the 0.2 rules included),
-// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS 08fc454,
-// Trace 0.2 revision 4, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
+// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS c7b9747,
+// Trace 0.2 revision 5, schema unchanged since revision 4, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
 // revision's eligibility reason `invalid` (T1) is in the vocabularies.
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';

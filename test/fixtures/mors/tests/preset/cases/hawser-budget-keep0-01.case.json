@@ -267,31 +267,9 @@
     "removed": [
       {
         "kind": "history",
-        "id": "m1"
-      },
-      {
-        "kind": "history",
-        "id": "m2"
-      },
-      {
-        "kind": "history",
-        "id": "m3"
-      },
-      {
-        "kind": "history",
-        "id": "m4"
-      },
-      {
-        "kind": "history",
-        "id": "m5"
-      },
-      {
-        "kind": "history",
-        "id": "m6"
-      },
-      {
-        "kind": "history",
-        "id": "m7"
+        "from": "m1",
+        "to": "m7",
+        "count": 7
       }
     ],
     "diagnostics": []

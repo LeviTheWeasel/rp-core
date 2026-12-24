@@ -1,11 +1,14 @@
 # MORS Trace 0.2 — draft
 
-Status: **draft**, 2026-12-22. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
+Status: **draft**, 2026-12-22, superseded by [MORS Trace 0.3](../0.3/spec.md), which keeps this lore part and adds the
+rest of the turn. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
 counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Revision 3, 2026-12-23:
 answers the implementation's notes on revision 2; it says which values the `portable` policy must produce, when
 `cost` and `cost.left` are present, and how entries without an id and unbound books are accounted (see the
 changelog). Revision 4, 2026-12-24: answers the implementation's notes on revision 3; it defines every
 `placement.status` and what `requested` writes, and says in which pass `matched_keys` count (see the changelog).
+Revision 5, 2026-12-24: answers the implementation's notes on revision 4; it says when `pass`, `matched_keys` and
+`group` are present, writes `group.name` after NFC, and says which keys match in a lore buffer (see the changelog).
 Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore books
 ([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
@@ -172,12 +175,15 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
 ### Field rules
 
 - **`via`, `pass`, `matched_keys`.** `via` is absent on eligibility and match stops, present otherwise. `pass` and
-  `matched_keys` are present iff the entry reached match. Passes are numbered from 0, the direct scan, as MORS Lore
-  §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
+  `matched_keys` are present iff the entry reached the match stage: on match stops, on stops at a later stage, and on
+  `delivered` and `fired_empty` entries. An eligibility stop carries neither, even one that MORS Lore decides after
+  matching (`window`, `greeting`, `cooldown`; Lore §6 step 4). Passes are numbered from 0, the direct scan, as MORS
+  Lore §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
   (trigger, then key), each once; a matched regex trigger adds its pattern. Secondary keys are not listed, and tag,
   `always`, sticky, evidence and requested candidates list none. Keys are those matched in the pass that `pass`
-  names; on `exclude_recursion` and `recursion_limit` they are the keys found in that pass's lore buffer (on
-  `recursion_limit` that pass may not have run), and on `no_key_match` there are none.
+  names; on `exclude_recursion` and `recursion_limit` they are the keys that match in that pass's lore buffer as
+  MORS Lore §6 step 7 defines it (a match across the join counts; on `recursion_limit` that pass may not have run),
+  and on `no_key_match` there are none.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
   `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
@@ -188,10 +194,11 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   may still be cut at admission. This is the creator's first question about recursion. Producers SHOULD fill it.
 - **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
   no `roll`. `value` is truncated toward zero to 10 decimals; the pass rule is decided on the unrounded value.
-- **`group`** names the group whose resolution removed the entry. `name` is the group's name as written; its scope
-  follows from the entry's binding (a local group) or its book's namespace (a shared group). `winner` is the member
-  that won that resolution; if several members were kept together (sticky), it is the first in the policy's order.
-  It need not have been delivered.
+- **`group`** names the group whose resolution removed the entry, so only a `group_lost` stop has it; an entry is
+  removed once, so there is one such group, and a winner has none. `name` is the group's name after NFC (MORS Lore
+  §6.6); its scope follows from the entry's binding (a local group) or its book's namespace (a shared group).
+  `winner` is the member that won that resolution; if several members were kept together (sticky), it is the first
+  in the policy's order. It need not have been delivered.
 - **`cost`** is required on admission stops; on the other decisions that reached admission it MUST be present under
   the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
   has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's

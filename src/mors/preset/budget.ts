@@ -25,10 +25,11 @@
 // - R6-6 (`keep_min_messages`): counts the running history block's chat messages only, the generation target excluded
 //   (§8.2); depth insertions standing in the history are not history messages; a greeting is an ordinary history
 //   message (assemble.ts passes `historyCount`).
-// - R6-7 (example units): one unit per dialogue per examples block without `content` and without an applied override,
-//   numbered over all such blocks in document order; "last first" takes the highest unit first, so the last block's
-//   last dialogue goes first. A wrapper, an overridden examples block and a `keep_empty` "" message are one message
-//   with no units and are never trimmed (assemble.ts exampleUnitIndex).
+// - Example units (text since Preset rev 7, P6-13; R6-7 is moot): "A unit is one dialogue of the examples block (a
+//   preset has at most one, 5)", so unit k is dialogue k of `card.examples` and "last first" takes the highest unit
+//   first. A wrapper, an overridden examples block and a `keep_empty` "" message are one message with no units and are
+//   never trimmed (assemble.ts `exampleUnitCount`). The trace lists the history removals as one range (assemble.ts
+//   removalItems; FORMAT at MORS c7b9747).
 // - R6-8 (laying out again): the caller lays the whole list out from scratch for each trim state; insertions are never
 //   removed; at the top of a shortened history ties sort as at any layout: slot, depth (deepest first), `order`, kind
 //   (preset block, card depth prompt, lore), document order (assemble.ts render).
@@ -123,7 +124,7 @@ export function trimToBudget<M extends { content: string }>(opts: {
         removed.push({ kind: 'history', index: historyDropped });
         historyDropped++;
       } else {
-        // R6-7: "last first" is the highest-numbered unit still in the list.
+        // §8.3: "last first" is the highest-numbered dialogue still in the list.
         let unit = -1;
         for (let u = exampleUnits - 1; u >= 0; u--) {
           if (!examplesDropped.has(u)) {

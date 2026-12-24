@@ -243,19 +243,9 @@
     "removed": [
       {
         "kind": "history",
-        "id": "m1"
-      },
-      {
-        "kind": "history",
-        "id": "m2"
-      },
-      {
-        "kind": "history",
-        "id": "m3"
-      },
-      {
-        "kind": "history",
-        "id": "m4"
+        "from": "m1",
+        "to": "m4",
+        "count": 4
       },
       {
         "kind": "examples",

@@ -68,15 +68,32 @@ export const NORMATIVE_DATA: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
+ * The normative `data` members whose `null` is a value (tests/FORMAT.md at MORS c7b9747, the null rule:
+ * "`lore.unbound_anchor`'s `data.fallback`, Preset §14"): a listed null there is the value null and compares by JSON
+ * equality, so an engine that leaves the member out differs.
+ */
+export const NULL_AS_VALUE_DATA: Readonly<Record<string, readonly string[]>> = {
+  'lore.unbound_anchor': ['fallback'],
+};
+
+/**
  * Whether an actual diagnostic `data` matches an expected one on the normative members of `code` the expectation
  * lists (tests/FORMAT.md: each only when the expected item lists it); listed informative members are ignored. A
- * listed member that is null expects it absent. `same` is the caller's value equality.
+ * listed member that is null expects it absent (`same`, the caller's value equality), except a member of
+ * NULL_AS_VALUE_DATA, which compares by `sameValue` (JSON equality, the member present) when the caller gives it.
  */
-export function normativeDataDiffs(code: unknown, expected: unknown, actual: unknown, same: (a: unknown, b: unknown) => boolean): string[] {
+export function normativeDataDiffs(
+  code: unknown,
+  expected: unknown,
+  actual: unknown,
+  same: (a: unknown, b: unknown) => boolean,
+  sameValue?: (a: unknown, b: unknown) => boolean,
+): string[] {
   const members = typeof code === 'string' ? (NORMATIVE_DATA[code] ?? []) : [];
+  const valued = typeof code === 'string' ? (NULL_AS_VALUE_DATA[code] ?? []) : [];
   const exp = typeof expected === 'object' && expected !== null && !Array.isArray(expected) ? (expected as Record<string, unknown>) : {};
   const act = typeof actual === 'object' && actual !== null && !Array.isArray(actual) ? (actual as Record<string, unknown>) : {};
-  return members.filter((m) => Object.hasOwn(exp, m) && !same(exp[m], act[m]));
+  return members.filter((m) => Object.hasOwn(exp, m) && !(sameValue && valued.includes(m) ? sameValue(exp[m], act[m]) : same(exp[m], act[m])));
 }
 
 /** Collects diagnostics in the order they are found. */

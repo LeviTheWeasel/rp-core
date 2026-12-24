@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-group-weight-02",
-  "description": "§6.7 a weighted choice whose survivors' total weight is 0 (Extended): \"If the survivors' total weight is 0, the first survivor in (binding rank, id) order wins.\" Group `ropers` (default `select: weight`, no namespace): `ash` (weight 0) and `birch` (weight 0), both valid candidates, and `cedar` (weight 3, invalid by `window_range`). `walk` is the control. The book sets `max_recursion: 0`. Whether a roll is drawn at the group's address when the total is 0 is not said, so the case leaves that address out of `rolls`. Expectations derived by hand from the Lore 0.1 revision 4 text; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
+  "description": "§6.7 a weighted choice whose survivors' total weight is 0 (Extended): \"If the survivors' total weight is 0, no value is drawn, and the first survivor in (binding rank, id) order wins.\" Group `ropers` (default `select: weight`, no namespace): `ash` (weight 0) and `birch` (weight 0), both valid candidates, and `cedar` (weight 3, invalid by `window_range`). `walk` is the control. The book sets `max_recursion: 0`. No value is drawn at the group's address, so `rolls` lists it with `u` null. Expectations derived by hand from the Lore 0.1 revision 4 text, and `rolls` from revision 5; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -98,6 +98,17 @@
           },
           "status": "bound"
         }
+      }
+    ],
+    "rolls": [
+      {
+        "address": [
+          "lgroup",
+          "ropes",
+          "ropers",
+          "0"
+        ],
+        "u": null
       }
     ],
     "passes": 1,

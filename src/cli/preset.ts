@@ -212,10 +212,14 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
     const what = [b.ran ? 'ran' : 'skipped', b.phase !== 'normal' ? b.phase : '', reason, b.override ? `override ${b.override}` : ''].filter((x) => x !== '').join(' ');
     io.out.write(`  ${terminalSafe(b.id.padEnd(width))}  ${terminalSafe(what)}${where}\n`);
   }
-  if (ext.removed && ext.removed.length > 0) {
+  if (ext.removed.length > 0) {
     io.out.write('removed by the budget:\n');
     for (const x of ext.removed) {
-      const line = x.kind === 'history' ? `history ${x.id ?? '(no id)'}` : `examples ${x.block} dialogue ${x.index + 1}`;
+      // The history removals are one range of the oldest messages (§8.3, FORMAT); a dialogue by its place in card.examples.
+      const line =
+        x.kind === 'history'
+          ? `history ${x.count === 1 ? 'message' : 'messages'} ${x.from ?? '(no id)'}${x.count === 1 ? '' : ` to ${x.to ?? '(no id)'}`} (${x.count})`
+          : `examples dialogue ${x.index + 1}`;
       io.out.write(`  ${terminalSafe(line)}\n`);
     }
   }
@@ -240,7 +244,7 @@ export async function cmdPresetRun(args: PresetRunArgs): Promise<number> {
     if (run.commit.display !== undefined) io.out.write(`display (sanitised):\n${indented(sanitizeDisplay(run.commit.display))}\n`);
   }
   for (const d of run.diagnostics) io.out.write(`${diagnosticLine(d)}\n`);
-  for (const s of run.notRun) io.err.write(`rp-core: ${terminalSafe(file)}: the ${s} stage is not available in this build\n`);
+  for (const s of run.notRun) io.err.write(s === 'turn' ? `rp-core: ${terminalSafe(file)}: expect.turn (a MORS Trace 0.3 part) is not compared by this runner\n` : `rp-core: ${terminalSafe(file)}: the ${s} stage is not available in this build\n`);
   const counts = { error: 0, warning: 0, info: 0 };
   for (const d of run.diagnostics) counts[d.level]++;
   io.err.write(`${terminalSafe(file)}: ${plural(counts.error, 'error', 'errors')}, ${plural(counts.warning, 'warning', 'warnings')}, ${counts.info} info\n`);
@@ -262,6 +266,8 @@ export type PresetTestResult = {
   file: string;
   case: string | null;
   status: 'pass' | 'fail' | 'skip';
+  /** Why a case is skipped besides having no `expect`: `turn` (FORMAT: a runner that cannot compare `turn` skips the case). */
+  reason?: 'turn';
   errors?: CaseError[];
   differences?: CaseDifference[];
 };
@@ -322,6 +328,7 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
     let res: PresetTestResult;
     if (r.errors.length > 0 || (!r.run?.ran && !r.run?.refused)) res = { file, case: id, status: 'fail', errors: r.errors.length > 0 ? r.errors : [{ path: '', message: 'the case did not run.' }] };
     else if (!r.doc?.expect) res = { file, case: id, status: 'skip' };
+    else if (r.skipped === 'turn') res = { file, case: id, status: 'skip', reason: 'turn' };
     else {
       const differences = r.differences ?? [];
       res = differences.length === 0 ? { file, case: id, status: 'pass' } : { file, case: id, status: 'fail', differences };
@@ -330,7 +337,7 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
     if (json) continue;
     const head = `${res.status.toUpperCase()} ${terminalSafe(file)} ${terminalSafe(id ?? '-')}`;
     if (res.status === 'pass') io.out.write(`${head}\n`);
-    else if (res.status === 'skip') io.out.write(`${head}: no expect\n`);
+    else if (res.status === 'skip') io.out.write(`${head}: ${res.reason === 'turn' ? 'expect lists turn, which this runner does not compare' : 'no expect'}\n`);
     else if (res.errors) {
       const e = res.errors[0]!;
       io.out.write(`${head}: ${e.path === '' ? '' : `${terminalSafe(e.path)}: `}${terminalSafe(e.message)}\n`);
@@ -354,7 +361,7 @@ export async function cmdPresetTest(args: PresetTestArgs): Promise<number> {
   else io.err.write(`${passed} passed, ${failed} failed, ${skipped} skipped\n`);
   if (failed > 0) return EXIT.error;
   if (passed === 0) {
-    io.err.write('rp-core: no case has expect: nothing was compared\n');
+    io.err.write(results.some((x) => x.reason === 'turn') ? 'rp-core: no case has an expect this runner compares (no expect, or expect.turn): nothing was compared\n' : 'rp-core: no case has expect: nothing was compared\n');
     return EXIT.refused;
   }
   return EXIT.done;

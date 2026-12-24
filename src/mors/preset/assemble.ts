@@ -65,7 +65,7 @@
 // (D-278): effective options, seed, clock, blocks in document order, reads, writes, draws, picks, removals.
 // Nothing here evaluates anything but MORS Logic; data is never parsed.
 
-import { budgetPolicy, trimToBudget, type TokenCounter, type TrimState } from './budget.ts';
+import { budgetPolicy, trimToBudget, type TokenCounter, type TrimRemoval, type TrimState } from './budget.ts';
 import { isPortableMatchPattern } from './check.ts';
 import { Diagnostics, type MorsDiagnostic, type MorsPos } from './diagnostics.ts';
 import type { LaidDetail, PresetObserver } from './observe.ts';
@@ -141,8 +141,12 @@ export type AssemblyPersona = {
   pronouns?: { subject: string; object: string; possessive: string } | null;
 };
 
-/** A lore entry the lore engine assigned to an anchor or outlet (pre-decided by the caller). */
-export type LoreEntry = { id?: string; content: string; order?: number };
+/**
+ * A lore entry the lore engine assigned to an anchor or outlet (pre-decided by the caller). `binding` is the id of the
+ * book it came from (FORMAT at MORS c7b9747: traces name an entry by `{binding, entry}`, and a runner uses "input"
+ * when it is absent); the assembly carries it with the entry and decides nothing by it.
+ */
+export type LoreEntry = { id?: string; binding?: string; content: string; order?: number };
 /** A lore entry with at-depth placement; `order` default 100, `role` system. */
 export type LoreDepthEntry = LoreEntry & { depth: number; role?: Role };
 
@@ -285,12 +289,18 @@ export type MessageOrigin =
   | { from: 'continue'; message?: string };
 
 /**
- * One budget removal (§8.3), in removal order. The shape is FORMAT's `removed` item (MORS 08fc454, P5-12): a history
- * message by its `id` (absent when the host's message has none; case history ids are required), an example dialogue
- * by its 0-based `index` in `card.examples`. `block`, the examples block the dialogue was removed from, is rp-core's
- * informative extra: with two examples blocks the same `index` can be removed twice (reading R6-7).
+ * One budget removal (§8.3), in removal order. The shape is FORMAT's `removed` item (MORS c7b9747; Preset 0.1 rev 8
+ * §8.3 "the removed history messages, always the oldest, as one range, and each removed example dialogue"):
+ * - the history messages removed, as one item `{kind: "history", from, to, count}` at the place of the first history
+ *   removal: `from` and `to` are the ids of the first and last removed message in chat order, `count` how many were
+ *   removed. The ids are absent when the host's message has none (case history ids are required). `count` counts the
+ *   messages the history laid out: a message the host hides is not in the history the assembler gets (§6.2 "A
+ *   message the host excludes from the prompt (hidden) is not laid out"), so with a hidden message between `from`
+ *   and `to` in the host's chat, `count` is less than the id span (reading R7-11);
+ * - an example dialogue by its 0-based `index` in `card.examples` (P6-13: "a budget examples unit is a dialogue of
+ *   the one examples block", so no block is named).
  */
-export type AssemblyRemoval = { kind: 'history'; id?: string } | { kind: 'examples'; index: number; block: string };
+export type AssemblyRemoval = { kind: 'history'; from?: string; to?: string; count: number } | { kind: 'examples'; index: number };
 
 export type RpCoreAssembly = {
   options: Record<string, OptionValue>;
@@ -301,7 +311,8 @@ export type RpCoreAssembly = {
   writes: AssemblyWrite[];
   draws: AssemblyDraw[];
   picks: AssemblyPick[];
-  removed?: AssemblyRemoval[];
+  /** The budget removals (§8.3), in removal order; `[]` when nothing was removed or there is no limit (FORMAT). */
+  removed: AssemblyRemoval[];
   /** One per message. */
   origins: MessageOrigin[];
   /** The message regenerate / swipe / continue replaces or extends, left out of the history. */
@@ -390,6 +401,31 @@ export function splitExamples(text: string, char: string, user: string): Example
 }
 
 // ---------------------------------------------------------------------------------------------------- helpers
+
+/**
+ * The trace's removal items for the budget's removals (§8.3, FORMAT `removed`): the history removals become one
+ * `{kind: "history", from, to, count}` at the place of the first one (they are always the oldest messages, removed one
+ * by one from the start of `history`, the generation history without the target), and each example unit its
+ * `{kind: "examples", index}`. `trim_order` lists each kind at most once (schema `uniqueItems`), so the history
+ * removals are consecutive and one range holds them all.
+ */
+export function removalItems(trim: readonly TrimRemoval[], history: readonly HistoryMessage[]): AssemblyRemoval[] {
+  const out: Array<AssemblyRemoval | 'history'> = [];
+  const gone: number[] = [];
+  for (const r of trim) {
+    if (r.kind === 'examples') out.push({ kind: 'examples', index: r.unit });
+    else {
+      if (gone.length === 0) out.push('history');
+      gone.push(r.index);
+    }
+  }
+  return out.map((x): AssemblyRemoval => {
+    if (x !== 'history') return x;
+    const from = history[gone[0]!]?.id;
+    const to = history[gone[gone.length - 1]!]?.id;
+    return { kind: 'history', ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), count: gone.length };
+  });
+}
 
 /** The history this generation sees and the message it replaces or extends (§8.2). */
 export function generationHistory(history: readonly HistoryMessage[], gen: GenInfo): { history: HistoryMessage[]; target?: { index: number; message: HistoryMessage } } {
@@ -1055,11 +1091,12 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // of `block.depth_without_history` below alike (`{{char}}` with an empty card name places nothing).
   const depthPromptText = depthPrompt !== undefined ? names(depthPrompt.prompt) : '';
   const hasDepthPrompt = depthPrompt !== undefined && depthPromptText !== '';
-  // Reading R6-7 (§8.3, budget.ts): example units are numbered over every examples block that has units (no `content`,
-  // no applied override), in document order, so "last first" takes the last block's last dialogue first.
-  const exampleUnitIndex: Array<{ out: number; dialogue: number }> = [];
-  for (const o of outs) if (o?.units) o.units.forEach((_, d) => exampleUnitIndex.push({ out: o.index, dialogue: d }));
-  const unitIdOf = new Map<string, number>(exampleUnitIndex.map((u, k) => [`${u.out}:${u.dialogue}`, k]));
+  // §8.3 (Preset rev 7/8, P6-13): "A unit is one dialogue of the examples block (a preset has at most one, 5) with
+  // its separator, wherever the block is placed." Unit k is dialogue k of `card.examples`, so a removal names it by
+  // its index alone. A later examples block is `duplicate_source` and does not run (§5); were two examples blocks
+  // with units to run anyway, a removed dialogue would leave both. (R6-7's numbering over several blocks is moot.)
+  // A wrapper, an applied override and a `keep_empty` "" message have no units and are never trimmed.
+  const exampleUnitCount = outs.find((o) => o?.units !== undefined)?.units?.length ?? 0;
   const historyRuns = historyBlock !== undefined && runs[historyBlock] === true;
 
   // Observer for the Trace 0.3 draft experiment (tools/trace03); no effect when absent: the dialogue and message of each
@@ -1073,7 +1110,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
         const src = o.block.source;
         const sep = src?.from === 'examples' && src.separator !== undefined && src.separator !== '';
         o.units.forEach((u, d) => {
-          if (trim.examplesDropped.has(unitIdOf.get(`${o.index}:${d}`)!)) return;
+          if (trim.examplesDropped.has(d)) return;
           let j = 0;
           for (const m of u) {
             const laidMsg: Laid = { ...m, origin };
@@ -1170,7 +1207,7 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
   // count toward `keep_min_messages`. R6-9: a continue's partial text is appended to every layout, counted and never
   // removed, as its stored text (no prompt transform, no name prefix).
   let laid: Laid[];
-  let removed: AssemblyRemoval[] | undefined;
+  let removed: AssemblyRemoval[] = [];
   let tokens: number | undefined;
   const limit = input.budget?.limit_tokens;
   const partial: Laid | undefined =
@@ -1182,19 +1219,12 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     const res = trimToBudget({
       policy,
       historyCount: historyRuns ? historyMsgs.length : 0,
-      exampleUnits: exampleUnitIndex.length,
+      exampleUnits: exampleUnitCount,
       render: (s) => [...render(s), ...(partial ? [partial] : [])],
     });
     laid = res.messages;
     tokens = res.tokens;
-    removed = res.removed.map((r): AssemblyRemoval => {
-      if (r.kind === 'history') {
-        const m = history[r.index]!;
-        return m.id !== undefined ? { kind: 'history', id: m.id } : { kind: 'history' };
-      }
-      const u = exampleUnitIndex[r.unit]!;
-      return { kind: 'examples', index: u.dialogue, block: preset.blocks[u.out]!.id };
-    });
+    removed = removalItems(res.removed, history);
     // R6-10: a warning with no id and no path; `data {tokens, limit}` is informative; the list emitted is the trimmed one.
     if (res.overflow) {
       diags.add({
@@ -1289,13 +1319,13 @@ export async function assemble(input: AssemblyInput): Promise<AssemblyResult> {
     writes,
     draws,
     picks,
+    removed,
     origins: laid.map((m) => m.origin),
     snapshot,
     staged,
   };
   if (clock) ext.clock = { instant: clock.instant, zone: clock.zone, date: clock.date, time: clock.time, weekday: clock.weekday };
   if (target) ext.target = target.message.id !== undefined ? { id: target.message.id, index: target.index } : { index: target.index };
-  if (removed !== undefined) ext.removed = removed;
   if (tokens !== undefined) ext.tokens = tokens;
   return {
     messages: laid.map((m) => ({ role: m.role, content: m.content })),

@@ -364,10 +364,11 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     expect(a.messages[13].origin).toEqual({ lore: { binding: 'input', entry: 'fog' } });
     expect(a.transforms).toEqual([{ transform: 'sign_prompt_trim', effect: 'prompt', input: 'assistant', on: { message: 'm0' }, result: 'matched', matches: 1 }]);
     expect(t.commit.reads.map((x: { unit: string; path: string }) => `${x.unit}:${x.path}`)).toEqual(['when:opt.signboard', 'replace:chat.mood']);
-    // aba2f60: requested_target, reasoning, reply id "reply" (the vendored case has no reply.id), no message_count,
-    // replayed, no transform_timeout_ms placeholder, no producer.policy, nine input digests.
+    // aba2f60: requested_target, reasoning, reply id from the case's reply.id (FORMAT at MORS c7b9747: the vendored
+    // Lantern case gives "m4"), no message_count, replayed, no transform_timeout_ms placeholder, no producer.policy,
+    // nine input digests.
     expect([t.index, t.chat_length, t.target, t.requested_target, 'message_count' in t]).toEqual([4, 4, null, null, false]);
-    expect(t.reply).toEqual({ message_id: 'reply' });
+    expect(t.reply).toEqual({ message_id: 'm4' });
     expect(t.commit.reasoning).toBeNull();
     expect(doc.run.mode).toBe('replayed');
     expect(doc.run.settings).toEqual({ state_level: 'S2', allow_overrides: true, context_limit: null });
@@ -544,7 +545,8 @@ describe('tools/trace03 on the Lantern case (the mapper uses every observer that
     expect(canonicalJson(alignedBody)).toBe(canonicalJson(strictBody));
     expect(alignmentReport(strict, example)).toMatchObject({ aligned: [], input_differences: [] });
     example.run.seed = '7';
-    example.turns[0].reply = { message_id: 'm4' };
+    // The Lantern case's reply.id is m4 (MORS c7b9747), so another id provokes the difference.
+    example.turns[0].reply = { message_id: 'm9' };
     expect(alignmentReport(strict, example).input_differences.map((d) => d.member)).toEqual(['/run/seed', '/turns/0/reply']);
   });
 });

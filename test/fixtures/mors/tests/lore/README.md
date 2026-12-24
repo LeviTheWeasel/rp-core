@@ -22,7 +22,8 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
   `window`), regex triggers that read the start, the end and the joins of the scan buffer (oldest first, texts not
   trimmed), a group with no member valid apart from `zero_weights`, an entry in two groups whose `select` differs
   from both, the `select` of a group whose first member is invalid only through `zero_weights` of another group,
-  `zero_weights` counting invalid members, a weighted choice whose survivors weigh 0, lints on entries without a
+  `zero_weights` counting invalid members, a weighted choice whose survivors weigh 0 (no value is drawn), an
+  eligibility stop of an entry whose key matched (no `pass` or `matched_keys`), lints on entries without a
   usable id, `regex_pattern` and `empty_match` on one entry, the Keyword profile with regex triggers, with its
   Author's Note left out, with entries that are disabled, invalid or suppressed while using what it lacks, and with
   several fallen-back slots (the append slots included), unplaced slots and outlets that hold only an entry with
@@ -66,12 +67,15 @@ Sixteen cases were added for revision 4: `lore-filter-order-02`, `lore-scan-02`,
 `lore-group-select-03`, `lore-group-select-04`, `lore-group-select-05`, `lore-static-zero-weights-02`,
 `lore-group-weight-02`, `lore-static-no-id-02`, `lore-static-empty-match-02`, `lore-static-reserved-01`,
 `lore-unsupported-03`, `lore-unsupported-04`, `lore-unsupported-05`, `lore-note-off-01` and `lore-outlet-03`. They
-carry no reading; where they leave a member out because the text does not decide it, the description says so
-(`lore-group-weight-02` lists no roll at its group's address, because the text does not say whether one is drawn
-when the survivors' total weight is 0; `lore-filter-order-02` lists no `pass` or `matched_keys` on the `window` stop
-of an entry whose key matched). `lore-outlet-03` names in its description the sentences that decide the decisions of
-an entry with empty content in a slot or outlet that is not placed. Every one of them lists `budget_used`, and every
-decision that reached admission lists its `cost` (Trace §2).
+carry no reading; where they leave a member out because the text does not decide it, the description says so.
+`lore-outlet-03` names in its description the sentences that decide the decisions of an entry with empty content in
+a slot or outlet that is not placed. Every one of them lists `budget_used`, and every decision that reached
+admission lists its `cost` (Trace §2). Lore 0.1 revision 5 and Trace 0.2 revision 5 change no expectation either.
+They decide the two points that cases of revision 4 left out, so `lore-group-weight-02` now lists its group's
+address in `rolls` with `u` null (no value is drawn when the survivors' total weight is 0, §6.7), and
+`lore-filter-order-02` lists `pass` and `matched_keys` as `null` on the `window` stop of `smokehouse`, an entry whose
+key matched (an eligibility stop carries neither, Trace §2). `lore-outlet-03` and `lore-static-zero-weights-02` now
+quote the revision 5 sentences that decide them (§5 and §6.9; §3.1).
 
 Two rules hold for the whole suite:
 
@@ -94,4 +98,5 @@ added for revision 3 were made the same way: inputs first, two blind derivations
 item; the implementation was run on them only after the adjudication, and changed no expectation. The members added
 for revision 4 were derived from the text twice, independently, and the two derivations agreed. The cases added for
 revision 4 were made like those of revision 3: inputs first, two blind derivations from the text, adjudication item
-by item; the implementation was run on them only after the adjudication, and changed no expectation.
+by item; the implementation was run on them only after the adjudication, and changed no expectation. The two members
+added for revision 5 follow directly from the revision 5 text (§6.7, Trace §2).

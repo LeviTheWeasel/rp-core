@@ -162,6 +162,7 @@ describe('§7.3 time: an instant needs an explicit offset', () => {
       version: '0.1',
       id: 'c',
       preset: { inline: {} },
+      engine: { state_level: 'S2' },
       card: { name: 'M' },
       persona: { name: 'I' },
       seed: '1',
@@ -231,6 +232,7 @@ describe('case runner', () => {
       format: 'mors.preset.case',
       version: '0.1',
       id: 'prefill',
+      engine: { state_level: 'S2' },
       preset: {
         inline: {
           format: 'mors.preset',
@@ -260,9 +262,9 @@ describe('case runner', () => {
   });
 
   test('transform_timeout_ms is at most one minute (a larger timer would fire at once)', () => {
-    const errs = validateCase({ ...base(), engine: { transform_timeout_ms: 1e9 } });
+    const errs = validateCase({ ...base(), engine: { state_level: 'S2', transform_timeout_ms: 1e9 } });
     expect(errs.map((e) => e.path)).toEqual(['/engine/transform_timeout_ms']);
-    expect(validateCase({ ...base(), engine: { transform_timeout_ms: 60_000 } })).toEqual([]);
+    expect(validateCase({ ...base(), engine: { state_level: 'S2', transform_timeout_ms: 60_000 } })).toEqual([]);
   });
 
   test('a missing card or persona is named as missing; pointers escape ~ and /', () => {
@@ -422,6 +424,7 @@ describe('preset run text view', () => {
         format: 'mors.preset.case',
         version: '0.1',
         id: 'esc',
+        engine: { state_level: 'S2' },
         preset: {
           inline: {
             format: 'mors.preset',
@@ -450,7 +453,8 @@ describe('preset run text view', () => {
     const io = memIo();
     expect(await cmdPresetRun({ io, file: path, json: false })).toBe(0);
     const out = io.stdout();
-    expect(out).toContain('history m0\\u001b]0;TITLE\\u0007\\u001b[31mRED');
+    // The history removals print as one range (FORMAT at MORS c7b9747): one message here, so from alone.
+    expect(out).toContain('history message m0\\u001b]0;TITLE\\u0007\\u001b[31mRED (1)');
     expect(out.includes('\u001b')).toBe(false);
   });
 });

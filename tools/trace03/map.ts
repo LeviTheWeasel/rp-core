@@ -525,28 +525,14 @@ export function mapRun(caseDoc: CaseDocument, run: CaseRun, observed: Observed, 
   }
   if (inputBinding) prov.mapped.push('lore refs: binding "input" for a case lore entry without one (§2.9)');
 
-  // Removals (§2.5): the history messages are one range item at the place of the first; examples items as they are,
-  // with rp-core's informative examples block in `info`.
-  const removed: Obj[] = [];
-  let range: Obj | undefined;
-  let interleaved = false;
-  let lastHistory = -2;
-  (ext.removed ?? []).forEach((r, i) => {
-    if (r.kind === 'history') {
-      if (r.id === undefined) throw new Error('a removed history message without an id (§2.9)');
-      if (!range) {
-        range = { kind: 'history', from: r.id, to: r.id, count: 1 };
-        removed.push(range);
-      } else {
-        if (lastHistory !== i - 1) interleaved = true;
-        range.to = r.id;
-        range.count = (range.count as number) + 1;
-      }
-      lastHistory = i;
-    } else removed.push({ kind: 'examples', index: r.index, info: { block: r.block } });
+  // Removals (§2.5): the engine writes the history messages as one range item at the place of the first, and examples
+  // items by their index (since rp-core rev7, FORMAT at MORS c7b9747); copied as they are.
+  const removed: Obj[] = ext.removed.map((r): Obj => {
+    if (r.kind === 'examples') return { kind: 'examples', index: r.index };
+    if (r.from === undefined || r.to === undefined) throw new Error('a removed history range without ids (§2.9)');
+    return { kind: 'history', from: r.from, to: r.to, count: r.count };
   });
-  if (interleaved) prov.notes.push('removed: the engine removed history messages that are not consecutive in its removal order; they are written as one range at the first one (§2.5 says they always are)');
-  if (removed.length > 0) prov.mapped.push('/turns/0/assembly/removed (history removals folded into one {kind, from, to, count}; an examples item carries rp-core\'s examples block in info.block)');
+  if (removed.length > 0) prov.mapped.push('/turns/0/assembly/removed (the engine\'s removals as they are: the history as one {kind, from, to, count}, examples by index)');
   if (level === 'S0' && ext.picks.length > 0) prov.notes.push('S0: rp-core lists the picks it ignored (logic/eval.ts pickSet); §2.5 says an S0 engine stages nothing, so picks is written [].');
 
   const assemblyReads = mergeReads(scrubStrings([...blockReads, ...ap.reads]));

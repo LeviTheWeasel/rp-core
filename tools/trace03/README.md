@@ -18,7 +18,7 @@ comparison rules (§6)?
 | `preset-case-trace.ts` | Command line for `map.ts`: writes the document and prints the schema verdict, §7 findings (with `state_drift` from the case history) and warnings on stderr. |
 | `recompute.ts` | An independent recomputation of the draft's Lantern examples from the spec text (its own RFC 8785 writer and §3.7 redaction): the `run.inputs` digests and the redacted example under the published test key. |
 | `compare.ts` | Command line for `compare` and `checks`: one JSON report for two documents. |
-| `suite.ts` | Every Preset case of a cases directory through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history, one rule for continues), `compareCase` with the history removals folded into the draft's range (in memory) and unfolded, the Annex A round trip, a sensitivity check, refused presets written as §3.2 says, an optional shareable pass, and four synthetic probes for rules no case reaches. A case with `expect.turn` is listed as not run, never as passed. |
+| `suite.ts` | Every Preset case of a cases directory through the mapper, in memory: schema verdict, §7 findings (plus `state_drift` from the case history, one rule for continues), `compareCase` on the engine's own result (since rp-core rev7 the engine writes the history removals as the draft's one range itself), the Annex A round trip, a sensitivity check, refused presets written as §3.2 says, an optional shareable pass, and four synthetic probes for rules no case reaches. A case with `expect.turn` is listed as not run, never as passed. |
 | `schema-probes.ts` | The re-check's schema probes: single-member mutations of the published examples, single records against one `$defs` entry, every case `expect` item against the schema's record definition (and every `null` in one), and the Lantern case's `expect` against the full example. |
 | `privacy-scan.ts` | The re-check's privacy scan over case files: leaks (a plain string equal to a replaced text), known-plaintext pairs, plain members by path, plain diagnostic `data`, `extensions` strings, and `run.inputs` digests of trivial values. |
 | `synth-chat.ts`, `size.ts`, `lore-size.ts` | The size measurement (below). |
@@ -89,8 +89,8 @@ produced from what the tool wrote.
 - **Mapped.** Inputs copied from the case under the draft's Annex A (`seed`, `gen`, `requested_target`, `clock`,
   `model`, `selections`, `run.mode: "replayed"`, `run.cost`, `run.settings`, `run.start_state`, the nine input
   digests, `reply.message_id` from `reply.id` or `"reply"`, `reasoning.R`), renamed shapes (origins, diagnostics
-  `level` → `severity`), the history removals folded into one `{kind, from, to, count}` (an examples removal carries
-  rp-core's examples block in `info.block`), the `count` merge of identical reads, the binding `"input"` for case lore
+  `level` → `severity`), the removals as the engine writes them since rp-core rev7 (the history as one
+  `{kind, from, to, count}`, examples by index), the `count` merge of identical reads, the binding `"input"` for case lore
   entries without one (§2.9), `R` with the prefill removed.
 - **Tool-derived.** The resolved `placement` of a block that ran but laid out no message: the engine resolves it and
   keeps it only for blocks with messages; the slot a lore entry fell back to, for the order of lore transform targets;
