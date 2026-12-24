@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-empty-depth-01",
-  "description": "§5 entries with empty content (Extended): such an entry goes through every step, is not joined into its slot's text, and an `at_depth` entry with empty content gives no message; its result is `fired_empty`. `blank-depth` (content \"\") and `lamp-depth` are `at_depth` 0, role `system`; `blank-after` (content \"\") and `keeper` use the default `after_character`. All four are `always` with the default order, so each empty entry sorts before its neighbour by id, and a joined empty entry would show as a leading line break in `texts`. Cost `codepoints/4`: every decision that reached admission lists `cost` (Trace §2, portable), an empty entry costing 0, and `budget_used` is listed although the run has no merged budget. Every slot is placed. `by_slot` is left out (FORMAT does not say whether a `fired_empty` entry is listed under its slot), and so is `placement` (no rule says when its status is `empty`). Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "description": "§5 entries with empty content (Extended): such an entry goes through every step, is not joined into its slot's text, and an `at_depth` entry with empty content gives no message; its result is `fired_empty`. `blank-depth` (content \"\") and `lamp-depth` are `at_depth` 0, role `system`; `blank-after` (content \"\") and `keeper` use the default `after_character`. All four are `always` with the default order, so each empty entry sorts before its neighbour by id, and a joined empty entry would show as a leading line break in `texts`. Cost `codepoints/4`: every decision that reached admission lists `cost` (Trace §2, portable), an empty entry costing 0, and `budget_used` is listed although the run has no merged budget. Every slot is placed. `by_slot` lists only the delivered entries (FORMAT: a `fired_empty` entry is listed under no slot key), and each empty entry's `placement` has `requested` at its own slot and `status: \"empty\"` (Trace §2). Expectations derived by hand from the Lore 0.1 revision 3 text; `by_slot` follows FORMAT and `placement` Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -32,6 +32,14 @@
   "greeting": 0,
   "seed": "42",
   "expect": {
+    "by_slot": {
+      "at_depth:0:system": [
+        "lamp/lamp-depth"
+      ],
+      "after_character": [
+        "lamp/keeper"
+      ]
+    },
     "texts": {
       "at_depth:0:system": "The lamps are lit.",
       "after_character": "The keeper climbs the stair."
@@ -44,6 +52,14 @@
         "pass": 0,
         "cost": {
           "units": 0
+        },
+        "placement": {
+          "requested": {
+            "anchor": "at_depth",
+            "depth": 0,
+            "role": "system"
+          },
+          "status": "empty"
         }
       },
       {
@@ -62,6 +78,12 @@
         "pass": 0,
         "cost": {
           "units": 0
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "empty"
         }
       },
       {

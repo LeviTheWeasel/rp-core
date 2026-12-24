@@ -57,7 +57,7 @@ import { isRecord } from '../formats/wire.ts';
 import { CARD_BOOK_KEY, MAX_RECURSION, PERSONA_BOOK_KEY, type LoreSource } from '../lore/engine.ts';
 import { chatLengthAt } from '../lore/timers.ts';
 import { budgetUnits, traceForSent } from '../prompt/assemble.ts';
-import { DEFAULT_NOTE_DEPTH, DEFAULT_NOTE_ROLE, loreHashes, loreSources, shadowedCastBooks, shadowedSessionBooks } from '../prompt/assemble/lore.ts';
+import { loreHashes, loreSources, shadowedCastBooks, shadowedSessionBooks } from '../prompt/assemble/lore.ts';
 import { contextWindow, DEFAULT_REMOTE_WINDOW, LORE_SHARE, loreBudget, replyReserve } from '../prompt/budget.ts';
 import { splitmix32 } from '../prompt/rng.ts';
 import { defaultCounter, type TokenCounter } from '../prompt/tokens.ts';
@@ -79,7 +79,6 @@ import {
   type ShadowedBook,
   type TraceTurnInput,
 } from './build.ts';
-import type { NotePlace } from './map.ts';
 import { TRACE_POLICY, traceProducer } from './producer.ts';
 import type { TraceBook, TraceCost, TraceDiagnostic, TraceDocument, TraceGeneration, TraceMode, TraceSource, TraceTurn } from './types.ts';
 
@@ -159,12 +158,6 @@ export interface TurnChoice<T> {
 }
 
 // ---- shared ------------------------------------------------------------------------------------
-
-/** Where the author's note sits (note_before / note_after anchors). */
-const notePlace = (config: SessionConfig): NotePlace => ({
-  depth: config.authorNote?.depth ?? DEFAULT_NOTE_DEPTH,
-  role: config.authorNote?.role ?? DEFAULT_NOTE_ROLE,
-});
 
 /** run.cost (D-252): the tokenizer rp-core counts with (run.cost.scale is set by buildTrace). */
 const costOf = (counter: TokenCounter): TraceCost =>
@@ -249,7 +242,6 @@ function turnInput(
     destinations: asm.loreDestinations ?? [],
     // 1:1 with the messages sent (traceForSent's rows): rp-core's shaped message list (D-247).
     srcs: r.built.shaped.messages.map((m) => m.src),
-    note: notePlace(config),
     budget: { limit: r.sent.lore.budget, used: asm.loreUse?.used ?? 0 },
     units: (text) => budgetUnits(text, counter, factor),
     costScale: factor,

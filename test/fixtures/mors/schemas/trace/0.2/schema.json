@@ -13,6 +13,10 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
     "format": {
       "const": "mors.trace"
     },
@@ -599,7 +603,8 @@
                 "disallowed",
                 "dropped",
                 "empty"
-              ]
+              ],
+              "description": "bound: placed where it asked; remapped: placed elsewhere (a remapped role, or a slot that fell back); unbound: an unbound_outlet or unbound_slot stop; disallowed: a disallowed_role stop; dropped: a dropped stop; empty: a fired_empty entry, wherever it was placed (spec section 2)."
             },
             "delivery": {
               "type": "integer",
@@ -622,7 +627,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Failing patterns as written (without flags), in the entry's trigger order, each once, never compiler messages. Present only on regex_error, and on invalid for a failed regex_pattern check."
+          "description": "Failing patterns as written (without flags), in the entry's trigger order, each once, never compiler messages. A key written as /pattern/flags (a native policy's form) is listed as the text between its delimiters as written, before any unescaping. Present only on regex_error, and on invalid for a failed regex_pattern check."
         },
         "text": {
           "type": "string",

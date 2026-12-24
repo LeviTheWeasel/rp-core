@@ -52,8 +52,8 @@ export type Preset = {
   native?: { [engine: string]: unknown };
   /** `"<vendor>.<name>"` → anything; preserved on re-export (§12). */
   extensions?: { [key: string]: unknown };
-  /** Unknown top-level members are allowed by the schema, preserved on re-export and otherwise ignored (§3). */
-  [unknown: string]: unknown;
+  /** The URL of the schema the file follows, for editors and validators; engines ignore it (§3, revision 6). */
+  $schema?: string;
 };
 
 export type Profile = 'core' | 'logic' | 'state' | 'transforms';

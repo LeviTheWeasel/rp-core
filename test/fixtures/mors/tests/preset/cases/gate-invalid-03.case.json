@@ -164,6 +164,7 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "lamp_note",
+        "path": "/blocks/3/placement/by",
         "data": {
           "check": "placement_switch"
         }

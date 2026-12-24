@@ -2,10 +2,10 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 3 of 2026-12-23. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 4 of 2026-12-24. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
-notes of the first independent implementation; revision 3 of 2026-12-23 answers the implementation's notes on
-revision 2 (see the changelog).
+notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
+revision 2; revision 4 of 2026-12-24 answers its notes on revision 3 (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
 [MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes).
@@ -60,6 +60,7 @@ Non-goals for 0.1:
 
 ```ts
 type MorsLore = {
+  $schema?: string;                // the URL of this schema, for editors; engines ignore it
   format: "mors.lore";             // MUST
   version: "0.1";                  // MUST
   book: BookMeta;
@@ -174,10 +175,9 @@ with the check named:
 
 - `duplicate_id`: two or more entries share an id; every entry that shares it is invalid.
 - `regex_pattern`: a regex trigger doesn't compile, isn't allowed or repeats a flag (6.2); the entry is invalid.
-- `zero_weights`: in a book without a namespace, every member of a group whose `select` is `weight` has weight 0, a
-  group of one member included; all its members are invalid. For this check the group's `select` is that of its
-  first member, in (binding rank, id) order, that is valid apart from this check (step 6). Groups of a namespace can
-  span books, so a zero total there is left to the run-time rule of 6.7.
+- `zero_weights`: in a book without a namespace, a group whose `select` is `weight` (step 6) and whose members,
+  valid or not, all have weight 0, a group of one member included: all its members are invalid. Groups of a
+  namespace can span books, so a zero total there is left to the run-time rule of 6.7.
 - `window_range`: `window.min_messages > max_messages`; the entry is invalid.
 - `reserved_name`: a reserved member name (3.2).
 
@@ -189,10 +189,11 @@ entry's `parent`.
 A book that fails the schema outside `entries` is invalid as a whole (`lore.invalid`, check `schema`) and is not
 bound: its entries are not checked and take no part in the run, and a trace lists neither the book nor decisions for
 its entries. An entry that fails the schema or a check of this section is invalid: the engine skips it, reports it,
-and uses the rest of the book. An entry without a usable id (missing, not a string or empty) has no ref: its finding
-carries the binding and `data.index`, the entry's position in `entries` counted from 0, and a trace has no decision
-for it. An invalid entry is never activated. A validator reports one `lore.invalid` per invalid entry and check,
-with the entry's ref.
+and uses the rest of the book. An entry without a usable id (missing, not a string or empty) has no ref: each finding
+about it (`lore.invalid` or `lore.lint`) carries the binding and `data.index`, the entry's position in `entries`
+counted from 0, and a trace has no decision for it. An invalid entry is never activated. A validator reports one
+`lore.invalid` per invalid entry and check, with the entry's ref (for an entry without a usable id, the binding and
+`data.index`).
 
 ### 3.2 Connection data
 
@@ -232,11 +233,13 @@ above 0; a `regex` or `tag` trigger; a slot the engine doesn't support. An empty
 none.
 
 Two exceptions keep books usable. First, an engine that doesn't support a slot other than `at_depth` and `named`
-treats it as an unplaced ordinary slot (5.1): its entries go to `after_character`, else `before_character`, else are
-dropped, with `lore.unbound_anchor`; this covers the append and Author's Note slots too. Second, `emits` that an
-engine can't chain are not followed. An unsupported `at_depth` or `named` placement suppresses the entry
-(`lore.unsupported`, feature `slot`). A `manual` entry needs no support: an engine that accepts no requests never
-activates it (6, step 3).
+treats it as an unplaced ordinary slot (5.1): its entries go to `after_character` if it is placed, else to
+`before_character` if it is placed, else are dropped, with `lore.unbound_anchor` and without `lore.unsupported` (the
+entry is not suppressed); this covers the append and Author's Note slots too. While the host leaves its Author's
+Note out, the Author's Note slots' entries are dropped as section 5 says, in every profile, with no fallback and no
+diagnostic. Second, `emits` that an engine can't chain are not followed. An unsupported `at_depth` or `named`
+placement suppresses the entry (`lore.unsupported`, feature `slot`). A `manual` entry needs no support: an engine
+that accepts no requests never activates it (6, step 3).
 
 ### 4.3 Claims
 
@@ -272,14 +275,14 @@ An ordinary slot (any slot except `at_depth`, `named`, the append slots and the 
 doesn't place falls back to `after_character` if it is placed, else to `before_character` if it is placed, else its
 entries are dropped (Preset §6.3). Entries that fall back keep their own order and are appended after the entries of
 the slot they fall into; when several slots fall back, they are appended in the order of the Preset `LoreAnchor`
-list.
+list, then `personality_append`, then `scenario_append` (the order in which section 3 lists the slots).
 
 **A `named` outlet the preset doesn't place is never moved**: its entries are dropped, because an author who keeps
 text behind an outlet means it to appear only where the outlet is placed.
 
-Each unplaced slot or outlet that has entries is reported once with `lore.unbound_anchor` (`fallback`: the slot
-used, or `null`). A trace reports dropped entries at placement with `unbound_outlet` (outlets) or `unbound_slot`
-(slots).
+Each unplaced slot or outlet that has admitted entries (an entry with empty content counts, 5) is reported once with
+`lore.unbound_anchor` (`fallback`: the slot used, or `null`). A trace reports dropped entries at placement with
+`unbound_outlet` (outlets) or `unbound_slot` (slots).
 
 The append slots and the Author's Note slots never fall back and are never reported unbound: they are delivered with
 the card field or with the Author's Note (5, Preset §6.3). The append slots are never unplaced: their text becomes
@@ -338,11 +341,14 @@ budget (step 8) is **admitted**.
 5. **Probability** (Extended): keep the candidate if `roll("prob") < probability` (6.7). No roll is made when
    `probability` is 0 (the candidate stops with `chance`) or 1 (it is kept). This happens **before** group
    selection, so a failed roll can't win a group.
-6. **Groups** (Extended): for every group (6.6), keep at most one member (sticky members aside, below). Members are
+6. **Groups** (Extended): for every group (6.6), keep at most one member (sticky members aside, below). A group's
+   members are the entries of its scope (6.6) whose `activation.group.names` lists its name, valid or not; they are
    considered in (binding rank, id) order. All members of a group SHOULD have the same `select`; if they don't, the
-   group uses the `select` of its first valid member in (binding rank, id) order, whether or not that member is a
-   candidate, and validators, and engines when they load the books (6.8), warn (`lore.lint`, check `group_select`)
-   once for each member they can see whose `select` differs from the group's, with that member's ref.
+   group uses the `select` of its first member in (binding rank, id) order that is valid apart from the check
+   `zero_weights` (3.1), whether or not that member is a candidate. A group with no such member has no `select`:
+   none of its members can run, and it gives no `group_select`. Validators, and engines when they load the books
+   (6.8), warn (`lore.lint`, check `group_select`) for each member they can see whose `select` differs from that of
+   a group it belongs to, with that member's ref, once per entry however many of its groups it differs from (6.8).
    - `weight`: a weighted choice among the surviving members (6.7).
    - `order`: the member with the highest `order` wins (unlike placement, where lower comes first); a tie goes to the
      first in (binding rank, id) order.
@@ -377,10 +383,10 @@ budget (step 8) is **admitted**.
    else the book's, else 3; `"unlimited"` has no bound); otherwise it stops at match with `recursion_limit`, `pass`
    p. Tag chaining and text recursion share these passes: with `max_recursion: 0`, neither tags nor lore text wake
    further entries. After a pass that activated at least one entry, another pass runs if some entry could be woken
-   in it: a `triggered` entry that has not been a candidate, is enabled, valid and not suppressed, has a `tag`
-   trigger, or a keyword or regex trigger while its `recursion.triggerable_by_lore` is true, and whose effective
-   `max_recursion` allows the pass. That pass counts even when it activates nothing. A Keyword engine runs only
-   pass 0.
+   in it, whether or not the lore buffer changed: a `triggered` entry that has not been a candidate, is enabled,
+   valid and not suppressed, has a `tag` trigger, or a keyword or regex trigger while its
+   `recursion.triggerable_by_lore` is true, and whose effective `max_recursion` allows the pass. That pass counts
+   even when it activates nothing. A Keyword engine runs only pass 0.
 8. **Budget.** Sort the selected set: `budget_exempt` first, then `mode == "always"`, then `priority` descending,
    then `order` ascending, then binding rank, then `id`. First walk each book's entries, in this order, against that
    book's own `budget` (tokens or fraction, and `max_entries`); then walk the entries that passed their book's
@@ -430,8 +436,11 @@ check `regex_pattern` (3.1): its entry is invalid and never activated, and the t
 
 Regex triggers run on the NFC buffer, with the pattern as written; `i` uses ECMAScript's case-insensitive matching
 under `u`, which can differ from the folding of keys (6.1). A regex trigger matches when the pattern finds a match
-in the buffer, as `matches()` does; an empty match counts. A regex trigger whose allowed pattern finds a match in the
-empty string (run with its flags on `""`) is a `lore.lint` warning, check `empty_match`; the entry stays valid.
+in the buffer, as `matches()` does; an empty match counts. A regex trigger whose pattern and flags follow these rules
+and whose pattern finds a match in the empty string (run on `""` with its flags; `u` always applies) is a `lore.lint`
+warning, check `empty_match`; the entry stays valid. Only `""` is tried. The check reads only `pattern` and `flags`,
+so it applies whether or not the trigger, another trigger or the entry fails the schema or another check, and an
+entry gets one `empty_match` however many of its triggers match `""` (6.8).
 
 Allowed patterns can be matched in linear time by an automaton-based matcher. An engine that uses a backtracking
 matcher MUST run each regex trigger under a time budget (as Preset §10.4); a trigger that runs over it doesn't
@@ -508,7 +517,7 @@ don't depend on the order in which candidates are visited, and a roll for one en
 | Code | Level | When | `data` |
 |---|---|---|---|
 | `lore.invalid` | error | a schema violation or a static check (3.1, 3.2) | `check`: `schema`, `duplicate_id`, `regex_pattern`, `zero_weights`, `window_range`, `reserved_name`; `index` for an entry without a usable id (3.1) |
-| `lore.lint` | warning | a finding that leaves the entry valid (3.1, 6.2, step 6) | `check`: `unknown_parent`, `parent_cycle`, `group_select`, `empty_match` |
+| `lore.lint` | warning | a finding that leaves the entry valid (3.1, 6.2, step 6) | `check`: `unknown_parent`, `parent_cycle`, `group_select`, `empty_match`; `index` for an entry without a usable id (3.1) |
 | `lore.unsupported` | warning | 4.2 | `feature`: `secondary`, `window`, `greetings`, `probability`, `group`, `timing`, `regex`, `tag`, `slot` |
 | `lore.unbound_anchor` | warning | 5.1; also an unsupported slot (4.2) | `slot` (a slot name, or `named:<outlet>`), `fallback` (the slot used, or `null` when dropped) |
 | `lore.regex_timeout` | warning | 6.2 | — |
@@ -517,11 +526,14 @@ don't depend on the order in which candidates are visited, and a roll for one en
 `lore.invalid` is reported once per invalid entry and check, with the entry's ref; a finding about the whole book
 carries the binding and is reported once per book and check. `lore.lint` is reported the same way, by validators and
 by an engine when it loads the books. A lint is reported whether or not the entry is invalid for another reason.
-`lore.unsupported` is reported once per run for each entry and feature. `lore.unbound_anchor` is reported once per
-run for each unplaced slot or outlet that has entries (Preset §6.3). Conformance compares the members listed here
-and no others. Entries of the Author's Note slots that are dropped because the note is left out are not reported
-(5), and the append slots and the Author's Note slots are never reported unbound because of the preset (5.1); an
-engine that doesn't support them at all handles them as 4.2 says.
+Static checks and lints don't depend on the profile: a Keyword engine reports `regex_pattern` and `empty_match` for
+regex triggers it never matches (4.2). `lore.unsupported` is reported once per run for each suppressed entry
+(decision `unsupported_condition`, 6.9) and each feature it uses that the engine doesn't implement; an invalid or
+disabled entry is not suppressed. `lore.unbound_anchor` is reported once per run for each unplaced slot or outlet
+that has admitted entries (an entry with empty content counts; 5.1, Preset §6.3). Conformance compares the members
+listed here and no others. Entries of the Author's Note slots that are dropped because the note is left out are not
+reported (5), and the append slots and the Author's Note slots are never reported unbound because of the preset
+(5.1); an engine that doesn't support them at all handles them as 4.2 says.
 
 ### 6.9 Decisions in a trace
 
@@ -546,12 +558,14 @@ and reasons as follows:
 | 8 | budget | admission, `budget_cut` |
 | 9 | unplaced (5.1), or the Author's Note left out (5) | placement, `unbound_outlet` (outlets) / `unbound_slot` (slots) |
 
-An invalid entry is reported `invalid` whether or not it is enabled. An entry is reported at the step that removed
-it, in the pass where it became a candidate; an eligible entry that never became one is reported at match. For an
-entry that fails `regex_pattern`, `regex_errors` lists the pattern of each failing trigger as written (without its
-flags), in trigger order, each pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags
-repeat a letter. The portable policy reports both bounds of `window` with `window`; `delay` is for native policies.
-An admitted entry with empty content has the result `fired_empty` (5).
+When several step 3 rows apply, the first in the table wins: an invalid entry is reported `invalid` whether or not
+it is enabled, a disabled entry `disabled` whether or not the engine would suppress it, and a suppressed `manual`
+entry `unsupported_condition`. An entry is reported at the step that removed it, in the pass where it became a
+candidate; an eligible entry that never became one is reported at match. For an entry that fails `regex_pattern`,
+`regex_errors` lists the pattern of each failing trigger as written (without its flags), in trigger order, each
+pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter. The portable
+policy reports both bounds of `window` with `window`; `delay` is for native policies. An admitted entry with empty
+content has the result `fired_empty` (5).
 
 - `pass`: on `recursion_limit`, the pass that would have run; on `exclude_recursion`, the first pass that ran whose
   lore buffer held the key; on `no_key_match`, 0.
@@ -559,7 +573,8 @@ An admitted entry with empty content has the result `fired_empty` (5).
   `recursion` (a key or pattern matched in the lore buffer). A keyword or regex match in the scan buffer is
   `secondary` when the entry has a `secondary` filter and passed it, else `key` or `regex`.
 - `matched_keys` lists the `text` of each matched primary key as written, in book order (trigger, then key), each
-  once; a matched regex trigger adds its pattern. Tag, `always`, sticky, evidence and requested candidates list none.
+  once; keys count in the pass that `pass` names (Trace §2); a matched regex trigger adds its pattern. Tag,
+  `always`, sticky, evidence and requested candidates list none.
 - `group.name` is the group's name as written; its scope follows from the entry's binding (local group) or its
   book's namespace (shared group).
 - `budget.used` is the total cost of the entries admitted at step 8, exempt ones included, whether or not a merged
@@ -730,7 +745,11 @@ without a namespace (3.1); a broken `parent` is a lint (3.1); invalid entries st
 Revision 3 decided: `group_select` is reported once for each member that differs (step 6); an invalid entry is
 reported `invalid` even when it is disabled (6.9); another pass runs only while an entry that has not been a
 candidate can still be woken (step 7); lints are reported on invalid entries too (6.8); a `context_fraction` budget
-is the IEEE-754 double product, rounded down (step 8).
+is the IEEE-754 double product, rounded down (step 8). Revision 4 decided: `zero_weights` counts every member of the
+group, valid or not (3.1); while the host leaves its Author's Note out, the Author's Note slots' entries are dropped
+in every profile, with no fallback (4.2); `lore.unsupported` is reported only for an entry the engine suppresses,
+not for an invalid or disabled one (6.8); a conformance case's `by_slot` lists only delivered entries, so a
+`fired_empty` entry is listed under no slot (`tests/FORMAT.md`).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?

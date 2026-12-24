@@ -75,9 +75,9 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 5 text of 2026-12-23 (Preset spec sha256 `bdb63f64…`, Preset schema
-`d5214919…`, unchanged; with Lore spec `a4e64e55…` and schema `e7057998…`, Trace spec `79618a66…` and schema
-`a3aeaca0…`, and FORMAT.md `f9bc52da…`). The rows and cases added for revisions 3, 4 and 5 were derived by hand from
+The fixtures follow the spec revision 6 text of 2026-12-24 (Preset spec sha256 `f70a97af…`, Preset schema
+`9ea1709c…`, with the strict root; with Lore spec `f18ba7c1…` and schema `827927fe…`, Trace spec `8e217229…` and
+schema `f81debe6…`, and FORMAT.md `92ff6553…`). The rows and cases added for revisions 3, 4 and 5 were derived by hand from
 the text of their revision, independently twice, and the two derivations were adjudicated against the text before
 they were compared with any implementation; readings that revision 4 now settles were removed from the older
 fixtures (among them the `reason` `not_bool` of a failed `as: "bool"`, now listed, and the `path` members §14 now
@@ -87,7 +87,9 @@ too: the position and operand order of the multi-select lint (`tally-multi-01` n
 (`ledger-continue-manual-04`, `-05` now list it), which commit a continue's `commit` names (the six continue cases),
 `staged` of a stopped reply (`lock-stopped-01`), the two `matches()` rows of revision 4, and the undeclared-read
 reading of `tide-profiles-09`. The `lore.unbound_anchor` items now list what §14 fixes: `path` `/blocks` on the load
-form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form.
+form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form. Revision 6 changes no expectation;
+`pilings-switch-default-01` and `gate-invalid-03` now list the `placement_switch` path §14 fixes, and the reading of
+the former is gone.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -118,6 +120,8 @@ convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) sett
 readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
 step 7 pass rule and the other points the remaining readings named, so those readings are gone and no portable
 Lore case carries one (the native snapshots keep theirs). Eleven cases were added for revision 3, made the same way.
+Revision 4 of both (2026-12-24) changes no expectation either; six cases now list members it defines (`placement`,
+`by_slot`, the lore-buffer `matched_keys`).
 One case (`lore-static-no-id-01`) carries its book inline. Details: [lore/README.md](lore/README.md).
 
 ## Trace

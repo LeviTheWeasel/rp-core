@@ -99,7 +99,8 @@ describe('idempotence and determinism', () => {
     const once = canonicalTrace(doc);
     expect(canonicalTrace(JSON.parse(once) as TraceDocument)).toBe(once);
     expect(once).not.toContain('\n');
-    expect(once.startsWith('{"format":"mors.trace","producer":{"deviations":[')).toBe(true);
+    // harbor-town lists producer.capabilities since MORS 08fc454; sorted keys put it before deviations.
+    expect(once.startsWith('{"format":"mors.trace","producer":{"capabilities":[')).toBe(true);
   });
 
   test('insertion order does not matter', () => {

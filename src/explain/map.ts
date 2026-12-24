@@ -7,7 +7,7 @@
 // to compile until it has a stage and a trace reason here. Nothing in this file decides anything
 // about lore; it only renames (and truncates a roll for the document).
 
-import type { ChatRole, LorePosition } from '../formats/native.ts';
+import type { LorePosition } from '../formats/native.ts';
 import type { LoreFireReason, LoreSkipReason, LoreVerdict } from '../lore/engine.ts';
 import { parseRegexKey } from '../lore/keys.ts';
 import { normDepth } from '../prompt/depth.ts';
@@ -61,7 +61,7 @@ export interface DecisionContext {
   deliveries?: readonly number[];
   /** The single delivery that carries its text: the same as `deliveries: [delivery]` (kept for callers that know one). */
   delivery?: number;
-  /** The anchor its position asks for (anchorOfPosition, with the author's note depth and role). */
+  /** The anchor its position asks for (anchorOfPosition: Author's Note anchors without depth or role, Trace §2 rev 4). */
   requested?: TraceAnchor;
   /**
    * The entry's primary keys as written (its `keys`, in book order). Trace 0.2 rev 2 §2: `matched_keys`
@@ -73,14 +73,12 @@ export interface DecisionContext {
   primaryKeys?: readonly string[];
 }
 
-/** The position of the author's note insert, for the anchors of note_before / note_after entries. */
-export interface NotePlace {
-  depth: number;
-  role: ChatRole;
-}
-
-/** The trace anchor an entry's position asks for (D-247). */
-export function anchorOfPosition(position: LorePosition, note?: NotePlace): TraceAnchor {
+/**
+ * The trace anchor an entry's position asks for (D-247), as `requested`: Trace 0.2 revision 4 §2, "Author's note
+ * anchors in `at` carry `depth` and `role` (the note's place in the chat); in `requested` they carry neither." The
+ * delivery's `at` (destinations.ts) keeps the note's place.
+ */
+export function anchorOfPosition(position: LorePosition): TraceAnchor {
   if (typeof position === 'string') {
     switch (position) {
       case 'before':
@@ -92,9 +90,9 @@ export function anchorOfPosition(position: LorePosition, note?: NotePlace): Trac
       case 'examples_after':
         return { anchor: 'after_examples' };
       case 'note_before':
-        return { anchor: 'author_note_top', ...notePlace(note) };
+        return { anchor: 'author_note_top' };
       case 'note_after':
-        return { anchor: 'author_note_bottom', ...notePlace(note) };
+        return { anchor: 'author_note_bottom' };
       // RoleCall/Compendium positions: the prompt's top and bottom, and the recap slot (D-258).
       case 'top':
       case 'bottom':
@@ -114,10 +112,6 @@ export function anchorOfPosition(position: LorePosition, note?: NotePlace): Trac
   // A blank outlet name is valid ST data (position 7 without outletName) but `named` needs a name:
   // 'other' with no label, as the spec prescribes.
   return outlet === '' ? { anchor: 'other' } : { anchor: 'named', outlet };
-}
-
-function notePlace(note: NotePlace | undefined): { depth?: number; role?: ChatRole } {
-  return note ? { depth: normDepth(note.depth), role: note.role } : {};
 }
 
 /** The verdict's book and entry as a trace ref. */
@@ -196,8 +190,10 @@ function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx:
     cost: { units: v.tokens },
     ...wokenBy(v, why),
   };
-  // Empty text first: assemble never lists an empty entry as unsent (there was nothing to send).
-  if (ctx.emptyText) return { ...common, result: 'fired_empty', placement: { requested, status: 'empty' } };
+  // The unbound stop first, empty text or not (rev6, matching the portable lore case): Lore §5.1, "A trace reports
+  // dropped entries at placement with `unbound_outlet` / `unbound_slot`", and Trace §2, `empty` for a `fired_empty`
+  // entry "wherever it was placed". assemble does not list an empty entry as unsent, so today this order changes only
+  // an empty entry whose outlet name is blank (nothing can take it): unbound_outlet, no longer fired_empty.
   if (ctx.unsent !== undefined || ctx.blankOutlet) {
     return {
       ...common,
@@ -207,6 +203,7 @@ function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx:
       placement: { requested, status: 'unbound' },
     };
   }
+  if (ctx.emptyText) return { ...common, result: 'fired_empty', placement: { requested, status: 'empty' } };
   const ds = deliveriesOf(ctx);
   const first = ds[0];
   if (first === undefined) {
@@ -307,7 +304,7 @@ function timer(
 /**
  * The pattern of a '/pattern/flags' key as written: the text between the delimiters, before an escaped `\/` is
  * unescaped, without the flags; null when the key is not a delimited regex (parseRegexKey's rule). Reporting only
- * (reading R5-12); kept here, not in src/lore, so the engine boundary of D-290 holds.
+ * (Trace 0.2 revision 4 §2; was reading R5-12); kept here, not in src/lore, so the engine boundary of D-290 holds.
  */
 function regexKeyPatternAsWritten(key: string): string | null {
   const m = /^\/([\w\W]+?)\/([gimsuy]*)$/.exec(key);
@@ -315,12 +312,13 @@ function regexKeyPatternAsWritten(key: string): string | null {
 }
 
 /**
- * `regex_errors` (Trace 0.2 revision 3 §2): "present only on a `regex_error` stop and on an `invalid` stop" (the native
+ * `regex_errors` (Trace 0.2 revision 4 §2): "present only on a `regex_error` stop and on an `invalid` stop" (the native
  * producer has no `invalid`), listing "failing patterns as written (without flags), in the entry's trigger order, each
- * once". A native '/re/' key's pattern as written is the text between its delimiters, before `\/` is unescaped (reading
- * R5-12: `/mi(ll/i` lists `mi(ll`), deduplicated again after the flags go (`/a(/i` and `/a(/` list `a(` once). The
- * engine's order is primary keys, then secondary keys (those evaluated). Other decisions of an entry with a broken key
- * (a fire through another key, or the broken key's literal fallback, a chance or budget stop) carry none.
+ * once". A native '/re/' key is listed as "the text between its delimiters as written, before any unescaping"
+ * (revision 4; was reading R5-12: `/mi(ll/i` lists `mi(ll`), deduplicated again after the flags go (`/a(/i` and `/a(/`
+ * list `a(` once). The engine's order is primary keys, then secondary keys (those evaluated). Other decisions of an
+ * entry with a broken key (a fire through another key, or the broken key's literal fallback, a chance or budget stop)
+ * carry none.
  */
 function withErrors(d: TraceDecision, v: ExplainVerdict): TraceDecision {
   if (v.regexErrors === undefined || v.regexErrors.length === 0) return d;

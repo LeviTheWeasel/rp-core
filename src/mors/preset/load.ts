@@ -483,8 +483,8 @@ function depthWithoutHistoryLint(loaded: LoadedPreset, diags: Diagnostics): void
 
 // ---------------------------------------------------------------------------------------------------- §11.1
 
-/** Top-level members whose strings are opaque data (§12). */
-const NOT_TEXT = new Set(['native', 'extensions']);
+/** Top-level members whose strings are opaque data (§12), and `$schema`, a schema URL for editors (§3, revision 6). */
+const NOT_TEXT = new Set(['$schema', 'native', 'extensions']);
 /** Strings that are not text (N-11-1): `when` of an item, a transform's `find`, a capture's `pattern`. */
 const NOT_TEXT_AT = /^\/(?:(?:options|blocks|captures|transforms)\/\d+\/when|transforms\/\d+\/find|captures\/\d+\/pattern)$/;
 const FOREIGN = /<%[\s\S]*?%>/g;
@@ -492,8 +492,8 @@ const FOREIGN = /<%[\s\S]*?%>/g;
 /**
  * Reports `foreign_template` (§11.1) once per string that holds `<%` … `%>`, at the first occurrence. Scanned:
  * every string in the document (block content, choice text and labels, option and block labels, transform
- * replacements, capture values, variable defaults, descriptions, …) except `native` and `extensions` (opaque
- * round-trip data, §12), the `when` expressions of options, blocks, captures and transforms, and the regex sources
+ * replacements, capture values, variable defaults, descriptions, …) except `$schema` (a URL engines ignore, §3),
+ * `native` and `extensions` (opaque round-trip data, §12), the `when` expressions of options, blocks, captures and transforms, and the regex sources
  * (a transform's `find`, a capture's `pattern`), where `<%` is a pattern to match, not a template. A member named
  * `when`, `find` or `pattern` anywhere else (inside a variable default, say) is text like any other (N-11-1).
  * Nothing is ever evaluated.

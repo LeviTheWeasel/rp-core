@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { MorsDiagnostic } from '../../src/mors/preset/diagnostics.ts';
 import { type LoadedPreset, loadPresetText, loadPresetValue, posAt, type PresetLoad } from '../../src/mors/preset/load.ts';
+import { type CaseDocument, runCase } from '../../src/mors/preset/case.ts';
 
 const LANTERN = readFileSync(join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'preset', 'lantern.json'), 'utf8');
 
@@ -498,20 +499,88 @@ describe('§11.1 foreign templates', () => {
   });
 });
 
+describe('§3 the strict root (Preset 0.1 revision 6, MORS 7262d41 and d5e48c4)', () => {
+  // §3: "The schema allows no members it does not define, at the top level as everywhere else: an app's own data goes
+  // in `native` or `extensions` (§12), so a misspelt member is a schema violation instead of being ignored." §7.8: a
+  // file that fails the schema is refused as a whole, nothing in it runs.
+  const caseOf = (preset: unknown): CaseDocument => ({
+    format: 'mors.preset.case',
+    version: '0.1',
+    id: 'strict-root',
+    preset: { inline: preset },
+    card: { name: 'Mara', description: 'A lamplighter.' },
+    persona: { name: 'Ivo' },
+    history: [{ id: 'm1', role: 'user', name: 'Ivo', content: 'Evening.' }],
+    seed: '7',
+  });
+
+  test('a misspelt top-level member gives exactly one preset.invalid schema at its pointer, and nothing runs', async () => {
+    const d = base();
+    d.blokcs = d.blocks;
+    const r = loadPresetValue(d);
+    expect(r.status).toBe('invalid_shape');
+    expect(r.diagnostics.map((x) => [x.code, x.level, x.path, x.data?.check])).toEqual([['preset.invalid', 'error', '/blokcs', 'schema']]);
+    expect('loaded' in r).toBe(false);
+    const run = await runCase(caseOf(d));
+    expect(run.refused).toBe(true);
+    expect(run.ran).toBe(false);
+    expect(run.assembly).toBeUndefined();
+    expect(run.diagnostics.map((x) => `${x.code}:${String(x.data?.check)}:${x.path}`)).toEqual(['preset.invalid:schema:/blokcs']);
+  });
+
+  test('a top-level reserved name is a schema violation like any unknown member (U3: the text leaves reserved_name open)', () => {
+    const d = base();
+    d.api_key = 'x';
+    const r = loadPresetValue(d);
+    expect(r.status).toBe('invalid_shape');
+    expect(r.diagnostics.map((x) => [x.code, x.path, x.data?.check])).toEqual([['preset.invalid', '/api_key', 'schema']]);
+  });
+
+  test('`$schema` is a member the schema defines: the preset loads and runs, and its value is not template text', async () => {
+    const d = { $schema: 'https://example.org/<% not a template %>/preset.json', ...base() };
+    const r = loadPresetValue(d);
+    expect(r.status).toBe('loaded');
+    if (r.status !== 'loaded') return;
+    expect(r.loaded.hasErrors).toBe(false);
+    expect(r.diagnostics.filter((x) => x.code === 'foreign_template')).toEqual([]);
+    const run = await runCase(caseOf(d));
+    expect(run.refused).toBeUndefined();
+    expect(run.ran).toBe(true);
+    expect(run.assembly!.messages.map((m) => m.content)).toEqual(['Hello.', 'Evening.']);
+  });
+
+  test('an `extensions` key outside "<vendor>.<name>" (lower case) is a schema violation; a well-formed key loads', () => {
+    for (const key of ['Vendor', 'vendor', 'Vendor.x', 'vendor x.y']) {
+      const d = base();
+      d.extensions = { [key]: 1 };
+      const r = loadPresetValue(d);
+      expect(r.status).toBe('invalid_shape');
+      expect(r.diagnostics.map((x) => [x.code, x.data?.check])).toEqual([['preset.invalid', 'schema']]);
+      expect(r.diagnostics[0]!.path!.startsWith('/extensions')).toBe(true);
+    }
+    for (const key of ['vendor.x', 'a-b_c.d.e-f', 'v0.n_1']) {
+      const d = base();
+      d.extensions = { [key]: { anything: [1, 'two'] } };
+      expect(loadPresetValue(d).status).toBe('loaded');
+    }
+  });
+});
+
 describe('§12 reserved member names (W7; rev3 W2-36)', () => {
   // rev3 (W2-36): the keys of a placement switch's `cases` and anything inside a variable's `default` are names the
   // creator chooses and are not checked; every other place, native and extensions included, still is.
   test('every member named like connection data is preset.invalid, at any depth, native and extensions included, except the two exempt places', () => {
     const d = base();
-    d.api_key = 'x'; // an unknown top-level member
-    d.native = { 'sillytavern@1.13': { proxy: { password: 'p' } } };
+    // Preset 0.1 revision 6 makes the root strict, so a top-level `api_key` is now a schema violation (see "the strict
+    // root" below); the probe sits one level down, inside `native`, where the schema allows any member.
+    d.native = { 'sillytavern@1.13': { api_key: 'x', proxy: { password: 'p' } } };
     d.extensions = { 'vendor.x': [{ base_url: 'u' }, { endpoint: null }] };
     d.variables = [{ name: 'v', scope: 'chat', default: { apiKey: 1, nested: [{ access_token: 't' }] } }];
     d.options = [{ id: 'conn', type: 'choice', label: 'C', choices: [{ value: 'proxy', label: 'P' }, { value: 'other', label: 'O' }] }];
     d.blocks.push({ id: 'moving', content: 'x', placement: { by: 'conn', cases: { proxy: { position: 'sequence' } } } });
     const l = load(d);
     expect(only(l, 'reserved_name').map((x) => [x.code, x.level, x.path, x.id ?? null, x.data?.name])).toEqual([
-      ['preset.invalid', 'error', '/api_key', null, 'api_key'],
+      ['preset.invalid', 'error', '/native/sillytavern@1.13/api_key', null, 'api_key'],
       ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy', null, 'proxy'],
       ['preset.invalid', 'error', '/native/sillytavern@1.13/proxy/password', null, 'password'],
       ['preset.invalid', 'error', '/extensions/vendor.x/0/base_url', null, 'base_url'],

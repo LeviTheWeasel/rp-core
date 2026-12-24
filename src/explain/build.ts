@@ -16,7 +16,7 @@ import { CARD_BOOK_KEY, entryLabel, PERSONA_BOOK_KEY, type LoreSource, type Lore
 import { DEFAULT_SCAN_DEPTH } from '../lore/scan.ts';
 import { PREFILL_DESTINATION, type LoreDestination } from '../prompt/assemble/destinations.ts';
 import { scrubStrings } from './canonical.ts';
-import { anchorOfPosition, mapVerdict, refOf, type NotePlace } from './map.ts';
+import { anchorOfPosition, mapVerdict, refOf } from './map.ts';
 import {
   TRACE_FORMAT,
   TRACE_VERSION,
@@ -92,8 +92,6 @@ export interface TraceTurnInput {
   destinations: readonly LoreDestination[];
   /** The srcs of the messages sent, in order (trace.blocks; shaping joins merged ones with '+'). */
   srcs: readonly string[];
-  /** Where the author's note sits (note_before / note_after anchors carry it). */
-  note: NotePlace;
   /** The lore budget the run had and what it used, in budget units. */
   budget: { limit: number; used: number };
   /** A text in budget units (the counter with the turn's correction): a delivery's units. */
@@ -171,7 +169,7 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
         ...(blankOutlet ? { blankOutlet: true } : {}),
         ...(text === '' ? { emptyText: true } : {}),
         ...(landed !== undefined ? { deliveries: landed } : {}),
-        requested: anchorOfPosition(entry.position, input.note),
+        requested: anchorOfPosition(entry.position),
         primaryKeys: entry.keys,
       });
       if (input.withText && (d.result === 'delivered' || d.result === 'fired_empty')) d.text = text ?? '';

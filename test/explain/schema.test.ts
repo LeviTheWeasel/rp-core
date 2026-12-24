@@ -3,8 +3,8 @@
 //
 // The vendored MORS Trace 0.2 schema (D-254, D-257): it is the upstream file byte for byte, the
 // worked example validates against it, hand-made broken documents do not (the 0.2 rules included),
-// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS c9710e5,
-// Trace 0.2 revision 3, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
+// and rp-core's producer object fits it. Since rev4 both come from test/fixtures/mors/ (vendored from MORS 08fc454,
+// Trace 0.2 revision 4, through tools/vendor-mors.ts; the hand copies in test/fixtures/standards/ are gone), and the
 // revision's eligibility reason `invalid` (T1) is in the vocabularies.
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -25,8 +25,8 @@ import {
 import { TRACE_SCHEMA_PATH, validateTrace } from './schema-helper.ts';
 
 const EXAMPLE = join(import.meta.dir, '..', 'fixtures', 'mors', 'examples', 'trace', 'harbor-town.json');
-/** Trace 0.2 revision 3, the hash the 2026-12-23 round-2 brief gives (also pinned in test/mors-preset/vendor.test.ts). */
-const SCHEMA_SHA256 = 'a3aeaca0eb798306787884a30b9467df6d0e29c7d73b1239f34753cbd68a5580';
+/** Trace 0.2 revision 4, the hash the 2026-12-24 round-3 brief gives (also pinned in test/mors-preset/vendor.test.ts). */
+const SCHEMA_SHA256 = 'f81debe663c7fdd0a474c8ccab4b9aa3287282dae7008ad0e2c7c9510f0658d6';
 
 const example = (): Record<string, any> => JSON.parse(readFileSync(EXAMPLE, 'utf8')) as Record<string, any>;
 
@@ -39,6 +39,12 @@ describe('the vendored schema', () => {
     const d = example();
     expect(validateTrace(d)).toEqual([]);
     expect(d.version).toBe('0.2');
+  });
+
+  test('a top-level `$schema` string validates (revision 4); another unknown top-level member does not', () => {
+    expect(validateTrace({ $schema: 'https://example.org/trace.json', ...example() })).toEqual([]);
+    expect(validateTrace({ ...example(), $schema: 1 })).not.toEqual([]);
+    expect(validateTrace({ ...example(), schema: 'x' })).not.toEqual([]);
   });
 
   test('an eligibility stop with reason invalid validates, with regex_errors and no pass (revision 2, T1)', () => {

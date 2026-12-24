@@ -22,7 +22,8 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isS
 
 /** The keys each object may have (the schema's additionalProperties: false). */
 const KEYS = {
-  top: ['format', 'version', 'producer', 'run', 'turns', 'extensions'],
+  // `$schema` (Trace 0.2 revision 4 §2): a schema URL for editors and validators; readers ignore it.
+  top: ['$schema', 'format', 'version', 'producer', 'run', 'turns', 'extensions'],
   run: ['mode', 'seed', 'books', 'cost', 'settings', 'includes_text', 'source', 'includes_titles', 'filter', 'diagnostics'],
   book: ['binding', 'name', 'scope', 'revision', 'digest', 'entries', 'settings', 'shadowed_by'],
   turn: [
@@ -149,6 +150,7 @@ export function traceProblem(value: unknown): string | null {
     if (p) return p;
   }
   if (value['extensions'] !== undefined && !isObj(value['extensions'])) return 'extensions is not an object';
+  if (value['$schema'] !== undefined && !isStr(value['$schema'])) return '$schema is not a string';
   return null;
 }
 

@@ -109,12 +109,23 @@ describe('details', () => {
     expect(mapVerdict(verdict('key', { detail: { remaining: 2 } })).timers).toBeUndefined();
   });
 
-  test('fired with empty text → fired_empty, placement status empty, even when unsent says otherwise', () => {
-    const d = mapVerdict(verdict('constant', { tokens: 0 }), { emptyText: true, requested: { anchor: 'named', outlet: 'hidden' }, unsent: '{{outlet::hidden}}' });
+  test('fired with empty text → fired_empty, placement status empty, when it was placed', () => {
+    const d = mapVerdict(verdict('constant', { tokens: 0 }), { emptyText: true, requested: { anchor: 'after_character' } });
     expect(d.result).toBe('fired_empty');
     expect(d.stopped_at).toBeUndefined();
-    expect(d.placement).toEqual({ requested: { anchor: 'named', outlet: 'hidden' }, status: 'empty' });
+    expect(d.placement).toEqual({ requested: { anchor: 'after_character' }, status: 'empty' });
     expect(validateTrace(doc(d))).toEqual([]);
+  });
+
+  test('fired with empty text but unsent → the unbound stop, as in the portable lore case (rev6; Lore §5.1, Trace §2)', () => {
+    const outlet = mapVerdict(verdict('constant', { tokens: 0 }), { emptyText: true, requested: { anchor: 'named', outlet: 'hidden' }, unsent: '{{outlet::hidden}}' });
+    expect(outlet).toMatchObject({ result: 'stopped', stopped_at: 'placement', reason: 'unbound_outlet', placement: { requested: { anchor: 'named', outlet: 'hidden' }, status: 'unbound' } });
+    const slot = mapVerdict(verdict('constant', { tokens: 0 }), { emptyText: true, requested: { anchor: 'before_examples' }, unsent: '{{lore::examples_before}}' });
+    expect(slot).toMatchObject({ result: 'stopped', stopped_at: 'placement', reason: 'unbound_slot', placement: { requested: { anchor: 'before_examples' }, status: 'unbound' } });
+    const blank = mapVerdict(verdict('constant', { tokens: 0 }), { emptyText: true, blankOutlet: true, requested: { anchor: 'other' } });
+    expect(blank).toMatchObject({ result: 'stopped', reason: 'unbound_outlet', placement: { status: 'unbound' } });
+    expect(validateTrace(doc(outlet))).toEqual([]);
+    expect(validateTrace(doc(slot))).toEqual([]);
   });
 
   test('fired but unsent: an outlet → unbound_outlet, a lore slot → unbound_slot', () => {
@@ -183,8 +194,9 @@ describe('details', () => {
     expect(mapVerdict(verdict('key', { matched: ['mill', 'mill'] }), { delivery: 0 }).matched_keys).toEqual(['mill']);
   });
 
-  test('regex errors ride only on a regex_error stop, as patterns without flags (Trace §2 revision 3)', () => {
-    // R5-12: a native '/re/' key's pattern as written is the text between its delimiters, without the flags.
+  test('regex errors ride only on a regex_error stop, as patterns without flags (Trace §2 revision 4)', () => {
+    // Trace §2 revision 4 (was reading R5-12): a native '/re/' key's pattern is listed as the text between its
+    // delimiters as written, before any unescaping, without the flags.
     expect(mapVerdict(verdict('regex-error', { regexErrors: ['/(?<=a)b/'] })).regex_errors).toEqual(['(?<=a)b']);
     expect(mapVerdict(verdict('regex-error', { regexErrors: ['/mi(ll/i'] })).regex_errors).toEqual(['mi(ll']);
     // Before the `\/` unescape, as written; deduplicated again once the flags are gone; trigger order kept.
@@ -253,13 +265,12 @@ describe('details', () => {
 });
 
 describe('anchors of positions (D-247)', () => {
-  test('slots, author note (with its depth and role), depth, outlets, rp-core-only positions', () => {
+  test('slots, author note (no depth or role in `requested`, Trace §2 rev 4), depth, outlets, rp-core-only positions', () => {
     expect(anchorOfPosition('before')).toEqual({ anchor: 'before_character' });
     expect(anchorOfPosition('after')).toEqual({ anchor: 'after_character' });
     expect(anchorOfPosition('examples_before')).toEqual({ anchor: 'before_examples' });
     expect(anchorOfPosition('examples_after')).toEqual({ anchor: 'after_examples' });
-    expect(anchorOfPosition('note_before', { depth: 4, role: 'system' })).toEqual({ anchor: 'author_note_top', depth: 4, role: 'system' });
-    expect(anchorOfPosition('note_after', { depth: 2, role: 'user' })).toEqual({ anchor: 'author_note_bottom', depth: 2, role: 'user' });
+    expect(anchorOfPosition('note_before')).toEqual({ anchor: 'author_note_top' });
     expect(anchorOfPosition('note_after')).toEqual({ anchor: 'author_note_bottom' });
     expect(anchorOfPosition({ depth: 2 })).toEqual({ anchor: 'at_depth', depth: 2, role: 'system' });
     expect(anchorOfPosition({ depth: 1.7, role: 'assistant' })).toEqual({ anchor: 'at_depth', depth: 1, role: 'assistant' });

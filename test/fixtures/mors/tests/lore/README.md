@@ -16,9 +16,10 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
   without a usable id, broken parents as lints, the `empty_match` lint, lints on entries that are invalid for
   another reason, members of a group that disagree on `select` (an invalid member included), entries with empty
   content (`at_depth` included), `exclude_recursion` past `max_recursion` and in a pass that never runs, a
-  `context_fraction` product that is not exact as a double, and the `placement` of an entry that fell back
-  (`remapped`). No case has a budget with both `tokens` and `context_fraction`: the schema refuses it, so the whole
-  book is invalid (§3.1).
+  `context_fraction` product that is not exact as a double, `placement` statuses (`bound`, `unbound`, `remapped`
+  for an entry that fell back, `empty`), and `matched_keys` found in a lore buffer on `exclude_recursion` and
+  `recursion_limit`. No case has a budget with both `tokens` and `context_fraction`: the schema refuses it, so the
+  whole book is invalid (§3.1).
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
   wrong only in ways the schema cannot see. `lore-static-no-id-01` carries its book inline instead, because entries
@@ -44,7 +45,12 @@ listed (§6.9), and the readings on these points are gone: the cases that left `
 list it, `lore-group-select-01` lists the lint's `ref`, and `lore-static-regex-02` no longer needs a reading for
 `regex_errors`. `requires` no longer names `reason.window`, `reason.greeting` or `reason.manual_not_requested`,
 which Trace §1 makes non-optional under `portable`. The eleven cases added for revision 3 carry no reading; where
-they leave a member out because the text does not decide it, the description says so.
+they leave a member out because the text does not decide it, the description says so. Lore 0.1 revision 4 and Trace
+0.2 revision 4 change no expectation either. They define every `placement.status` and what `requested` writes, say
+in which pass `matched_keys` count (Trace §2), and make `by_slot` list only delivered entries (FORMAT), so six cases
+now list members they used to leave out: `placement` in `lore-outlet-02`, `lore-empty-depth-01` and
+`lore-unsupported-02`, `by_slot` in `lore-empty-depth-01`, and `matched_keys` on the `exclude_recursion` or
+`recursion_limit` decision of `lore-recursion-exclude-01`, `lore-recursion-0-01` and `lore-recursion-2-01`.
 
 Two rules hold for the whole suite:
 
@@ -64,4 +70,5 @@ twice, and the two derivations were adjudicated item by item; roll values were c
 checked by a third. That implementation's results were compared only afterwards and did not change any expectation: it
 implements a native policy rather than the portable rules, and its differences are recorded on its side. The cases
 added for revision 3 were made the same way: inputs first, two blind derivations from the text, adjudication item by
-item; the implementation was run on them only after the adjudication, and changed no expectation.
+item; the implementation was run on them only after the adjudication, and changed no expectation. The members added
+for revision 4 were derived from the text twice, independently, and the two derivations agreed.

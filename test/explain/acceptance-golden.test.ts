@@ -15,7 +15,7 @@ import { buildTrace, buildTraceTurn, traceBooks } from '../../src/explain/build.
 import { traceProducer } from '../../src/explain/producer.ts';
 import type { TraceDecision, TraceTurn } from '../../src/explain/types.ts';
 import { assemble, budgetUnits } from '../../src/prompt/assemble.ts';
-import { DEFAULT_NOTE_DEPTH, DEFAULT_NOTE_ROLE, loreSources } from '../../src/prompt/assemble/lore.ts';
+import { loreSources } from '../../src/prompt/assemble/lore.ts';
 import { O200K_COUNTER } from '../../src/prompt/tokens.ts';
 import { CASES, runCase, textOf, type GoldenRun, type Row } from '../golden/run.ts';
 import { validateTrace } from './schema-helper.ts';
@@ -121,7 +121,6 @@ function explained(run: GoldenRun): TraceTurn {
     ...(asm.trace.lore.unsent ? { unsent: asm.trace.lore.unsent } : {}),
     destinations: asm.loreDestinations ?? [],
     srcs: run.messages.map((m) => m.src),
-    note: { depth: run.input.authorNote?.depth ?? DEFAULT_NOTE_DEPTH, role: run.input.authorNote?.role ?? DEFAULT_NOTE_ROLE },
     budget: { limit: asm.trace.lore.budget, used: asm.loreUse?.used ?? 0 },
     units: (text) => budgetUnits(text, O200K_COUNTER, factor),
     withText: true,

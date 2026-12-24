@@ -4,7 +4,9 @@ Status: **draft**, 2026-12-22. Revision 2, 2026-12-23: adds the eligibility reas
 counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Revision 3, 2026-12-23:
 answers the implementation's notes on revision 2; it says which values the `portable` policy must produce, when
 `cost` and `cost.left` are present, and how entries without an id and unbound books are accounted (see the
-changelog). Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore books
+changelog). Revision 4, 2026-12-24: answers the implementation's notes on revision 3; it defines every
+`placement.status` and what `requested` writes, and says in which pass `matched_keys` count (see the changelog).
+Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore books
 ([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
 Worked example: [`examples/trace/harbor-town.json`](../../../examples/trace/harbor-town.json) (validated).
@@ -51,7 +53,8 @@ eligibility ─▶ match ─▶ selection ─▶ admission ─▶ placement ─�
   of the lore run.
 - `dropped`: the entry was placed, but its text did not survive request assembly (for example a macro swallowed the
   outlet). Placed elsewhere than requested is **not** a stop (`placement.status: "remapped"`): a remapped role, or a
-  slot that fell back (MORS Lore §5.1, §4.2).
+  slot that fell back (MORS Lore §5.1, §4.2). An entry with empty content keeps `status: "empty"` wherever it was
+  placed (§2).
 - `unbound_slot` also covers the entries of the Author's Note slots while the host leaves its Author's Note out
   (MORS Lore §5). They were never placed, so the reason is not `dropped`. Their `placement` has `requested` at their
   own slot and `status: "unbound"`.
@@ -99,6 +102,7 @@ pass where it became a candidate; an eligible entry that never became one is rep
 
 ```ts
 type Trace = {
+  $schema?: string;   // the URL of this schema, for editors; engines ignore it
   format: "mors.trace"; version: "0.2";
   producer: { name: string; version?: string;
               policy: "portable" | `native:${string}`;   // e.g. "native:sillytavern@1.20.1"
@@ -171,8 +175,9 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   `matched_keys` are present iff the entry reached match. Passes are numbered from 0, the direct scan, as MORS Lore
   §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
   (trigger, then key), each once; a matched regex trigger adds its pattern. Secondary keys are not listed, and tag,
-  `always`, sticky, evidence and requested candidates list none. On a match-stage stop, `matched_keys` lists the keys
-  that did match.
+  `always`, sticky, evidence and requested candidates list none. Keys are those matched in the pass that `pass`
+  names; on `exclude_recursion` and `recursion_limit` they are the keys found in that pass's lore buffer (on
+  `recursion_limit` that pass may not have run), and on `no_key_match` there are none.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
   `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
@@ -191,17 +196,26 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
   has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's
   or the merged one) when it was tried, which is its limit minus the cost already charged to it, budget-exempt
-  entries included (absent when that budget has no limit in cost units); for `budget_overflowed`, the room when its
-  turn came, counting ignore-budget text accepted after the overflow. `left` can be negative: budget-exempt entries
-  are charged without a check.
+  entries included (absent when that budget has no limit in cost units); for `budget_overflowed`, the room of the
+  budget that overflowed when its turn came, counting ignore-budget text accepted after the overflow. `left` can be
+  negative: budget-exempt entries are charged without a check.
 - **`budget.used`** is the total cost of the admitted entries, budget-exempt ones included, whether or not the run
   has a merged budget; `limit` is the merged budget's limit in cost units (a fraction of the context as computed),
   `null` when the run has no merged budget or one that sets only an entry count.
 - **`timers`** count in the policy's unit (§1). `delay_left` belongs to native policies and counts messages.
 - **`regex_errors`** is present only on a `regex_error` stop and on an `invalid` stop when the entry failed the
   `regex_pattern` check (MORS Lore §3.1). It lists failing patterns as written (without flags), in the entry's
-  trigger order, each once, never compiler messages.
-- **Author's note anchors** carry `depth` and `role` (the note's place in the chat). They are part of `at`.
+  trigger order, each once, never compiler messages. A key written as `/pattern/flags` (a native policy's form) is
+  listed as the text between its delimiters as written, before any unescaping. On a `regex_error` stop it lists the
+  broken patterns the policy evaluated.
+- **`placement`.** `status` is `bound` for an entry placed where it asked; `remapped` for one placed elsewhere
+  (§1: a remapped role, or a slot that fell back); `unbound` on an `unbound_outlet` or `unbound_slot` stop;
+  `disallowed` on a `disallowed_role` stop; `dropped` on a `dropped` stop; and `empty` for a `fired_empty`
+  entry, wherever it was placed. `requested` is the placement the entry's book asks for, with its defaults
+  written: `at_depth` with its `depth` and its `role` (`system` when the book gives none), `named` with its
+  `outlet`, any other slot by name alone.
+- **Author's note anchors** in `at` carry `depth` and `role` (the note's place in the chat); in `requested` they
+  carry neither.
 - **`Delivery.units`** is the cost of the bucket's joined text, separators included, wrappers (format strings,
   example headers, the note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
 - **`Delivery.message`** indexes the producer's own message list before provider adaptation. It is informative and
@@ -219,8 +233,8 @@ Exceptions:
 - a book with `shadowed_by` is listed in `run.books` and has no decisions (diagnostic `accounting.book_shadowed`);
 - a book without `entries` (one that exists on some turns only, such as a notes book) is accounted per turn;
 - with `run.filter`, accounting covers only the listed refs; `run.books` and `deliveries` stay whole;
-- an entry that MORS Lore cannot name (no usable id, Lore §3.1) has no decision; its `lore.invalid` diagnostic
-  names it by `data.binding` and `data.index`;
+- an entry that MORS Lore cannot name (no usable id, Lore §3.1) has no decision; its diagnostics (`lore.invalid`,
+  and any `lore.lint`) name it by `data.binding` and `data.index`;
 - a book that MORS Lore leaves unbound (Lore §3.1) is not read: it is not in `run.books`, and its findings go to
   `run.diagnostics` with `data.binding`.
 

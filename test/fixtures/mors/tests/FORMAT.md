@@ -99,11 +99,15 @@ One JSON file holds every input of one generation and, optionally, what the run 
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
   ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,
   result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
-  `{block, key, value}`. `removed`: one item per budget removal (Preset §8.3); its members are fixed with the first
-  case that lists one. `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map:
-  the snapshot the assembly starts from, the writes and picks it staged (also when Preset §9.3 discards them), and the
-  state after the commit. For a continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
-  `pos`: `{line, col, offset}` as Preset §14 defines them. Each member compares when listed.
+  `{block, key, value}`. `removed`: one item per budget removal (Preset §8.3), in removal order: `{kind: "history", id}`
+  for a history message (its `id` in the case), `{kind: "examples", index}` for an example dialogue (its 0-based index
+  in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map: the
+  snapshot the assembly starts from, the writes and picks it staged (also when Preset §9.3 discards them), and the state
+  after the commit. For a continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
+  `options`: the effective value of every option (Preset §4.1, §4.3), block toggles (Preset §4.4) included, compared by
+  JSON equality. `pos`: `{line, col, offset}` as Preset §14 defines them; each of its three members compares only when
+  the expected item lists it (the fixtures list `line` and `col`). `snapshot`, `staged` and `state_after` compare as
+  wholes, by JSON equality.
 - `captures` has one record per capture of the preset, in document order, invalid ones included. A capture that did
   not run (its `when` false, or skipped as invalid) has `ran: false`; one with no match, whether it ran or not, has
   `no_match: true`.
@@ -138,7 +142,8 @@ roots every row starts from. Each row has an `id`, then either a `template` or a
 `rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` and `seed`, optional annotations `note` and
 `reading` (never compared), and an `expect` with any of: `output`, `value`, `diagnostics`, `draws`, `writes`,
 `reads`, `turn_after`, `chat_after`, `picks`, `picks_after`, `limit`, `run_draws`, `output_length`, `x`, `u`.
-Positions are 1-based line and column in UTF-16 code units.
+Positions are `pos` objects as in `mors.preset.case` (1-based `line` and `col`, 0-based `offset`, in UTF-16 code
+units); the rows list `line` and `col`.
 
 - **Inputs**: roots (`opt`, `chat`, `turn`, `global`, …), plus `draws_before` and `loops_before` (draws and loop
   iterations already used in the assembly), `choices` (choice options for `choice_label` / `choice_text`), and
@@ -226,7 +231,8 @@ explicit `manual` requests, the generation type and its target; they come with t
 - **`author_note`**: whether the host's Author's Note is in the prompt. Absent: `true`. With `false`, the entries of
   `author_note_top` and `author_note_bottom` are dropped: no fallback, no diagnostic, and their decisions are
   `placement` stops with reason `unbound_slot`. They appear under no `by_slot` key. With `true` they are listed
-  under their own slot keys, and `texts` for those keys holds only the entries' part (a lore case has no note text).
+  under their own slot keys, and `texts` for those keys holds only the entries' part (a lore case has no note text);
+  under a profile without those slots they fall back (Lore §4.2) and are listed under the slot they fell into.
   (Unlike `mors.preset.case`, where `author_note` is the note's text and absent means left out. Each format follows
   its own convention for an absent member: here, as for `placed`, absent means in the prompt.)
 - **`names`**: `{char, user}`, the character's and the persona's names for name substitution in entry content (Lore
@@ -249,12 +255,13 @@ explicit `manual` requests, the generation type and its target; they come with t
 ### Expectations
 
 - **Slot keys**: `by_slot` and `texts` are keyed by slot: a slot name, `at_depth:<depth>:<role>` (depth in decimal,
-  role always written) or `named:<outlet>`. They name where entries end after Lore §5.1: an entry that fell back is
-  listed under the slot it fell into, and a dropped entry under none. Each listed key compares on its own: `by_slot`
-  as an ordered list of refs, `texts` as the slot's joined text (Lore §5). `[]` and `""` mean empty; a key the case
-  leaves out is not compared. For an `at_depth` key, `texts` is a comparison string: the entries' contents in slot
-  order, joined with the joiners of Lore §5 as if they shared one message, although each entry is its own message
-  there.
+  role always written) or `named:<outlet>`. They name where entries end after Lore §5.1: `by_slot` lists the entries
+  whose result is `delivered`, an entry that fell back under the slot it fell into; a dropped entry and a
+  `fired_empty` entry are listed under none. Each listed key compares on its own: `by_slot` as an ordered list of
+  refs, `texts` as the slot's joined text (Lore §5). `[]` and `""` mean empty; a key the case leaves out is not
+  compared. For an `at_depth` key, `texts` is a comparison string: the contents of the entries that give a message,
+  in slot order, joined with the joiners of Lore §5 as if they shared one message, although each is its own message
+  there (an entry with empty content gives none and adds no joiner).
 - **`decisions`**: compared by `entry` (a ref), not by position or length; entries not listed are not compared. An
   item may list any MORS Trace 0.2 `Decision` field except `ref`; `stage` stands for `stopped_at`. Object-valued
   fields compare by JSON equality, except `roll.value` (see `rolls`) and `placement`, which compares `requested` and
@@ -270,7 +277,8 @@ explicit `manual` requests, the generation type and its target; they come with t
   (`via` for `via.*`, `reason` for `reason.*`), and the rest of the item is compared. `requires` is an annotation and
   is never compared itself. Absent: every listed field is compared. A producer under the `portable` policy is taken to
   claim the values Trace §1 makes non-optional for it; `requires` naming one of them changes nothing in a portable
-  case.
+  case. Native snapshots list no `requires`: their policy names one engine build, which produces every value the
+  snapshot shows.
 - **`rolls`**: addressed rolls of Lore §6.7, each `{address, u}`. `address` lists the address parts, the pass in
   decimal. `u` is the roll truncated toward zero to 10 decimals. Compared by address; `"u": null` means no roll was
   drawn at that address. Rolls the run drew at addresses the case does not list are not compared.
@@ -281,14 +289,15 @@ explicit `manual` requests, the generation type and its target; they come with t
 - **`budget_used`**: Trace `budget.used`: the total cost of the entries admitted at Lore §6 step 8, budget-exempt
   ones included, with or without a merged budget. Absent: not compared.
 - **Diagnostic items**: `code`, `level` (Trace's `severity`), `ref` (an entry ref, or a binding id for a book-level
-  finding), and per code: `check` for `lore.invalid` and `lore.lint`; `index` for a `lore.invalid` item about an
-  entry without a usable id (Lore §3.1), whose `ref` is then the binding id; `feature` for `lore.unsupported`;
-  `slot` and `fallback` for `lore.unbound_anchor` (`slot` in the slot-key syntax; `fallback` is the slot key the
-  entries went to, or `null` when they were dropped). These flat fields stand for the `data` members of the same
-  names in Lore §6.8, which lists their values: `feature` is the activation member (`secondary`, `window`,
-  `greetings`, `probability`, `group`, `timing`), the trigger type (`regex`, `tag`), or `slot`. Levels are those of
-  Lore §6.8. A field the item leaves out is not compared. The diagnostics rule of `mors.preset.case` applies (a
-  multiset; no extra diagnostic), so how many items one finding gives follows Lore, or the case's reading.
+  finding), and per code: `check` for `lore.invalid` and `lore.lint`; `index` for a `lore.invalid` or `lore.lint`
+  item about an entry without a usable id (Lore §3.1), whose `ref` is then the binding id (a book-level item has no
+  `index`); `feature` for `lore.unsupported`; `slot` and `fallback` for `lore.unbound_anchor` (`slot` in the
+  slot-key syntax; `fallback` is the slot key the entries went to, or `null` when they were dropped). These flat
+  fields stand for the `data` members of the same names in Lore §6.8, which lists their values: `feature` is the
+  activation member (`secondary`, `window`, `greetings`, `probability`, `group`, `timing`), the trigger type
+  (`regex`, `tag`), or `slot`. Levels are those of Lore §6.8. A field the item leaves out is not compared. The
+  diagnostics rule of `mors.preset.case` applies (a multiset; no extra diagnostic), so how many items one finding
+  gives follows Lore, or the case's reading.
 
 ## `mors.lore.roll-cases` 0.1 — Lore addressed rolls
 

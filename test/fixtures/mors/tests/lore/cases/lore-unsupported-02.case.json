@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-unsupported-02",
-  "description": "§4.2 first exception with the Author's Note slots (Keyword): an engine that doesn't support a slot other than `at_depth` and `named` treats it as an unplaced ordinary slot (§5.1), and this covers the Author's Note slots too. `night-orders` asks for `author_note_top` (order 10), `dawn-orders` for `author_note_bottom` (order 5), `duty-roster` for the default `after_character` (order 100); all three are `always`. The host places `before_character` and `after_character`; `author_note` is absent (the note is in the prompt), so §5's rule for a left-out note does not apply. Both note slots fall back to `after_character`: their entries keep their own order and are appended after `duty-roster`, `author_note_top` before `author_note_bottom` (the order of the Preset `LoreAnchor` list), not re-sorted by `order`. Each slot is reported once with `lore.unbound_anchor`; no entry is suppressed. No append slot is used. `by_slot` and `texts` leave the note slots' own keys out (FORMAT's `author_note` input lists such entries under their own slot keys while the note is in the prompt, without excepting a profile that lacks those slots), and `placement` is left out (an Author's Note anchor carries `depth` and `role`, which a lore case does not give). Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "description": "§4.2 first exception with the Author's Note slots (Keyword): an engine that doesn't support a slot other than `at_depth` and `named` treats it as an unplaced ordinary slot (§5.1), and this covers the Author's Note slots too. `night-orders` asks for `author_note_top` (order 10), `dawn-orders` for `author_note_bottom` (order 5), `duty-roster` for the default `after_character` (order 100); all three are `always`. The host places `before_character` and `after_character`; `author_note` is absent (the note is in the prompt), so §5's rule for a left-out note does not apply. Both note slots fall back to `after_character`: their entries keep their own order and are appended after `duty-roster`, `author_note_top` before `author_note_bottom` (the order of the Preset `LoreAnchor` list), not re-sorted by `order`. Each slot is reported once with `lore.unbound_anchor`; no entry is suppressed. No append slot is used. The note entries are listed under `after_character`, the slot they fell into (FORMAT `author_note`: under a profile without those slots). Their `placement` has `requested` at their own slot, with no `depth` or `role` (Trace §2: an Author's Note anchor in `requested` carries neither), and `status: \"remapped\"` (Trace §1: a slot that fell back). Expectations derived by hand from the Lore 0.1 revision 3 text; `placement` follows Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "keyword",
   "books": [
@@ -53,13 +53,25 @@
         "entry": "watch/night-orders",
         "result": "delivered",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "author_note_top"
+          },
+          "status": "remapped"
+        }
       },
       {
         "entry": "watch/dawn-orders",
         "result": "delivered",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "author_note_bottom"
+          },
+          "status": "remapped"
+        }
       },
       {
         "entry": "watch/duty-roster",

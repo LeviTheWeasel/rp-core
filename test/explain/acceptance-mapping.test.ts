@@ -106,7 +106,6 @@ function traced(over: Partial<AssembleInput>): { asm: Ok; turn: TraceTurn } {
     ...(asm.trace.lore.unsent ? { unsent: asm.trace.lore.unsent } : {}),
     destinations: asm.loreDestinations ?? [],
     srcs: asm.messages.map((m) => m.src),
-    note: { depth: 4, role: 'system' },
     budget: { limit: asm.trace.lore.budget, used: asm.loreUse?.used ?? 0 },
     units: (text) => budgetUnits(text, CHARS_COUNTER, factor),
     withText: false,

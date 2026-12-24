@@ -228,7 +228,7 @@
         }
       ],
       "used_by": "lore-group-select-01",
-      "note": "the weighted choice a `weight` rule would draw among the two candidates of lore-group-select-01; the group selects by `order` there (its first valid member), so the case draws nothing at this address",
+      "note": "the weighted choice a `weight` rule would draw among the two candidates of lore-group-select-01; the group selects by `order` there (its first member that is valid apart from `zero_weights`), so the case draws nothing at this address",
       "expect": {
         "u": 0.20459454719878556,
         "winner": "town/bell-watch"

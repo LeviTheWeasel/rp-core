@@ -1,7 +1,7 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 5,
-2026-12-23: answers to the implementation's notes on revision 4 (see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 6,
+2026-12-24: answers to the implementation's notes on revision 5 (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -66,6 +66,7 @@ type Role = "system" | "user" | "assistant";
 type GenerationType = "normal" | "continue" | "regenerate" | "swipe" | "impersonate" | "quiet";
 
 type Preset = {
+  $schema?: string;              // the URL of this schema, for editors; engines ignore it
   format: "mors.preset";
   version: "0.1";
   id: string;                    // stable identifier chosen by the author (URL or reverse-DNS recommended)
@@ -100,8 +101,9 @@ type Group = { id: Id; label: string; description?: string; parent?: Id; collaps
 
 Ids of options, blocks, captures and transforms share one namespace and MUST be unique across all four. Variable
 names are unique per scope. Choice `value`s are unique within an option. Group ids are unique among groups (a
-namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. Unknown
-top-level members MUST be preserved on re-export and otherwise ignored.
+namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. The schema
+allows no members it does not define, at the top level as everywhere else: an app's own data goes in `native` or
+`extensions` (§12), so a misspelt member is a schema violation instead of being ignored.
 
 **Static checks.** Rules of §3–§10 that the schema can't express (the namespaces above, choice ranges and defaults,
 placement switches, one history block, declared capture variables, option cycles, pattern validity) are static
@@ -205,8 +207,10 @@ problems in an option `when` are reported as in 7.8, with the option id.
 ### 4.4 Block toggles
 
 A block may carry `toggle: { default, label? }`. This declares an implicit toggle option whose id is the block's id,
-placed in the block's group. The block runs only when that option is on. It exists so that "one switch per block"
-presets convert without inventing a separate option for each block.
+placed in the block's group; the block and its toggle option count as one item for the id rules of §3, so the shared
+id is not a duplicate (an option declared with the same id still is, `duplicate_id`). The block runs only when that
+option is on. It exists so that "one switch per block" presets convert without inventing a separate option for each
+block.
 
 ## 5. Blocks
 
@@ -294,11 +298,17 @@ the card's field when that field is a non-empty string:
   where the history block stands (a valid history block that does not run), or, without a valid history block,
   after the last sequence message that is not a trailing assistant message (so a prefill stays last). An invalid
   history block counts as absent. Without a valid history block, the engine reports `block.depth_without_history`
-  once per assembly that places at least one depth insertion (a block, the card's depth prompt or a lore `at_depth`
-  entry).
+  once per assembly whose layout (8.1 step 6) places at least one depth insertion: a message from a block with a
+  depth placement, from the card's depth prompt or from a lore `at_depth` entry. A block that contributes no message
+  (5.2, 6.1), and a depth prompt or entry that gives none (6.2, 6.3), places nothing; what the budget then removes
+  (8.3) does not change the report.
 - Messages in `sequence` after the history block come after all depth-0 insertions.
 - A `PlacementSwitch` picks the placement from a single choice option (e.g. "put the planning note in the system
-  prompt / before the reply"). Without a matching case and without `default`, the block is placed in `sequence`.
+  prompt / before the reply"). Its `by` MUST name a choice option whose `max` is 1, and each key of `cases` MUST be
+  one of that option's values; a violation is `preset.invalid` (`placement_switch`), one for the `by` and one for
+  each key that is not a value (keys are checked only when `by` is a single choice). A switch whose `by` is not a
+  single choice uses its `default` (7.8); a key that is not a value never matches. Without a matching case and
+  without `default`, the block is placed in `sequence`.
 
 ## 6. Sources
 
@@ -348,7 +358,8 @@ dialogue is preceded by `separator` (if set and non-empty) as a system message. 
 substitution (6.4).
 
 The card's depth prompt (V2 extension `depth_prompt`) and lore entries with `at_depth` placement are inserted into
-history by the engine at their own depth (5.4); the preset does not place them.
+history by the engine at their own depth (5.4); the preset does not place them. A depth prompt whose text is `""`
+after name substitution gives no message, as an `at_depth` entry does (6.3); whitespace is text.
 
 ### 6.3 Lore anchors and channels
 
@@ -370,8 +381,9 @@ placed are appended to `after_character` if it is placed, else to `before_charac
 when several anchors fall back, they are appended in the order of the `LoreAnchor` list. Entries of a **`named`
 outlet that is not placed are dropped, never moved** (MORS Lore §5.1): an author who keeps text behind an outlet
 means it to appear only there. The engine reports `lore.unbound_anchor` once per assembly for each unplaced ordinary
-anchor or outlet that has entries. Validators warn (with the same code) when a preset places neither
-`before_character` nor `after_character`.
+anchor or outlet that has admitted entries (an entry with empty content counts, MORS Lore §5; so does one the prompt
+transforms empty). Validators warn (with the same code) when a preset places neither `before_character` nor
+`after_character`.
 
 **Append slots.** The text of the `personality_append` or `scenario_append` slot (its entries joined as MORS Lore §5
 says) is appended to the card's personality or scenario field after the field's name substitution, before the
@@ -981,7 +993,9 @@ For each message (each lore entry, for input `lore`) and effect, the engine firs
 applies to that message, its `when`, then the tags in its `find`, then the tags in its `replace`; then it runs the
 pipeline. Each of these evaluations reports its own run-time problems (7.8). A transform filtered out by input,
 effect, depth, `enabled` or `on_edit` evaluates nothing and reports nothing; one whose `when` is false evaluates
-nothing further, and one whose `find` does nothing for that message (10.3) does not evaluate its `replace` tags.
+nothing further; one whose `find` does nothing for that message (it is made only of tags whose output tags all give
+`""`, 10.3) does not evaluate its `replace` tags. Every other transform evaluates its `replace` tags before the
+pipeline runs, whether or not its pattern then matches.
 
 ### 10.3 Replacement and inputs
 
@@ -1204,13 +1218,18 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 
 Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id)
 and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
-(`regex_pattern`, `transform.not_portable`, `capture_not_portable`, and a matching failure of `capture.error`); the
-`profile` member for the info-level `transform.not_portable` (a passing transform declared `native`);
-`/captures/<i>/ops/<j>` for a failed capture operation; the `group` or `parent` member for an undeclared group; the
-`id` of the later item for a duplicate (`value` for a choice, `name` for a variable); `/requires/profiles` and
-`/requires/transforms` for the requires-level reports; `/blocks/<i>/override` for `block.override_ignored`;
-`/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks` for the load form of
-`lore.unbound_anchor` (the run form has no path). For strings, `pos` is a position in the string `path` points to:
+(`regex_pattern`, `transform.not_portable` at warning or error level, `capture_not_portable`, and a matching failure
+of `capture.error`); the `profile` member for the info-level `transform.not_portable` (a passing transform declared
+`native`); `/captures/<i>/ops/<j>` for a failed capture operation; the `group` or `parent` member for an undeclared
+group; the `id` of the later item for a duplicate (`value` for a choice, `name` for a variable); `/requires/profiles`
+and `/requires/transforms` for the requires-level reports; the string that holds the expression or template, for a
+problem found in it at load or at run (`/blocks/<i>/content`, `/blocks/<i>/when`, `/options/<i>/when`,
+`/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`, `/transforms/<i>/replace`);
+`/variables/<i>/default` for a default that does not match its `type`; `/captures/<i>/ops/<j>` for a capture write
+whose value does not match the declared `type`; `/blocks/<i>/override` for `block.override_ignored`;
+`/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks/<i>/placement/by` for `placement_switch`
+on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value; `/blocks` for the load form
+of `lore.unbound_anchor` (the run form has no path). For strings, `pos` is a position in the string `path` points to:
 1-based line and column in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at
 the end of an expression points just after its last character that is not whitespace; any other load error points at
 the first character of the token that cannot be accepted.

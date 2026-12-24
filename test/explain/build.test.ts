@@ -71,7 +71,6 @@ function turnFrom(asm: Ok, base: AssembleInput, more: Partial<TraceTurnInput> = 
     ...(asm.trace.lore.unsent ? { unsent: asm.trace.lore.unsent } : {}),
     destinations: asm.loreDestinations ?? [],
     srcs: asm.messages.map((m) => m.src),
-    note: { depth: 4, role: 'system' },
     budget: { limit: asm.trace.lore.budget, used: asm.loreUse?.used ?? 0 },
     units: (text) => budgetUnits(text, CHARS_COUNTER, factor),
     withText: false,
@@ -220,7 +219,8 @@ describe('buildTraceTurn', () => {
 
   test('a blank outlet name: stopped at placement, unbound_outlet, not dropped', () => {
     // ST position 7 without outletName: no {{outlet::}} can name it, so its text goes nowhere
-    // (assemble's unsent list holds named outlets only). An empty text stays fired_empty.
+    // (assemble's unsent list holds named outlets only). An empty text in such an outlet is the same unbound stop
+    // (rev6: the unbound stop comes before fired_empty, as in the portable lore case; Lore §5.1).
     const book = [...HARBOR, always('blank', { content: 'Blank outlet.', position: { outlet: '  ' } }), always('blank0', { content: '', position: { outlet: '' } })];
     const { asm, base } = run({ lorebooks: [source('harbor', book, { name: 'Harbor' })] });
     const t = turnFrom(asm, base, { withText: true });
@@ -232,7 +232,8 @@ describe('buildTraceTurn', () => {
       placement: { requested: { anchor: 'other' }, status: 'unbound' },
     });
     expect(byId(t, 'blank').text).toBeUndefined();
-    expect(byId(t, 'blank0')).toMatchObject({ result: 'fired_empty', placement: { requested: { anchor: 'other' }, status: 'empty' } });
+    expect(byId(t, 'blank0')).toMatchObject({ result: 'stopped', stopped_at: 'placement', reason: 'unbound_outlet', placement: { requested: { anchor: 'other' }, status: 'unbound' } });
+    expect(byId(t, 'blank0').text).toBeUndefined();
     expect(t.deliveries.some((d) => d.entries.some((r) => r.entry === 'blank'))).toBe(false);
     expect(validateTrace(docOf([t], traceBooks(loreSources(base.cast, base.lorebooks)), true))).toEqual([]);
   });
@@ -301,10 +302,16 @@ describe('buildTraceTurn', () => {
     expect(() => turnFrom(asm, base, { verdicts: [...(asm.verdicts ?? []), asm.verdicts![0]!] })).toThrow(/name no entry/);
   });
 
-  test('the note anchors carry the note place; no lore gives an empty turn', () => {
+  test('a note anchor in `requested` carries neither depth nor role (Trace §2 rev 4), its delivery `at` does; no lore gives an empty turn', () => {
     const { asm, base } = run({ lorebooks: [source('harbor', [always('top', { position: 'note_before' })])], cast: { character: MIRA, persona: input().cast.persona! } });
-    const t = turnFrom(asm, base, { note: { depth: 2, role: 'user' } });
-    expect(byId(t, 'top').placement!.requested).toEqual({ anchor: 'author_note_top', depth: 2, role: 'user' });
+    const t = turnFrom(asm, base);
+    const top = byId(t, 'top');
+    expect(top.placement!.requested).toEqual({ anchor: 'author_note_top' });
+    expect(top.result).toBe('delivered');
+    const at = t.deliveries.find((d) => d.index === top.placement!.delivery)!.at;
+    expect(at.anchor).toBe('author_note_top');
+    expect(typeof at.depth).toBe('number');
+    expect(typeof at.role).toBe('string');
     const none = run({ lorebooks: [], cast: { character: MIRA, persona: input().cast.persona! } });
     const e = turnFrom(none.asm, none.base);
     expect(e.entries).toEqual([]);
@@ -504,7 +511,6 @@ describe('Trace 0.2 rev 2 field rules, from a real engine run', () => {
       fired: r.fired,
       destinations: [],
       srcs: [],
-      note: { depth: 4, role: 'system' },
       budget: { limit: budget, used: r.used },
       units: (text) => text.length,
       withText: false,

@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-recursion-2-01",
-  "description": "Step 7 with max_recursion 2 and a text chain: the chat names the inn; `anchor-inn` mentions the cooper, `cooper` mentions the kiln, `kiln` mentions the glassblower. Each key appears first in the content of the entry before it in the chain (and otherwise only in its own entry's content), so a cumulative or a per-pass lore buffer gives the same matches. The chain needs three recursion passes, one more than allowed. `lore` is listed in `sources`. The entry the chain would wake in pass 3 stops at match with `recursion_limit`, `pass` 3. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 7 with max_recursion 2 and a text chain: the chat names the inn; `anchor-inn` mentions the cooper, `cooper` mentions the kiln, `kiln` mentions the glassblower. Each key appears first in the content of the entry before it in the chain (and otherwise only in its own entry's content), so a cumulative or a per-pass lore buffer gives the same matches. The chain needs three recursion passes, one more than allowed. `lore` is listed in `sources`. The entry the chain would wake in pass 3 stops at match with `recursion_limit`, `pass` 3; its `matched_keys` lists `glassblower`, the key found in the lore buffer of pass 3, although that pass does not run (Trace §2). Expectations derived by hand from the Lore 0.1 text and checked against revision 2; `matched_keys` on `glassblower` follows Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -87,7 +87,10 @@
         "result": "stopped",
         "stage": "match",
         "reason": "recursion_limit",
-        "pass": 3
+        "pass": 3,
+        "matched_keys": [
+          "glassblower"
+        ]
       }
     ],
     "passes": 3,

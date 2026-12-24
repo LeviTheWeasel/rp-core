@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-recursion-0-01",
-  "description": "Step 7 with max_recursion 0 (text recursion off). `net-loft` matches the chat; its content contains the key of `tar-pot`, which is absent from the chat. The book lists `lore` in `sources`, which is accepted and has no effect (step 1). `tar-pot` would become a candidate in pass 1, which `max_recursion: 0` does not allow: it stops at match with `recursion_limit`, `pass` 1, and no pass after pass 0 runs. Expectations derived by hand from the Lore 0.1 text and checked against revision 2. Original material (CC0).",
+  "description": "Step 7 with max_recursion 0 (text recursion off). `net-loft` matches the chat; its content contains the key of `tar-pot`, which is absent from the chat. The book lists `lore` in `sources`, which is accepted and has no effect (step 1). `tar-pot` would become a candidate in pass 1, which `max_recursion: 0` does not allow: it stops at match with `recursion_limit`, `pass` 1, and no pass after pass 0 runs. Its `matched_keys` lists `tar`, the key found in the lore buffer of pass 1, although that pass does not run (Trace §2). Expectations derived by hand from the Lore 0.1 text and checked against revision 2; `matched_keys` on `tar-pot` follows Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -67,7 +67,10 @@
         "result": "stopped",
         "stage": "match",
         "reason": "recursion_limit",
-        "pass": 1
+        "pass": 1,
+        "matched_keys": [
+          "tar"
+        ]
       }
     ],
     "passes": 1,

@@ -275,6 +275,8 @@ export interface TraceTurn {
 }
 
 export interface TraceDocument {
+  /** The URL of the schema the document follows, for editors and validators; readers ignore it (§2, revision 4). */
+  $schema?: string;
   format: typeof TRACE_FORMAT;
   version: typeof TRACE_VERSION;
   producer: TraceProducer;

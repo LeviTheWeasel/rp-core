@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the rp-core authors
 //
 // The MORS Preset 0.1 schema (spec §3; lead's note D-270; item N-schema-flags): the vendored file
-// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS ff1831c, revision 4) is the upstream one byte for byte,
+// (test/fixtures/mors/schemas/preset/0.1/schema.json, MORS 08fc454, revision 6: strict root, `$schema`) is the upstream one byte for byte,
 // the src copy src/mors/preset/schema-0.1.json is identical to it (both also checked by vendor.test.ts), the interpreter in
 // src/mors/preset/schema.ts handles exactly the keywords the Preset and Lore 0.1 schemas use (the shared interpreter:
 // revision 4 brings `maximum`, the Lore schema also `default`), and it agrees with ajv (draft 2020-12,
@@ -25,7 +25,7 @@ const SRC_SCHEMA_PATH = join(import.meta.dir, '..', '..', 'src', 'mors', 'preset
 const LANTERN_PATH = join(MORS, 'examples', 'preset', 'lantern.json');
 const CASE_PRESETS = join(MORS, 'tests', 'preset', 'presets');
 const LORE_SCHEMA_PATH = join(MORS, 'schemas', 'lore', '0.1', 'schema.json');
-const SCHEMA_SHA256 = 'd5214919a675928daad0439469564932b69cfec59c810893c095cb7ab74953a8';
+const SCHEMA_SHA256 = '9ea1709c88f83d8adf0002a674f478d87e8ef53c869eb552a8857cefdb68d87f';
 
 const schemaJson = (): Record<string, unknown> => JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const lantern = (): Record<string, any> => JSON.parse(readFileSync(LANTERN_PATH, 'utf8')) as Record<string, any>;

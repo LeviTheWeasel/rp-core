@@ -194,6 +194,7 @@
         "code": "preset.invalid",
         "level": "error",
         "id": "note",
+        "path": "/blocks/1/placement/by",
         "data": {
           "check": "placement_switch"
         }
@@ -206,8 +207,5 @@
     },
     "stored": "The gate creaks open.",
     "display": "The gate creaks open."
-  },
-  "readings": {
-    "/expect/diagnostics/0": "`path` is not listed: §14 gives diagnostics 'a path to the member that holds the mistake' but names no member for `placement_switch`; `/blocks/1/placement` and `/blocks/1/placement/by` both fit."
   }
 }

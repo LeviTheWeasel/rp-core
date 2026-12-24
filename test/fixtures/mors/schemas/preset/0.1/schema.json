@@ -11,8 +11,12 @@
     "name",
     "blocks"
   ],
-  "additionalProperties": true,
+  "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
     "format": {
       "const": "mors.preset"
     },
@@ -132,7 +136,8 @@
       "type": "object",
       "propertyNames": {
         "pattern": "^[a-z0-9_-]+\\.[a-z0-9_.-]+$"
-      }
+      },
+      "description": "Anything else, keyed \"<vendor>.<name>\"; engines MUST preserve unknown extensions on re-export (spec section 12)."
     }
   },
   "$defs": {

@@ -101,6 +101,10 @@ describe('--report: the structural check', () => {
     expect(broken((d) => void (d.turns[0]!['diagnostics'] = [{ code: 'x' }]))).toBe('turns[0].diagnostics[0] needs a code and a severity (strings)');
     // Fields the schema does not allow, an entry decided twice, a delivered entry with no delivery.
     expect(traceProblem({ ...example(), bogus: 1 })).toBe('the trace has a field the 0.2 schema does not allow: "bogus"');
+    // `$schema` is a member Trace 0.2 revision 4 defines (a string); the views read past it.
+    expect(traceProblem({ $schema: 'https://example.org/trace.json', ...example() })).toBeNull();
+    expect(traceProblem({ ...example(), $schema: 1 })).toBe('$schema is not a string');
+    expect(parseTrace(JSON.stringify({ $schema: 'https://example.org/trace.json', ...example() }), 'x.json')).toMatchObject({ ok: true });
     expect(broken((d) => void (d.run['extra'] = 1))).toBe('run has a field the 0.2 schema does not allow: "extra"');
     expect(broken((d) => void (d.turns[0]!['mood'] = 1))).toBe('turns[0] has a field the 0.2 schema does not allow: "mood"');
     expect(broken((d) => void ((d.turns[0]!['entries'] as Record<string, unknown>[])[0]!['note'] = 'x'))).toBe('turns[0].entries[0] has a field the 0.2 schema does not allow: "note"');

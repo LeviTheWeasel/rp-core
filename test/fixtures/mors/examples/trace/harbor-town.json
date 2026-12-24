@@ -9,6 +9,9 @@
       "keys.unicode_boundary",
       "placement.depth_unmerged",
       "timers.path_derived"
+    ],
+    "capabilities": [
+      "reason.budget_overflowed"
     ]
   },
   "run": {

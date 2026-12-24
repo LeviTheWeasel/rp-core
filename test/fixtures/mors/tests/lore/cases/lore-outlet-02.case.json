@@ -2,7 +2,7 @@
   "format": "mors.lore.case",
   "version": "0.1",
   "id": "lore-outlet-02",
-  "description": "§5.1 and Trace §2 `placement`, with lore-outlet-01's book, chat and seed. The host places `before_character`, `after_character` and the outlet `scene`; `placed.slots` leaves `at_depth` out, and `at_depth` is placed all the same (FORMAT: `at_depth` is always placed), so `depth-note` (`at_depth` 1, default role) is delivered. `sample-line` asks for the unplaced ordinary slot `before_examples`: it falls back to `after_character`, is appended after `harbour-view`, and its `placement` has `requested` at its own slot and `status: \"remapped\"` (Trace §1: placed elsewhere than requested is not a stop). `cellar-note` asks for the unplaced outlet `cellar` and is dropped, never moved (`unbound_outlet`). `placement` is listed only for `sample-line`: the text defines `status: \"remapped\"`, but no sentence says which `status` an entry placed where it asks, or one left unplaced, carries; for `depth-note` it also leaves open whether `requested` writes the default role. Expectations derived by hand from the Lore 0.1 revision 3 text. Original material (CC0).",
+  "description": "§5.1 and Trace §2 `placement`, with lore-outlet-01's book, chat and seed. The host places `before_character`, `after_character` and the outlet `scene`; `placed.slots` leaves `at_depth` out, and `at_depth` is placed all the same (FORMAT: `at_depth` is always placed), so `depth-note` (`at_depth` 1, default role) is delivered. `sample-line` asks for the unplaced ordinary slot `before_examples`: it falls back to `after_character`, is appended after `harbour-view`, and its `placement` has `requested` at its own slot and `status: \"remapped\"` (Trace §1: placed elsewhere than requested is not a stop). `cellar-note` asks for the unplaced outlet `cellar` and is dropped, never moved (`unbound_outlet`). Every decision lists `placement` (Trace §2): `stage-set`, `harbour-view` and `depth-note` are `bound` and `cellar-note` is `unbound`; `requested` writes the defaults, so `depth-note` asks for `at_depth` 1 with role `system`, and an outlet entry names its `outlet`. Expectations derived by hand from the Lore 0.1 revision 3 text; the `placement` of the four other entries follows Trace 0.2 revision 4. Original material (CC0).",
   "policy": "portable",
   "profile": "extended",
   "books": [
@@ -80,7 +80,14 @@
         "entry": "town/stage-set",
         "result": "delivered",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "named",
+            "outlet": "scene"
+          },
+          "status": "bound"
+        }
       },
       {
         "entry": "town/cellar-note",
@@ -88,13 +95,26 @@
         "stage": "placement",
         "reason": "unbound_outlet",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "named",
+            "outlet": "cellar"
+          },
+          "status": "unbound"
+        }
       },
       {
         "entry": "town/harbour-view",
         "result": "delivered",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
       },
       {
         "entry": "town/sample-line",
@@ -112,7 +132,15 @@
         "entry": "town/depth-note",
         "result": "delivered",
         "via": "constant",
-        "pass": 0
+        "pass": 0,
+        "placement": {
+          "requested": {
+            "anchor": "at_depth",
+            "depth": 1,
+            "role": "system"
+          },
+          "status": "bound"
+        }
       }
     ],
     "passes": 1,
