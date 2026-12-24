@@ -43,8 +43,9 @@ windows, two state rates. E: 68/68 digests recomputed; 9 kinds of leak the rules
 body (which cover 8 of the 10 items of P6-38), the other 2 items, and 5 new points. G: 2 corrections.
 
 **Commits.** rp-core branch `trace-0.3-review` (from `main` `4548bcc`): `ce9a936` (the observers, the Lantern mapper,
-checker and comparator), `de98858` (the suite runner and the size tools) and the notes commit after them. Nothing is
-pushed. Nothing was written to MORS.
+checker and comparator), `de98858` (the suite runner and the size tools), `7ae6175` (these notes), `7b8050d` (the
+fixes after three reviews: D-334) and the commit that names them. Nothing is pushed. Nothing was sent to MORS or
+written there.
 
 ## A. Problems
 
