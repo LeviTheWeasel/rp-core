@@ -88,6 +88,12 @@ export interface TraceTurnInput {
   fired: readonly FiredText[];
   /** trace.lore.unsent of the request built. */
   unsent?: Readonly<Record<string, string>>;
+  /**
+   * The request's fired empty-text entries whose slot or outlet nothing took (assemble's
+   * `loreUnplacedEmpty`, rev6): they get the unbound stop like an unsent entry (Lore §5.1). Kept apart
+   * from `unsent`, so the drift check and `lore_unsent` read the stored map unchanged.
+   */
+  unplacedEmpty?: Readonly<Record<string, string>>;
   /** The destination log of the request built (D-247). */
   destinations: readonly LoreDestination[];
   /** The srcs of the messages sent, in order (trace.blocks; shaping joins merged ones with '+'). */
@@ -115,6 +121,7 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
   const texts = new Map<string, string>();
   for (const f of input.fired) texts.set(entryLabel(f.book, f.id), f.text);
   const unsent = input.unsent ?? {};
+  const unplaced = input.unplacedEmpty ?? {};
 
   // Deliveries in the destination log's order (by message, then template order). A destination
   // with no refs cannot be one (the schema wants at least one entry); assemble never makes one.
@@ -165,7 +172,7 @@ export function buildTraceTurn(input: TraceTurnInput): TraceTurn {
       const pos = entry.position;
       const blankOutlet = typeof pos === 'object' && 'outlet' in pos && pos.outlet.trim() === '';
       const d = mapVerdict(v, {
-        ...(unsent[label] !== undefined ? { unsent: unsent[label] } : {}),
+        ...((unsent[label] ?? unplaced[label]) !== undefined ? { unsent: unsent[label] ?? unplaced[label] } : {}),
         ...(blankOutlet ? { blankOutlet: true } : {}),
         ...(text === '' ? { emptyText: true } : {}),
         ...(landed !== undefined ? { deliveries: landed } : {}),

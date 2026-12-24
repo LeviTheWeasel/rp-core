@@ -5,7 +5,8 @@
 // landed. Its own file so the prompt layer (the destination log of D-247, built during assembly)
 // can name it without importing the whole trace document; explain/types.ts re-exports it.
 // Field for field with the schema's Anchor: `depth` is required for at_depth, `outlet` for named;
-// both may also ride on other anchors (the author's note carries its depth and role).
+// both may also ride on other anchors: a delivery's `at` for the author's note carries its depth and role, a
+// `requested` author's note anchor carries neither (Trace §2 rev 4).
 
 /** Every anchor name the schema knows, in its order (tests and the words module walk it). */
 export const TRACE_ANCHOR_NAMES = [

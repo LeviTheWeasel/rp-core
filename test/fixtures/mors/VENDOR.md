@@ -7,12 +7,13 @@ names.
 
 - Upstream: https://github.com/mors-rp/mors
 - Commit: `08fc4545af1fe7b81049660ec020642a31dec2d4` (the default source commit)
-- Note: spec, schemas and tests from main 08fc454 (Lore 0.1 revision 4, Preset 0.1 revision 6, Trace 0.2 revision 4; spec commit 5f52aa6), with the Lore 0.1 revision 4 fixtures of MORS tests-rev6 51dc54e and the Preset 0.1 revision 6 fixtures of tests-rev6 8755bc3
+- Note: spec, schemas and tests from main 08fc454 (Lore 0.1 revision 4, Preset 0.1 revision 6, Trace 0.2 revision 4; spec commit 5f52aa6), with the Lore 0.1 revision 4 fixtures of MORS tests-rev6 51dc54e, the Preset 0.1 revision 6 fixtures of tests-rev6 8755bc3, and the review fixes of tests-rev6 08b60d2
 
 Source commits:
 
 - `08fc454` = `08fc4545af1fe7b81049660ec020642a31dec2d4` (Checker: round-3 rules), committed 2026-12-24T04:15:11+02:00; every file not listed with another commit
 - `51dc54e` = `51dc54e471668293fb4f39218cf968b40df0374b` (Tests: Lore 0.1 revision 4 fixtures), committed 2026-12-24T05:28:29+02:00
+- `08b60d2` = `08b60d21c90b85a27a97cc00b8db2db19b9da5fb` (Tests: review fixes for the revision 6 fixtures), committed 2026-12-24T06:14:10+02:00
 - `8755bc3` = `8755bc303bfd176514bba00fe971b07b93f4b6bc` (Tests: Preset 0.1 revision 6 fixtures, including the first budget cases), committed 2026-12-24T05:29:50+02:00
 
 ## Licences
@@ -49,7 +50,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `spec/preset/0.1/spec.md` | CC BY 4.0 | `08fc454` | `f70a97afa8a70512e2ae52668962f5410e168a6a470da28cc43837929361bffb` |
 | `spec/trace/0.2/spec.md` | CC BY 4.0 | `08fc454` | `8e217229bf881ed952bbe8cf098728e370df231ccb57a5b19ff4253892727fd4` |
 | `tests/FORMAT.md` | CC0 1.0 | `08fc454` | `92ff6553c07211b56edc1410221663718fbe04eae5eb40d50c0e1062c0403ce7` |
-| `tests/README.md` | CC0 1.0 | `8755bc3` | `efa22cfa4d4b13061dee8697bd7166714e35877495d4826233cdbad68a69c9d6` |
+| `tests/README.md` | CC0 1.0 | `08b60d2` | `0a6d103ebb2e59ae12fc3ca2e0ac17e4e5eb174bdc97738eaa59ade1c9cfec54` |
 | `tests/lore/README.md` | CC0 1.0 | `51dc54e` | `0e16cad4fe7e99681e198f488733bee9b9ae26daffec984965caafdcef3f3367` |
 | `tests/lore/books/bell-tower.json` | CC0 1.0 | `08fc454` | `0c75d390ca5ec644ff63a585d447110e2eb94533b888507251e9b7e385d3fd6a` |
 | `tests/lore/books/bindings-char.json` | CC0 1.0 | `08fc454` | `d3a58b7f5956b31626b0653686a8fd5a2ce3930cc87d74391c294032c7ec590b` |
@@ -166,7 +167,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-regex-count-01.case.json` | CC0 1.0 | `08fc454` | `63955e7cf8f8217629b4c64215ba4bc55033cf575c5499cda58d00841c66bff6` |
 | `tests/lore/cases/lore-retrieval-01.case.json` | CC0 1.0 | `08fc454` | `0a3d42da0586482f27badfb75bd741780f34da779f32716293dc930f291dd53a` |
 | `tests/lore/cases/lore-scan-01.case.json` | CC0 1.0 | `08fc454` | `8f1f4be530264d5398449ce30c758203dbf4c5c2c6a7b499a2a428c4722d1686` |
-| `tests/lore/cases/lore-scan-02.case.json` | CC0 1.0 | `51dc54e` | `cd58907e2297d082b8d0b2837b9b0554e1f0a2c3eaf11c0f759dd43c1782c62b` |
+| `tests/lore/cases/lore-scan-02.case.json` | CC0 1.0 | `08b60d2` | `970705933be886d5c3b46ad934b343dbc301ed97efbc40ba111b112654206661` |
 | `tests/lore/cases/lore-scan-03.case.json` | CC0 1.0 | `51dc54e` | `16b4f9d9edd45e261e0cc2c550ff4b955c5b0879dc60bd25512d7ad6d2a57954` |
 | `tests/lore/cases/lore-scan-depth-01.case.json` | CC0 1.0 | `08fc454` | `1fd515e027945b081c4e7b650e8d3d7d6a3693da0ec1d10d0226cb08d8b8e406` |
 | `tests/lore/cases/lore-secondary-01.case.json` | CC0 1.0 | `08fc454` | `c395acb022bd6ceccaa425533266cdf1e94b8614d81a42dc70f2cb6234ad2576` |
@@ -184,7 +185,7 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/lore/cases/lore-static-unknown-parent-01.case.json` | CC0 1.0 | `08fc454` | `0f10ae2750d2718f657db7d7c95cff2513eed6deb27e76aed29f4ff344a9b905` |
 | `tests/lore/cases/lore-static-window-01.case.json` | CC0 1.0 | `08fc454` | `c988ab9286ee93cd4188d1e1be024a529e7f83f68392704fce11fc6d9e977f3a` |
 | `tests/lore/cases/lore-static-zero-weights-01.case.json` | CC0 1.0 | `08fc454` | `3b5a0cfa9232f5bc1f869cad77e9106692a0174344cf9693a6516fccc5e7a061` |
-| `tests/lore/cases/lore-static-zero-weights-02.case.json` | CC0 1.0 | `51dc54e` | `f8a5a3bbb175834e629c7a867384d11983246543871448dc185ee13a01f6845b` |
+| `tests/lore/cases/lore-static-zero-weights-02.case.json` | CC0 1.0 | `08b60d2` | `c02affad12c0600445e87ae45e97f99c782b1f7e8d79b02b667cfbf715c31c5e` |
 | `tests/lore/cases/lore-tags-01.case.json` | CC0 1.0 | `08fc454` | `a08bad1f521a2b0f2fd26e8ea046499f8f41a700a607064fbf54977904ea700e` |
 | `tests/lore/cases/lore-timers-swipe-01.case.json` | CC0 1.0 | `08fc454` | `045a45227d9289265f6567df2568dc466a2eaf23cfd245faa077a33b441e6a73` |
 | `tests/lore/cases/lore-timers-swipe-02.case.json` | CC0 1.0 | `08fc454` | `494c7bb072aed109cc701ed6c7cc5137b76dd2c74fe03ec7859b5bef8b3309f6` |
@@ -238,8 +239,8 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/hawser-budget-keep0-01.case.json` | CC0 1.0 | `8755bc3` | `2e8a88010ee50477f16cfc24a100e8177e54dafdda977c61ad787162d1105577` |
 | `tests/preset/cases/hawser-budget-none-01.case.json` | CC0 1.0 | `8755bc3` | `65b2f9f65beb834a9c9a2e4fafed06649c2fb344d4b3fcaae0e095ee0cfcd4eb` |
 | `tests/preset/cases/hawser-budget-order-01.case.json` | CC0 1.0 | `8755bc3` | `18cf8edaf4daae9a041e7ff85df45eb05ba45c203431ac22912f995a850e271f` |
-| `tests/preset/cases/hawser-budget-overflow-01.case.json` | CC0 1.0 | `8755bc3` | `9d296b08693a62a6b49e92f33701165ed73dc22c12696bc88dfd61604b1e769d` |
-| `tests/preset/cases/hawser-budget-relayout-01.case.json` | CC0 1.0 | `8755bc3` | `4881f5705eeab73056bed2896854d8c2a582ae39c2ef04a1be25314bc790976c` |
+| `tests/preset/cases/hawser-budget-overflow-01.case.json` | CC0 1.0 | `08b60d2` | `956e14ce7cf641e0856a2ddae650508148e55432643e816e3ec93be5bf2b7d38` |
+| `tests/preset/cases/hawser-budget-relayout-01.case.json` | CC0 1.0 | `08b60d2` | `fc62fe41f18d527bac5e1e5cc73a5ce4a5a5e096b0ffccc1a3bcb6cfbb578bac` |
 | `tests/preset/cases/hawser-capture-idle-01.case.json` | CC0 1.0 | `8755bc3` | `05628960bdad7afbdc0db280d820099bed314f6c3413cc1c9c91e03f3e982869` |
 | `tests/preset/cases/hawser-default-type-01.case.json` | CC0 1.0 | `8755bc3` | `f2f4c2b73533b4c38a131b9cf73fbfaa9bb9af369a8406d4c8d7295832322cc4` |
 | `tests/preset/cases/hawser-depth-empty-01.case.json` | CC0 1.0 | `8755bc3` | `57093d01be89c35bb27613c91544602921d0ed3ff971c1b1aad35361784123a3` |
@@ -248,10 +249,11 @@ that src/mors/lore/schema-0.1.json is a byte copy of the vendored Lore schema.
 | `tests/preset/cases/hawser-depth-space-01.case.json` | CC0 1.0 | `8755bc3` | `cd24df185df49fd27675cf3057c5b11b1c646020b4d844ac1e2cf780221653e9` |
 | `tests/preset/cases/hawser-schema-01.case.json` | CC0 1.0 | `8755bc3` | `0a73a764d96cb7a78c0ab61f596221fce8a7e7b7ea44b1cee1a85ec2e6f4f204` |
 | `tests/preset/cases/hawser-switch-key-01.case.json` | CC0 1.0 | `8755bc3` | `4f380c7916cc3475d25db2ccbfdb721a81d80b003bef266080510fb9c11f12e5` |
-| `tests/preset/cases/hawser-toggle-dup-01.case.json` | CC0 1.0 | `8755bc3` | `008c29ddedc1e7103e2c4fb7f4a3c89665dd330c16f2e9994677d1ee64aa835d` |
+| `tests/preset/cases/hawser-toggle-dup-01.case.json` | CC0 1.0 | `08b60d2` | `3e822ef5624ebe00fa42c283d0c3507688da65612442b1dbe4d5b83d78ab6dc2` |
 | `tests/preset/cases/hawser-unbound-empty-01.case.json` | CC0 1.0 | `8755bc3` | `90e9d8a788121d6992b435bbbdc174c6e94cc996a7886f757aa5f4238d5c2d13` |
 | `tests/preset/cases/jetty-anchor-01.case.json` | CC0 1.0 | `08fc454` | `d04902c3752ec090da4a4b730f1efce915c197cada83e27ec6a624d170af2b14` |
 | `tests/preset/cases/jetty-anchor-02.case.json` | CC0 1.0 | `08fc454` | `fd7fa471556f75ae43e85e68430148a89a3da83f2eae54eacaec0970d6199d94` |
+| `tests/preset/cases/jetty-anchor-03.case.json` | CC0 1.0 | `08b60d2` | `2de527a14199df71966271c03f3c9523f21fa615242dd7a835c7eb9b91fc1c11` |
 | `tests/preset/cases/kettle-null-ops.case.json` | CC0 1.0 | `08fc454` | `eb93ee84e21512e57009c86d2a2421ce3a9634f06e5213980bd42a56f6f00099` |
 | `tests/preset/cases/lantern.case.json` | CC0 1.0 | `08fc454` | `69e74a43c155005e9650cd069e8ca9892e698a9dfcf68e62b0401b61828bb551` |
 | `tests/preset/cases/ledger-continue-manual-01.case.json` | CC0 1.0 | `08fc454` | `0847c8fb110db420c15b2e892edaeda09beb7435e220ea91dc296caae2dff5d0` |
@@ -343,16 +345,16 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit 08fc4545af1
   --at tests/lore/cases/lore-group-weight-02.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-note-off-01.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-outlet-03.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
-  --at tests/lore/cases/lore-scan-02.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
+  --at tests/lore/cases/lore-scan-02.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
   --at tests/lore/cases/lore-scan-03.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-static-empty-match-02.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-static-no-id-02.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-static-reserved-01.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
-  --at tests/lore/cases/lore-static-zero-weights-02.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
+  --at tests/lore/cases/lore-static-zero-weights-02.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
   --at tests/lore/cases/lore-unsupported-03.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-unsupported-04.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
   --at tests/lore/cases/lore-unsupported-05.case.json@51dc54e471668293fb4f39218cf968b40df0374b \
-  --at tests/README.md@8755bc303bfd176514bba00fe971b07b93f4b6bc \
+  --at tests/README.md@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
   --at tests/preset/cases/gate-schema-07.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/gate-schema-08.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-budget-examples-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
@@ -361,8 +363,8 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit 08fc4545af1
   --at tests/preset/cases/hawser-budget-keep0-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-budget-none-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-budget-order-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
-  --at tests/preset/cases/hawser-budget-overflow-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
-  --at tests/preset/cases/hawser-budget-relayout-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
+  --at tests/preset/cases/hawser-budget-overflow-01.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
+  --at tests/preset/cases/hawser-budget-relayout-01.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
   --at tests/preset/cases/hawser-capture-idle-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-default-type-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-depth-empty-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
@@ -371,8 +373,9 @@ bun tools/vendor-mors.ts --mors <path to the MORS checkout> --commit 08fc4545af1
   --at tests/preset/cases/hawser-depth-space-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-schema-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
   --at tests/preset/cases/hawser-switch-key-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
-  --at tests/preset/cases/hawser-toggle-dup-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
-  --at tests/preset/cases/hawser-unbound-empty-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc
+  --at tests/preset/cases/hawser-toggle-dup-01.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb \
+  --at tests/preset/cases/hawser-unbound-empty-01.case.json@8755bc303bfd176514bba00fe971b07b93f4b6bc \
+  --at tests/preset/cases/jetty-anchor-03.case.json@08b60d21c90b85a27a97cc00b8db2db19b9da5fb
 cp test/fixtures/mors/schemas/preset/0.1/schema.json src/mors/preset/schema-0.1.json
 cp test/fixtures/mors/schemas/lore/0.1/schema.json src/mors/lore/schema-0.1.json
 ```

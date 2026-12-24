@@ -239,6 +239,7 @@ function turnInput(
     ...(asm.lorePasses !== undefined ? { passes: asm.lorePasses } : {}),
     fired: asm.loreFired ?? [],
     ...(r.sent.lore.unsent ? { unsent: r.sent.lore.unsent } : {}),
+    ...(asm.loreUnplacedEmpty ? { unplacedEmpty: asm.loreUnplacedEmpty } : {}),
     destinations: asm.loreDestinations ?? [],
     // 1:1 with the messages sent (traceForSent's rows): rp-core's shaped message list (D-247).
     srcs: r.built.shaped.messages.map((m) => m.src),

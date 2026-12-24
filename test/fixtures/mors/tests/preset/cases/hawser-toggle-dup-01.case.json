@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-toggle-dup-01",
-  "description": "§3, §4.4, §7.8, §14: the choice option `lamp` (values `amber`, `white`; default `amber`) and a later block `lamp` with `toggle: {default: true}`; `main` reads `opt.lamp`. A block and its own toggle count as one item, but an option declared with the same id is still a duplicate: `duplicate_id` on the later item, the block, at `/blocks/2/id`, and the block is skipped (`invalid`). `opt.lamp` is the choice value `amber`.",
+  "description": "§3, §4.4, §7.8, §14: the choice option `lamp` (values `amber`, `white`; default `amber`) and a later block `lamp` with `toggle: {default: true}`; `main` reads `opt.lamp`. A block and its own toggle count as one item, but an option declared with the same id is still a duplicate: `duplicate_id` on the later item, the block (later both in the file and in §3's order of options, blocks, captures, transforms), at `/blocks/2/id`, and the block is skipped (`invalid`). `opt.lamp` is the choice value `amber`.",
   "preset": {
     "inline": {
       "format": "mors.preset",

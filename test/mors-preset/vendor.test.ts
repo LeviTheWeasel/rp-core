@@ -7,7 +7,7 @@
 // of Lore 0.1 revision 4, Preset 0.1 revision 6 and Trace 0.2 revision 4, specs and schemas, and of tests/FORMAT.md,
 // all from MORS main 08fc454, spec commit 5f52aa6), and src/mors/preset/schema-0.1.json is a byte copy of the vendored
 // schema. The Trace schema and its example are vendored since rev4 (they were hand copies in test/fixtures/standards/).
-// The fixtures added for those revisions come from MORS tests-rev6 (Lore 51dc54e, Preset 8755bc3), named per file.
+// The fixtures added for those revisions come from MORS tests-rev6 (Lore 51dc54e, Preset 8755bc3, review fixes 08b60d2), named per file.
 // tools/vendor-mors.ts writes VENDOR.md (per-file source commits: `--at <path>@<sha>`).
 
 import { describe, expect, test } from 'bun:test';

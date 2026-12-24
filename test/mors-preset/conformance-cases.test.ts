@@ -13,7 +13,7 @@
 // "covered" by an entry when its path equals the entry's pointer or lies under it; any uncovered difference fails,
 // and every entry must still differ (the test asserts it), so one that starts passing is noticed. Each entry names
 // the decision and why the expectation is stale. The list is empty: no vendored case contradicts Preset 0.1
-// revision 6 (MORS main 08fc454, fixtures tests-rev6, 88 cases, the eight budget cases of §8.3 included), and every
+// revision 6 (MORS main 08fc454, fixtures tests-rev6, 89 cases, the eight budget cases of §8.3 included), and every
 // case passes.
 
 import { describe, expect, test } from 'bun:test';
@@ -41,7 +41,7 @@ describe('conformance cases', () => {
     expect(FILES).toContain('lantern.case.json');
     expect(FILES).toContain('wharf-lore-slots.case.json');
     expect(FILES).toContain('wharf-note-off.case.json');
-    expect(FILES.length).toBeGreaterThanOrEqual(88);
+    expect(FILES.length).toBeGreaterThanOrEqual(89);
   });
 
   test('every KNOWN entry names a vendored case', () => {

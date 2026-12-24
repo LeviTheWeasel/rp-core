@@ -18,8 +18,11 @@
 //   keeps its ECMAScript meaning (Lore §6.2); a pattern with no exact translation (`^` / `$` under `m`) or one the
 //   engine (re2js) still refuses is an rp-core limit: the case is unsupported. R6-12 (an adapter limit, not a reading
 //   of the text): the engine joins the chat newest first, so a trigger with an anchor (an unescaped `^` or `$` outside
-//   a character class, any flags) sees a different start or end of the buffer once the entry's scan buffer holds more
-//   than one chat message; such a case is unsupported. A pattern that matches across a message boundary without an
+//   a character class, any flags) on an enabled `triggered` entry sees a different start or end of the buffer once the
+//   entry's scan buffer holds more than one chat message; such a case is unsupported. The lore buffer likewise: the
+//   engine appends it in acceptance order (`order` descending), §6 step 7 in (pass, binding rank, id) order, so a
+//   non-Keyword case with such an entry is unsupported when two or more activated entries can feed the buffer and a
+//   pass p ≥ 1 runs (portableUnsupported). A pattern that matches across a message boundary without an
 //   anchor (`\n`, `\s`, `[^…]`, …) cannot be told apart statically: that difference shows in the comparison (KNOWN).
 // - books: `mors.lore` → LoreBook. The binding id is the source key, except one `persona` and one `character` book,
 //   which take '@persona' / '@card' so the engine gathers them in its own order; session books follow by rank.
@@ -50,7 +53,8 @@
 //   (LS-64). Sticky candidates are reported at pass 0 (§6.9 is silent; report).
 // - costs: the engine counts the joined accepted text; `count` splits it back into the entries' texts and adds their
 //   case costs (fixed, or ⌈code points ÷ 4⌉ after name substitution), joiners free; a text it cannot split is an
-//   error, never a guess. The engine's strict `total < budget` check stays. Fixed costs must list every entry of
+//   error, never a guess. The engine's strict `total < budget` check stays; a portable case in which it, or the
+//   engine's walk order, changes which entries are admitted is unsupported (budgetWalkDiffers). Fixed costs must list every entry of
 //   every bound book, else the case is invalid (FORMAT `cost`, since revision 3; was R4-2; D4-3). A merged
 //   `context_fraction` budget is ⌊fraction × context.tokens⌋ with the product computed as an IEEE-754 double (Lore §6
 //   step 8: 0.29 of 100 is 28); without `context` the case is unsupported, never silently unlimited (D4-11).
@@ -88,7 +92,9 @@
 // first in its gather order (kind, `order` descending, source, position; sticky first), so the outcome differs only
 // when those orders differ, and it shows in the comparison like any other group draw (KNOWN at reconcile).
 // Not representable because the engine's outcome differs, not only its report (→ unsupported, portable only;
-// portableUnsupported): a budget walk the engine stops at the first overflow (`budget_overflowed`; portable skips
+// portableUnsupported, budgetWalkDiffers): a budget walk that admits another set than §6 step 8 replayed over the
+// engine's activated set (the engine walks by `order` descending, sticky first, loop by loop, with a strict
+// `total < budget` check; §6 step 8 walks once across passes by `order` ascending, "at most what is left"); a budget walk the engine stops at the first overflow (`budget_overflowed`; portable skips
 // and continues, Trace §1); an entry removed at steps 4–6 that the engine judges again and lets pass in a later
 // loop (a secondary failure or group loser activated, or stopped at chance or the budget; §6 step 7: not
 // reconsidered); and any budget cut (the overflowing entry itself or one skipped after it) in a non-Keyword run
@@ -110,7 +116,7 @@
 // them); diagnostics as a multiset with no extra allowed; `null` in an expected item = must not be produced;
 // `reading`, `requires` and the top-level `readings` are never compared, and a decision field gated by a `requires`
 // capability the run does not claim is left out: native cases use the producer's TRACE_CAPABILITIES, portable cases
-// PORTABLE_CAPABILITIES (Trace 0.2 rev 3 §1: PORTABLE_REQUIRED are always claimed under `portable`).
+// PORTABLE_CAPABILITIES (Trace 0.2 rev 4 §1: PORTABLE_REQUIRED are always claimed under `portable`).
 // Difference paths are JSON pointers into the case (/expect/...).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -119,7 +125,7 @@ import { mapVerdict, truncRoll } from '../../explain/map.ts';
 import { TRACE_CAPABILITIES } from '../../explain/producer.ts';
 import type { TraceAnchor, TraceAnchorName, TraceDecision, TraceRef } from '../../explain/types.ts';
 import type { ChatRole, LoreBook, LoreEntry, LorePosition } from '../../formats/native.ts';
-import { CARD_BOOK_KEY, MAX_RECURSION, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource, type LoreVerdict } from '../../lore/engine.ts';
+import { CARD_BOOK_KEY, DEFAULT_LORE_ORDER, MAX_RECURSION, PERSONA_BOOK_KEY, entryKey, runLore, type LoreSource, type LoreVerdict } from '../../lore/engine.ts';
 import { placeLore, placeLoreRefs, type LoreRef } from '../../lore/place.ts';
 import { isSticky, timerState, type PastFire } from '../../lore/timers.ts';
 import { translatePattern } from '../preset/logic/functions.ts';
@@ -191,7 +197,7 @@ export type LoreCaseDifference = { path: string; message: string; expected?: unk
 export const NATIVE_POLICY = 'native:sillybunny@3021edcae';
 
 /**
- * The Trace 0.2 values that are not optional under `portable` (Trace 0.2 rev 3 §1: "Under the `portable` policy,
+ * The Trace 0.2 values that are not optional under `portable` (Trace 0.2 rev 4 §1: "Under the `portable` policy,
  * `invalid`, `window`, `greeting`, `manual_not_requested` and `unsupported_condition` are not optional"; FORMAT
  * `requires`: a portable producer "is taken to claim" them). rp-core produces `invalid` (check.ts), `window` (the
  * engine's `delay` stop for `window.min_messages`), `manual_not_requested` (a manual entry the engine did not fire)
@@ -295,6 +301,14 @@ type EntryFacts = {
   wakeable: boolean;
   /** `recursion.triggerable_by_lore` is false. */
   lockedOut: boolean;
+  /** `recursion.can_trigger` is not false: once activated, its content joins the lore buffer (§6 step 7). */
+  canTrigger: boolean;
+  /**
+   * R6-12: an enabled `triggered` entry with an anchored regex trigger (`^` / `$`) in a non-Keyword run, so the lore
+   * buffer may be matched by it (a lore-buffer match decides `exclude_recursion` / `recursion_limit` too, so
+   * `triggerable_by_lore` and `max_recursion` do not take it out).
+   */
+  anchoredLore: boolean;
   /** Effective max_recursion (entry, book, 3); "unlimited" capped at the engine's MAX_RECURSION (G-5). */
   maxRec: number;
 };
@@ -420,11 +434,17 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
       const depth = es.depth ?? scan.depth;
       if (depth !== undefined) out.scanDepth = depth === 'all' ? Infinity : Number(depth);
       // R6-12 (adapter limit): the engine joins the chat newest first (Lore §6 step 1: oldest first), so an anchored
-      // regex trigger sees another start or end of the buffer once it holds more than one chat message.
-      if (checked) {
+      // regex trigger sees another start or end of the buffer once it holds more than one chat message. Only an
+      // enabled `triggered` entry evaluates its triggers (a disabled or manual one never does). The lore buffer has
+      // the same problem (see `anchoredLore` below and portableUnsupported).
+      const anchored =
+        checked !== undefined &&
+        e.enabled !== false &&
+        a.mode === 'triggered' &&
+        (Array.isArray(a.triggers) ? (a.triggers as unknown[]) : []).some((t) => isObj(t) && t.type === 'regex' && typeof t.pattern === 'string' && hasAnchor(t.pattern));
+      if (anchored) {
         const inScan = depth === 'all' ? doc.chat.length : Math.min(depth === undefined ? 2 : Number(depth), doc.chat.length);
-        const anchored = (Array.isArray(a.triggers) ? (a.triggers as unknown[]) : []).some((t) => isObj(t) && t.type === 'regex' && typeof t.pattern === 'string' && hasAnchor(t.pattern));
-        if (anchored && inScan > 1) no('a regex trigger with `^` or `$` over more than one chat message (the engine joins the chat newest first)', ref);
+        if (inScan > 1) no('a regex trigger with `^` or `$` over more than one chat message (the engine joins the chat newest first)', ref);
       }
       names.add((es.include_names ?? scan.include_names ?? true) !== false);
       const srcs = (es.sources ?? scan.sources ?? ['chat']) as string[];
@@ -488,6 +508,8 @@ function mapBooks(doc: LoreCaseDocument, bound: BoundBook[], checked: LoreCheckR
         manual: a.mode === 'manual',
         wakeable: a.mode === 'triggered' && routes && rec.triggerable_by_lore !== false,
         lockedOut: rec.triggerable_by_lore === false,
+        canTrigger: rec.can_trigger !== false,
+        anchoredLore: anchored && !keyword,
         maxRec: effMax === undefined ? 3 : effMax === 'unlimited' ? MAX_RECURSION : Number(effMax),
       });
       return [out];
@@ -613,7 +635,7 @@ function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, p
 /**
  * Engine behaviour that changes a portable outcome, not only its report (→ the case is unsupported, never relabelled):
  * - the engine stops the budget walk at the first overflow (`budget_overflowed`), where the portable policy "skips an
- *   entry that does not fit and continues" (Trace 0.2 rev 3 §1), so a later entry that would fit is not admitted;
+ *   entry that does not fit and continues" (Trace 0.2 rev 4 §1), so a later entry that would fit is not admitted;
  * - the engine judges again an entry that was already removed at steps 4–6 (a secondary failure, a group loser) and
  *   lets it pass in a later loop (activated, or stopped at chance or the budget), where §6 step 7 says such an entry
  *   "is not reconsidered" (a group loser losing again keeps its first pass, T3-7);
@@ -625,11 +647,33 @@ function portableDecision(out: Obj, v: LoreVerdict, f: EntryFacts | undefined, p
  *   portable `passes` capped at the engine's count, which hid that difference; dropped) and completes C-1 / D-314,
  *   whose `overflowed` check alone missed the overflowing entry itself.
  */
-function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerdict) => string, factOf: ReadonlyMap<string, EntryFacts>, keyword: boolean): string[] {
+function portableUnsupported(
+  verdicts: readonly LoreVerdict[],
+  ref: (v: LoreVerdict) => string,
+  factOf: ReadonlyMap<string, EntryFacts>,
+  keyword: boolean,
+  enginePasses: number,
+): string[] {
   const overflowed = verdicts.filter((v) => v.detail?.overflowed).map(ref);
   const cuts = verdicts.filter((v) => v.why === 'budget-cut');
   const lastCut = Math.max(-1, ...cuts.map((v) => v.loop));
   const stopped = !keyword && cuts.length > 0 && wakeableIn(verdicts, factOf, lastCut + 1) ? cuts.map(ref) : [];
+  // R6-12, lore buffer: §6 step 7 joins it in (pass, binding rank, id) order, the engine in acceptance order (`order`
+  // descending within a loop), so an anchored trigger can see another first or last entry once two or more activated
+  // entries can feed the buffers it reads (those activated before its own pass, or before any pass when it never
+  // activated) and a pass p ≥ 1 runs (in either count).
+  const feeders = verdicts.filter((v) => (v.fired || v.why === 'budget-cut') && factOf.get(entryKey(v.book, v.id))?.canTrigger === true);
+  const laterPass = enginePasses > 1 || portablePasses(verdicts, factOf, keyword) > 1;
+  const anchoredLore =
+    !keyword && laterPass
+      ? verdicts
+          .filter((v) => {
+            if (factOf.get(entryKey(v.book, v.id))?.anchoredLore !== true) return false;
+            const until = v.fired || v.why === 'budget-cut' ? v.loop : Infinity;
+            return feeders.filter((f) => f !== v && f.loop < until).length > 1;
+          })
+          .map(ref)
+      : [];
   const again = verdicts
     .filter((v) => {
       const c = v.candidate;
@@ -641,8 +685,51 @@ function portableUnsupported(verdicts: readonly LoreVerdict[], ref: (v: LoreVerd
   return [
     ...(overflowed.length ? [`the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): ${overflowed.join(', ')}`] : []),
     ...(again.length ? [`the engine judges again an entry already removed at steps 4–6, portable does not reconsider it (Lore §6 step 7): ${again.join(', ')}`] : []),
+    ...(anchoredLore.length
+      ? [`a regex trigger with \`^\` or \`$\` that may match the lore buffer while two or more entries feed it (the engine joins it in acceptance order, Lore §6 step 7 in (pass, binding rank, id) order): ${anchoredLore.join(', ')}`]
+      : []),
     ...(stopped.length ? [`the engine stops recursion at the budget (its first overflow) and feeds only admitted entries, portable runs the budget once after the last pass while another pass could run (Lore §6 steps 7–8): ${stopped.join(', ')}`] : []),
   ];
+}
+
+/** Code point order (Lore §6.5 `id` ties), not UTF-16 unit order. */
+function byCodePoints(x: string, y: string): number {
+  const [a, b] = [[...x], [...y]];
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const d = a[i]!.codePointAt(0)! - b[i]!.codePointAt(0)!;
+    if (d !== 0) return d;
+  }
+  return a.length - b.length;
+}
+
+/** What Lore §6 step 8 sorts and charges an activated entry by. */
+type WalkFacts = { exempt: boolean; always: boolean; order: number; rank: number; id: string; cost: number };
+
+/**
+ * Lore §6 step 8 replayed over the engine's activated set (fired or cut at the budget; costs are fixed per entry in a
+ * case): "Sort the selected set: `budget_exempt` first, then `mode == "always"`, then `priority` descending, then
+ * `order` ascending, then binding rank, then `id`", one walk across all passes, skip-and-continue, exempt entries
+ * charged without a check. `priority` is left out (priority with a budget makes a case unsupported). Returns the
+ * verdicts whose admission differs from the engine's (empty when the sets agree or there is no merged limit). The
+ * engine walks by `order` descending, sticky first, loop by loop (Annex A "Budget order"; §7 "Recursion and budget"),
+ * which changes the outcome, not only the report, whenever the two walks admit different entries.
+ */
+function budgetWalkDiffers(verdicts: readonly LoreVerdict[], limit: number, factsOf: (v: LoreVerdict) => WalkFacts | undefined): LoreVerdict[] {
+  if (!Number.isFinite(limit)) return [];
+  const activated = verdicts.filter((v) => v.fired || v.why === 'budget-cut').map((v) => ({ v, f: factsOf(v) }));
+  if (activated.some((a) => a.f === undefined)) return [];
+  const cmp = (x: WalkFacts, y: WalkFacts): number =>
+    Number(y.exempt) - Number(x.exempt) || Number(y.always) - Number(x.always) || x.order - y.order || x.rank - y.rank || byCodePoints(x.id, y.id);
+  const sorted = [...activated].sort((a, b) => cmp(a.f!, b.f!));
+  let left = limit;
+  const admitted = new Set<LoreVerdict>();
+  for (const { v, f } of sorted) {
+    if (f!.exempt || f!.cost <= left) {
+      admitted.add(v);
+      left -= f!.cost;
+    }
+  }
+  return activated.filter(({ v }) => admitted.has(v) !== v.fired).map(({ v }) => v);
 }
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -788,7 +875,15 @@ export function runLoreCase(doc: LoreCaseDocument, baseDir: string): LoreCaseRun
   });
 
   if (checked) {
-    const reasons = portableUnsupported(r.verdicts ?? [], (v) => `${label(v.book)}/${v.id}`, m.factOf, keyword);
+    const reasons = portableUnsupported(r.verdicts ?? [], (v) => `${label(v.book)}/${v.id}`, m.factOf, keyword, r.passes ?? 0);
+    const rankOf = new Map(doc.books.map((b) => [b.binding, b.rank]));
+    const walk = budgetWalkDiffers(r.verdicts ?? [], budget, (v) => {
+      const e = m.entryOf.get(entryKey(v.book, v.id));
+      return e === undefined
+        ? undefined
+        : { exempt: e.ignoreBudget === true, always: e.constant === true, order: e.order ?? DEFAULT_LORE_ORDER, rank: rankOf.get(label(v.book)) ?? 0, id: v.id, cost: costOf(v.book, e, subst(e.content)) };
+    });
+    if (walk.length) reasons.push(`the engine's budget walk (\`order\` descending, loop by loop, strict \`total < budget\`) admits another set than Lore §6 step 8 (one walk, \`order\` ascending, an entry fits at most what is left): ${walk.map((v) => `${label(v.book)}/${v.id}`).join(', ')}`);
     if (reasons.length) return { status: 'unsupported', reasons };
   }
   /** Trace §2 `matched_keys` from keys the engine matched: primary keys only, each once, a regex trigger as written. */

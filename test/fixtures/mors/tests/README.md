@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: eighty-eight generation cases:
+- `preset/cases/*.case.json`: eighty-nine generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -67,21 +67,26 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
   - added for the spec revision 6 text (2026-12-24):
     - the first cases with a preset `budget` (§8.3; the case's `budget` gives `limit_tokens` and
       `tokenizer: "codepoints/4"`): history trimmed down to `keep_min_messages`, `removed` listing
-      `{kind: "history", id}` in removal order (`hawser-budget-history-01`); depth insertions laid out again against
-      the history that is left (`hawser-budget-relayout-01`); example dialogues removed whole, last first,
+      `{kind: "history", id}` in removal order (`hawser-budget-history-01`); depth insertions that survive the
+      trimming and are placed against the history that is left (`hawser-budget-relayout-01`; laying the list out
+      again from scratch and deleting from the first layout give the same list there); example dialogues removed whole, last first,
       `{kind: "examples", index}` (`hawser-budget-examples-01`), until the examples block loses all its messages and
       gets `trimmed` (`hawser-budget-examples-02`); a list still too long after everything allowed is removed,
       `budget.overflow` (`hawser-budget-overflow-01`); `trim_order: ["examples", "history"]`
       (`hawser-budget-order-01`); `keep_min_messages: 0` with the history block `trimmed` (`hawser-budget-keep0-01`);
       a budget that nothing needs to trim, `removed: []` (`hawser-budget-none-01`). Every message's length in code
-      points is a multiple of 4, and every limit lies strictly between two totals the removals can reach;
+      points is a multiple of 4; the limit of every case that trims lies strictly between two totals the removals can
+      reach, the overflow limit strictly below the smallest one, and the limit of `hawser-budget-none-01` above the
+      untrimmed total;
     - no valid history block, and only depth sources that give no message: lore `at_depth` entries that are empty or
       that a prompt transform empties (`hawser-depth-empty-01`), a card depth prompt `""` (`hawser-depth-empty-02`),
       depth blocks that contribute nothing (`hawser-depth-empty-03`, the load form only): no run form of
       `block.depth_without_history` (§5.4, §6.2, §6.3); a depth prompt of one space is text and gives one
       (`hawser-depth-space-01`);
     - unplaced slots and an outlet whose only entries give no text, falling back and dropped: `lore.unbound_anchor`
-      with its `slot` and `fallback` (§6.3, §14) (`hawser-unbound-empty-01`);
+      with its `slot` and `fallback` (§6.3, §14) (`hawser-unbound-empty-01`); an ordinary anchor whose only entry is
+      empty, with neither character anchor placed: dropped, the run form with `fallback` `null` beside the load form
+      (`jetty-anchor-03`);
     - switch keys that are not values of a single-choice `by`: `placement_switch` at
       `/blocks/<i>/placement/cases/<value>` (§5.4, §14) (`hawser-switch-key-01`);
     - the strict root (§3, §7.8, §12): a misspelt top-level member (`gate-schema-07`) and an `extensions` key outside
@@ -119,7 +124,8 @@ form (`jetty-anchor-*`), and the normative `data` and no `path` on the run form.
 `pilings-switch-default-01` and `gate-invalid-03` now list the `placement_switch` path §14 fixes, and the reading of
 the former is gone. The twenty cases added for revision 6, the eight budget cases among them, were made the same way:
 inputs first, two blind derivations from the text, adjudication item by item, and an implementation run on them only
-afterwards; none carries a reading. Where the text does not decide a member, the case leaves it out and its
+afterwards; none carries a reading. A twenty-first, `jetty-anchor-03`, added after review, is `jetty-anchor-02` with
+its entry emptied; its expectation follows from the §6.3 sentences its description quotes. Where the text does not decide a member, the case leaves it out and its
 description says why (`hawser-budget-overflow-01` lists no `messages`, `hawser-capture-idle-01` no `ops` for the
 captures that did not run).
 

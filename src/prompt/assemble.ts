@@ -229,6 +229,12 @@ export type AssembleResult =
       /** With explain (D-246): the lore run's scan loops (LoreRunResult.passes). */
       lorePasses?: number;
       /**
+       * With explain (explain-only detail, D-290 exception, rev6): the fired entries with empty text
+       * whose slot or outlet no part of the request takes, valued like `trace.lore.unsent` (which
+       * leaves them out). Reporting only: the trace gives them the unbound stop (Lore §5.1).
+       */
+      loreUnplacedEmpty?: Record<string, string>;
+      /**
        * M2: the '/regex/' lore keys re2js refused this run (the same list `notices`'
        * 'lore_regex_invalid' names); present only when non-empty. The engine keys its
        * once-per-entry notices on it.
@@ -371,9 +377,19 @@ const SLOT_POSITIONS = new Set(['before', 'after', 'examples_before', 'examples_
  * ST they fired and counted against the budget; their text went nowhere.
  */
 function unsentLore(fired: LoreRunResult['fired'], used: SlotsUsed): Record<string, string> | undefined {
+  return unplacedLore(fired, used, false);
+}
+
+/**
+ * Fired entries whose text is unplaced (entry label → the slot it needed), by the rule of
+ * unsentLore: empty-text entries only when `empty`, the others otherwise. Explain-only detail
+ * (D-290 exception, rev6): the empty ones are reported (`loreUnplacedEmpty`) so a trace gives them the
+ * unbound stop; nothing sent, stored or noticed changes.
+ */
+function unplacedLore(fired: LoreRunResult['fired'], used: SlotsUsed, empty: boolean): Record<string, string> | undefined {
   const out: Record<string, string> = {};
   for (const h of fired) {
-    if (h.text === '') continue;
+    if ((h.text === '') !== empty) continue;
     const p = h.entry.position;
     if (typeof p === 'string') {
       if (SLOT_POSITIONS.has(p) && !used.lore.has(p)) out[entryLabel(h.book, h.id)] = `{{lore::${p}}}`;
@@ -1100,6 +1116,7 @@ export function assemble(input: AssembleInput): AssembleResult {
   const messages: PromptMsg[] = [...lead, ...newChat, ...loreRecap, ...chatPart, ...sentLayout.after, ...sentLayout.bottom, ...loreBottom];
 
   const unsent = unsentLore(lore.run.fired, used);
+  const unplacedEmpty = input.explain ? unplacedLore(lore.run.fired, used, true) : undefined;
   const loreDestinations =
     track && lore.refs
       ? loreDestinationsOf({
@@ -1183,6 +1200,7 @@ export function assemble(input: AssembleInput): AssembleResult {
     ...(loreDestinations ? { loreDestinations } : {}),
     ...(input.explain ? { loreFired: lore.run.fired.map((h) => ({ book: h.book, id: h.id, text: h.text })) } : {}),
     ...(input.explain && lore.run.passes !== undefined ? { lorePasses: lore.run.passes } : {}),
+    ...(unplacedEmpty ? { loreUnplacedEmpty: unplacedEmpty } : {}),
     ...(lore.run.regexErrors.length > 0 ? { loreRegexErrors: lore.run.regexErrors } : {}),
     toolRoom: fitted.room,
     // D-56 inContext: the chat messages whose text this request carries (a blank upTo shows nothing).

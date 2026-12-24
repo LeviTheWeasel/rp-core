@@ -45,7 +45,10 @@ export function truncRoll(value: number): number {
 
 /** What the verdict alone does not know: the turn's placement facts for this entry. */
 export interface DecisionContext {
-  /** Its value in the turn's `trace.lore.unsent` ('{{outlet::name}}' or '{{lore::slot}}'): fired, but nothing took the text. */
+  /**
+   * Its value in the turn's `trace.lore.unsent` ('{{outlet::name}}' or '{{lore::slot}}'), or for an empty-text entry in
+   * assemble's explain-only `loreUnplacedEmpty` (rev6): fired, but nothing took the text.
+   */
   unsent?: string;
   /**
    * Its position is an outlet with a blank name (ST position 7 without outletName): no `{{outlet::}}`
@@ -192,8 +195,9 @@ function fired(base: TraceDecision, v: ExplainVerdict, why: LoreFireReason, ctx:
   };
   // The unbound stop first, empty text or not (rev6, matching the portable lore case): Lore §5.1, "A trace reports
   // dropped entries at placement with `unbound_outlet` / `unbound_slot`", and Trace §2, `empty` for a `fired_empty`
-  // entry "wherever it was placed". assemble does not list an empty entry as unsent, so today this order changes only
-  // an empty entry whose outlet name is blank (nothing can take it): unbound_outlet, no longer fired_empty.
+  // entry "wherever it was placed". An empty entry reaches here as unsent through assemble's explain-only
+  // `loreUnplacedEmpty` (build.ts `unplacedEmpty`; trace.lore.unsent still leaves it out), or with a blank outlet
+  // name: either way unbound_outlet / unbound_slot, no longer fired_empty.
   if (ctx.unsent !== undefined || ctx.blankOutlet) {
     return {
       ...common,

@@ -69,6 +69,7 @@ function turnFrom(asm: Ok, base: AssembleInput, more: Partial<TraceTurnInput> = 
     ...(asm.lorePasses !== undefined ? { passes: asm.lorePasses } : {}),
     fired: asm.loreFired ?? [],
     ...(asm.trace.lore.unsent ? { unsent: asm.trace.lore.unsent } : {}),
+    ...(asm.loreUnplacedEmpty ? { unplacedEmpty: asm.loreUnplacedEmpty } : {}),
     destinations: asm.loreDestinations ?? [],
     srcs: asm.messages.map((m) => m.src),
     budget: { limit: asm.trace.lore.budget, used: asm.loreUse?.used ?? 0 },
@@ -235,6 +236,38 @@ describe('buildTraceTurn', () => {
     expect(byId(t, 'blank0')).toMatchObject({ result: 'stopped', stopped_at: 'placement', reason: 'unbound_outlet', placement: { requested: { anchor: 'other' }, status: 'unbound' } });
     expect(byId(t, 'blank0').text).toBeUndefined();
     expect(t.deliveries.some((d) => d.entries.some((r) => r.entry === 'blank'))).toBe(false);
+    expect(validateTrace(docOf([t], traceBooks(loreSources(base.cast, base.lorebooks)), true))).toEqual([]);
+  });
+
+  test('an empty entry in an outlet nothing names or a slot nothing holds: the unbound stop, as its non-empty sibling (rev6, Lore §5.1)', () => {
+    // assemble's trace.lore.unsent (stored, drift, lore_unsent) still leaves empty entries out; the explain-only
+    // loreUnplacedEmpty carries them to the trace.
+    const book = [
+      ...HARBOR,
+      always('e_out', { content: '', position: { outlet: 'nowhere' } }),
+      always('t_out', { content: 'Text.', position: { outlet: 'nowhere' } }),
+      always('e_slot', { content: '', position: 'examples_before' }),
+      always('t_slot', { content: 'Text two.', position: 'examples_before' }),
+    ];
+    // The examples block switched off, so nothing holds {{lore::examples_before}}.
+    const preset = input().preset;
+    const blocks = preset.blocks.map((b) => (b.id === 'examples' ? { ...b, enabled: false } : b));
+    const { asm, base } = run({ preset: { ...preset, blocks }, lorebooks: [source('harbor', book, { name: 'Harbor' })] });
+    expect(asm.trace.lore.unsent).toEqual({ 'harbor:secret': '{{outlet::hidden}}', 'harbor:t_out': '{{outlet::nowhere}}', 'harbor:t_slot': '{{lore::examples_before}}' });
+    expect(asm.loreUnplacedEmpty).toEqual({ 'harbor:e_out': '{{outlet::nowhere}}', 'harbor:e_slot': '{{lore::examples_before}}' });
+    expect(asm.notices.find((n) => n.code === 'lore_unsent')?.message).toStartWith('3 lore entries');
+    const t = turnFrom(asm, base, { withText: true });
+    const outlet = { result: 'stopped', stopped_at: 'placement', reason: 'unbound_outlet', placement: { requested: { anchor: 'named', outlet: 'nowhere' }, status: 'unbound' } };
+    const slot = { result: 'stopped', stopped_at: 'placement', reason: 'unbound_slot', placement: { status: 'unbound' } };
+    expect(byId(t, 't_out')).toMatchObject(outlet);
+    expect(byId(t, 'e_out')).toMatchObject(outlet);
+    expect(byId(t, 't_slot')).toMatchObject(slot);
+    expect(byId(t, 'e_slot')).toMatchObject(slot);
+    expect(byId(t, 'e_out').text).toBeUndefined();
+    // Without the map (an older caller) the empty entry stays fired_empty.
+    expect(byId(turnFrom(asm, base, { unplacedEmpty: {} }), 'e_out')).toMatchObject({ result: 'fired_empty', placement: { status: 'empty' } });
+    // No explain, no map.
+    expect(ok(assemble({ ...base, explain: false })).loreUnplacedEmpty).toBeUndefined();
     expect(validateTrace(docOf([t], traceBooks(loreSources(base.cast, base.lorebooks)), true))).toEqual([]);
   });
 

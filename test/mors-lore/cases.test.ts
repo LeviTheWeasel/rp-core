@@ -198,13 +198,36 @@ describe('lore case adapter', () => {
   });
 
   test('fixed costs are charged per entry, joiners free, under the engine\'s strict budget check', () => {
-    const doc = caseOf([entry('mill', ['mill'], { order: 300 }), entry('bell', ['bell'], { order: 200 }), entry('quay', ['quay'], { order: 100 })], {
+    // Equal `order`: the engine walks in book order, §6 step 8 by id; both admit bell and mill, then cut quay.
+    const doc = caseOf([entry('bell', ['bell']), entry('mill', ['mill']), entry('quay', ['quay'])], {
       cost: { kind: 'fixed', costs: { 'town/mill': 100, 'town/bell': 100, 'town/quay': 100 } },
       budget: { tokens: 250 },
     });
     const a = ran(doc);
     expect(a.budget_used).toBe(200);
     expect(a.decisions.find((x) => x.entry === 'town/quay')).toMatchObject({ stage: 'admission', reason: 'budget_cut' });
+  });
+
+  test('§6 step 8 replayed: an engine budget walk that admits another set (order, loops, strict check) is unsupported', () => {
+    const walk = "the engine's budget walk (`order` descending, loop by loop, strict `total < budget`) admits another set than Lore §6 step 8 (one walk, `order` ascending, an entry fits at most what is left): ";
+    // One pass: the engine walks `order` descending (mill 300, bell 200), §6 step 8 ascending (quay 100, bell 200).
+    const one = caseOf([entry('mill', ['mill'], { order: 300 }), entry('bell', ['bell'], { order: 200 }), entry('quay', ['quay'], { order: 100 })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 100, 'town/bell': 100, 'town/quay': 100 } },
+      budget: { tokens: 250 },
+    });
+    expect(runLoreCase(one, import.meta.dir)).toEqual({ status: 'unsupported', reasons: [`${walk}town/mill, town/quay`] });
+    // Across loops, with nothing left to wake after the cut (so the recursion rule does not fire): the engine admits
+    // mill in loop 0 and cuts far in loop 1; one walk by `order` admits far (10) and cuts mill (200).
+    const loops = caseOf([entry('mill', ['mill'], { order: 200, content: 'far' }), entry('far', ['far'], { order: 10 })], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 5, 'town/far': 5 } },
+      budget: { tokens: 6 },
+    });
+    expect(runLoreCase(loops, import.meta.dir)).toEqual({ status: 'unsupported', reasons: [`${walk}town/mill, town/far`] });
+    // The engine's strict check: a cost equal to what is left fits under §6 step 8, not in the engine.
+    const exact = caseOf([entry('mill', ['mill'])], { cost: { kind: 'fixed', costs: { 'town/mill': 5 } }, budget: { tokens: 5 } });
+    expect(runLoreCase(exact, import.meta.dir)).toEqual({ status: 'unsupported', reasons: [`${walk}town/mill`] });
+    // The same walk in both: the case runs.
+    expect(ran({ ...exact, budget: { tokens: 6 } }).budget_used).toBe(5);
   });
 
   test('features the engine lacks make the case unsupported, with the entries named', () => {
@@ -415,11 +438,12 @@ describe('lore case adapter', () => {
   });
 
   test('D4-11: a merged context_fraction budget is the fraction of the context size, rounded down; without it, unsupported', () => {
-    const doc = caseOf([entry('mill', ['mill'], { order: 1 }), entry('bell', ['bell'], { order: 2 })], {
-      cost: { kind: 'fixed', costs: { 'town/mill': 5, 'town/bell': 5 } },
+    // bell first in both walks (book order = id order, equal `order`); mill's 6 does not fit the 5 left of 10.
+    const doc = caseOf([entry('bell', ['bell']), entry('mill', ['mill'])], {
+      cost: { kind: 'fixed', costs: { 'town/mill': 6, 'town/bell': 5 } },
       budget: { context_fraction: 0.5 },
     });
-    const a = ran({ ...doc, context: { tokens: 21 } }); // ⌊10.5⌋ = 10; the engine's check is strict (total < budget)
+    const a = ran({ ...doc, context: { tokens: 21 } }); // ⌊10.5⌋ = 10
     expect(a.decisions.filter((x) => x.stage === 'admission').length).toBe(1);
     expect(runLoreCase(doc, import.meta.dir)).toEqual({ status: 'unsupported', reasons: ['a context_fraction budget without the context size (FORMAT `context`): budget'] });
   });
@@ -635,7 +659,11 @@ describe('lore case adapter', () => {
     });
     expect(runLoreCase(doc, import.meta.dir)).toEqual({
       status: 'unsupported',
-      reasons: ['the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): town/quay'],
+      reasons: [
+        'the engine stops the budget walk after the first overflow, portable skips an entry that does not fit and continues (Trace §1): town/quay',
+        // §6 step 8 also walks by `order` ascending: quay and mill fit, bell is cut.
+        "the engine's budget walk (`order` descending, loop by loop, strict `total < budget`) admits another set than Lore §6 step 8 (one walk, `order` ascending, an entry fits at most what is left): town/quay",
+      ],
     });
     const n = ran({ ...doc, policy: NATIVE_POLICY });
     expect(n.decisions.find((x) => x.entry === 'town/quay')).toMatchObject({ stage: 'admission', reason: 'budget_overflowed' });
@@ -781,6 +809,39 @@ describe('lore case adapter', () => {
     for (const p of ['a\\^b', '[$]', '[a^]', '[^x]mill', '\\$']) expect(hasAnchor(p)).toBe(false);
     for (const p of ['^a', 'a$', '(?:^|x)', '[]^', '[^]$', '\\\\^']) expect(hasAnchor(p)).toBe(true);
     expect(ran(caseOf([rx('[^x]ill')])).decisions[0]).toMatchObject({ result: 'delivered' });
+  });
+
+  test('R6-12: an anchored trigger the lore buffer reaches while two or more activated entries feed it is unsupported; a disabled or manual one is not judged', () => {
+    const one = [{ id: 'm1', name: 'Pell', role: 'user' as const, text: 'Nothing here.' }];
+    const always = (id: string, order: number, content: string): Record<string, unknown> => ({ id, content, order, activation: { mode: 'always' } });
+    const t = (pattern: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+      id: 't',
+      content: 'T.',
+      activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern }], ...extra },
+    });
+    // §6 step 7: the lore buffer is "Alpha.\nOmega." ((pass, binding rank, id) order); the engine's is "Omega.\nAlpha."
+    // (acceptance order, `order` descending), so `Alpha\.$` matches only there.
+    const lore = caseOf([always('a', 100, 'Alpha.'), always('b', 200, 'Omega.'), t('Alpha\\.$')], { chat: one });
+    const r = runLoreCase(lore, import.meta.dir);
+    expect(r).toEqual({
+      status: 'unsupported',
+      reasons: ['a regex trigger with `^` or `$` that may match the lore buffer while two or more entries feed it (the engine joins it in acceptance order, Lore §6 step 7 in (pass, binding rank, id) order): town/t'],
+    });
+    // Scan depth 0: the buffer is the lore buffer alone, `^Alpha` matches only under §6.
+    expect(runLoreCase(caseOf([always('a', 100, 'Alpha.'), always('b', 200, 'Omega.'), t('^Alpha', { scan: { depth: 0 } })], { chat: one }), import.meta.dir).status).toBe('unsupported');
+    // One feeder: one order only; the case runs.
+    expect(ran(caseOf([always('a', 100, 'Alpha.'), t('Alpha\\.$')], { chat: one })).decisions.find((x) => x.entry === 'town/t')).toMatchObject({ result: 'delivered', via: 'recursion', pass: 1 });
+    // A feeder with can_trigger false does not join the buffer.
+    const quiet = { ...always('b', 200, 'Omega.'), activation: { mode: 'always', recursion: { can_trigger: false } } };
+    expect(ran(caseOf([always('a', 100, 'Alpha.'), quiet, t('Alpha\\.$')], { chat: one })).decisions.find((x) => x.entry === 'town/t')).toMatchObject({ result: 'delivered' });
+    // Keyword runs only pass 0: no lore buffer.
+    expect(runLoreCase({ ...lore, profile: 'keyword' }, import.meta.dir).status).not.toBe('unsupported');
+    // A disabled or manual entry never evaluates its trigger: neither the chat nor the lore rule applies to it.
+    const off = { ...t('^Mara'), enabled: false };
+    expect(runLoreCase(caseOf([off]), import.meta.dir).status).not.toBe('unsupported');
+    const manual = { id: 't', content: 'T.', activation: { mode: 'manual', triggers: [{ type: 'regex', pattern: '^Mara' }] } };
+    expect(runLoreCase(caseOf([manual]), import.meta.dir).status).not.toBe('unsupported');
+    expect(runLoreCase(caseOf([always('a', 100, 'Alpha.'), always('b', 200, 'Omega.'), { ...t('Alpha\\.$'), enabled: false }], { chat: one }), import.meta.dir).status).not.toBe('unsupported');
   });
 
   test('L3-18 (§4.2): under Keyword with author_note true the Author\'s Note slots still fall back (the first exception)', () => {

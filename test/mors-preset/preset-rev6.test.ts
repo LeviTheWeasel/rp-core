@@ -361,6 +361,53 @@ describe('R6-6: keep_min_messages counts the running history block\'s chat messa
   });
 });
 
+describe('R6-6 corners and the §8.3 notes P6-8, P6-12, P6-16', () => {
+  test('a system history message is an ordinary history message: counted, and removed when oldest (R6-6)', async () => {
+    const l = load([H], { budget: { history: { keep_min_messages: 1 } } });
+    const hist: HistoryMessage[] = [{ id: 's', role: 'system', content: 's0' }, ...HIST4.slice(2)];
+    const r = await run(l, { history: hist, budget: limit(1) });
+    expect(ext(r).removed).toEqual([
+      { kind: 'history', id: 's' },
+      { kind: 'history', id: 'h2' },
+    ]);
+    expect(lines(r)).toEqual(['assistant:a3']);
+  });
+
+  test('P6-8: a history message that costs 0 is still removed and listed', async () => {
+    const l = load([H], { budget: { history: { keep_min_messages: 1 } } });
+    const hist = [msg('h0', 'user', ''), ...HIST4.slice(1, 3)];
+    // 0 + 1 + 1 = 2 over a limit of 1: h0 goes (still 2), then h1.
+    const r = await run(l, { history: hist, budget: limit(1) });
+    expect(ext(r).removed).toEqual([
+      { kind: 'history', id: 'h0' },
+      { kind: 'history', id: 'h1' },
+    ]);
+    expect(lines(r)).toEqual(['user:u2']);
+  });
+
+  test('P6-12: a history message a prompt transform empties is laid out empty, counts toward keep_min_messages and is removable', async () => {
+    const blank = { id: 'blank', find: 'u0', replace: '', inputs: ['user'], effects: ['prompt'] };
+    const l = load([H], { budget: { history: { keep_min_messages: 3 } }, transforms: [blank] });
+    expect(lines(await run(l, { history: HIST4 }))).toEqual(['user:', 'assistant:a1', 'user:u2', 'assistant:a3']);
+    // 0 + 1 + 1 + 1 = 3 over a limit of 2: h0 is removed (cost 0), then the minimum of 3 stops the budget.
+    const r = await run(l, { history: HIST4, budget: limit(2) });
+    expect(ext(r).removed).toEqual([{ kind: 'history', id: 'h0' }]);
+    expect(lines(r)).toEqual(['assistant:a1', 'user:u2', 'assistant:a3']);
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['budget.overflow']);
+  });
+
+  test('P6-16: an examples block placed at depth loses dialogues like one in the sequence', async () => {
+    const l = load([H, { id: 'ex', source: { from: 'examples' }, placement: { position: 'depth', depth: 1 } }], { budget: { trim_order: ['examples'] } });
+    const card = { name: 'Mara', examples: EXAMPLES };
+    const all = await run(l, { history: HIST4, card });
+    expect(lines(all)).toContain('user:e1');
+    const r = await run(l, { history: HIST4, card, budget: limit(5) });
+    expect(ext(r).removed).toEqual([{ kind: 'examples', index: 1, block: 'ex' }]);
+    expect(lines(r)).not.toContain('user:e1');
+    expect(lines(r)).toContain('user:e0');
+  });
+});
+
 describe('R6-7: example units over all examples blocks in document order; wrappers and one-message blocks are not trimmed', () => {
   const card = { name: 'Mara', examples: EXAMPLES };
 
